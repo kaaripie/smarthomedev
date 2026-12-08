@@ -32,8 +32,8 @@ export function VersionDecision({ model, apartment, role }) {
       {existing && (
         <p>
           {workLabel(existing.kind)}:{' '}
-          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}.
-          Фактическая конфигурация изменится только после исполнения работ.
+          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}. Фактическая
+          конфигурация изменится только после исполнения работ.
         </p>
       )}
       {role === 'engineer' && pending && !target && (
@@ -81,7 +81,13 @@ export function VersionDecision({ model, apartment, role }) {
               text="Проверить последствия решения"
               disabled={model.busy || (choice === 'keep' && !reason.trim())}
               onClick={() =>
-                model.prepareDecision({ role, rowId: apartment.id, targetId: target.id, choice, reason })
+                model.prepareDecision({
+                  role,
+                  rowId: apartment.id,
+                  targetId: target.id,
+                  choice,
+                  reason,
+                })
               }
             />
           )}
@@ -95,14 +101,18 @@ export function VersionDecision({ model, apartment, role }) {
               {preview.work ? (
                 <>
                   <p>
-                    {preview.work.action === 'continue' ? 'Продолжение существующих работ' : 'Будет создано'}:
-                    {' '}{workLabel(preview.work.kind)} · {preview.work.status}.
+                    {preview.work.action === 'continue'
+                      ? 'Продолжение существующих работ'
+                      : 'Будет создано'}
+                    : {workLabel(preview.work.kind)} · {preview.work.status}.
                   </p>
-                  {preview.work.requiresRepack && <p>Обязательны повторная упаковка и новая коробка.</p>}
+                  {preview.work.requiresRepack && (
+                    <p>Обязательны повторная упаковка и новая коробка.</p>
+                  )}
                   {preview.work.requiresDeveloperConfirmation && (
                     <p>
-                      Сервис требует подтверждения РП застройщика. Этот шаг не подтверждает заявку
-                      и не разрешает начать работы.
+                      Сервис требует подтверждения РП застройщика. Этот шаг не подтверждает заявку и
+                      не разрешает начать работы.
                     </p>
                   )}
                 </>

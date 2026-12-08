@@ -12,12 +12,7 @@ const row = {
 
 test('decision UI: only exact published object, family and pending version match', () => {
   assert.equal(decisionTarget(row, [target]), target);
-  for (const patch of [
-    { obj: 'o2' },
-    { family: 'f2' },
-    { version: 4 },
-    { published: false },
-  ]) {
+  for (const patch of [{ obj: 'o2' }, { family: 'f2' }, { version: 4 }, { published: false }]) {
     assert.equal(decisionTarget(row, [{ ...target, ...patch }]), null);
   }
   assert.equal(decisionTarget({ ...row, resident: true }, [target]), null);
