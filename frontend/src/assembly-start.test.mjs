@@ -69,8 +69,10 @@ test('start records preparation and author without changing the actual template'
   assert.equal(row.assemblyStart.total, 2);
   assert.deepEqual(row.assemblyStart.confirmations, request.confirmations);
   assert.equal(after.revision, state.revision + 1);
-  assert.deepEqual(after.rows.filter((item) => item.id !== 'a2'),
-    state.rows.filter((item) => item.id !== 'a2'));
+  assert.deepEqual(
+    after.rows.filter((item) => item.id !== 'a2'),
+    state.rows.filter((item) => item.id !== 'a2'),
+  );
 });
 
 test('admin, engineer and RP cannot start ordinary assembly; another technician cannot either', async () => {
@@ -108,7 +110,10 @@ test('stage, problem, unsafe operation and missing manifest block assembly', asy
     { snapshot: undefined },
   ]) {
     const state = fixture();
-    Object.assign(state.rows.find((row) => row.id === 'a2'), patch);
+    Object.assign(
+      state.rows.find((row) => row.id === 'a2'),
+      patch,
+    );
     const { api, store, request } = setup(state);
     const before = store.value;
     await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
@@ -131,7 +136,10 @@ test('active work, pending operations and active service block a second apartmen
     { paused: true, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {
     const state = fixture();
-    Object.assign(state.rows.find((row) => row.id === 'a3'), patch);
+    Object.assign(
+      state.rows.find((row) => row.id === 'a3'),
+      patch,
+    );
     const { api, store, request } = setup(state);
     const before = store.value;
     await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
@@ -147,7 +155,10 @@ test('stale revision, changed manifest and repeat start do not overwrite state',
   });
   await assert.rejects(api.startAssembly({ ...request, token: 'stale' }), { code: 'CONFLICT' });
   assert.equal(store.value, before);
-  const results = await Promise.allSettled([api.startAssembly(request), api.startAssembly(request)]);
+  const results = await Promise.allSettled([
+    api.startAssembly(request),
+    api.startAssembly(request),
+  ]);
   assert.equal(results.filter((item) => item.status === 'fulfilled').length, 1);
   assert.equal(results.filter((item) => item.status === 'rejected').length, 1);
   const saved = store.value;

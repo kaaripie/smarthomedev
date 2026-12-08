@@ -1,10 +1,6 @@
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Table } from '@salutejs/sdds-serv';
-import {
-  assemblyManifest,
-  assemblyStartReason,
-  preparationChecks,
-} from './api/assembly-start.mjs';
+import { assemblyManifest, assemblyStartReason, preparationChecks } from './api/assembly-start.mjs';
 
 const columns = [
   { id: 'type', label: 'Тип устройства' },
@@ -48,9 +44,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role }) {
             onChange={() => {
               setPreview(false);
               setChecks((current) =>
-                key === 'devices' && current.devices
-                  ? {}
-                  : { ...current, [key]: !current[key] },
+                key === 'devices' && current.devices ? {} : { ...current, [key]: !current[key] },
               );
             }}
           />

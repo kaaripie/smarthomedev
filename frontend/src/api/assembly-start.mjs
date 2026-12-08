@@ -29,7 +29,9 @@ export function assemblyManifest(row, templates) {
       codes.has(position.code) ||
       (position.quantity !== undefined && position.quantity !== 1)
     ) {
-      return unavailable('Состав должен содержать уникальные физические позиции с типом и моделью.');
+      return unavailable(
+        'Состав должен содержать уникальные физические позиции с типом и моделью.',
+      );
     }
     codes.add(position.code);
     const key = JSON.stringify([position.type, position.model]);
@@ -77,12 +79,12 @@ export function assemblyStartReason(state, row, actorId) {
   }
   const occupied = state.rows.find((item) => {
     if (item.id === row.id) return false;
-    const ordinary = item.worker === actorId && (
-      item.pending ||
-      (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident)
-    );
-    const service = (item.workCase?.workerId || item.worker) === actorId &&
-      item.workCase?.status === 'В работе';
+    const ordinary =
+      item.worker === actorId &&
+      (item.pending ||
+        (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
+    const service =
+      (item.workCase?.workerId || item.worker) === actorId && item.workCase?.status === 'В работе';
     return ordinary || service;
   });
   if (occupied) return `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`;
