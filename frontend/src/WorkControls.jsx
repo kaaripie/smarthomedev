@@ -1,0 +1,105 @@
+import React, { useState } from 'react';
+import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
+import { configuration } from './template-versions.mjs';
+import { headIdentityState, workSessionReason } from './api/work-session.mjs';
+
+export function WorkControls({ apartment, model, actorId, role }) {
+  const [preview, setPreview] = useState(null);
+  if (role !== 'tech' || apartment.worker !== actorId || apartment.started !== true) return null;
+  const action = apartment.paused ? 'resume' : 'pause';
+  const label = apartment.paused ? 'Продолжить работу' : 'Приостановить работу';
+  const reason = workSessionReason(model.registry, apartment, actorId, action);
+  const positions = configuration(apartment, model.registry.templates)?.positions;
+  const heads = Array.isArray(positions)
+    ? positions.filter((position) => typeof position?.type === 'string' && position.type.startsWith('head-'))
+    : [];
+  function offer(kind, details, description) {
+    model.invalidate();
+    setPreview({
+      kind,
+      description,
+      request: {
+        ...details,
+        role,
+        actorId,
+        rowId: apartment.id,
+        expectedRevision: model.registry.revision,
+      },
+    });
+  }
+  const current = preview && preview.request.expectedRevision === model.registry.revision;
+  return (
+    <section className="confirmation" aria-label="Управление сборкой">
+      <H5 role="heading" aria-level={3}>
+        Управление сборкой
+      </H5>
+      <BodyS>{apartment.paused ? 'Работа приостановлена.' : 'Сборка в работе.'}</BodyS>
+      <BodyS>Прогресс сохраняется. Незавершённые операции нельзя остановить этой кнопкой.</BodyS>
+      {reason && <BodyS>{reason}</BodyS>}
+      <Button
+        text={label}
+        disabled={model.busy || Boolean(reason)}
+        onClick={() => offer('session', { action }, `${label}: квартира ${apartment.number}`)}
+      />
+      <H5 role="heading" aria-level={3}>
+        Головные устройства
+      </H5>
+      <BodyS>Перенос устройств и печать здесь не выполняются. Сверка не завершает этап.</BodyS>
+      {!heads.length && <BodyS>В снимке пока нет состава головных устройств.</BodyS>}
+      {heads.map((position, index) => {
+        const view = headIdentityState(model.registry, apartment, actorId, position.code);
+        return (
+          <section
+            key={`${position.code}:${index}`}
+            className="confirmation"
+            aria-label={`Головная позиция ${position.code}`}
+          >
+            <BodyS>{position.code} · модель по шаблону: {position.model}</BodyS>
+            {view.binding && (
+              <>
+                <BodyS>Модель экземпляра: {view.binding.model}</BodyS>
+                <BodyS>S/N: {view.binding.sn}</BodyS>
+                <BodyS>Device ID: {view.binding.deviceId}</BodyS>
+              </>
+            )}
+            {view.reason && <BodyS>{view.reason}</BodyS>}
+            {view.verified && <BodyS>Сверка сохранена. Маркировка ещё не подтверждена.</BodyS>}
+            <Button
+              text="Совпадают"
+              disabled={model.busy || Boolean(view.reason) || view.verified}
+              onClick={() => offer('identity', {
+                code: position.code,
+                expectedBinding: view.token,
+                confirmed: true,
+              }, `${position.code}: ${view.binding.model}, S/N ${view.binding.sn}`)}
+            />
+          </section>
+        );
+      })}
+      {current && (
+        <section className="confirmation" aria-label="Подтверждение рабочего действия">
+          <BodyS>{preview.description}</BodyS>
+          <BodyS>Фактический шаблон и привязки не изменятся.</BodyS>
+          <div className="actions">
+            <Button
+              text="Подтвердить действие"
+              disabled={model.busy}
+              onClick={() => {
+                const saved = preview;
+                setPreview(null);
+                if (saved.kind === 'identity') model.confirmHeadIdentity(saved.request);
+                else model.changeWorkSession(saved.request);
+              }}
+            />
+            <Button
+              view="secondary"
+              text="Отменить действие"
+              disabled={model.busy}
+              onClick={() => setPreview(null)}
+            />
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}

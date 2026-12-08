@@ -39,6 +39,66 @@ export function workSessionReason(state, row, actorId, action) {
     : '';
 }
 
+const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const text = (value) => typeof value === 'string' && Boolean(value.trim());
+const unavailable = (reason) => ({ reason, binding: null, token: null, verified: false });
+
+export function headIdentityState(state, row, actorId, code) {
+  if (!row || row.worker !== actorId || !workers.some((worker) => worker.id === actorId)) {
+    return unavailable('Сверка доступна только назначенному наладчику');
+  }
+  const snapshot = configuration(row, state.templates);
+  const positions = Array.isArray(snapshot?.positions) ? snapshot.positions : [];
+  const matches = positions.filter((position) => position?.code === code);
+  const position = matches[0];
+  if (
+    !/^H[1-9]\d*$/.test(code) ||
+    matches.length !== 1 ||
+    !position?.type?.startsWith('head-')
+  ) {
+    return unavailable('Выберите уникальную головную позицию из снимка шаблона');
+  }
+  const binding = row.headBindings?.[code];
+  if (
+    !record(binding) ||
+    binding.status !== 'confirmed' ||
+    !text(binding.deviceId) ||
+    !text(binding.sn) ||
+    !text(binding.model) ||
+    row.bound?.[code] !== binding.deviceId
+  ) {
+    return unavailable('Ожидается подтверждённая привязка с моделью, S/N и Device ID');
+  }
+  const token = JSON.stringify([
+    row.tpl,
+    row.version,
+    code,
+    binding.deviceId,
+    binding.sn,
+    binding.model,
+  ]);
+  const verified = row.headIdentityChecks?.[code]?.token === token;
+  let reason = workSessionReason(state, row, actorId, 'pause');
+  if (!reason && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
+    reason = 'Сверка доступна только на этапе головных устройств';
+  }
+  if (!reason && binding.model !== position.model) reason = 'Модель не соответствует позиции';
+  if (!reason && row.problem) reason = 'Сначала устраните блокирующую проблему';
+  if (!reason && projectTemplateState(row, state.templates).blocksFinalization) {
+    reason = 'Сначала решение инженера по версии шаблона';
+  }
+  if (!reason && activeApartment(state, actorId, row.id)) {
+    reason = 'У сотрудника есть другая активная квартира';
+  }
+  const duplicate = state.rows.some((item) =>
+    Object.entries(item.bound || {}).some(
+      ([key, id]) => !(item.id === row.id && key === code) && id === binding.deviceId,
+    ),
+  );
+  if (!reason && duplicate) reason = 'Device ID уже назначен другой позиции';
+  return { reason, binding, token, verified };
+}
+
 export function createWorkSessionMethods({ read, save, ApiError }) {
   return {
     async changeWorkSession({ role, actorId, rowId, action, expectedRevision } = {}) {
@@ -73,6 +133,55 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       ];
       save(state);
       return { revision: state.revision, rowId, actorId, action };
+    },
+    async confirmHeadIdentity({
+      role,
+      actorId,
+      rowId,
+      code,
+      expectedRevision,
+      expectedBinding,
+      confirmed,
+    } = {}) {
+      if (role !== 'tech') throw new ApiError('FORBIDDEN', 'Сверка доступна только наладчику');
+      const state = read();
+      if (state.revision !== expectedRevision) {
+        throw new ApiError('CONFLICT', 'Данные изменились. Повторите сверку.');
+      }
+      const row = state.rows.find((item) => item.id === rowId);
+      const view = headIdentityState(state, row, actorId, code);
+      if (view.reason) throw new ApiError('BLOCKED', view.reason);
+      if (expectedBinding !== view.token) {
+        throw new ApiError('CONFLICT', 'Экземпляр изменился. Повторите сверку.');
+      }
+      if (confirmed !== true) throw new ApiError('VALIDATION', 'Подтвердите совпадение модели и S/N');
+      if (view.verified) throw new ApiError('BLOCKED', 'Этот экземпляр уже сверен');
+      if (
+        (row.headIdentityChecks !== undefined && !record(row.headIdentityChecks)) ||
+        (row.headIdentityHistory !== undefined && !Array.isArray(row.headIdentityHistory))
+      ) {
+        throw new ApiError('CORRUPT', 'Повреждены результаты сверки');
+      }
+      if (!Number.isSafeInteger(state.revision + 1)) {
+        throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
+      }
+      state.revision++;
+      const result = {
+        code,
+        token: view.token,
+        actorId,
+        at: new Date().toISOString(),
+        revision: state.revision,
+        templateId: row.tpl,
+        templateVersion: row.version,
+        deviceId: view.binding.deviceId,
+        sn: view.binding.sn,
+        model: view.binding.model,
+      };
+      row.headIdentityChecks = { ...(row.headIdentityChecks || {}), [code]: result };
+      row.headIdentityHistory = [...(row.headIdentityHistory || []), result];
+      save(state);
+      return { revision: state.revision, rowId, code };
     },
   };
 }

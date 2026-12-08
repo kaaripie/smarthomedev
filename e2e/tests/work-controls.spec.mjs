@@ -1,0 +1,131 @@
+import { test, expect } from '@playwright/test';
+import { initialRegistryState } from '../../frontend/src/api/registry-state.mjs';
+import { settledDrawer } from '../helpers/drawer.mjs';
+
+const KEY = 'smarthome-sdds-registry-v1';
+const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
+
+async function open(page, patch = {}, otherActive = false) {
+  const state = initialRegistryState();
+  const row = state.rows.find((item) => item.id === 'a3');
+  row.phase = 'heads';
+  row.snapshot.positions = [{ code: 'H1', type: 'head-speaker', model: 'speaker' }];
+  row.bound = { H1: 'head-201' };
+  row.headBindings = {
+    H1: { status: 'confirmed', deviceId: 'head-201', sn: 'SN-201', model: 'speaker' },
+  };
+  Object.assign(row, patch);
+  if (otherActive) state.rows.find((item) => item.id === 'a2').started = true;
+  await page.addInitScript(({ key, value }) => {
+    if (location.origin === 'http://127.0.0.1:4173' && !sessionStorage.getItem('work-seeded')) {
+      localStorage.setItem(key, JSON.stringify(value));
+      sessionStorage.setItem('work-seeded', '1');
+    }
+  }, { key: KEY, value: state });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Приостановить работу', exact: true })).toHaveCount(0);
+  const role = page.locator('.role').getByRole('combobox');
+  await role.click();
+  await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
+  await expect(role).toHaveValue('Наладчик');
+  await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
+  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  return settledDrawer(page);
+}
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+const confirmation = (scope) => scope.getByRole('region', {
+  name: 'Подтверждение рабочего действия', exact: true,
+});
+
+test('pause cancellation is read-only and pause/resume persist without losing bindings', async ({ page }) => {
+  const dialog = await open(page);
+  const before = await raw(page);
+  await button(dialog, 'Приостановить работу').click();
+  await expect(confirmation(dialog)).toBeVisible();
+  expect(await raw(page)).toBe(before);
+  await button(dialog, 'Отменить действие').click();
+  await expect(confirmation(dialog)).toHaveCount(0);
+  expect(await raw(page)).toBe(before);
+  await button(dialog, 'Приостановить работу').click();
+  await button(dialog, 'Подтвердить действие').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Работа приостановлена.' })).toBeVisible();
+  await expect(button(dialog, 'Продолжить работу')).toBeEnabled();
+  await expect(button(dialog, 'Совпадают')).toBeDisabled();
+  await button(dialog, 'Продолжить работу').click();
+  await button(dialog, 'Подтвердить действие').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
+  const after = await raw(page);
+  const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
+  expect(row.paused).toBe(false);
+  expect(row.workSessionHistory.map((item) => item.action)).toEqual(['pause', 'resume']);
+  expect(row.bound).toEqual({ H1: 'head-201' });
+  await page.reload();
+  await expect(button(page, 'Обновить данные')).toBeEnabled();
+  expect(await raw(page)).toBe(after);
+});
+
+test('head identity confirmation preserves the binding and does not finish the stage', async ({ page }) => {
+  const dialog = await open(page);
+  const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
+  await expect(head).toContainText('SN-201');
+  const before = await raw(page);
+  await button(head, 'Совпадают').click();
+  await expect(confirmation(dialog)).toContainText('SN-201');
+  expect(await raw(page)).toBe(before);
+  await button(dialog, 'Подтвердить действие').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Сверка головного устройства сохранена.' })).toBeVisible();
+  await expect(head).toContainText('Сверка сохранена. Маркировка ещё не подтверждена.');
+  await expect(button(head, 'Совпадают')).toBeDisabled();
+  const after = await raw(page);
+  const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
+  expect(row.phase).toBe('heads');
+  expect(row.bound).toEqual({ H1: 'head-201' });
+  expect(row.headIdentityHistory).toHaveLength(1);
+  expect(row.sealed).not.toBe(true);
+  await page.reload();
+  await expect(button(page, 'Обновить данные')).toBeEnabled();
+  expect(await raw(page)).toBe(after);
+});
+
+test('pending operations block pause and identity confirmation', async ({ page }) => {
+  const dialog = await open(page, { pending: true });
+  const before = await raw(page);
+  await expect(button(dialog, 'Приостановить работу')).toBeDisabled();
+  await expect(button(dialog, 'Совпадают')).toBeDisabled();
+  expect(await raw(page)).toBe(before);
+});
+
+test('unknown binding is not presented as a successful transfer', async ({ page }) => {
+  const dialog = await open(page, {
+    headBindings: { H1: { status: 'unknown', deviceId: 'head-201', sn: 'SN-201', model: 'speaker' } },
+  });
+  const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
+  await expect(head).toContainText('Ожидается подтверждённая привязка');
+  await expect(head).not.toContainText('Device ID:');
+  await expect(button(head, 'Совпадают')).toBeDisabled();
+});
+
+test('another active apartment blocks resume', async ({ page }) => {
+  const dialog = await open(page, { paused: true }, true);
+  await expect(button(dialog, 'Продолжить работу')).toBeDisabled();
+  await expect(dialog.getByRole('region', { name: 'Управление сборкой', exact: true })).toContainText('102');
+});
+
+for (const kind of ['pause', 'identity']) {
+  test(`stale ${kind} confirmation does not persist or announce success`, async ({ page }) => {
+    const dialog = await open(page);
+    await button(dialog, kind === 'pause' ? 'Приостановить работу' : 'Совпадают').click();
+    await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key));
+      state.revision++;
+      state.rows.find((item) => item.id === 'a3').worker = 'w2';
+      localStorage.setItem(key, JSON.stringify(state));
+    }, KEY);
+    const before = await raw(page);
+    await button(dialog, 'Подтвердить действие').click();
+    await expect(page.getByRole('alert')).toContainText('Данные изменились');
+    await expect(confirmation(dialog)).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ })).toHaveCount(0);
+    expect(await raw(page)).toBe(before);
+  });
+}

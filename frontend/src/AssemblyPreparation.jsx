@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Table } from '@salutejs/sdds-serv';
 import { assemblyManifest, assemblyStartReason, preparationChecks } from './api/assembly-start.mjs';
+import { WorkControls } from './WorkControls.jsx';
 
 const columns = [
   { id: 'type', label: 'Тип устройства' },
@@ -12,6 +13,9 @@ export function AssemblyPreparation({ apartment, model, actorId, role }) {
   const [checks, setChecks] = useState({});
   const [preview, setPreview] = useState(false);
   if (role !== 'tech' || apartment.worker !== actorId) return null;
+  if (apartment.started === true) {
+    return <WorkControls apartment={apartment} model={model} actorId={actorId} role={role} />;
+  }
   const manifest = assemblyManifest(apartment, model.registry.templates);
   const reason = assemblyStartReason(model.registry, apartment, actorId);
   const complete = preparationChecks.every(({ key }) => checks[key] === true);

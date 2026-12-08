@@ -113,6 +113,26 @@ export function useRegistry() {
         if (active.current) setNotice('Сборка начата. Фактический шаблон не изменён.');
         return result;
       }),
+    changeWorkSession: (request) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.changeWorkSession(request);
+        await reload();
+        if (active.current) {
+          setNotice(result.action === 'pause' ? 'Работа приостановлена.' : 'Работа продолжена.');
+        }
+        return result;
+      }),
+    confirmHeadIdentity: (request) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.confirmHeadIdentity(request);
+        await reload();
+        if (active.current) setNotice('Сверка головного устройства сохранена.');
+        return result;
+      }),
     assign: (targetId) =>
       run(async () => {
         if (!preview) return;
