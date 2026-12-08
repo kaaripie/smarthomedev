@@ -51,11 +51,7 @@ export function headIdentityState(state, row, actorId, code) {
   const positions = Array.isArray(snapshot?.positions) ? snapshot.positions : [];
   const matches = positions.filter((position) => position?.code === code);
   const position = matches[0];
-  if (
-    !/^H[1-9]\d*$/.test(code) ||
-    matches.length !== 1 ||
-    !position?.type?.startsWith('head-')
-  ) {
+  if (!/^H[1-9]\d*$/.test(code) || matches.length !== 1 || !position?.type?.startsWith('head-')) {
     return unavailable('Выберите уникальную головную позицию из снимка шаблона');
   }
   const binding = row.headBindings?.[code];
@@ -154,7 +150,8 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       if (expectedBinding !== view.token) {
         throw new ApiError('CONFLICT', 'Экземпляр изменился. Повторите сверку.');
       }
-      if (confirmed !== true) throw new ApiError('VALIDATION', 'Подтвердите совпадение модели и S/N');
+      if (confirmed !== true)
+        throw new ApiError('VALIDATION', 'Подтвердите совпадение модели и S/N');
       if (view.verified) throw new ApiError('BLOCKED', 'Этот экземпляр уже сверен');
       if (
         (row.headIdentityChecks !== undefined && !record(row.headIdentityChecks)) ||

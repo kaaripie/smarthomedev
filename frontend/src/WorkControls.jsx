@@ -11,7 +11,9 @@ export function WorkControls({ apartment, model, actorId, role }) {
   const reason = workSessionReason(model.registry, apartment, actorId, action);
   const positions = configuration(apartment, model.registry.templates)?.positions;
   const heads = Array.isArray(positions)
-    ? positions.filter((position) => typeof position?.type === 'string' && position.type.startsWith('head-'))
+    ? positions.filter(
+        (position) => typeof position?.type === 'string' && position.type.startsWith('head-'),
+      )
     : [];
   function offer(kind, details, description) {
     model.invalidate();
@@ -54,7 +56,9 @@ export function WorkControls({ apartment, model, actorId, role }) {
             className="confirmation"
             aria-label={`Головная позиция ${position.code}`}
           >
-            <BodyS>{position.code} · модель по шаблону: {position.model}</BodyS>
+            <BodyS>
+              {position.code} · модель по шаблону: {position.model}
+            </BodyS>
             {view.binding && (
               <>
                 <BodyS>Модель экземпляра: {view.binding.model}</BodyS>
@@ -67,11 +71,17 @@ export function WorkControls({ apartment, model, actorId, role }) {
             <Button
               text="Совпадают"
               disabled={model.busy || Boolean(view.reason) || view.verified}
-              onClick={() => offer('identity', {
-                code: position.code,
-                expectedBinding: view.token,
-                confirmed: true,
-              }, `${position.code}: ${view.binding.model}, S/N ${view.binding.sn}`)}
+              onClick={() =>
+                offer(
+                  'identity',
+                  {
+                    code: position.code,
+                    expectedBinding: view.token,
+                    confirmed: true,
+                  },
+                  `${position.code}: ${view.binding.model}, S/N ${view.binding.sn}`,
+                )
+              }
             />
           </section>
         );
