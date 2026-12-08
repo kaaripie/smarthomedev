@@ -14,6 +14,9 @@ import {
 import { ui } from './texts.mjs';
 import './users-object.css';
 
+// SDDS Select не показывает пустое значение; '' в контракте = «Все роли».
+const ALL_ROLES = '__all__';
+
 /**
  * @param {{
  *   api: { listObjectTeam: Function, getAccountRoles: Function, revokeObjectAccess: Function },
@@ -93,12 +96,11 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
         />
         <Select
           aria-label={ui.roleFilterLabel}
-          placeholder="Все роли"
-          items={data.roleFilterOptions.map((o) => ({ value: o.id, label: o.label }))}
-          value={filterRole}
+          items={data.roleFilterOptions.map((o) => ({ value: o.id || ALL_ROLES, label: o.label }))}
+          value={filterRole || ALL_ROLES}
           onChange={(...args) => {
             const next = args.find((item) => typeof item === 'string');
-            if (next !== undefined) setFilterRole(next);
+            if (next !== undefined) setFilterRole(next === ALL_ROLES ? '' : next);
           }}
         />
       </div>
@@ -115,6 +117,13 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
             </tr>
           </thead>
           <tbody>
+            {data.items.length === 0 && (
+              <tr>
+                <td colSpan={ui.columns.length} className="uo-muted uo-empty-row">
+                  {ui.tableEmpty}
+                </td>
+              </tr>
+            )}
             {data.items.map((p) => (
               <tr key={p.id}>
                 <td>
@@ -138,7 +147,8 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
                     {p.actions.includes('revokeObjectAccess') && (
                       <Button
                         size="s"
-                        view="negative"
+                        view="secondary"
+                        className="uo-danger"
                         text={ui.revoke}
                         onClick={(e) => {
                           opener.current = e.currentTarget;

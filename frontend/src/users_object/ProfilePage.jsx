@@ -1,7 +1,7 @@
 // «Мой профиль» (UC-01). Эталон – прототип v8.12: profile(), contactCard(), saveClientContact().
 // Контакт для жителей показывается, только если getProfile вернул clientContact (менеджер).
 import React, { useEffect, useState } from 'react';
-import { BodyS, Button, H4 } from '@salutejs/sdds-serv';
+import { BodyS, Button, H4, TextField } from '@salutejs/sdds-serv';
 import {
   EmptyState,
   ErrorNote,
@@ -33,7 +33,7 @@ export function ProfilePage({ api, identity = {} }) {
       <ErrorNote error={profile.error} />
     );
   if (!profile.data) return <Loading />;
-  const { account, clientContact, platformContext } = profile.data;
+  const { account, clientContact, integration } = profile.data;
   return (
     <div className="uo-page">
       <Heading title={ui.profileTitle} subtitle={account.email} />
@@ -42,17 +42,23 @@ export function ProfilePage({ api, identity = {} }) {
           <H4 role="heading" aria-level={2}>
             {account.displayName}
           </H4>
-          <p>
+          <div>
             <RoleBadges labels={account.roleLabels} />
-          </p>
+          </div>
         </section>
-        {platformContext?.label && (
+        {integration && (
           <section className="uo-card">
             <H4 role="heading" aria-level={2}>
-              {ui.salutTitle}
+              {integration.title}
             </H4>
-            <BodyS>{platformContext.label}</BodyS>
-            {platformContext.homeLabel && <p className="uo-code">{platformContext.homeLabel}</p>}
+            {integration.status && <BodyS>{integration.status}</BodyS>}
+            {integration.serviceHome && (
+              <p className="uo-code">
+                {ui.salutHomePrefix}
+                {integration.serviceHome}
+              </p>
+            )}
+            <BodyS className="uo-muted">{ui.salutTokens}</BodyS>
           </section>
         )}
       </div>
@@ -73,8 +79,7 @@ export function ProfilePage({ api, identity = {} }) {
 function TextInput({ label, help, value, onChange, maxLength, placeholder, type = 'text' }) {
   return (
     <Field label={label} help={help}>
-      <input
-        className="uo-input"
+      <TextField
         aria-label={label}
         type={type}
         value={value}
@@ -150,7 +155,7 @@ function ContactCard({ api, identity, account, contact, revision, onSaved }) {
         />
       </div>
       <div className="uo-actions">
-        <Button view="primary" text={ui.contactSave} disabled={busy} onClick={save} />
+        <Button view="default" text={ui.contactSave} disabled={busy} onClick={save} />
       </div>
       <ErrorNote error={error} />
       <StatusNote text={notice} />

@@ -79,7 +79,7 @@ export function Dialog({ id, title, children, onClose, confirm }) {
           <Button view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
             <Button
-              view="primary"
+              view="default"
               text={confirm.label}
               disabled={confirm.disabled}
               onClick={confirm.onClick}

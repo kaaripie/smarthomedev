@@ -463,6 +463,8 @@ test('getProfile/updateClientContact: контакт только у менед�
   const admin = await api.getProfile({ actorId: 'admin' });
   assert.equal(admin.clientContact, null);
   assert.deepEqual(admin.actions, []);
+  assert.equal(admin.integration.serviceHome, 'DEMO-SERVICE-HOME');
+  assert.ok(!JSON.stringify(admin).match(/token|secret/i), 'токены не отдаются');
   const profile = await api.getProfile({ actorId: 'manager' });
   assert.deepEqual(profile.clientContact, {
     name: '',

@@ -89,9 +89,10 @@ const spec = {
       account: 'как в getWorkspace',
       actions: 'string[]',
       clientContact: '{ name, phone, email, hours } | null',
+      integration: '{ title, status, serviceHome } | null – метаданные рабочей среды, без токенов',
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
-    rules: ['Неактивный аккаунт – FORBIDDEN.'],
+    rules: ['Неактивный аккаунт – FORBIDDEN.', 'Токены и секреты интеграции в ответ не входят.'],
   },
   revokeObjectAccess: {
     tag: 'team',

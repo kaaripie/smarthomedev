@@ -53,6 +53,13 @@ export const registryRoleOf = (account) =>
 const objectView = (o) => ({ id: o.id, name: o.name, type: o.type });
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+// Фиктивная запись эмулятора; боевой сервер отдаёт реальные метаданные без токенов.
+const DEMO_INTEGRATION = Object.freeze({
+  title: 'Рабочая среда Салют',
+  status: 'Учебный контур, подключения к реальным устройствам нет.',
+  serviceHome: 'DEMO-SERVICE-HOME',
+});
+
 export function createUsersObjectMethods({ read, save, ApiError }) {
   const fail = (code, message, details) =>
     Object.assign(new ApiError(code, message), details ? { details } : {});
@@ -354,11 +361,9 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
           account: account(ctx.me),
           // «Все сотрудники» – следующий срез, кнопка не выдаётся до реализации.
           actions: [],
-          platformContext: {
-            label: 'Учебный контур, подключения к реальным устройствам нет.',
-            homeLabel: 'Служебный дом: DEMO-SERVICE-HOME',
-          },
           clientContact: manager ? contactOf(ctx.me) : null,
+          // Метаданные интеграции приходят от сервера; в демо – фиктивная запись эмулятора.
+          integration: { ...DEMO_INTEGRATION },
         };
       });
     },
@@ -403,7 +408,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
   }
 }
 
-function contactOf(person) {
+export function contactOf(person) {
   const c = person.clientContact || {};
   return {
     name: String(c.name || '').trim(),
