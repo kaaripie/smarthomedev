@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Badge,
@@ -20,8 +20,8 @@ import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
 import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
 import { reportAccess } from './registry/report.mjs';
-import { demoBuild } from './build-mode.mjs';
-import { DemoResetMenu, DemoRolePicker, useDemoRole } from './demo/DemoControls.jsx';
+import { Cabinet } from './Cabinet.jsx';
+import { registryForWorkspace } from './cabinet-route.mjs';
 import { templateStateLabel } from './presentation.mjs';
 import { filterRegistryRows, templateStates } from './registry-view.mjs';
 import './styles.css';
@@ -34,7 +34,6 @@ const tabs = {
   archive: 'Архив',
 };
 const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
-const useRoleSelection = demoBuild ? useDemoRole : () => [];
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
 function Pick({ label, value, options, onChange }) {
   return (
@@ -59,19 +58,23 @@ const matches = (a, t) =>
   (t === 'service' && (a.service || a.rework)) ||
   (t === 'archive' && a.resident);
 
-function App() {
-  const model = useRegistry();
-  const session = model.registry?.session;
-  const screenKey = session ? `${session.actorId}:${session.role}` : 'demo';
-  return <RegistryScreen key={screenKey} model={model} />;
+function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh }) {
+  const scoped = useMemo(() => registryForWorkspace(api, workspace), [api, workspace]);
+  const model = useRegistry(scoped);
+  return (
+    <RegistryScreen
+      model={{ ...model, switchDemoActor: onSwitchActor }}
+      role={workspace.role}
+      onTransfer={onTransfer}
+      onRefresh={onRefresh}
+    />
+  );
 }
 
-function RegistryScreen({ model }) {
+function RegistryScreen({ model, role, onTransfer, onRefresh }) {
   const opener = useRef(null);
-  const [demoRole, setRole] = useRoleSelection();
-  const isDemo = demoBuild && model.isDemo;
-  const role = isDemo ? demoRole : model.registry?.session?.role;
-  const [tab, setTab] = useState('work');
+  const developer = ['dev', 'manager'].includes(role);
+  const [tab, setTab] = useState(developer ? 'all' : 'work');
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
     [tpl, setTpl] = useState('all'),
@@ -81,7 +84,9 @@ function RegistryScreen({ model }) {
     [target, setTarget] = useState(''),
     [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
+  const [transfer, setTransfer] = useState(null);
   function clear() {
+    setTransfer(null);
     setReport(null);
     setSelected([]);
     setDetail(null);
@@ -104,18 +109,9 @@ function RegistryScreen({ model }) {
         disabled={model.busy}
         onClick={() => {
           clear();
-          model.refresh();
+          onRefresh();
         }}
       />
-      {isDemo && (
-        <DemoResetMenu
-          disabled={model.busy}
-          onReset={() => {
-            clear();
-            model.reset();
-          }}
-        />
-      )}
     </div>
   );
   if (!model.registry)
@@ -135,18 +131,24 @@ function RegistryScreen({ model }) {
     { query, status, tpl, worker, templateState },
   ).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }));
   const checked = new Set(selected),
-    selectable = role !== 'tech' && tab !== 'archive',
+    selectable = !developer && role !== 'tech' && tab !== 'archive',
     permissions = capabilities[role];
   const preview = model.preview,
     allowed = preview?.items.filter((a) => a.eligible).length || 0;
   const extraCount = [tpl, worker, templateState].filter((value) => value !== 'all').length;
   function toggle(id) {
+    setTransfer(null);
     model.invalidate();
     setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
   function prepare(kind) {
+    setTransfer(null);
     setTarget('');
     model.prepare({ role, kind, ids: selected });
+  }
+  async function prepareTransfer() {
+    const result = await model.runApi((api) => api.checkShipment({ apartmentIds: selected }));
+    if (result) setTransfer(result.items);
   }
   async function commit() {
     const result = await model.assign(target);
@@ -248,7 +250,7 @@ function RegistryScreen({ model }) {
   return (
     <main aria-busy={model.busy}>
       <div className="page-toolbar">
-        <BodyXS className="muted">Умные квартиры / Реестр интегратора</BodyXS>
+        <BodyXS className="muted">{model.registry.objectLabel} / Квартиры</BodyXS>
         {controls}
       </div>
       {model.busy && <p role="status">Выполняется операция…</p>}
@@ -279,10 +281,7 @@ function RegistryScreen({ model }) {
               Квартиры
             </H3>
             <BodyS className="muted">
-              {isDemo
-                ? 'Объект 1 · Демонстрационный объект'
-                : model.registry.objectLabel || 'Объект'}{' '}
-              · {rows.length} квартир
+              {model.registry.objectLabel || 'Объект'} · {rows.length} квартир
             </BodyS>
           </div>
           <div className="registry-heading-actions">
@@ -299,29 +298,19 @@ function RegistryScreen({ model }) {
                 onError={(text) => setReport({ text, context: reportContext, error: true })}
               />
             )}
-            {isDemo ? (
-              <DemoRolePicker
-                value={role}
-                roles={roles}
-                disabled={model.busy}
-                onChange={(v) => change(setRole, v)}
-              />
-            ) : (
-              <BodyS>
-                {model.registry.session.displayName} · {roles[role]}
-              </BodyS>
-            )}
           </div>
         </header>
         <RegistryTabs
           value={tab}
           disabled={model.busy}
           onChange={(value) => change(setTab, value)}
-          items={Object.entries(tabs).map(([value, label]) => ({
-            value,
-            label,
-            count: rows.filter((a) => matches(a, value)).length,
-          }))}
+          items={Object.entries(tabs)
+            .filter(([id]) => !developer || id !== 'work')
+            .map(([value, label]) => ({
+              value,
+              label,
+              count: rows.filter((a) => matches(a, value)).length,
+            }))}
         />
         <section aria-label="Фильтры" className="filter-card">
           <div className="filters">
@@ -404,6 +393,7 @@ function RegistryScreen({ model }) {
               }
               disabled={!filtered.length}
               onChange={() => {
+                setTransfer(null);
                 model.invalidate();
                 setSelected(
                   filtered.every((a) => checked.has(a.id)) ? [] : filtered.map((a) => a.id),
@@ -422,8 +412,43 @@ function RegistryScreen({ model }) {
             {permissions.worker && (
               <Button text="Назначить наладчика" onClick={() => prepare('worker')} />
             )}
+            {onTransfer && (
+              <Button
+                view="secondary"
+                text="Подготовить передачу застройщику"
+                onClick={prepareTransfer}
+              />
+            )}
             <Button view="secondary" text="Снять выбор" onClick={clear} />
           </div>
+        )}
+        {transfer && (
+          <section className="confirmation" aria-label="Подготовить передачу">
+            <H4 as="h2">Подготовить передачу</H4>
+            <p>
+              Выбрано {transfer.length}. Доступно: {transfer.filter((item) => item.ok).length}.
+              Исключено: {transfer.filter((item) => !item.ok).length}.
+            </p>
+            <ul>
+              {transfer.map((item) => (
+                <li key={item.apartmentId}>
+                  {item.label}: {item.ok ? 'Доступна' : item.message}
+                </li>
+              ))}
+            </ul>
+            <p>Исключённые квартиры не изменятся.</p>
+            <div className="actions">
+              {transfer.some((item) => item.ok) && (
+                <Button
+                  text={`К отгрузке (${transfer.filter((item) => item.ok).length})`}
+                  onClick={() =>
+                    onTransfer(transfer.filter((item) => item.ok).map((item) => item.apartmentId))
+                  }
+                />
+              )}
+              <Button view="secondary" text="Отмена" onClick={() => setTransfer(null)} />
+            </div>
+          </section>
         )}
         {preview && (
           <section className="confirmation" aria-label="Подтверждение назначения">
@@ -498,6 +523,6 @@ function RegistryScreen({ model }) {
 }
 createRoot(document.getElementById('root')).render(
   <PopupProvider>
-    <App />
+    <Cabinet RegistrySection={RegistrySection} />
   </PopupProvider>,
 );

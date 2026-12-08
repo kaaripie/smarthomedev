@@ -1,22 +1,25 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BodyS, Button, Select } from '@salutejs/sdds-serv';
+import { roles } from '../domain.mjs';
 
-export function useDemoRole() {
-  return useState('engineer');
-}
-
-export function DemoRolePicker({ value, roles, disabled, onChange }) {
+export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
+  const seen = new Set();
+  const options = accounts.map((account) => {
+    const label = seen.has(account.role) ? account.label : roles[account.role];
+    seen.add(account.role);
+    return { value: account.actorId, label };
+  });
   return (
     <div className="role">
       <Select
-        label="Роль"
-        labelPlacement="outer"
-        items={Object.entries(roles).map(([id, label]) => ({ value: id, label }))}
-        value={value}
+        aria-label="Демонстрационный аккаунт"
+        size="s"
+        items={options}
+        value={actorId}
         disabled={disabled}
         onChange={(...args) => {
           const next = args.find((item) => typeof item === 'string');
-          if (next !== undefined && Object.hasOwn(roles, next)) onChange(next);
+          if (options.some((item) => item.value === next)) onChange(next);
         }}
       />
     </div>

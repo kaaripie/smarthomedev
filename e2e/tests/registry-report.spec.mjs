@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readZip } from '../../frontend/src/registry/zip-reader.mjs';
 
 // «Сохранить отчёт» (v8.12 saveApartmentReport): файл содержит все доступные строки,
-// вкладка/фильтры/выбор не ограничивают выгрузку; кнопка справа, рядом с выбором роли.
+// вкладка/фильтры/выбор не ограничивают выгрузку; кнопка справа в заголовке реестра.
 const cells = (xml) =>
   [...xml.matchAll(/<row r="(\d+)"[^>]*>(.*?)<\/row>/g)].map(([, , body]) =>
     [
@@ -34,8 +34,8 @@ test('registry report downloads all accessible apartments regardless of filters'
   const role = await page.locator('.role').boundingBox();
   const button = await save.boundingBox();
   expect(button.x).toBeGreaterThan(heading.x + heading.width / 2);
-  expect(button.x + button.width).toBeLessThanOrEqual(role.x);
-  expect(role.x - (button.x + button.width)).toBeLessThan(40);
+  expect(button.x + button.width).toBeLessThanOrEqual(heading.x + heading.width + 1);
+  expect(role.y + role.height).toBeLessThan(heading.y);
 
   const total = Number(
     (await page.getByRole('tab', { name: /^Все \(/ }).getAttribute('aria-label')).match(

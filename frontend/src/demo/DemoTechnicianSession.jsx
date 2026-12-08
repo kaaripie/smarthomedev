@@ -1,8 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BodyS, Select } from '@salutejs/sdds-serv';
 
-export function DemoTechnicianSession({ role, workers, busy, onChange, children }) {
-  const [actorId, setActorId] = useState(workers[0]?.id || '');
+export function DemoTechnicianSession({
+  role,
+  workers,
+  busy,
+  onChange,
+  children,
+  actorId,
+  switchActor,
+}) {
   if (role !== 'tech') return null;
   return (
     <>
@@ -14,14 +21,16 @@ export function DemoTechnicianSession({ role, workers, busy, onChange, children 
         <Select
           label="Демоаккаунт наладчика"
           labelPlacement="outer"
-          items={workers.map((item) => ({ value: item.id, label: item.name }))}
+          items={workers
+            .filter((item) => item.primaryRole === 'tech')
+            .map((item) => ({ value: item.id, label: item.name }))}
           value={actorId}
           disabled={busy}
           onChange={(...args) => {
             const value = args.find((item) => typeof item === 'string');
             if (value !== undefined && workers.some((item) => item.id === value)) {
               onChange();
-              setActorId(value);
+              switchActor(value);
             }
           }}
         />
