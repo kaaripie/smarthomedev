@@ -1,75 +1,65 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Table, Checkbox, TextField, Select, PopupProvider } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
-import { roles, stages, templates, workers, seed, can, templateOf, stage, delivery, reason, inTab, applyBatch } from './domain.mjs';
+import { useRegistry } from './useRegistry.mjs';
 import './styles.css';
-
-const KEY = 'smarthome-sdds-registry-v1';
 const tabs = { work: 'В работе', all: 'Все', handed: 'Переданы застройщику', service: 'Сервис и доработки', archive: 'Архив' };
 const items = dict => Object.entries(dict).map(([value, label]) => ({ value, label }));
 function Pick({ label, value, options, onChange }) {
-  return <div><span className="field-label">{label}</span><Select aria-label={label} items={options} value={value} onChange={(...args) => { const val = args.find(x => typeof x === 'string'); if (val !== undefined) onChange(val); }} /></div>;
+  return <div><span className="field-label">{label}</span><Select aria-label={label} items={options} value={value} onChange={(...args) => { const v = args.find(x => typeof x === 'string'); if (v !== undefined) onChange(v); }} /></div>;
 }
-function load() {
-  try { const data = JSON.parse(localStorage.getItem(KEY)); if (data?.schema === 1 && Array.isArray(data.rows) && data.rows.length === seed.length && seed.every(s => data.rows.some(a => a.id === s.id))) return data.rows; } catch {}
-  return structuredClone(seed);
-}
+const matches = (a, t) => t === 'all' || t === 'work' && !a.shipped && !a.resident || t === 'handed' && a.shipped && !a.resident || t === 'service' && (a.service || a.rework) || t === 'archive' && a.resident;
 function App() {
-  const [rows, setRows] = useState(load), [role, setRole] = useState('engineer');
-  const [tab, setTab] = useState('work'), [query, setQuery] = useState(''), [status, setStatus] = useState('all');
-  const [tpl, setTpl] = useState('all'), [worker, setWorker] = useState('all');
-  const [selected, setSelected] = useState([]), [batch, setBatch] = useState(null), [target, setTarget] = useState('');
-  const [notice, setNotice] = useState(''), [detail, setDetail] = useState(null);
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ schema: 1, rows })); } catch { setNotice('Не удалось сохранить демоданные в браузере'); } }, [rows]);
-  const clearContext = () => { setSelected([]); setBatch(null); setDetail(null); };
-  const filtered = useMemo(() => rows.filter(a => inTab(a, tab)).filter(a => {
-    const t = templateOf(a), w = workers.find(p => p.id === a.worker);
-    const text = [a.number, a.floor, a.section, t?.name, t && `v${t.version}`, w?.name, stages[stage(a)], delivery(a), a.problem].join(' ').toLocaleLowerCase('ru');
-    return text.includes(query.trim().toLocaleLowerCase('ru')) && (status === 'all' || status === stage(a) || status === 'attention' && !!a.problem) && (tpl === 'all' || (tpl === 'none' ? !t : tpl === a.tpl)) && (worker === 'all' || (worker === 'none' ? !a.worker : worker === a.worker));
-  }).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true })), [rows, tab, query, status, tpl, worker]);
-  const selectable = role !== 'tech' && tab !== 'archive';
-  const checked = new Set(selected);
-  const toggle = id => setSelected(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
-  const updateFilter = (setter, value) => { setter(value); clearContext(); };
-  const openBatch = kind => { setBatch(kind); setTarget(''); setNotice(''); };
-  const picked = rows.filter(a => checked.has(a.id));
-  const eligible = batch ? picked.filter(a => !reason(a, batch)) : [];
-  function commit() {
-    try {
-      const result = applyBatch(rows, selected, batch, target, role);
-      setRows(result.rows); setNotice(`Изменено: ${result.count}. Пропущено: ${picked.length - result.count}.`); clearContext();
-    } catch (error) { setNotice(error.message); }
-  }
+  const model = useRegistry();
+  const [role, setRole] = useState('engineer'), [tab, setTab] = useState('work');
+  const [query, setQuery] = useState(''), [status, setStatus] = useState('all'), [tpl, setTpl] = useState('all'), [worker, setWorker] = useState('all');
+  const [selected, setSelected] = useState([]), [target, setTarget] = useState(''), [detail, setDetail] = useState(null);
+  function clear() { setSelected([]); setDetail(null); model.invalidate(); }
+  function change(setter, value) { setter(value); clear(); }
+  function reset() { if (window.confirm('Сбросить изменения демонстрационных данных?')) { clear(); model.reset(); } }
+  const controls = <div className="actions"><Button text="Обновить данные" disabled={model.busy} onClick={() => { clear(); model.refresh(); }} /><Button view="secondary" text="Сбросить демоданные" disabled={model.busy} onClick={reset} /></div>;
+  if (!model.registry) return <main><h1>Квартиры</h1><p role="status">{model.busy ? 'Загрузка данных…' : 'Данные не загружены'}</p>{model.error && <p role="alert">{model.error}</p>}{controls}</main>;
+  const { rows, templates, workers, roles, stages, capabilities } = model.registry;
+  const filtered = rows.filter(a => matches(a, tab)).filter(a => {
+    const text = [a.number, a.floor, a.section, a.templateLabel, a.version && `v${a.version}`, a.workerLabel, a.kitLabel, a.deliveryLabel, a.problem].join(' ').toLocaleLowerCase('ru');
+    return text.includes(query.trim().toLocaleLowerCase('ru')) && (status === 'all' || status === a.kitKey || status === 'attention' && !!a.problem) && (tpl === 'all' || (tpl === 'none' ? !a.tpl : tpl === a.tpl)) && (worker === 'all' || (worker === 'none' ? !a.worker : worker === a.worker));
+  }).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }));
+  const checked = new Set(selected), selectable = role !== 'tech' && tab !== 'archive', permissions = capabilities[role];
+  const preview = model.preview, allowed = preview?.items.filter(a => a.eligible).length || 0;
+  function toggle(id) { model.invalidate(); setSelected(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]); }
+  function prepare(kind) { setTarget(''); model.prepare({ role, kind, ids: selected }); }
+  async function commit() { const result = await model.assign(target); if (result) setSelected([]); }
   const columns = [
-    ...(selectable ? [{ id: 'pick', label: 'Выбор', width: 76, renderCell: (_, row) => <Checkbox aria-label={`Выбрать квартиру ${row.number}`} checked={checked.has(row.id)} onChange={() => toggle(row.id)} /> }] : []),
-    { id: 'number', label: 'Квартира', width: 140, enableSorting: true, renderCell: (_, a) => <div><strong>{a.number}</strong><small>Этаж {a.floor} · секция {a.section}</small></div> },
-    { id: 'templateLabel', label: 'Шаблон', width: 220, renderCell: (_, a) => <div>{templateOf(a)?.name || 'Не назначен'}<small>{templateOf(a) ? `v${a.version} · Применён` : 'Наладка недоступна'}</small></div> },
-    { id: 'kitLabel', label: 'Статус комплекта', width: 210, renderCell: (_, a) => <div><span className={`tag ${stage(a)}`}>{stages[stage(a)]}</span>{a.service && <small>Сервис</small>}{a.rework && <small>Доработка</small>}{a.problem && <small className="problem">{a.problem}</small>}</div> },
+    ...(selectable ? [{ id: 'pick', label: 'Выбор', width: 76, renderCell: (_, a) => <Checkbox aria-label={`Выбрать квартиру ${a.number}`} checked={checked.has(a.id)} onChange={() => toggle(a.id)} /> }] : []),
+    { id: 'number', label: 'Квартира', width: 140, renderCell: (_, a) => <div><strong>{a.number}</strong><small>Этаж {a.floor} · секция {a.section}</small></div> },
+    { id: 'templateLabel', label: 'Шаблон', width: 220, renderCell: (_, a) => <div>{a.templateLabel}<small>{a.tpl ? `v${a.version} · Применён` : 'Наладка недоступна'}</small></div> },
+    { id: 'kitLabel', label: 'Статус комплекта', width: 210, renderCell: (_, a) => <div><span className={`tag ${a.kitKey}`}>{a.kitLabel}</span>{a.service && <small>Сервис</small>}{a.rework && <small>Доработка</small>}{a.problem && <small className="problem">{a.problem}</small>}</div> },
     { id: 'deliveryLabel', label: 'Статус отгрузки', width: 180 },
     { id: 'workerLabel', label: 'Исполнитель', width: 180 },
     { id: 'actions', label: 'Сведения', width: 150, renderCell: (_, a) => <Button view="secondary" text="Сведения" onClick={() => setDetail(a.id)} /> },
   ];
-  const data = filtered.map(a => ({ ...a, templateLabel: templateOf(a)?.name || '', kitLabel: stages[stage(a)], deliveryLabel: delivery(a), workerLabel: workers.find(w => w.id === a.worker)?.name || 'Не назначен' }));
-  const shownDetail = rows.find(a => a.id === detail);
-  return <main>
-    <div className="demo"><span>Демо · этап 1 · Только реестр интегратора</span><Button view="secondary" text="Сбросить демоданные" onClick={() => { if (window.confirm('Сбросить изменения демонстрационных данных?')) { setRows(structuredClone(seed)); clearContext(); setNotice('Демоданные сброшены'); } }} /></div>
-    <header><div><p className="eyebrow">Умные квартиры / Демонстрационный объект</p><h1>Квартиры</h1><p>Объект 1 · Квартир: {rows.length}</p></div><div className="role"><Pick label="Роль" value={role} options={items(roles)} onChange={v => { setRole(v); clearContext(); }} /></div></header>
-    <aside className="scope">Настоящие компоненты SDDS Serv. Данные синтетические и сохраняются только в этом браузере. Полная карточка, импорт, отгрузка, приглашения и рабочие процессы сервиса пока не перенесены. Клиентские ограничения не заменяют проверки Go API.</aside>
-    <nav aria-label="Разделы квартир" className="tabs">{Object.entries(tabs).map(([key, title]) => <Button key={key} view={tab === key ? 'accent' : 'secondary'} text={`${title} (${rows.filter(a => inTab(a, key)).length})`} aria-pressed={tab === key} onClick={() => updateFilter(setTab, key)} />)}</nav>
+  const apartment = rows.find(a => a.id === detail);
+  return <main aria-busy={model.busy}>
+    <div className="demo"><span>Демо-API · этап 1 · Только реестр интегратора</span>{controls}</div>
+    {model.busy && <p role="status">Выполняется операция…</p>}{model.error && <p role="alert" className="scope">{model.error}</p>}{model.notice && <p role="status" className="scope">{model.notice}</p>}
+    <fieldset disabled={model.busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+    <header><div><p className="eyebrow">Умные квартиры / Демонстрационный объект</p><h1>Квартиры</h1><p>Объект 1 · Квартир: {rows.length}</p></div><div className="role"><Pick label="Роль" value={role} options={items(roles)} onChange={v => change(setRole, v)} /></div></header>
+    <aside className="scope">React обращается к асинхронному демо-API. Данные синтетические и сохраняются в браузере. Настоящего сервера и авторизации нет. Полная карточка, импорт, отгрузка, приглашения и сервис пока не перенесены.</aside>
+    <nav aria-label="Разделы квартир" className="tabs">{Object.entries(tabs).map(([key, title]) => <Button key={key} view={tab === key ? 'accent' : 'secondary'} text={`${title} (${rows.filter(a => matches(a, key)).length})`} aria-pressed={tab === key} onClick={() => change(setTab, key)} />)}</nav>
     <section aria-label="Фильтры" className="filters">
-      <div><span className="field-label">Поиск по всем полям</span><TextField aria-label="Поиск квартир" value={query} placeholder="Квартира, шаблон, исполнитель" onChange={e => updateFilter(setQuery, e.target.value)} /></div>
-      <Pick label="Статус комплекта" value={status} options={items({ all: 'Все статусы', ...stages, attention: 'Требует внимания' })} onChange={v => updateFilter(setStatus, v)} />
-      <Pick label="Шаблон" value={tpl} options={[{ value: 'all', label: 'Все шаблоны' }, { value: 'none', label: 'Не назначен' }, ...templates.map(t => ({ value: t.id, label: `${t.name} · v${t.version}` }))]} onChange={v => updateFilter(setTpl, v)} />
-      <Pick label="Исполнитель" value={worker} options={[{ value: 'all', label: 'Все исполнители' }, { value: 'none', label: 'Не назначен' }, ...workers.map(w => ({ value: w.id, label: w.name }))]} onChange={v => updateFilter(setWorker, v)} />
-      <Button view="secondary" text="Сбросить фильтры" onClick={() => { setQuery(''); setStatus('all'); setTpl('all'); setWorker('all'); clearContext(); }} />
+      <div><span className="field-label">Поиск по всем полям</span><TextField aria-label="Поиск квартир" value={query} placeholder="Квартира, шаблон, исполнитель" onChange={e => change(setQuery, e.target.value)} /></div>
+      <Pick label="Статус комплекта" value={status} options={items({ all: 'Все статусы', ...stages, attention: 'Требует внимания' })} onChange={v => change(setStatus, v)} />
+      <Pick label="Шаблон" value={tpl} options={[{ value: 'all', label: 'Все шаблоны' }, { value: 'none', label: 'Не назначен' }, ...templates.map(t => ({ value: t.id, label: `${t.name} · v${t.version}` }))]} onChange={v => change(setTpl, v)} />
+      <Pick label="Исполнитель" value={worker} options={[{ value: 'all', label: 'Все исполнители' }, { value: 'none', label: 'Не назначен' }, ...workers.map(w => ({ value: w.id, label: w.name }))]} onChange={v => change(setWorker, v)} />
+      <Button view="secondary" text="Сбросить фильтры" onClick={() => { setQuery(''); setStatus('all'); setTpl('all'); setWorker('all'); clear(); }} />
     </section>
-    {selectable && <div className="batchbar"><Checkbox label="Выбрать все показанные" checked={!!filtered.length && filtered.every(a => checked.has(a.id))} indeterminate={filtered.some(a => checked.has(a.id)) && !filtered.every(a => checked.has(a.id))} disabled={!filtered.length} onChange={() => { setSelected(filtered.every(a => checked.has(a.id)) ? [] : filtered.map(a => a.id)); setBatch(null); }} /><span>Выбрано: {selected.length}</span>{can(role, 'template') && <Button text="Назначить шаблон" disabled={!selected.length} onClick={() => openBatch('template')} />}{can(role, 'worker') && <Button text="Назначить наладчика" disabled={!selected.length} onClick={() => openBatch('worker')} />}<Button view="secondary" text="Снять выбор" disabled={!selected.length} onClick={clearContext} /></div>}
-    {batch && <section className="confirmation" aria-label="Подтверждение назначения"><h2>{batch === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}</h2><p>Выбрано: {picked.length}. Доступно: {eligible.length}. Исключено: {picked.length - eligible.length}.</p><ul>{picked.map(a => <li key={a.id}>Квартира {a.number}: {reason(a, batch) || 'Доступна'}</li>)}</ul><Pick label="Новое значение" value={target} options={(batch === 'template' ? templates : workers).map(x => ({ value: x.id, label: x.name + (x.version ? ` · v${x.version}` : '') }))} onChange={setTarget} /><p>Исключённые квартиры не изменятся. Назначенное значение будет заменено у доступных квартир.</p><div className="actions"><Button text="Подтвердить назначение" disabled={!target || !eligible.length || !can(role, batch)} onClick={commit} /><Button view="secondary" text="Отмена" onClick={() => setBatch(null)} /></div></section>}
-    {notice && <p role="status" className="scope">{notice}</p>}
-    <section aria-label="Реестр квартир" className="table-wrap">{data.length ? <Table data={data} columns={columns} /> : <p className="empty">Квартиры не найдены. Измените фильтры.</p>}</section>
-    <p className="muted">Показано {filtered.length} из {rows.filter(a => inTab(a, tab)).length} · Счётчики вкладок — до фильтрации. При смене роли, вкладки или фильтра выбор снимается.</p>
-    {shownDetail && <section className="confirmation"><h2>Квартира {shownDetail.number}</h2><p>{stages[stage(shownDetail)]} · {delivery(shownDetail)}</p><p>Это краткие сведения реестра, не перенесённая карточка наладки.</p><Button view="secondary" text="Закрыть сведения" onClick={() => setDetail(null)} /></section>}
+    {selectable && <div className="batchbar"><Checkbox label="Выбрать все показанные" checked={!!filtered.length && filtered.every(a => checked.has(a.id))} indeterminate={filtered.some(a => checked.has(a.id)) && !filtered.every(a => checked.has(a.id))} disabled={!filtered.length} onChange={() => { model.invalidate(); setSelected(filtered.every(a => checked.has(a.id)) ? [] : filtered.map(a => a.id)); }} /><span>Выбрано: {selected.length}</span>{permissions.template && <Button text="Назначить шаблон" disabled={!selected.length} onClick={() => prepare('template')} />}{permissions.worker && <Button text="Назначить наладчика" disabled={!selected.length} onClick={() => prepare('worker')} />}<Button view="secondary" text="Снять выбор" disabled={!selected.length} onClick={clear} /></div>}
+    {preview && <section className="confirmation" aria-label="Подтверждение назначения"><h2>{preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}</h2><p>Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено: {preview.items.length - allowed}.</p><ul>{preview.items.map(a => <li key={a.id}>Квартира {a.number}: {a.reason || 'Доступна'}</li>)}</ul><Pick label="Новое значение" value={target} options={(preview.kind === 'template' ? templates : workers).map(x => ({ value: x.id, label: x.name + (x.version ? ` · v${x.version}` : '') }))} onChange={setTarget} /><p>Исключённые квартиры не изменятся. Назначенное значение будет заменено у доступных квартир.</p><div className="actions"><Button text="Подтвердить назначение" disabled={!target || !allowed} onClick={commit} /><Button view="secondary" text="Отмена" onClick={model.invalidate} /></div></section>}
+    <section aria-label="Реестр квартир" className="table-wrap">{filtered.length ? <Table data={filtered} columns={columns} /> : <p className="empty">Квартиры не найдены. Измените фильтры.</p>}</section>
+    <p className="muted">Показано {filtered.length} из {rows.filter(a => matches(a, tab)).length} · Счётчики вкладок — до фильтрации. При смене контекста выбор снимается.</p>
+    {apartment && <section className="confirmation"><h2>Квартира {apartment.number}</h2><p>{apartment.kitLabel} · {apartment.deliveryLabel}</p><p>Краткие сведения реестра, не полная карточка наладки.</p><Button view="secondary" text="Закрыть сведения" onClick={() => setDetail(null)} /></section>}
+    </fieldset>
   </main>;
 }
 createRoot(document.getElementById('root')).render(<PopupProvider><App /></PopupProvider>);

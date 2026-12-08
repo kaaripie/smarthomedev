@@ -1,3 +1,4 @@
+import './api.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seed, can, stage, reason, applyBatch, inTab } from './domain.mjs';
