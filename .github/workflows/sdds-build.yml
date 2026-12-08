@@ -10,30 +10,105 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sdds-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check committed lock
+        id: check
+        shell: bash
+        run: |
+          if [ -f frontend/package-lock.json ]; then
+            echo 'missing=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'missing=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore exact reviewed lock from successful source build
+        if: steps.check.outputs.missing == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.repo.owner !== 'kaaripie' || context.repo.repo !== 'smarthomedev' || context.eventName !== 'push' || context.ref !== 'refs/heads/feat/sdds-prototype') {
+              throw new Error('Lock bootstrap is allowed only on a push to kaaripie/smarthomedev:feat/sdds-prototype');
+            }
+            const sourceSha = '33b70942dec67155aa8b030805d5f25a5450489a';
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              ...context.repo, workflow_id: 'sdds-build.yml', head_sha: sourceSha, status: 'success', per_page: 100
+            });
+            let artifact;
+            for (const run of runs.filter(r => r.head_sha === sourceSha && r.head_branch === 'feat/sdds-prototype')) {
+              const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                ...context.repo, run_id: run.id, per_page: 100
+              });
+              artifact = artifacts.find(a => a.name === 'sdds-build-diagnostics' && !a.expired);
+              if (artifact) break;
+            }
+            if (!artifact) throw new Error('Reviewed build diagnostics not found or expired. No npm install fallback.');
+            const result = await github.rest.actions.downloadArtifact({
+              ...context.repo, artifact_id: artifact.id, archive_format: 'zip'
+            });
+            require('fs').writeFileSync(require('path').join(process.env.RUNNER_TEMP, 'sdds-lock.zip'), Buffer.from(result.data));
+      - name: Verify and commit reviewed lock to prototype branch only
+        if: steps.check.outputs.missing == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/restore-sdds-lock.py "$RUNNER_TEMP/sdds-lock.zip" frontend/package-lock.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- frontend/package-lock.json
+          git commit -m 'build: commit reviewed SDDS dependency lock'
+          git push origin HEAD:refs/heads/feat/sdds-prototype
+          echo 'Reviewed dependency lock committed to feat/sdds-prototype; main unchanged.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record exact revision for build
+        id: revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: lock
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: frontend
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.lock.outputs.revision }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install dependencies
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install exact locked dependencies
         run: |
           set -o pipefail
-          if [ -f package-lock.json ]; then
-            npm ci 2>&1 | tee install.log
-          else
-            echo '::warning::Lock file is not committed; transitive dependencies are not yet reproducible.'
-            npm install 2>&1 | tee install.log
-          fi
-      - name: Record installed versions
-        run: npm ls --depth=0 > dependency-versions.txt
+          npm ci 2>&1 | tee install.log
+      - name: Test domain rules
+        run: |
+          set -o pipefail
+          node --test src/domain.test.mjs 2>&1 | tee test.log
+      - name: Record source and lock identity
+        run: |
+          git rev-parse HEAD > source-revision.txt
+          sha256sum package-lock.json > package-lock.sha256
+          npm ls --depth=0 > dependency-versions.txt
       - name: Collect dependency audit reports
         run: |
           set +e
@@ -47,16 +122,17 @@ jobs:
             echo '## Dependency audit (diagnostic only)'
             echo "Full audit exit code: $all_status"
             echo "Production dependency audit exit code: $production_status"
-            echo 'Reports and stderr are in sdds-build-diagnostics. Nonzero may indicate vulnerabilities OR an audit service error; inspect the JSON.'
+            echo 'Nonzero can indicate vulnerabilities OR an audit service error. Inspect JSON and stderr.'
             echo 'This step does not fix dependencies or certify application security.'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$all_status" -ne 0 ] || [ "$production_status" -ne 0 ]; then
-            echo '::warning::Dependency audit needs review. See diagnostic artifacts; successful build does not mean audit passed.'
+            echo '::warning::Dependency audit needs review. Successful build does not mean audit passed.'
           fi
       - name: Build
         run: |
           set -o pipefail
           npm run build 2>&1 | tee build.log
+          cp source-revision.txt package-lock.sha256 dist/
       - name: Upload built application
         uses: actions/upload-artifact@v4
         with:
@@ -71,8 +147,11 @@ jobs:
           name: sdds-build-diagnostics
           path: |
             frontend/package-lock.json
+            frontend/package-lock.sha256
+            frontend/source-revision.txt
             frontend/dependency-versions.txt
             frontend/install.log
+            frontend/test.log
             frontend/build.log
             frontend/npm-audit-*.json
             frontend/npm-audit-*.log
