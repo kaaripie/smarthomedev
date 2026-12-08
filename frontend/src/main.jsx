@@ -1,6 +1,19 @@
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Table, Checkbox, TextField, Select, PopupProvider } from '@salutejs/sdds-serv';
+import {
+  Badge,
+  BodyS,
+  BodyXS,
+  Button,
+  Table,
+  Checkbox,
+  H3,
+  H4,
+  Note,
+  TextField,
+  Select,
+  PopupProvider,
+} from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
@@ -15,6 +28,7 @@ const tabs = {
   service: 'Сервис и доработки',
   archive: 'Архив',
 };
+const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
 function Pick({ label, value, options, onChange }) {
   return (
@@ -86,8 +100,15 @@ function App() {
       <details className="demo-menu">
         <summary>Деморежим</summary>
         <div className="demo-popover">
-          <p>Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.</p>
-          <Button view="secondary" text="Сбросить демоданные" disabled={model.busy} onClick={reset} />
+          <BodyS>
+            Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.
+          </BodyS>
+          <Button
+            view="secondary"
+            text="Сбросить демоданные"
+            disabled={model.busy}
+            onClick={reset}
+          />
         </div>
       </details>
     </div>
@@ -95,9 +116,9 @@ function App() {
   if (!model.registry)
     return (
       <main>
-        <h1>Квартиры</h1>
+        <H3 role="heading" aria-level={1}>Квартиры</H3>
         <p role="status">{model.busy ? 'Загрузка данных…' : 'Данные не загружены'}</p>
-        {model.error && <p role="alert">{model.error}</p>}
+        {model.error && <Note role="alert" text={model.error} view="negative" size="s" />}
         {controls}
       </main>
     );
@@ -168,7 +189,12 @@ function App() {
       label: 'Комплект',
       renderCell: (_, a) => (
         <div>
-          <span className={`tag ${a.kitKey}`}>{a.kitLabel}</span>
+          <Badge
+            text={a.kitLabel}
+            view={kitViews[a.kitKey] || 'default'}
+            appearance="transparent"
+            size="s"
+          />
           {a.problem && <small className="problem">{a.problem}</small>}
         </div>
       ),
@@ -208,25 +234,27 @@ function App() {
   return (
     <main aria-busy={model.busy}>
       <div className="page-toolbar">
-        <p className="eyebrow">Умные квартиры / Реестр интегратора</p>
+        <BodyXS className="muted">Умные квартиры / Реестр интегратора</BodyXS>
         {controls}
       </div>
       {model.busy && <p role="status">Выполняется операция…</p>}
       {model.error && (
-        <p role="alert" className="scope error-notice">
-          {model.error}
-        </p>
+        <div className="feedback">
+          <Note role="alert" text={model.error} view="negative" size="s" />
+        </div>
       )}
       {model.notice && (
-        <p role="status" className="scope">
-          {model.notice}
-        </p>
+        <div className="feedback">
+          <Note role="status" text={model.notice} view="positive" size="s" />
+        </div>
       )}
       <fieldset disabled={model.busy} className="registry-fieldset">
         <header className="page-heading">
           <div>
-            <h1>Квартиры</h1>
-            <p className="muted">Объект 1 · Демонстрационный объект · {rows.length} квартир</p>
+            <H3 role="heading" aria-level={1}>Квартиры</H3>
+            <BodyS className="muted">
+              Объект 1 · Демонстрационный объект · {rows.length} квартир
+            </BodyS>
           </div>
           <div className="role">
             <Pick
@@ -241,7 +269,7 @@ function App() {
           {Object.entries(tabs).map(([key, title]) => (
             <Button
               key={key}
-              view="secondary"
+              view={tab === key ? 'accent' : 'secondary'}
               text={`${title} (${rows.filter((a) => matches(a, key)).length})`}
               aria-pressed={tab === key}
               onClick={() => change(setTab, key)}
@@ -352,7 +380,9 @@ function App() {
         )}
         {preview && (
           <section className="confirmation" aria-label="Подтверждение назначения">
-            <h2>{preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}</h2>
+            <H4 role="heading" aria-level={2}>
+              {preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}
+            </H4>
             <p>
               Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено:{' '}
               {preview.items.length - allowed}.
@@ -373,7 +403,9 @@ function App() {
               }))}
               onChange={setTarget}
             />
-            <p>Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.</p>
+            <p>
+              Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.
+            </p>
             <div className="actions">
               <Button
                 text="Подтвердить назначение"
@@ -393,10 +425,10 @@ function App() {
                 <p className="empty">Квартиры не найдены. Измените фильтры.</p>
               )}
             </section>
-            <p className="table-footer">
+            <BodyXS className="table-footer">
               Показано {filtered.length} из {rows.filter((a) => matches(a, tab)).length} · Счётчики
               вкладок — до фильтрации
-            </p>
+            </BodyXS>
           </div>
           {apartment && (
             <ApartmentPanel

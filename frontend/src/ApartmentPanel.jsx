@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Button } from '@salutejs/sdds-serv';
+import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { templateStateLabel } from './presentation.mjs';
 
@@ -13,19 +13,19 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
     <aside className="apartment-panel" aria-labelledby="apartment-heading">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">Сведения о квартире</p>
-          <h2 id="apartment-heading" ref={heading} tabIndex={-1}>
+          <BodyXS className="muted">Сведения о квартире</BodyXS>
+          <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
             Квартира {apartment.number}
-          </h2>
-          <p className="muted">
+          </H4>
+          <BodyXS className="muted">
             Этаж {apartment.floor} · секция {apartment.section}
-          </p>
+          </BodyXS>
         </div>
         <Button view="secondary" text="Закрыть сведения" onClick={onClose} />
       </div>
       <section className="facts" aria-label="Фактический комплект">
-        <h3>Фактический комплект</h3>
-        <p className="configuration-name">{apartment.templateLabel}</p>
+        <H5 role="heading" aria-level={3}>Фактический комплект</H5>
+        <TextL>{apartment.templateLabel}</TextL>
         <dl>
           <div>
             <dt>Версия</dt>
@@ -46,12 +46,14 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
         </dl>
       </section>
       <section className="planned-work" aria-label="Состояние изменений">
-        <h3>{apartment.workCase ? 'Назначенные работы' : 'Изменение версии'}</h3>
-        <p className="state-label">{templateStateLabel(apartment)}</p>
+        <H5 role="heading" aria-level={3}>
+          {apartment.workCase ? 'Назначенные работы' : 'Изменение версии'}
+        </H5>
+        <Badge text={templateStateLabel(apartment)} appearance="transparent" size="s" />
         {target && (
-          <p className="muted">
+          <BodyS className="muted target-summary">
             Целевая конфигурация: {target.name} · v{target.version}
-          </p>
+          </BodyS>
         )}
         <VersionDecision
           key={`${role}:${apartment.id}:${model.registry.revision}`}
@@ -60,7 +62,9 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
           role={role}
         />
       </section>
-      <p className="panel-note">Краткие сведения реестра. Полная карточка наладки пока не перенесена.</p>
+      <BodyXS className="panel-note">
+        Краткие сведения реестра. Полная карточка наладки пока не перенесена.
+      </BodyXS>
     </aside>
   );
 }
