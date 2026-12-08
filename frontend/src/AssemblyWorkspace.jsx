@@ -6,7 +6,10 @@ import { configuration } from './template-versions.mjs';
 import './assembly-workspace.css';
 import './compact-tables.css';
 import {
-  HeadStagePanel, DeviceStagePanel, HeadStageDemoControl, useHeadStageCommands,
+  HeadStagePanel,
+  DeviceStagePanel,
+  HeadStageDemoControl,
+  useHeadStageCommands,
 } from './HeadStagePanel.jsx';
 
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
@@ -103,12 +106,23 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
             </p>
           )}
           {selected === current && current === 'heads' ? (
-            <HeadStagePanel key={`${actorId}:${code}:${model.registry.revision}`}
-              apartment={apartment} model={viewModel} actorId={actorId} role={role}
-              code={code} commands={commands} />
+            <HeadStagePanel
+              key={`${actorId}:${code}:${model.registry.revision}`}
+              apartment={apartment}
+              model={viewModel}
+              actorId={actorId}
+              role={role}
+              code={code}
+              commands={commands}
+            />
           ) : selected === current && current === 'devices' ? (
-            <DeviceStagePanel apartment={apartment} model={viewModel} actorId={actorId}
-              role={role} code={code} />
+            <DeviceStagePanel
+              apartment={apartment}
+              model={viewModel}
+              actorId={actorId}
+              role={role}
+              code={code}
+            />
           ) : selected === current || (!current && selected === 'preparation') ? (
             <AssemblyPreparation
               key={`${selected}:${code}`}

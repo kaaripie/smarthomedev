@@ -41,14 +41,25 @@ export function headStageState(state, row, actorId) {
     return blocked('Есть головные привязки вне фактического состава');
   }
   const plan = snapshot.headCheckPlan;
-  if (plan?.schema !== 1 || plan.scope !== 'demo-v1' || !Array.isArray(plan.checks) || !plan.checks.length) {
+  if (
+    plan?.schema !== 1 ||
+    plan.scope !== 'demo-v1' ||
+    !Array.isArray(plan.checks) ||
+    !plan.checks.length
+  ) {
     return blocked('Нет поддерживаемого плана обязательных проверок Hn');
   }
   const ids = new Set();
   for (const check of plan.checks) {
-    if (!record(check) || !text(check.id) || ids.has(check.id) ||
-      !sources.some((p) => p.code === check.code) || !text(check.title) ||
-      !text(check.instruction) || !text(check.expected)) {
+    if (
+      !record(check) ||
+      !text(check.id) ||
+      ids.has(check.id) ||
+      !sources.some((p) => p.code === check.code) ||
+      !text(check.title) ||
+      !text(check.instruction) ||
+      !text(check.expected)
+    ) {
       return blocked('Повреждён план обязательных проверок');
     }
     ids.add(check.id);
@@ -72,7 +83,9 @@ export function headStageState(state, row, actorId) {
     const token = JSON.stringify([snapshot, check, head.token]);
     const saved = row.headCheckResults?.[check.id];
     const result = record(saved) && saved.contextToken === token ? saved : null;
-    const passed = result?.passed === true && text(result.observed) &&
+    const passed =
+      result?.passed === true &&
+      text(result.observed) &&
       result.evidence === 'manual-physical-observation';
     return {
       ...check,
@@ -82,7 +95,8 @@ export function headStageState(state, row, actorId) {
       reason: head.reason || (!head.verified ? 'Сначала сверьте модель и S/N' : ''),
     };
   });
-  const ready = heads.every((head) => !head.reason && head.verified && head.marked) &&
+  const ready =
+    heads.every((head) => !head.reason && head.verified && head.marked) &&
     checks.every((check) => !check.reason && check.passed);
   return { reason: '', heads, checks, ready };
 }
@@ -94,7 +108,13 @@ export function reconcileHeadStage(state, row, actorId, ApiError = HeadStageErro
   }
   row.headStageHistory = [
     ...(row.headStageHistory || []),
-    { from: 'heads', to: 'devices', actorId, at: new Date().toISOString(), revision: state.revision },
+    {
+      from: 'heads',
+      to: 'devices',
+      actorId,
+      at: new Date().toISOString(),
+      revision: state.revision,
+    },
   ];
   row.phase = 'devices';
   return true;
@@ -103,7 +123,8 @@ export function reconcileHeadStage(state, row, actorId, ApiError = HeadStageErro
 export function createHeadStageMethods({ read, save, ApiError = HeadStageError }) {
   return {
     async recordHeadCheck(request = {}) {
-      const { role, actorId, rowId, expectedRevision, checkId, contextToken, passed, observed } = request;
+      const { role, actorId, rowId, expectedRevision, checkId, contextToken, passed, observed } =
+        request;
       if (role !== 'tech') throw new ApiError('FORBIDDEN', 'Проверка доступна только наладчику');
       const state = structuredClone(read());
       if (expectedRevision !== state.revision) throw new ApiError('CONFLICT', 'Данные изменились');
@@ -113,19 +134,30 @@ export function createHeadStageMethods({ read, save, ApiError = HeadStageError }
       const check = view.checks.find((item) => item.id === checkId);
       if (!check) throw new ApiError('VALIDATION', 'Неизвестная проверка');
       if (check.reason) throw new ApiError('BLOCKED', check.reason);
-      if (contextToken !== check.token) throw new ApiError('CONFLICT', 'Экземпляр или план изменился');
+      if (contextToken !== check.token)
+        throw new ApiError('CONFLICT', 'Экземпляр или план изменился');
       if (typeof passed !== 'boolean' || !text(observed) || observed.trim().length > 1000) {
         throw new ApiError('VALIDATION', 'Укажите результат и наблюдение до 1000 символов');
       }
       if (row.headCheckHistory !== undefined && !Array.isArray(row.headCheckHistory)) {
         throw new ApiError('CORRUPT', 'Повреждена история проверок');
       }
-      if (!Number.isSafeInteger(state.revision + 1)) throw new ApiError('VALIDATION', 'Лимит ревизий');
+      if (!Number.isSafeInteger(state.revision + 1))
+        throw new ApiError('VALIDATION', 'Лимит ревизий');
       state.revision++;
       const result = {
-        id: check.id, code: check.code, expected: check.expected, passed, observed: observed.trim(),
-        contextToken, actorId, at: new Date().toISOString(), revision: state.revision,
-        templateId: row.tpl, templateVersion: row.version, evidence: 'manual-physical-observation',
+        id: check.id,
+        code: check.code,
+        expected: check.expected,
+        passed,
+        observed: observed.trim(),
+        contextToken,
+        actorId,
+        at: new Date().toISOString(),
+        revision: state.revision,
+        templateId: row.tpl,
+        templateVersion: row.version,
+        evidence: 'manual-physical-observation',
       };
       row.headCheckResults = { ...(row.headCheckResults || {}), [check.id]: result };
       row.headCheckHistory = [...(row.headCheckHistory || []), result];
@@ -144,16 +176,28 @@ export function headStageDemoState(revision) {
   row.snapshot.rooms = [{ id: 'r1', name: 'Кухня-гостиная' }];
   row.snapshot.positions = [
     { code: 'H1', type: 'head-speaker', model: 'speaker', name: 'Демоколонка', room: 'r1' },
-    { code: 'S1', type: 'S', model: 'SBDV-00200-white', name: 'Свет кухни', parent: 'H1', room: 'r1' },
+    {
+      code: 'S1',
+      type: 'S',
+      model: 'SBDV-00200-white',
+      name: 'Свет кухни',
+      parent: 'H1',
+      room: 'r1',
+    },
   ];
   row.snapshot.headCheckPlan = {
     schema: 1,
     scope: 'demo-v1',
-    checks: [{
-      id: 'H1-response', code: 'H1', title: 'Реакция головного устройства',
-      instruction: 'Учебный сценарий: имитируйте проверку звука выбранной колонки. Опишите наблюдение. Команда реальному устройству не отправляется.',
-      expected: 'Реагирует выбранный экземпляр H1; звук слышен.',
-    }],
+    checks: [
+      {
+        id: 'H1-response',
+        code: 'H1',
+        title: 'Реакция головного устройства',
+        instruction:
+          'Учебный сценарий: имитируйте проверку звука выбранной колонки. Опишите наблюдение. Команда реальному устройству не отправляется.',
+        expected: 'Реагирует выбранный экземпляр H1; звук слышен.',
+      },
+    ],
   };
   row.bound = { H1: 'demo-head-201' };
   row.headBindings = {
@@ -165,21 +209,32 @@ export function headStageDemoState(revision) {
 export function createHeadStageApi(storage) {
   function read() {
     let raw;
-    try { raw = storage.getItem(KEY); }
-    catch { throw new HeadStageError('STORAGE', 'Хранилище браузера недоступно'); }
-    try { return raw ? migrateRegistryState(JSON.parse(raw)) : initialRegistryState(); }
-    catch { throw new HeadStageError('CORRUPT', 'Повреждены демоданные'); }
+    try {
+      raw = storage.getItem(KEY);
+    } catch {
+      throw new HeadStageError('STORAGE', 'Хранилище браузера недоступно');
+    }
+    try {
+      return raw ? migrateRegistryState(JSON.parse(raw)) : initialRegistryState();
+    } catch {
+      throw new HeadStageError('CORRUPT', 'Повреждены демоданные');
+    }
   }
   function save(state) {
-    try { storage.setItem(KEY, JSON.stringify(state)); }
-    catch { throw new HeadStageError('STORAGE', 'Изменения не сохранены'); }
+    try {
+      storage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      throw new HeadStageError('STORAGE', 'Изменения не сохранены');
+    }
   }
   return {
     ...createHeadStageMethods({ read, save }),
     async loadDemo(expectedRevision) {
       const previous = read();
-      if (previous.revision !== expectedRevision) throw new HeadStageError('CONFLICT', 'Данные изменились');
-      if (!Number.isSafeInteger(previous.revision + 1)) throw new HeadStageError('VALIDATION', 'Лимит ревизий');
+      if (previous.revision !== expectedRevision)
+        throw new HeadStageError('CONFLICT', 'Данные изменились');
+      if (!Number.isSafeInteger(previous.revision + 1))
+        throw new HeadStageError('VALIDATION', 'Лимит ревизий');
       save(headStageDemoState(previous.revision + 1));
     },
   };
