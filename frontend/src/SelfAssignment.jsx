@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { BodyS, Button, H5, Select } from '@salutejs/sdds-serv';
+import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
 import { selfAssignmentReason } from './api/self-assignment.mjs';
 import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 
-export function SelfAssignment({ apartment, model, role }) {
-  const [actorId, setActorId] = useState(model.registry.workers[0]?.id || '');
+export function SelfAssignment({ apartment, model, role, actorId }) {
   const [preview, setPreview] = useState(null);
   if (role !== 'tech') return null;
   const reason = selfAssignmentReason(apartment, model.registry.templates, actorId);
@@ -19,25 +18,6 @@ export function SelfAssignment({ apartment, model, role }) {
       <H5 role="heading" aria-level={3}>
         Самоназначение наладчика
       </H5>
-      <BodyS>
-        Демоаккаунт выбирается вручную: авторизации в прототипе нет. В рабочей системе сотрудника
-        определяет сервер.
-      </BodyS>
-      <Select
-        label="Демоаккаунт наладчика"
-        labelPlacement="outer"
-        items={model.registry.workers.map((item) => ({ value: item.id, label: item.name }))}
-        value={actorId}
-        disabled={model.busy}
-        onChange={(...args) => {
-          const value = args.find((item) => typeof item === 'string');
-          if (value !== undefined) {
-            setActorId(value);
-            setPreview(null);
-            model.invalidate();
-          }
-        }}
-      />
       <BodyS>
         {reason ||
           'Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.'}

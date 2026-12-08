@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
+import { DemoTechnicianSession } from './demo/DemoTechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
 
 export function ApartmentPanel({ apartment, model, role, onClose }) {
@@ -11,12 +12,18 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
     const trigger = document.activeElement;
     const root = document.getElementById('root');
     const wasInert = root?.inert;
+    const previousAriaHidden = root?.getAttribute('aria-hidden');
     const overflow = document.body.style.overflow;
     if (root) root.inert = true;
     document.body.style.overflow = 'hidden';
     heading.current?.focus();
+    if (root) root.setAttribute('aria-hidden', 'true');
     return () => {
-      if (root) root.inert = wasInert;
+      if (root) {
+        root.inert = wasInert;
+        if (previousAriaHidden === null) root.removeAttribute('aria-hidden');
+        else root.setAttribute('aria-hidden', previousAriaHidden);
+      }
       document.body.style.overflow = overflow;
       if (trigger?.isConnected) trigger.focus();
     };
@@ -119,12 +126,22 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
             role={role}
           />
         </section>
-        <SelfAssignment
-          key={`self:${role}:${apartment.id}:${model.registry.revision}`}
-          model={model}
-          apartment={apartment}
+        <DemoTechnicianSession
           role={role}
-        />
+          workers={model.registry.workers}
+          busy={model.busy}
+          onChange={model.invalidate}
+        >
+          {(actorId) => (
+            <SelfAssignment
+              key={`self:${role}:${actorId}:${apartment.id}:${model.registry.revision}`}
+              model={model}
+              apartment={apartment}
+              role={role}
+              actorId={actorId}
+            />
+          )}
+        </DemoTechnicianSession>
         <BodyXS className="panel-note">
           Полноэкранная карточка. Рабочие действия переносятся поэтапно.
         </BodyXS>

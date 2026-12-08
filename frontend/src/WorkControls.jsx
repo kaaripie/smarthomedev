@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
 import { headIdentityState, workSessionReason } from './api/work-session.mjs';
+import { headMarkingState } from './api/head-marking.mjs';
 import { HeadMarking } from './HeadMarking.jsx';
 
 export function WorkControls({ apartment, model, actorId, role }) {
@@ -51,6 +52,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
       {!heads.length && <BodyS>В снимке пока нет состава головных устройств.</BodyS>}
       {heads.map((position, index) => {
         const view = headIdentityState(model.registry, apartment, actorId, position.code);
+        const marking = headMarkingState(model.registry, apartment, actorId, position.code);
         return (
           <section
             key={`${position.code}:${index}`}
@@ -68,7 +70,13 @@ export function WorkControls({ apartment, model, actorId, role }) {
               </>
             )}
             {view.reason && <BodyS>{view.reason}</BodyS>}
-            {view.verified && <BodyS>Сверка текущего экземпляра сохранена.</BodyS>}
+            {view.verified && (
+              <BodyS>
+                {marking.marked
+                  ? 'Сверка текущего экземпляра сохранена.'
+                  : 'Сверка сохранена. Маркировка ещё не подтверждена.'}
+              </BodyS>
+            )}
             <Button
               text="Совпадают"
               disabled={model.busy || Boolean(view.reason) || view.verified}
