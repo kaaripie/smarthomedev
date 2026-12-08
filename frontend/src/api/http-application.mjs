@@ -24,8 +24,7 @@ export class ApplicationApiError extends Error {
   }
 }
 
-const contractError = () =>
-  new ApplicationApiError('CONTRACT', 'Некорректный ответ API кабинета');
+const contractError = () => new ApplicationApiError('CONTRACT', 'Некорректный ответ API кабинета');
 const unknownOutcome = (status = 0) =>
   new ApplicationApiError(
     'OUTCOME_UNKNOWN',
@@ -105,7 +104,10 @@ function apiBase(value) {
     parsed.hash ||
     !['http:', 'https:'].includes(parsed.protocol)
   ) {
-    throw new ApplicationApiError('CONFIG', 'Используйте HTTP(S) URL или путь без query и секретов');
+    throw new ApplicationApiError(
+      'CONFIG',
+      'Используйте HTTP(S) URL или путь без query и секретов',
+    );
   }
   return value.replace(/\/+$/, '');
 }
@@ -209,7 +211,9 @@ export function createHttpApplicationApi({
       if (uncertain) throw new ApplicationApiError('REFRESH_REQUIRED', 'Сначала обновите данные');
       if (!record(input)) throw new ApplicationApiError('VALIDATION', 'Некорректная команда');
       if (!session) adoptSession(await request('/session'));
-      const { role, actorId, ...payload } = input;
+      const payload = { ...input };
+      delete payload.role;
+      delete payload.actorId;
       const mutation = path.startsWith('/commands/');
       try {
         const result = await request(path, { payload, mutation });

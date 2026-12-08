@@ -6,34 +6,49 @@ import { applicationRoutes, createHttpApplicationApi } from './http-application.
 import { createApplicationApi, createLazyApplicationApi } from './application.mjs';
 
 const session = {
-  actorId: 'server-user', role: 'tech', displayName: 'Technician', csrfToken: 'csrf',
+  actorId: 'server-user',
+  role: 'tech',
+  displayName: 'Technician',
+  csrfToken: 'csrf',
 };
 const bootstrap = () => ({
-  revision: 7, rows: [], templates: [],
+  revision: 7,
+  rows: [],
+  templates: [],
   workers: [{ id: session.actorId, name: session.displayName }],
-  roles: { tech: 'Technician' }, stages: {},
-  capabilities: { tech: { template: false, worker: false } }, session: { ...session },
+  roles: { tech: 'Technician' },
+  stages: {},
+  capabilities: { tech: { template: false, worker: false } },
+  session: { ...session },
 });
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
 function fixture(reply = () => json({ revision: 8 })) {
   const calls = [];
-  const api = createHttpApplicationApi({ fetchImpl: async (url, options) => {
-    calls.push({ url, options });
-    if (url.endsWith('/registry')) return json(bootstrap());
-    if (url.endsWith('/session')) return json(session);
-    return reply(url, options);
-  } });
+  const api = createHttpApplicationApi({
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith('/registry')) return json(bootstrap());
+      if (url.endsWith('/session')) return json(session);
+      return reply(url, options);
+    },
+  });
   return { api, calls };
 }
 
 test('HTTP factory does not read storage and sanitizes the public session', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true, get() { throw Error('Storage must not be used'); },
+    configurable: true,
+    get() {
+      throw Error('Storage must not be used');
+    },
   });
   try {
-    const api = await createApplicationApi({ mode: 'http', fetchImpl: async () => json(bootstrap()) });
+    const api = await createApplicationApi({
+      mode: 'http',
+      fetchImpl: async () => json(bootstrap()),
+    });
     const model = await api.getRegistry();
     assert.equal(model.session.actorId, 'server-user');
     assert.equal(Object.hasOwn(model.session, 'csrfToken'), false);
@@ -57,7 +72,12 @@ test('all routes use cookies and CSRF without trusting client identity', async (
   }
 });
 
-for (const [status, code] of [[401, 'AUTH_REQUIRED'], [403, 'FORBIDDEN'], [409, 'CONFLICT'], [422, 'VALIDATION']]) {
+for (const [status, code] of [
+  [401, 'AUTH_REQUIRED'],
+  [403, 'FORBIDDEN'],
+  [409, 'CONFLICT'],
+  [422, 'VALIDATION'],
+]) {
   test(`HTTP ${status} is not retried`, async () => {
     const { api, calls } = fixture(() => json({}, status));
     await api.getRegistry();
@@ -67,7 +87,9 @@ for (const [status, code] of [[401, 'AUTH_REQUIRED'], [403, 'FORBIDDEN'], [409, 
 }
 
 for (const reply of [
-  () => { throw Error('offline'); },
+  () => {
+    throw Error('offline');
+  },
   () => json({}, 503),
   () => new Response('not json'),
   () => json({}),
@@ -86,7 +108,9 @@ for (const reply of [
 
 test('malformed data and missing physical-context tokens fail closed', async () => {
   const body = bootstrap();
-  body.rows = [{ id: 'real', number: 42, snapshot: { positions: [{ code: 'H1', type: 'head-hub' }] } }];
+  body.rows = [
+    { id: 'real', number: 42, snapshot: { positions: [{ code: 'H1', type: 'head-hub' }] } },
+  ];
   const api = createHttpApplicationApi({ fetchImpl: async () => json(body) });
   await assert.rejects(api.getRegistry(), { code: 'CONTRACT' });
   body.rows[0].uiTokens = { manifest: 'm', heads: { H1: 'h' }, checks: {} };
@@ -96,7 +120,9 @@ test('malformed data and missing physical-context tokens fail closed', async () 
 });
 
 test('invalid config and demo-only commands never fall back to local behavior', async () => {
-  await assert.rejects(createLazyApplicationApi({ mode: 'invalid' }).getRegistry(), { code: 'CONFIG' });
+  await assert.rejects(createLazyApplicationApi({ mode: 'invalid' }).getRegistry(), {
+    code: 'CONFIG',
+  });
   const { api, calls } = fixture();
   await assert.rejects(api.loadDemo(7), { code: 'DEMO_DISABLED' });
   await assert.rejects(api.resetDemo(), { code: 'DEMO_DISABLED' });
@@ -127,9 +153,11 @@ test('loopback HTTP server detects revision conflicts between two clients', asyn
   await once(server, 'listening');
   try {
     const baseUrl = `http://127.0.0.1:${server.address().port}/api`;
-    const fetchImpl = (url, options) => fetch(url, {
-      ...options, headers: { ...options.headers, Cookie: 'sid=test' },
-    });
+    const fetchImpl = (url, options) =>
+      fetch(url, {
+        ...options,
+        headers: { ...options.headers, Cookie: 'sid=test' },
+      });
     const first = createHttpApplicationApi({ baseUrl, fetchImpl });
     const second = createHttpApplicationApi({ baseUrl, fetchImpl });
     await first.getRegistry();
