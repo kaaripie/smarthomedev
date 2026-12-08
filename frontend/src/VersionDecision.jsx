@@ -28,7 +28,7 @@ export function VersionDecision({ model, apartment, role }) {
     setReason('');
   }
   return (
-    <section aria-label="Решение по версии шаблона">
+    <section className="version-decision" aria-label="Решение по версии шаблона">
       {existing && (
         <p>
           Статус работ:{' '}
@@ -65,7 +65,7 @@ export function VersionDecision({ model, apartment, role }) {
             />
           </div>
           {choice === 'keep' && (
-            <div>
+            <div className="decision-reason">
               <span className="field-label">Обоснование сохранения прежней версии</span>
               <TextField
                 aria-label="Обоснование сохранения прежней версии"
@@ -134,6 +134,7 @@ export function VersionDecision({ model, apartment, role }) {
           )}
           {choice && (
             <Button
+              className="decision-cancel"
               view="secondary"
               text="Отменить решение"
               disabled={model.busy}
