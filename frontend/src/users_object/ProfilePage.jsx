@@ -28,12 +28,12 @@ export function ProfilePage({ api, identity = {} }) {
   );
   if (profile.error && !profile.data)
     return profile.error.code === 'FORBIDDEN' ? (
-      <EmptyState title={profile.error.message} hint="Выберите другой демо-вход." />
+      <EmptyState title={profile.error.message} hint="Проверьте доступ к кабинету." />
     ) : (
       <ErrorNote error={profile.error} />
     );
   if (!profile.data) return <Loading />;
-  const { account, clientContact } = profile.data;
+  const { account, clientContact, platformContext } = profile.data;
   return (
     <div className="uo-page">
       <Heading title={ui.profileTitle} subtitle={account.email} />
@@ -46,14 +46,15 @@ export function ProfilePage({ api, identity = {} }) {
             <RoleBadges labels={account.roleLabels} />
           </p>
         </section>
-        <section className="uo-card">
-          <H4 role="heading" aria-level={2}>
-            {ui.salutTitle}
-          </H4>
-          <BodyS>{ui.salutLinked}</BodyS>
-          <p className="uo-code">{ui.salutHome}</p>
-          <BodyS className="uo-muted">{ui.salutTokens}</BodyS>
-        </section>
+        {platformContext?.label && (
+          <section className="uo-card">
+            <H4 role="heading" aria-level={2}>
+              {ui.salutTitle}
+            </H4>
+            <BodyS>{platformContext.label}</BodyS>
+            {platformContext.homeLabel && <p className="uo-code">{platformContext.homeLabel}</p>}
+          </section>
+        )}
       </div>
       {clientContact && (
         <ContactCard

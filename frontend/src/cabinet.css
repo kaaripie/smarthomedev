@@ -94,7 +94,7 @@
 }
 .cab-nav a[aria-current] {
   color: var(--text-info);
-  background: var(--surface-accent-minor, #e8f1ff);
+  background: var(--surface-transparent-info, #e8f1ff);
 }
 .cab-profile {
   margin-left: auto;
@@ -107,7 +107,7 @@
   height: 38px;
   border-radius: 50%;
   font-weight: 600;
-  background: var(--surface-accent-minor, #e8f1ff);
+  background: var(--surface-transparent-info, #e8f1ff);
   color: var(--text-info);
   list-style: none;
 }

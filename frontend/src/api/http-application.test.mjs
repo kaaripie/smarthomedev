@@ -61,7 +61,13 @@ test('HTTP factory does not read storage and sanitizes the public session', asyn
 
 test('all routes use cookies and CSRF without trusting client identity', async () => {
   for (const [name, path] of Object.entries(applicationRoutes)) {
-    const { api, calls } = fixture();
+    const { api, calls } = fixture(() =>
+      json(
+        name === 'getWorkspace'
+          ? { revision: 8, account: { id: session.actorId }, role: session.role }
+          : { revision: 8 },
+      ),
+    );
     await api.getRegistry();
     await api[name]({ actorId: 'forged', role: 'admin', expectedRevision: 7 });
     const { url, options } = calls.at(-1);
@@ -117,6 +123,26 @@ test('malformed data and missing physical-context tokens fail closed', async () 
   assert.equal((await api.getRegistry()).rows[0].id, 'real');
   body.workers = [];
   await assert.rejects(api.getRegistry(), { code: 'CONTRACT' });
+});
+
+test('HTTP workspace uses the current cookie identity, never substitutes an object, and recovers only after explicit refresh', async () => {
+  let state = {
+    revision: 9,
+    account: { id: 'another' },
+    role: session.role,
+    selectedObjectId: 'o1',
+  };
+  const { api } = fixture((url) =>
+    url.endsWith('/queries/workspace') ? json(state) : json({}, 503),
+  );
+  await assert.rejects(api.getWorkspace({ objectId: 'o1' }), { code: 'CONTRACT' });
+  state = { ...state, account: { id: session.actorId } };
+  await assert.rejects(api.getWorkspace({ objectId: 'o2' }), { code: 'CONTRACT' });
+  await assert.rejects(api.updateObjectInfo({ objectId: 'o1' }), { code: 'OUTCOME_UNKNOWN' });
+  await api.getWorkspace({ objectId: 'o1' });
+  await assert.rejects(api.updateObjectInfo({ objectId: 'o1' }), { code: 'REFRESH_REQUIRED' });
+  await api.getWorkspace({ objectId: 'o1' }, { reconcile: true });
+  await assert.rejects(api.updateObjectInfo({ objectId: 'o1' }), { code: 'OUTCOME_UNKNOWN' });
 });
 
 test('invalid config and demo-only commands never fall back to local behavior', async () => {

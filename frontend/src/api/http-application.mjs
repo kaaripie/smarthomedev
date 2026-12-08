@@ -225,10 +225,11 @@ export function createHttpApplicationApi({
     },
   };
   for (const [name, path] of Object.entries(applicationRoutes)) {
-    api[name] = async (input = {}) => {
-      if (uncertain) throw new ApplicationApiError('REFRESH_REQUIRED', 'Сначала обновите данные');
+    api[name] = async (input = {}, { reconcile = false } = {}) => {
+      if (uncertain && name !== 'getWorkspace')
+        throw new ApplicationApiError('REFRESH_REQUIRED', 'Сначала обновите данные');
       if (!record(input)) throw new ApplicationApiError('VALIDATION', 'Некорректная команда');
-      if (!session) adoptSession(await request('/session'));
+      if (!session || name === 'getWorkspace') adoptSession(await request('/session'));
       const payload = { ...input };
       delete payload.role;
       delete payload.actorId;
@@ -239,6 +240,20 @@ export function createHttpApplicationApi({
       try {
         const result = await request(path, { payload, mutation });
         if (mutation && !revision(result.revision)) throw unknownOutcome();
+        if (name === 'getWorkspace') {
+          if (
+            !revision(result.revision) ||
+            result.account?.id !== session.actorId ||
+            result.role !== session.role ||
+            (payload.objectId &&
+              result.selectedObjectId &&
+              result.selectedObjectId !== payload.objectId)
+          )
+            throw contractError();
+          // Explicit refresh reconciles the server's revision and login before the shell remounts
+          // and rereads the active subject. Merely retrying a failed command cannot unlock it.
+          if (reconcile) uncertain = false;
+        }
         return result;
       } catch (error) {
         if (error.outcomeUnknown) uncertain = true;

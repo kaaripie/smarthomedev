@@ -354,6 +354,10 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
           account: account(ctx.me),
           // «Все сотрудники» – следующий срез, кнопка не выдаётся до реализации.
           actions: [],
+          platformContext: {
+            label: 'Учебный контур, подключения к реальным устройствам нет.',
+            homeLabel: 'Служебный дом: DEMO-SERVICE-HOME',
+          },
           clientContact: manager ? contactOf(ctx.me) : null,
         };
       });

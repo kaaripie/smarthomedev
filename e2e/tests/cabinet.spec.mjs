@@ -1,0 +1,129 @@
+import { test, expect } from '@playwright/test';
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const section = (page, name) =>
+  page
+    .getByRole('navigation', { name: 'Разделы объекта' })
+    .getByRole('link', { name, exact: true });
+async function pick(page, selector, name) {
+  await selector.getByRole('combobox').click();
+  await page.getByRole('tree').getByText(name, { exact: true }).click();
+}
+const actor = (page, name) => pick(page, page.locator('.role'), name);
+const object = (page, name) => pick(page, page.locator('.cab-objects'), name);
+
+test('main shell: role and object switches reach object edit and authorized team revoke', async ({
+  page,
+}, info) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await actor(page, 'Администратор');
+  await object(page, 'Объект 2');
+  await section(page, 'Об объекте').click();
+  await page.getByRole('textbox', { name: 'Наименование объекта' }).fill('Объект 2 · участок А');
+  await button(page, 'Сохранить').click();
+  await expect(page.getByRole('heading', { name: 'Объект 2 · участок А' })).toBeVisible();
+  await section(page, 'Пользователи').click();
+  const row = page.getByRole('row').filter({ hasText: 'engineer@demo.invalid' });
+  await row.getByRole('button', { name: 'Роли аккаунта' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Инженер Демо');
+  await button(page, 'Закрыть').click();
+  await page.screenshot({ path: info.outputPath('cabinet-team.png') });
+  await row.getByRole('button', { name: 'Убрать из объекта' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Убрать', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Состав команды обновлён' }),
+  ).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await actor(page, 'Инженер');
+  await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue('Объект 1');
+  await page.goto('/#/objects/o2/users');
+  await expect(page.getByRole('heading', { name: 'Раздел недоступен' })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('main registry: mixed selection reviews, exact handover, history and developer-only scope', async ({
+  page,
+}, info) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await actor(page, 'РП интегратора');
+  for (const number of ['101', '301']) {
+    const box = page.getByRole('checkbox', { name: 'Выбрать квартиру ' + number, exact: true });
+    await box.focus();
+    await box.press('Space');
+    await expect(box).toBeChecked();
+  }
+  await button(page, 'Подготовить передачу застройщику').click();
+  await expect(page.getByRole('region', { name: 'Подготовить передачу' })).toContainText(
+    'Доступно: 1. Исключено: 1',
+  );
+  await button(page, 'К отгрузке (1)').click();
+  await button(page, 'Оформить отгрузку').click();
+  await page.getByLabel('Основание передачи').fill('Демоакт №4');
+  await button(page, 'Проверить список').click();
+  await expect(page.getByRole('table', { name: 'Передаваемые комплекты' })).toContainText('301');
+  await page.screenshot({ path: info.outputPath('cabinet-shipment.png') });
+  await button(page, 'Подтвердить передачу').click();
+  await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
+  await actor(page, 'РП застройщика');
+  await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
+  await expect(button(page, 'Оформить отгрузку')).toHaveCount(0);
+  await section(page, 'Квартиры').click();
+  const table = page.getByRole('region', { name: 'Реестр квартир' }).getByRole('table');
+  await expect(table).toContainText('301');
+  await expect(table).not.toContainText('101');
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('templates change in a single object, persist and are read-only for the project lead', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await object(page, 'Объект 2');
+  await section(page, 'Шаблоны').click();
+  await button(page, '＋ Создать').click();
+  const modal = page.getByRole('dialog');
+  await modal.getByRole('textbox').fill('Квартира студия');
+  await modal.getByRole('button', { name: 'Создать', exact: true }).click();
+  const family = page.getByRole('region', { name: 'Шаблон Квартира студия', exact: true });
+  await expect(family).toContainText('Черновик');
+  await family.getByRole('button', { name: 'Переименовать' }).click();
+  await modal.getByRole('textbox').fill('Студия 27');
+  await modal.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByRole('region', { name: 'Шаблон Студия 27' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('cabinet-templates.png') });
+  await actor(page, 'РП интегратора');
+  await expect(page.getByRole('region', { name: 'Шаблон Студия 27' })).toBeVisible();
+  await expect(button(page, 'Переименовать')).toHaveCount(0);
+  await expect(button(page, '＋ Создать')).toHaveCount(0);
+  await object(page, 'Объект 1');
+  await section(page, 'Шаблоны').click();
+  await expect(page.getByRole('region', { name: 'Шаблон Однокомнатная' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Шаблон Студия 27' })).toHaveCount(0);
+});
+
+test('mobile shell fits at 375px; manager can save their own resident contact', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await actor(page, 'Менеджер застройщика');
+  await expect(section(page, 'Пользователи')).toHaveCount(0);
+  await page.getByLabel('Меню профиля').click();
+  await page.getByRole('link', { name: 'Мой профиль' }).click();
+  await expect(page.getByRole('heading', { name: 'Контакты для жителей' })).toBeVisible();
+  const email = page.locator('.uo-contact input[type="email"]');
+  await email.fill('resident.contact@demo.invalid');
+  await page
+    .locator('.uo-contact')
+    .getByRole('button', { name: /Сохранить/ })
+    .click();
+  await expect(page.getByRole('status').filter({ hasText: 'Контакты сохранены' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: info.outputPath('cabinet-mobile.png') });
+});

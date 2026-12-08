@@ -5,7 +5,8 @@ import { build, normalizePath } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const src = normalizePath(fileURLToPath(new URL('./', import.meta.url)));
-const demoOnly = /^(?:demo\/|api\/(?:demo|registry|registry-state|horeca-client)\.mjs$)/;
+const demoOnly =
+  /^(?:demo\/|api\/(?:demo|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/shipment-api\.mjs$|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
 const markers = [
   'Демонстрационная сессия наладчика',
   'Сбросить демоданные',
@@ -14,6 +15,8 @@ const markers = [
   'DEMO-SN-201',
   'smarthome-sdds-registry-v1',
   'Наладчик 1',
+  'DEMO-SERVICE-HOME',
+  'admin@demo.invalid',
 ];
 
 test('Rollup output isolates HTTP from demo transports, fixture data and role controls', async (t) => {

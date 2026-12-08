@@ -93,6 +93,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
         />
         <Select
           aria-label={ui.roleFilterLabel}
+          placeholder="Все роли"
           items={data.roleFilterOptions.map((o) => ({ value: o.id, label: o.label }))}
           value={filterRole}
           onChange={(...args) => {

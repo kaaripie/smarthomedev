@@ -26,8 +26,10 @@ export function Cabinet({ RegistrySection }) {
   const [newObjectRevision, setNewObjectRevision] = useState(null);
   const [shipmentSelection, setShipmentSelection] = useState([]);
   const epoch = useRef(0);
+  const reconcile = useRef(false);
   const profile = useRef(null);
   const refresh = useCallback(() => {
+    reconcile.current = true;
     epoch.current++;
     setWorkspace(null);
     setTick((v) => v + 1);
@@ -57,7 +59,9 @@ export function Cabinet({ RegistrySection }) {
     let active = true;
     setError('');
     async function load() {
-      let current = validateWorkspace(await api.getWorkspace(route));
+      const explicit = reconcile.current;
+      reconcile.current = false;
+      let current = validateWorkspace(await api.getWorkspace(route, { reconcile: explicit }));
       if (!route.objectId && !current.selectedObjectId && current.defaultObjectId) {
         current = validateWorkspace(
           await api.getWorkspace({ ...route, objectId: current.defaultObjectId }),
@@ -287,10 +291,13 @@ export function Cabinet({ RegistrySection }) {
         />
       ) : (
         <main key={routeKey} className="cab-section">
-          <div className="cab-crumb">
-            {object?.name || 'Кабинет'} /{' '}
-            {sections.find((item) => item.id === page)?.label ||
-              (page === 'profile' ? 'Мой профиль' : 'Раздел')}
+          <div className="page-toolbar">
+            <BodyS className="cab-crumb">
+              {object?.name || 'Кабинет'} /{' '}
+              {sections.find((item) => item.id === page)?.label ||
+                (page === 'profile' ? 'Мой профиль' : 'Раздел')}
+            </BodyS>
+            <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
           </div>
           {page === 'profile' && profileAllowed ? (
             <ProfilePage {...pageProps} />

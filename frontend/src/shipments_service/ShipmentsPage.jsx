@@ -386,6 +386,11 @@ export function ShipmentsPage({
                   <td className="basis-text">{shipment.basis}</td>
                 </tr>
               ))}
+              {loaded && !loadError && history.length === 0 && (
+                <tr>
+                  <td colSpan={3}>Записей об отгрузках этого объекта пока нет.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

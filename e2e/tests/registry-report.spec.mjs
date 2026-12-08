@@ -116,7 +116,8 @@ test('tech can export its registry snapshot without assignment privileges or a p
   const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
   const files = readZip(new Uint8Array(await readFile(await download.path())));
   const about = Object.fromEntries(cells(files.get('xl/worksheets/sheet2.xml')));
-  expect(about['Пользователь']).toBe('Наладчик');
+  // Attribution now records the actual demo session, not a generic role label.
+  expect(about['Пользователь']).toBe('Наладчик 1');
   expect(about['Квартир в отчёте']).toBe('10');
   expect(await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'))).toBe(
     before,

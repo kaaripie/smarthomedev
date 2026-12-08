@@ -112,6 +112,12 @@ test('shared state: shipment enters the registry once; an object with no rows st
   const api = await setup();
   await login(api, 'rp');
   const candidate = (await api.listShipmentCandidates(home)).items.find((item) => item.selectable);
+  const initialHistory = (await api.listShipments(home)).items;
+  assert.deepEqual(initialHistory.flatMap((entry) => entry.apartmentIds).sort(), [
+    'a6',
+    'a7',
+    'a9',
+  ]);
   const apartmentIds = [candidate.apartmentId],
     request = {
       ...home,
@@ -124,7 +130,7 @@ test('shared state: shipment enters the registry once; an object with no rows st
   assert.ok((await api.checkShipment({ ...home, apartmentIds })).ok);
   await api.createShipment(request);
   await api.createShipment(request);
-  assert.equal((await api.listShipments(home)).items.length, 1);
+  assert.equal((await api.listShipments(home)).items.length, initialHistory.length + 1);
   await login(api, 'dev');
   assert.ok(
     (await api.getRegistry(home)).rows.some(
