@@ -17,7 +17,7 @@
   flex-wrap: wrap;
 }
 .uo-muted {
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary, #575e65);
 }
 .uo-actions,
 .uo-toolbar,
@@ -67,11 +67,11 @@
 }
 .uo-field-label {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary, #575e65);
 }
 .uo-field-help {
   font-size: 12px;
-  color: var(--text-tertiary, var(--text-secondary));
+  color: var(--cab-readable-secondary, #575e65);
 }
 .uo-saveline {
   display: flex;

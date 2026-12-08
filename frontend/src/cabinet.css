@@ -136,7 +136,7 @@
 .cab-crumb {
   margin: 2px 0 18px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary, #575e65);
 }
 .cab-notice {
   margin-top: 12px;
