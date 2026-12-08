@@ -40,6 +40,37 @@ const DEVELOPER_ROLES = ['dev', 'manager'];
 export const side = (person) =>
   person.roles.some((role) => DEVELOPER_ROLES.includes(role)) ? 'developer' : 'integrator';
 
+// proto allow('engineer') = access() && me().roles.includes('engineer'): инженер — любая из ролей
+// аккаунта, порядок и «основная» роль значения не имеют; admin без engineer не наследует.
+// Смешанная с застройщиком (dev/manager) учётная запись — fail closed: в 8.12 такую комбинацию
+// форма сотрудника не сохраняет («Не смешивайте роли сторон»), из старого хранилища она прав
+// не получает. roles — только из учётной записи доверенной сессии, не из тела запроса.
+// Без roles (прямой вызов серверного метода) — по role операции. Доступ к объекту проверяет
+// вызывающий слой (resolve адаптера / allowEngineer).
+export function engineerCapable({ role, roles } = {}) {
+  if (Array.isArray(roles))
+    return roles.includes('engineer') && !roles.some((item) => DEVELOPER_ROLES.includes(item));
+  return role === 'engineer';
+}
+
+// Роли, дающие права: у смешанной с застройщиком записи действуют только роли застройщика
+// (fail closed для ролей интегратора; side() такую запись тоже относит к застройщику).
+export const effectiveRoles = (roles = []) =>
+  roles.some((item) => DEVELOPER_ROLES.includes(item))
+    ? roles.filter((item) => DEVELOPER_ROLES.includes(item))
+    : roles;
+
+// proto mayAssignWorker = side(me())==='integrator' && (allow('rp') || allow('engineer')),
+// allow('rp') = has('rp') = admin || rp.
+export function workerAssignCapable({ role, roles } = {}) {
+  if (Array.isArray(roles))
+    return (
+      !roles.some((item) => DEVELOPER_ROLES.includes(item)) &&
+      roles.some((item) => ['admin', 'rp', 'engineer'].includes(item))
+    );
+  return ['admin', 'rp', 'engineer'].includes(role);
+}
+
 // Контекст запроса: состояние, текущий аккаунт и выбранный объект.
 export function context(state, actorId, objectId = '') {
   const me = state.people.find((person) => person.id === actorId) || null;
@@ -58,6 +89,10 @@ export function availableObjects(ctx) {
 
 export const hasObjectAccess = (ctx) =>
   availableObjects(ctx).some((o) => o.id === ctx.objectId && ctx.objectId);
+
+// allow('engineer') целиком: активный аккаунт, доступный объект, роль инженера стороны интегратора.
+export const allowEngineer = (ctx) =>
+  Boolean(ctx.me?.active && hasObjectAccess(ctx) && engineerCapable({ roles: ctx.me.roles }));
 
 export const level = (ctx, key) => matrixLevel(ctx.me, key, hasObjectAccess(ctx));
 export const canRead = (ctx, key) => level(ctx, key) >= 1;

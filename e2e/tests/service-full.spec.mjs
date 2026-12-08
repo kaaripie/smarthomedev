@@ -54,7 +54,7 @@ async function tick(scope, name) {
   await expect(box).toBeChecked();
 }
 
-async function startNewApartment(page, number, template) {
+async function startNewApartment(page, number, template, editParams = false) {
   await page.goto('/');
   await actor(page, 'Инженер');
   await button(page, 'Добавить квартиру').click();
@@ -63,6 +63,27 @@ async function startNewApartment(page, number, template) {
   await add.getByRole('spinbutton', { name: 'Этаж', exact: true }).fill('7');
   await button(add, 'Добавить квартиру').click();
   await expect(add).toHaveCount(0);
+  if (editParams) {
+    await find(page, number);
+    await button(row(page, number), 'Сведения').click();
+    const card = await settledDrawer(page);
+    await button(card, 'Параметры квартиры').click();
+    const form = page.getByRole('dialog', { name: 'Параметры квартиры ' + number, exact: true });
+    await form.getByRole('spinbutton', { name: 'Этаж', exact: true }).fill('8');
+    await form.getByRole('spinbutton', { name: 'Секция', exact: true }).fill('2');
+    await button(form, 'Сохранить').click();
+    await expect(form).toHaveCount(0);
+    await expect.poll(async () => (await apartment(page)).floor).toBe(8);
+    await page.reload();
+    await actor(page, 'Инженер');
+    await find(page, number);
+    await button(row(page, number), 'Сведения').click();
+    const reopened = await settledDrawer(page);
+    await button(reopened, 'Параметры квартиры').click();
+    await expect(form.getByRole('spinbutton', { name: 'Этаж', exact: true })).toHaveValue('8');
+    await button(form, 'Закрыть').click();
+    await closeCard(reopened);
+  }
   await assign(page, number, 'шаблон', template);
   await actor(page, 'РП интегратора');
   await assign(page, number, 'наладчика', 'Наладчик 2');
@@ -268,9 +289,38 @@ async function openApartment(page, label) {
 }
 const closeCard = (card) => button(card, 'Вернуться в реестр').click();
 
-async function assembleAndSeal(page) {
+async function packAndSeal(page, dialog, codes, previous) {
+  const left = dialog.getByRole('region', { name: 'Перенос со стенда и вложения' });
+  const right = dialog.getByRole('region', { name: 'Пломба комплекта' });
+  for (const code of codes) {
+    await left
+      .getByLabel(new RegExp('^Выбрать фото: ' + code + ' '))
+      .setInputFiles(image(code + '.png'));
+    await expect(left.getByRole('img', { name: new RegExp('^Фото: ' + code + ' ') })).toBeVisible();
+  }
+  await packTick(left, 'Комплект перенесён в коробку, на стенде ничего не осталось');
+  const doc = page.waitForEvent('download');
+  await left.getByRole('button', { name: 'Сформировать PDF', exact: true }).click();
+  expect((await doc).suggestedFilename()).toBe('KIT-803-document.pdf');
+  await packTick(left, 'Схема, состав и инструкции для этой квартиры вложены');
+  await left.getByLabel(/^Выбрать фото: Открытая коробка/).setInputFiles(image('box.png'));
+  await packTick(left, 'Коробка закрыта и готова к опломбированию');
+  const seal = page.waitForEvent('download');
+  await right.getByRole('button', { name: 'Скачать PDF', exact: true }).click();
+  expect((await seal).suggestedFilename()).toBe('KIT-803-seal.pdf');
+  await packTick(right, 'Пломба распечатана, адрес и код читаются');
+  await packTick(right, 'Пломба физически наклеена на коробку');
+  expect((await apartment(page)).sealed).not.toBe(true);
+  if (previous) expect((await apartment(page)).readySnapshot).toEqual(previous);
+  await right
+    .getByLabel(/^Выбрать фото: Коробка с наклеенной пломбой/)
+    .setInputFiles(image('sealed.png'));
+  await expect.poll(async () => (await apartment(page)).sealed).toBe(true);
+}
+
+async function assembleAndSeal(page, editParams = false) {
   // Мастер — дословно путь assembly-wizard.spec (da30b83) для квартиры 803.
-  const dialog = await startNewApartment(page, NUMBER, 'Однокомнатная · v2');
+  const dialog = await startNewApartment(page, NUMBER, 'Однокомнатная · v2', editParams);
   expect((await apartment(page)).assemblyStart.headPlan.source).toBe('v8.12-system-minimum');
   // Головные — по снимку квартиры; контрольный шаблон пути содержит только колонки (хаб — head-binding.spec).
   const heads = (await apartment(page)).snapshot.positions.filter((p) =>
@@ -351,31 +401,7 @@ async function assembleAndSeal(page) {
   expect(row.phase).toBe('packing');
   expect(row.finishHistory.map((h) => h.to)).toEqual(['packing']);
 
-  const left = dialog.getByRole('region', { name: 'Перенос со стенда и вложения' });
-  const right = dialog.getByRole('region', { name: 'Пломба комплекта' });
-  for (const code of codes) {
-    await left
-      .getByLabel(new RegExp('^Выбрать фото: ' + code + ' '))
-      .setInputFiles(image(code + '.png'));
-    await expect(left.getByRole('img', { name: new RegExp('^Фото: ' + code + ' ') })).toBeVisible();
-  }
-  await packTick(left, 'Комплект перенесён в коробку, на стенде ничего не осталось');
-  const doc = page.waitForEvent('download');
-  await left.getByRole('button', { name: 'Сформировать PDF', exact: true }).click();
-  expect((await doc).suggestedFilename()).toBe('KIT-803-document.pdf');
-  await packTick(left, 'Схема, состав и инструкции для этой квартиры вложены');
-  await left.getByLabel(/^Выбрать фото: Открытая коробка/).setInputFiles(image('box.png'));
-  await packTick(left, 'Коробка закрыта и готова к опломбированию');
-  const seal = page.waitForEvent('download');
-  await right.getByRole('button', { name: 'Скачать PDF', exact: true }).click();
-  expect((await seal).suggestedFilename()).toBe('KIT-803-seal.pdf');
-  await packTick(right, 'Пломба распечатана, адрес и код читаются');
-  await packTick(right, 'Пломба физически наклеена на коробку');
-  expect((await apartment(page)).sealed).not.toBe(true);
-  await right
-    .getByLabel(/^Выбрать фото: Коробка с наклеенной пломбой/)
-    .setInputFiles(image('sealed.png'));
-  await expect.poll(async () => (await apartment(page)).sealed).toBe(true);
+  await packAndSeal(page, dialog, codes);
   row = await apartment(page);
   expect(row.finishHistory.map((h) => h.to)).toEqual(['packing', 'sealed']);
   expect(row.readySnapshot.rowId).toBe(start.id);
@@ -427,6 +453,53 @@ for (const [title, replace] of [
     }
   });
 }
+
+test('квартира из главной: параметры сохраняются; возврат до отгрузки требует новой коробки и пломбы', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const sealed = await assembleAndSeal(page, true);
+  expect(sealed.floor).toBe(8);
+  const old = sealed.readySnapshot;
+  const initial = await openApartment(page, 'Наладчик 2 · Наладчик');
+  await expect(button(initial, 'Вернуть в работу')).toHaveCount(0);
+  await closeCard(initial);
+  const rp = await openApartment(page, 'РП интегратора');
+  await button(rp, 'Вернуть в работу').click();
+  await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
+  await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
+  await button(rp, 'Подтвердить возврат').click();
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Ожидает начала');
+  expect((await apartment(page)).readySnapshot).toEqual(old);
+  await closeCard(rp);
+  await find(page, NUMBER);
+  const selectRow = page.getByRole('checkbox', { name: 'Выбрать квартиру ' + NUMBER, exact: true });
+  await selectRow.focus();
+  await selectRow.press('Space');
+  await button(page, 'Подготовить передачу застройщику').click();
+  const blocked = page.getByRole('region', { name: 'Подготовить передачу' });
+  await expect(blocked).toContainText('Доступно: 0');
+  await expect(blocked).toContainText('доработке');
+  await button(blocked, 'Отмена').click();
+  const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
+  await button(tech, 'Продолжить работу').click();
+  await button(tech, 'Подтвердить действие').click();
+  await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
+  await packAndSeal(
+    page,
+    tech,
+    sealed.snapshot.positions.map((p) => p.code),
+    old,
+  );
+  await expect.poll(async () => (await apartment(page)).returnToWork?.status).toBe('Завершён');
+  const done = await apartment(page);
+  expect(done.readySnapshot.at).not.toBe(old.at);
+  expect(done.returnHistory.at(-1).previousReadyAt).toBe(old.at);
+  await shot(page, info.outputPath('return-new-ready.png'));
+  await closeCard(tech);
+  await ship(page);
+  expect((await apartment(page)).shipped).toBe(true);
+});
 
 async function replaceLeakSensor(page, drawer, sealed, finish) {
   const code = 'Ws1';

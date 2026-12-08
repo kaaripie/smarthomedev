@@ -1,5 +1,6 @@
 // Эмулятор серверных операций UC-02 поверх общего состояния реестра (read/save из api/demo.mjs).
-// Право — только явная роль engineer (в v8.12 allow('engineer'); admin не проходит).
+// Право — роль engineer среди ролей аккаунта (v8.12 allow('engineer'): me().roles.includes('engineer'),
+// без учёта порядка; admin без engineer не проходит). roles приходят только от доверенного слоя.
 import {
   addApartmentError,
   classifyImportRows,
@@ -9,14 +10,15 @@ import {
   normalizeApartmentInput,
   texts,
 } from './apartment-rules.mjs';
+import { engineerCapable } from './apartment-params.mjs';
 
 const IMPORT_LIMIT = 20000;
 
 export function createApartmentMethods({ read, save, ApiError, random, now = () => new Date() }) {
   // objectId/objectLabel приходят только от доверенного слоя сессии (после проверки доступа
   // к объекту), а не из тела запроса клиента.
-  const authorize = ({ role, objectId, objectLabel } = {}) => {
-    if (role !== 'engineer') throw new ApiError('FORBIDDEN', texts.forbidden);
+  const authorize = ({ role, roles, objectId, objectLabel } = {}) => {
+    if (!engineerCapable({ role, roles })) throw new ApiError('FORBIDDEN', texts.forbidden);
     if (
       typeof objectId !== 'string' ||
       !objectId ||

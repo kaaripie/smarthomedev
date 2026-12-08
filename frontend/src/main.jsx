@@ -22,6 +22,7 @@ import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
 import { reportAccess } from './registry/report.mjs';
 import { AddApartmentDialog } from './registry/AddApartmentDialog.jsx';
 import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
+import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
 import { RegistryToast, useToast } from './registry/RegistryToast.jsx';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
@@ -84,7 +85,7 @@ const matches = (a, t) =>
   t === 'all' ||
   (t === 'work' && !a.shipped && !a.resident) ||
   (t === 'handed' && a.shipped && !a.resident) ||
-  (t === 'service' && (a.service || a.rework)) ||
+  (t === 'service' && (a.service || a.rework || a.manualReturnActive)) ||
   (t === 'archive' && a.resident);
 
 function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh }) {
@@ -261,9 +262,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
       renderCell: (_, a) => (
         <div>
           <strong>{a.number}</strong>
-          <small>
-            Этаж {a.floor} · секция {a.section}
-          </small>
+          <small>{apartmentMeta(a)}</small>
         </div>
       ),
     },
@@ -300,7 +299,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
           {templateStateLabel(a)}
           {a.workCase?.workId && <small>{a.workCase.status}</small>}
           {!a.workCase?.workId && a.service && <small>Сервис</small>}
-          {!a.workCase && a.rework && <small>Доработка</small>}
+          {!a.workCase && (a.rework || a.manualReturnActive) && <small>Доработка</small>}
         </div>
       ),
     },
@@ -361,9 +360,9 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
   const apartment = rows.find((a) => a.id === detail);
   const reporting = reportAccess(model.registry, role);
   // Диалог UC-02 привязан к объекту и входу: при их смене он не показывается и не отправляет команд.
-  // Fail-closed: UC-02 только для инженера (v8.12 allow('engineer')), даже если сервер ошибочно
-  // выдал apartments: true другой роли.
-  const apartmentsAllowed = role === 'engineer' && permissions?.apartments === true;
+  // Одного флага реестра недостаточно: инженер должен быть среди ролей сессии интегратора.
+  const apartmentsAllowed =
+    !developer && permissions?.apartments === true && engineerCapable(model.registry.session);
   const dialogContext = JSON.stringify([
     model.registry.objectId,
     model.registry.session?.actorId,
@@ -699,6 +698,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
               service={service}
               responsibleStrip={resident?.strip(apartment)}
               onServiceChanged={resident?.reload}
+              toast={toast}
               onClose={closeDetails}
             />
           )}

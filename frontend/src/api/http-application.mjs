@@ -1,4 +1,6 @@
 import { usersObjectRoutes } from '../users_object/routes.mjs';
+import { engineerCapable } from '../users_object/rules.mjs';
+import { returnViewMatches } from '../returns/contract.mjs';
 import { shipmentRoutes } from '../shipments_service/shipment-routes.mjs';
 import { templateApplicationRoutes } from '../templates/routes.mjs';
 import { assemblyFinishRoutes } from '../assembly_finish/routes.mjs';
@@ -41,8 +43,11 @@ export const applicationRoutes = Object.freeze({
   recordHeadCheck: '/commands/record-head-check',
   suggestApartmentExternalId: '/previews/apartment-external-id',
   previewApartmentImport: '/previews/apartment-import',
+  getManualReturn: '/previews/manual-return',
+  startManualReturn: '/commands/start-manual-return',
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
+  updateApartmentParams: '/commands/update-apartment-params',
   startDevicePairing: '/commands/start-device-pairing',
   stopDevicePairing: '/commands/stop-device-pairing',
   rejectPairedDevice: '/commands/reject-paired-device',
@@ -142,11 +147,26 @@ export function validateRegistry(body, session) {
     throw contractError();
   }
   const rights = body.capabilities[session.role];
+  const engineer = !['dev', 'manager'].includes(session.role) && engineerCapable(session);
   if (
     typeof rights.template !== 'boolean' ||
     typeof rights.worker !== 'boolean' ||
     // UC-02: старый backend может не передавать apartments; иное значение, кроме boolean, — нарушение.
     (rights.apartments !== undefined && typeof rights.apartments !== 'boolean') ||
+    // Флаг реестра не подменяет инженерную роль подтверждённой сессии.
+    (rights.apartments === true && !engineer) ||
+    // Решение инженера по версии: необязательный boolean (нет флага — только чтение).
+    (rights.versionDecision !== undefined && typeof rights.versionDecision !== 'boolean') ||
+    (['dev', 'manager'].includes(session.role) &&
+      (rights.versionDecision === true || rights.template === true)) ||
+    // «Параметры квартиры»: необязательный boolean. true — только вместе с правом инженера
+    // (capabilities.apartments), никогда застройщику и никогда квартире у жителя.
+    body.rows.some(
+      (row) =>
+        (row.paramsEditable !== undefined && typeof row.paramsEditable !== 'boolean') ||
+        (row.paramsEditable === true &&
+          (!engineer || rights.apartments !== true || row.resident === true)),
+    ) ||
     (rights.commission !== undefined && typeof rights.commission !== 'boolean') ||
     body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
     (['dev', 'manager'].includes(session.role) && body.rows.some((row) => row.shipped !== true)) ||
@@ -367,6 +387,10 @@ export function createHttpApplicationApi({
       !record(next) ||
       !text(next.actorId) ||
       !text(next.role) ||
+      (next.roles !== undefined &&
+        (!Array.isArray(next.roles) ||
+          !next.roles.every(text) ||
+          !next.roles.includes(next.role))) ||
       !text(next.displayName) ||
       !text(next.csrfToken)
     ) {
@@ -374,7 +398,12 @@ export function createHttpApplicationApi({
       throw contractError();
     }
     session = next;
-    return { actorId: next.actorId, role: next.role, displayName: next.displayName };
+    return {
+      actorId: next.actorId,
+      role: next.role,
+      ...(next.roles !== undefined && { roles: [...next.roles] }),
+      displayName: next.displayName,
+    };
   }
 
   const api = {
@@ -443,6 +472,16 @@ export function createHttpApplicationApi({
           mutation &&
           Object.hasOwn(serviceRequestRoutes, name) &&
           !serviceCommandMatches(name, result, payload, session)
+        )
+          throw unknownOutcome();
+        if (name === 'getManualReturn' && !returnViewMatches(result, payload, session))
+          throw contractError();
+        if (
+          name === 'startManualReturn' &&
+          (!text(payload.rowId) ||
+            result.rowId !== payload.rowId ||
+            result.revision !== payload.expectedRevision + 1 ||
+            Object.keys(result).some((k) => !['rowId', 'revision'].includes(k)))
         )
           throw unknownOutcome();
         if (name === 'getWorkspace') {

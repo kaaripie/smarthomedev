@@ -161,6 +161,12 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
         stopPairingForPause(state, row, actorId);
         markDeviceOperationPause(state, row, actorId);
       }
+      if (
+        !row.paused &&
+        row.returnToWork?.kind === 'manual' &&
+        row.returnToWork.status === 'Активен'
+      )
+        row.returnToWork.startedAt ||= new Date().toISOString();
       row.workSessionHistory = [
         ...(row.workSessionHistory || []),
         {

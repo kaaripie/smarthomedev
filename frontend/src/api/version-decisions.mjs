@@ -10,6 +10,7 @@ import {
   LinkedServiceError,
   openLinkedServiceRequest,
 } from '../shipments_service/service-linked.mjs';
+import { engineerCapable } from '../users_object/rules.mjs';
 
 const clone = (value) => structuredClone(value);
 const caseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
@@ -40,6 +41,7 @@ export function createVersionDecisionMethods({
 }) {
   function plan({
     role,
+    roles,
     actorId,
     displayName,
     rowId,
@@ -48,7 +50,8 @@ export function createVersionDecisionMethods({
     reason = '',
     expectedRevision,
   }) {
-    if (role !== 'engineer') {
+    // v8.12 allow('engineer'): роль инженера среди ролей учётной записи (roles — от сессии).
+    if (!engineerCapable({ role, roles })) {
       throw new ApiError('FORBIDDEN', 'Решения по шаблонам доступны только инженеру');
     }
     if (typeof rowId !== 'string' || !rowId || typeof targetId !== 'string' || !targetId) {
@@ -84,7 +87,7 @@ export function createVersionDecisionMethods({
     }
     let next;
     try {
-      next = decideVersion(state, { role, rowId, choice, reason });
+      next = decideVersion(state, { role, roles, rowId, choice, reason });
     } catch (error) {
       throw new ApiError('VALIDATION', error.message);
     }

@@ -121,7 +121,7 @@ export function reportRow(row, { object, stamp, stages = {}, templates = [], wor
     String(row.extra ?? row.additional ?? ''),
     row.floor ?? '',
     row.kitLabel || stages[row.kitKey] || '',
-    row.service ? 'Сервис' : row.rework ? 'Доработка' : 'Нет',
+    row.service ? 'Сервис' : row.rework || row.manualReturnActive ? 'Доработка' : 'Нет',
     row.resident ? 'У жителя' : row.shipped ? 'У застройщика' : 'Не отгружен',
     row.templateLabel || UNASSIGNED,
     row.version ? `v${row.version}` : '',

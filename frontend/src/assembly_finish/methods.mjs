@@ -5,6 +5,7 @@
 import { serviceAssemblyContext } from '../api/service-assembly.mjs';
 import { workers } from '../domain.mjs';
 import { AssemblyFinishError } from './errors.mjs';
+import { finalizeManualReturn } from '../returns/manual-return.mjs';
 import {
   failFinalCheck,
   recordScenarioRun,
@@ -198,6 +199,7 @@ export function createAssemblyFinishMethods({
         history(row, 'packing', 'sealed', actorId, at, state.revision);
         journal(row, out.record, state.revision);
         // Снимок готовности (archive_handoff) — в той же транзакции, что и пломба.
+        finalizeManualReturn(row, actorId, at, state.revision);
         row.readySnapshot = captureReadyRecord({
           row,
           at,

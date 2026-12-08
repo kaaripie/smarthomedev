@@ -62,7 +62,7 @@ export function filterRegistryRows(
         row.kitLabel,
         row.deliveryLabel,
         row.service ? 'Сервис' : '',
-        row.rework ? 'Доработка' : '',
+        row.rework || row.manualReturnActive ? 'Доработка' : '',
         ...attentionReasons(row),
         searchExtra(row),
       ].join(' '),
@@ -73,7 +73,7 @@ export function filterRegistryRows(
       (row.kitFilter !== undefined
         ? status === row.kitFilter
         : status === row.kitKey ||
-          (status === 'service' && Boolean(row.service || row.rework)) ||
+          (status === 'service' && Boolean(row.service || row.rework || row.manualReturnActive)) ||
           (status === 'attention' && attentionReasons(row).length > 0));
     const assignedWorker =
       row.service && typeof row.service === 'object'

@@ -5,6 +5,8 @@
  * Интеграция: при подключении к ядру эмулятора /root заменить общим ACCESS_MATRIX (значения те же).
  */
 
+import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
+
 export const TEMPLATE_ACCESS = Object.freeze({
   admin: { templates: 1, template_draft: 1, template_published: 1 },
   rp: { templates: 1, template_draft: 1, template_published: 1 },
@@ -40,15 +42,21 @@ export class TemplateEditorError extends Error {
 /** matrixLevel: 0 при неактивном аккаунте или без доступа к объекту. */
 export function accessLevel(person, objectId, key) {
   if (!person?.active || !(person.objects || []).includes(objectId)) return 0;
-  return Math.max(0, ...(person.roles || []).map((role) => TEMPLATE_ACCESS[role]?.[key] || 0));
+  return Math.max(
+    0,
+    ...effectiveRoles(person.roles || []).map((role) => TEMPLATE_ACCESS[role]?.[key] || 0),
+  );
 }
 
-/** allow('engineer'): строго роль engineer (admin не наследует). */
+/**
+ * allow('engineer'): роль engineer среди ролей аккаунта (admin не наследует, порядок не важен);
+ * смешанная с застройщиком запись — fail closed (users_object/rules.mjs engineerCapable).
+ */
 export const isEngineer = (person, objectId) =>
   Boolean(
     person?.active &&
       (person.objects || []).includes(objectId) &&
-      person.roles?.includes('engineer'),
+      engineerCapable({ roles: person.roles || [] }),
   );
 
 export function resolveScope(state, actorId, objectId) {

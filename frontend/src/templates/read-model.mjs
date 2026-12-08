@@ -6,6 +6,7 @@
  * Каждое правило – перенос ПОСЛЕДНЕГО определения функции из ref/proto.js (имя указано в JSDoc).
  * Клиент эти функции не вызывает: он получает готовый DTO (allowedActions/blockers) через API ЛК.
  */
+import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
 
 export const CLOSED_WORK_STATUSES = Object.freeze(['Завершена', 'Отменена']);
 
@@ -234,16 +235,19 @@ export function templatesAccessLevel(person, objectId, key = 'templates') {
   if (!person?.active || !(person.objects || []).includes(objectId)) return 0;
   return Math.max(
     0,
-    ...(person.roles || []).map((role) => TEMPLATE_ACCESS_MATRIX[role]?.[key] || 0),
+    ...effectiveRoles(person.roles || []).map((role) => TEMPLATE_ACCESS_MATRIX[role]?.[key] || 0),
   );
 }
 
-/** proto `allow('engineer')`: доступ к объекту и роль engineer (admin не наследует). */
+/**
+ * proto `allow('engineer')`: доступ к объекту и роль engineer среди ролей аккаунта (admin не
+ * наследует, порядок ролей не важен); смешанная с застройщиком запись — fail closed.
+ */
 export const canManageTemplates = (person, objectId) =>
   Boolean(
     person?.active &&
       (person.objects || []).includes(objectId) &&
-      person.roles?.includes('engineer'),
+      engineerCapable({ roles: person.roles || [] }),
   );
 
 /**

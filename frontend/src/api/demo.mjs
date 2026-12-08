@@ -20,6 +20,7 @@ import {
   serviceStatusLabel,
   serviceWorkerAssignmentReason,
 } from '../shipments_service/service-rules.mjs';
+import { engineerCapable, workerAssignCapable } from '../users_object/rules.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -39,7 +40,14 @@ function templateOptions(state) {
 
 function kitKey(row, catalog) {
   if (!configuration(row, catalog)) return 'design';
-  if (row.resident || row.shipped || row.sealed || row.rework) return 'packed';
+  if (
+    row.resident ||
+    row.shipped ||
+    row.sealed ||
+    row.rework ||
+    row.returnToWork?.status === 'Активен'
+  )
+    return 'packed';
   if (row.paused) return 'pause';
   return row.started ? 'assembly' : 'ready';
 }
@@ -102,8 +110,16 @@ export function createDemoStore(storage) {
 
 export function createDemoApi(storage) {
   const { read, save } = createDemoStore(storage);
-  function authorize(role, kind) {
-    if (!roles[role] || !can(role, kind)) throw new ApiError('FORBIDDEN', 'Нет права на операцию');
+  // role — роль операции из сессии; accountRoles — все роли учётной записи от доверенного слоя
+  // (v8.12 allow('engineer') / mayAssignWorker по любой роли, смешанная со стороной застройщика —
+  // отказ). Без accountRoles (прямой вызов) — прежнее правило can(role, kind).
+  function authorize(role, kind, accountRoles) {
+    const allowed =
+      kind === 'template'
+        ? engineerCapable({ role, roles: accountRoles })
+        : kind === 'worker' && workerAssignCapable({ role, roles: accountRoles });
+    if (!roles[role] || !allowed || (!accountRoles && !can(role, kind)))
+      throw new ApiError('FORBIDDEN', 'Нет права на операцию');
   }
   function preview(state, ids, kind) {
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== 'string'))
@@ -123,16 +139,25 @@ export function createDemoApi(storage) {
     ...createHeadMarkingMethods({ read, save, ApiError }),
     async getRegistry() {
       const state = read();
-      const rows = state.rows.map((row) => ({
-        ...row,
-        templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
-        templateState: projectTemplateState(row, state.templates),
-        kitKey: kitKey(row, state.templates),
-        kitLabel: stages[kitKey(row, state.templates)],
-        deliveryLabel: delivery(row),
-        workerLabel: workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
-        serviceLabel: serviceRowLabel(row, state.services),
-      }));
+      const rows = state.rows.map((stored) => {
+        const { returnToWork, ...row } = stored;
+        delete row.returnHistory;
+        const kit = kitKey(stored, state.templates);
+        return {
+          ...row,
+          templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
+          templateState: projectTemplateState(row, state.templates),
+          manualReturnActive: returnToWork?.kind === 'manual' && returnToWork.status === 'Активен',
+          ...(returnToWork?.status === 'Активен'
+            ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }
+            : {}),
+          kitKey: kit,
+          kitLabel: stages[kit],
+          deliveryLabel: delivery(row),
+          workerLabel: workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
+          serviceLabel: serviceRowLabel(row, state.services),
+        };
+      });
       const capabilities = Object.fromEntries(
         Object.keys(roles).map((role) => [
           role,
@@ -158,13 +183,21 @@ export function createDemoApi(storage) {
         settingsDebts: publicSettingsDebts(state),
       });
     },
-    async previewAssignment({ role, kind, ids }) {
-      authorize(role, kind);
+    async previewAssignment({ role, roles: accountRoles, kind, ids }) {
+      authorize(role, kind, accountRoles);
       const state = read();
       return { revision: state.revision, role, kind, items: preview(state, ids, kind) };
     },
-    async assign({ role, kind, ids, targetId, expectedRevision, objectId = 'o1' }) {
-      authorize(role, kind);
+    async assign({
+      role,
+      roles: accountRoles,
+      kind,
+      ids,
+      targetId,
+      expectedRevision,
+      objectId = 'o1',
+    }) {
+      authorize(role, kind, accountRoles);
       const state = read();
       if (expectedRevision !== state.revision)
         throw new ApiError(

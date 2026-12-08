@@ -87,6 +87,7 @@ export function registryForWorkspace(api, workspace) {
     'demoRegisterServiceAccount',
     'demoCreateServiceHome',
     'demoAddServiceHub',
+    'updateApartmentParams',
     'dismissLayoutNote',
     'getApartmentService',
     'createServiceRequest',
@@ -95,6 +96,8 @@ export function registryForWorkspace(api, workspace) {
     'withdrawServiceRequest',
     'startServiceWork',
     'completeServiceWork',
+    'getManualReturn',
+    'startManualReturn',
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.
     if (method.startsWith('demo') && typeof api[method] !== 'function') continue;

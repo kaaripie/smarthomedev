@@ -68,9 +68,19 @@ test('add apartment validates like v8.12 and creates a «Не готов к сб
   await expect(search(page)).toHaveValue('');
   const created = registry(page).getByRole('row').filter({ hasText: '0601' });
   await expect(created).toContainText('Не готов к сборке');
-  await expect(created).toContainText('Этаж 6 · секция 1');
+  await expect(
+    created.getByText('Этаж 6, секция 1, Подъезд со двора', { exact: true }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
+  await button(page, 'Добавить квартиру').click();
+  await expect(dialog.getByRole('textbox', { name: 'Внешний ID' })).toHaveValue(/^[A-Z2-9]{8}$/);
+  await dialog.getByRole('textbox', { name: 'Квартира' }).fill('0602');
+  await dialog.getByRole('textbox', { name: 'Дополнительно' }).fill('Рядом с лифтом');
+  await button(dialog, 'Добавить квартиру').click();
+  await expect(dialog).toHaveCount(0);
+  const withoutFloor = registry(page).getByRole('row').filter({ hasText: '0602' });
+  await expect(withoutFloor.getByText('секция 1, Рядом с лифтом', { exact: true })).toBeVisible();
 });
 
 test('import previews rows on the server and creates only selected new apartments', async ({

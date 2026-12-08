@@ -13,6 +13,7 @@ let origin, server, fixture, commands;
 const session = () => ({
   actorId: actor,
   role: fixture.role,
+  roles: fixture.roles,
   csrfToken: 'fixture-csrf',
   displayName: 'Сотрудник объекта',
 });
@@ -59,7 +60,12 @@ const registry = () => ({
   stages: { work: 'В работе' },
   roles: { [fixture.role]: fixture.role },
   capabilities: {
-    [fixture.role]: { worker: fixture.role !== 'tech', template: false, commission: fixture.grant },
+    [fixture.role]: {
+      worker: fixture.role !== 'tech',
+      template: false,
+      commission: fixture.grant,
+      apartments: fixture.apartments,
+    },
   },
 });
 test.beforeAll(async () => {
@@ -165,6 +171,24 @@ async function open(page) {
   await page.goto(origin + '/#/objects/' + site + '/apartments');
   await expect(page.getByRole('table').getByText('107', { exact: true })).toBeVisible();
 }
+test('HTTP: квартирные команды требуют и роли инженера, и разрешения реестра', async ({ page }) => {
+  let visit = 0;
+  for (const roles of [['admin'], ['admin', 'engineer'], ['engineer', 'admin']]) {
+    for (const apartments of [true, false]) {
+      Object.assign(fixture, { role: 'admin', roles, apartments });
+      await page.goto(origin + '/?visit=' + ++visit + '#/objects/' + site + '/apartments');
+      const allowed = apartments && roles.includes('engineer');
+      if (apartments && !allowed)
+        await expect(page.getByRole('alert')).toContainText('Некорректный ответ API кабинета');
+      else await expect(page.getByRole('table').getByText('107', { exact: true })).toBeVisible();
+      for (const label of ['Добавить квартиру', 'Импортировать список квартир']) {
+        if (allowed) await expect(button(page, label)).toBeVisible();
+        else await expect(button(page, label)).toHaveCount(0);
+      }
+    }
+  }
+  expect(commands).toEqual([]);
+});
 test('HTTP RP+tech assigns self via ordinary preview; only mine changes visibility, not access', async ({
   page,
 }) => {

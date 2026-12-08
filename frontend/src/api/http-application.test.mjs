@@ -69,12 +69,11 @@ test('HTTP factory does not read storage and sanitizes the public session', asyn
 test('all routes use cookies and CSRF without trusting client identity', async () => {
   for (const [name, path] of Object.entries(applicationRoutes)) {
     const service = Object.hasOwn(serviceRequestRoutes, name);
-    const scope =
-      name === 'getApartmentArchive'
-        ? { objectId: 'object', rowId: 'row' }
-        : service
-          ? { ...serviceScope }
-          : {};
+    const scope = ['getApartmentArchive', 'getManualReturn', 'startManualReturn'].includes(name)
+      ? { objectId: 'object', rowId: 'row' }
+      : service
+        ? { ...serviceScope }
+        : {};
     const { api, calls } = fixture(() =>
       json(
         name === 'getApartmentService'
@@ -95,7 +94,11 @@ test('all routes use cookies and CSRF without trusting client identity', async (
                     ready: null,
                     events: [],
                   }
-                : { revision: 8 },
+                : name === 'getManualReturn'
+                  ? { ...scope, revision: 8, canReturn: false, active: null }
+                  : name === 'startManualReturn'
+                    ? { rowId: scope.rowId, revision: 8 }
+                    : { revision: 8 },
       ),
     );
     await api.getRegistry();

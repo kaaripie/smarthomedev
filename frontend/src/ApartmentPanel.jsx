@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
+import { ReturnPanel } from './returns/ReturnPanel.jsx';
 import { TechnicianSession } from './TechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { LayoutNotices } from './templates/LayoutNotices.jsx';
 import './templates/layout-notices.css';
 import { ServicePanel } from './shipments_service/ServicePanel.jsx';
+import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
+import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 import { ArchiveCard } from './archive/ArchiveCard.jsx';
 
@@ -26,9 +29,21 @@ export function ApartmentPanel({
   responsibleStrip = null,
   onServiceChanged,
   onClose,
+  toast,
 }) {
   const heading = useRef(null);
   const [previous, setPrevious] = useState(false);
+  const [params, setParams] = useState(false);
+  // Право инженера сервер считает по всем ролям аккаунта (capabilities.apartments); основная роль
+  // клиента права не расширяет. proto has('engineer'): внешний ID видят инженер и администратор.
+  // Архивный снимок (proto readySnapshotView) — только чтение.
+  const engineer =
+    model.registry.capabilities?.[role]?.apartments === true &&
+    engineerCapable(model.registry.session);
+  const developer = role === 'dev' || role === 'manager';
+  const editable =
+    !developer && !previous && engineer && !apartment.resident && apartment.paramsEditable === true;
+  const showExternalId = !developer && (engineer || role === 'admin');
   useEffect(() => {
     const trigger = document.activeElement;
     const root = document.getElementById('root');
@@ -92,11 +107,24 @@ export function ApartmentPanel({
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
+            <BodyXS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyXS>
             <BodyXS className="muted">
-              Этаж {apartment.floor} · секция {apartment.section}
+              KIT-{apartment.number}
+              {showExternalId && apartment.externalId ? ' · ID ' + apartment.externalId : ''}
             </BodyXS>
           </div>
-          <Button view="secondary" text="Вернуться в реестр" onClick={onClose} />
+          <div className="actions">
+            {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
+            {editable && (
+              <Button
+                view="secondary"
+                text="Параметры квартиры"
+                disabled={model.busy}
+                onClick={() => setParams(true)}
+              />
+            )}
+            <Button view="secondary" text="Вернуться в реестр" onClick={onClose} />
+          </div>
         </div>
         {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
         {!apartment.resident && !previous && responsibleStrip}
@@ -110,6 +138,13 @@ export function ApartmentPanel({
             {model.notice}
           </BodyS>
         )}
+        {!apartment.resident &&
+          !apartment.shipped &&
+          !['dev', 'manager'].includes(role) &&
+          ((apartment.sealed && ['admin', 'rp'].includes(role)) ||
+            apartment.manualReturnActive) && (
+            <ReturnPanel key={apartment.id} apartment={apartment} model={model} />
+          )}
         {!apartment.resident && apartment.hasReadySnapshot && (
           <Button
             view="secondary"
@@ -221,6 +256,21 @@ export function ApartmentPanel({
           </>
         )}
       </div>
+      {params && editable && (
+        <ApartmentParamsDialog
+          key={`${apartment.id}:${model.registry.revision}`}
+          apartment={apartment}
+          revision={model.registry.revision}
+          role={role}
+          run={model.runApi}
+          error={model.error}
+          onClose={() => setParams(false)}
+          onDone={(message) => {
+            setParams(false);
+            toast?.(message);
+          }}
+        />
+      )}
     </section>,
     document.body,
   );

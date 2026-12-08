@@ -6,6 +6,9 @@ const workLabel = (kind) =>
   kind === 'service' ? 'Сервис' : kind === 'rework' ? 'Доработка' : 'Работы по сборке';
 
 export function VersionDecision({ model, apartment, role }) {
+  // Право решения выдаёт сервер (v8.12 allow('engineer') по всем ролям учётной записи), а не
+  // основная роль сессии; при отсутствии флага — только чтение.
+  const engineer = model.registry.capabilities?.[role]?.versionDecision === true;
   const [choice, setChoice] = useState('');
   const [reason, setReason] = useState('');
   const pending = apartment.templateState?.key === 'decision';
@@ -24,7 +27,7 @@ export function VersionDecision({ model, apartment, role }) {
     command.reason === reason
       ? model.decision.result
       : null;
-  if (!existing && !(role === 'engineer' && pending)) return null;
+  if (!existing && !(engineer && pending)) return null;
   function choose(value) {
     if (value === choice) return;
     model.invalidate();
@@ -40,10 +43,10 @@ export function VersionDecision({ model, apartment, role }) {
           конфигурация изменится только после исполнения работ.
         </p>
       )}
-      {role === 'engineer' && pending && !target && (
+      {engineer && pending && !target && (
         <p role="status">Целевая версия недоступна. Обновите данные перед решением.</p>
       )}
-      {role === 'engineer' && target && (
+      {engineer && target && (
         <>
           <H5 role="heading" aria-level={3}>
             Решение инженера по версии

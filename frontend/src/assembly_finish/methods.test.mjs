@@ -6,6 +6,10 @@ import { failFinalCheck } from './final-checks.mjs';
 import { finishDemoState, T0 } from './test-fixtures.mjs';
 import { createMemoryPhotoBlobs } from './photo-blobs.mjs';
 import { assemblyCompletionBlocker } from './completion.mjs';
+import { createManualReturns } from '../returns/manual-return.mjs';
+import { packingProof } from '../returns/packing-proof.mjs';
+import { createShipmentService } from '../shipments_service/shipment-api.mjs';
+import { createWorkSessionMethods } from '../api/work-session.mjs';
 
 class ApiError extends Error {
   constructor(code, message) {
@@ -53,6 +57,13 @@ function fixture({ runner = demoScenarioRunner, state = finishDemoState() } = {}
   };
   return {
     api,
+    deps: {
+      read: () => structuredClone(current),
+      save: (v) => {
+        current = structuredClone(v);
+      },
+      ApiError,
+    },
     photos,
     upload,
     row,
@@ -72,6 +83,93 @@ async function passTests(f) {
     await f.api.setFinalCheck(f.base({ key: r.key, value: true }));
   }
 }
+
+test('ручной возврат готового комплекта: сохранённый снимок → та же квартира на стенде → новая упаковка/пломба → разрешена отгрузка', async () => {
+  const f = fixture();
+  const rowId = 'a3',
+    objectId = f.row().obj;
+  const sessions = createWorkSessionMethods(f.deps),
+    ship = createShipmentService(f.deps);
+  const person = { active: true, roles: ['admin'], id: 'admin', name: 'Администратор' };
+  const session = { actorId: person.id, role: 'admin', objectIds: [objectId] };
+  const dispatch = {
+    objectId,
+    apartmentIds: [rowId],
+    date: '2026-12-08',
+    basis: 'Повторно принят',
+  };
+  const ret = createManualReturns({
+    ...f.deps,
+    resolve: () => ({ state: f.deps.read(), objectId, person }),
+    proven: packingProof,
+  });
+  const request = () => ({ rowId, expectedRevision: f.state.revision, basis: 'Повторная наладка' });
+  const work = (actorId) =>
+    sessions.changeWorkSession({
+      rowId,
+      role: 'tech',
+      actorId,
+      action: 'resume',
+      expectedRevision: f.state.revision,
+    });
+  const pack = async () => {
+    for (const p of f.view().packing.positions) await f.upload({ kind: 'devices', code: p.code });
+    const check = (key) => f.api.setPackingCheck(f.base({ key, value: true }));
+    await check('pack0');
+    await f.api.buildKitDocument(f.base({ signature: f.view().packing.signature }));
+    await check('pack1');
+    await f.upload({ kind: 'box' });
+    await check('pack3');
+    await f.api.downloadSealPdf(f.base({ signature: f.view().packing.signature }));
+    await check('sealreceived');
+    await check('sealglue');
+    await f.upload({ kind: 'sealed' });
+  };
+  await passTests(f);
+  await pack();
+  const original = structuredClone(f.row().readySnapshot),
+    originalRecord = f.row().readySnapshot;
+  assert.equal((await ret.getManualReturn(request())).canReturn, true);
+  for (const key of [
+    'assemblyStart',
+    'headStageHistory',
+    'deviceStageHistory',
+    'finishHistory',
+    'finalChecks',
+    'packing',
+  ]) {
+    const state = f.deps.read(),
+      row = state.rows.find((r) => r.id === rowId);
+    delete row[key];
+    assert.equal(packingProof(state, row), false, key);
+  }
+  await ret.startManualReturn(request());
+  assert.deepEqual(f.row().readySnapshot, original);
+  assert.equal(f.row().packing, undefined);
+  assert.equal((await ship.checkShipment(session, dispatch)).items[0].reason, 'KIT_IN_REWORK');
+  await assert.rejects(ship.createShipment(session, dispatch), { code: 'CONFLICT' });
+  await assert.rejects(work('w2'), { code: 'BLOCKED' });
+  await assert.rejects(f.api.setReturnNewBox(f.base({ value: true })));
+  await work('w1');
+  assert.ok(f.row().returnToWork.startedAt);
+  assert.equal(f.view().packing.active, true);
+  assert.match(f.view().packing.blockers.join(' '), /новую коробку/);
+  assert.deepEqual(f.row().readySnapshot, original);
+  await f.api.setReturnNewBox(f.base({ value: true }));
+  await pack();
+  assert.deepEqual(originalRecord, original);
+  assert.notDeepEqual(f.row().readySnapshot, original);
+  assert.equal(f.row().returnHistory.length, 1);
+  assert.equal(f.row().returnHistory[0].previousReadyAt, original.at);
+  assert.equal(f.row().returnToWork.status, 'Завершён');
+  assert.equal(f.row().returnToWork.finishedBy, 'w1');
+  assert.ok(
+    f.row().readySnapshot.history.some((entry) => entry.text.includes('Доработка завершена')),
+  );
+  assert.equal((await ship.checkShipment(session, dispatch)).ok, true);
+  assert.ok((await ship.createShipment(session, dispatch)).shipment);
+  await assert.rejects(ret.startManualReturn(request()), { code: 'NOT_FOUND' });
+});
 
 test('итоговые проверки → упаковка → пломба: полный путь через API', async () => {
   const f = fixture();

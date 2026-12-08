@@ -7,7 +7,7 @@ import {
   ensureUsersObjectState,
   primaryRoleOf,
 } from '../users_object/methods.mjs';
-import { availableObjects, context } from '../users_object/rules.mjs';
+import { availableObjects, context, side, workerAssignCapable } from '../users_object/rules.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
 import { createServiceRequestService } from '../shipments_service/service-api.mjs';
 import { createTemplateMethods } from '../templates/application-methods.mjs';
@@ -16,6 +16,11 @@ import { liveTelemetry, projectRegistryRow } from '../api/registry-row-contract.
 import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
 import { roles } from '../domain.mjs';
 import { createApartmentMethods } from '../registry/apartment-server.mjs';
+import {
+  canEditApartmentParams,
+  createApartmentParamsMethods,
+  engineerCapable,
+} from '../registry/apartment-params.mjs';
 import { finishFlowAdapter } from '../api/device-pairing.mjs';
 import { createDemoDevicePairingApi, createDemoPairingGateway } from './device-pairing-demo.mjs';
 import { createAssemblyFinishApi } from '../assembly_finish/demo-api.mjs';
@@ -23,6 +28,8 @@ import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/proj
 import { defaultResetDependent } from '../api/head-binding.mjs';
 import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
+import { createManualReturns } from '../returns/manual-return.mjs';
+import { packingProof } from '../returns/packing-proof.mjs';
 import { publicServiceContexts } from '../api/service-assembly.mjs';
 import { assemblyCompletionBlocker } from '../assembly_finish/completion.mjs';
 
@@ -119,7 +126,7 @@ export function createDemoApplicationApi(storage, options = {}) {
     ...deps,
     assemblyBlocker: serviceAssemblyBlocker,
   });
-  const apartments = createApartmentMethods(deps);
+  const apartments = { ...createApartmentMethods(deps), ...createApartmentParamsMethods(deps) };
   // Сброс Hn каскадом: привязки и результаты UC-08 зависимых приборов, итоговые проверки/упаковка.
   const headBinding = createHeadBindingDemoMethods({
     ...deps,
@@ -170,6 +177,12 @@ export function createDemoApplicationApi(storage, options = {}) {
     return { state, session, request, objectId, person: ctx.me };
   }
   const api = {
+    ...createManualReturns({
+      resolve,
+      save: store.save,
+      ApiError,
+      proven: (state, row) => packingProof(state, row, finishFlowAdapterFrom(finishFlowAdapter)),
+    }),
     mode: 'demo',
     async getApartmentArchive(input = {}) {
       const { state, session, objectId } = resolve(input);
@@ -199,6 +212,13 @@ export function createDemoApplicationApi(storage, options = {}) {
               ...row,
               workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
               layoutNotices: apartmentLayoutNotices(row, state.templates, person),
+              // «Параметры квартиры» (proto canEditApartmentParams): кнопку показывает только
+              // сервер. Внешний и архивный allowlist (registry-row-contract) поле отсекает.
+              paramsEditable: canEditApartmentParams(row, {
+                roles: person.roles,
+                objectId,
+                services: state.services,
+              }),
             }),
             { external: developer, templates: state.templates },
           ),
@@ -242,9 +262,21 @@ export function createDemoApplicationApi(storage, options = {}) {
           [session.role]: {
             ...dto.capabilities[session.role],
             commission: canWork(person) && staff.some((p) => p.id === person.id),
+            // v8.12 mayAssignApartmentTemplate / mayAssignWorker / решение инженера по версии.
+            template: engineerCapable({ roles: person.roles }),
+            worker: workerAssignCapable({ roles: person.roles }),
+            versionDecision: engineerCapable({ roles: person.roles }),
+            // UC-02 и «Параметры квартиры»: право инженера по всем ролям аккаунта в доступном
+            // объекте, а не по основной роли сессии (v8.12 allow('engineer')).
+            apartments: engineerCapable({ roles: person.roles }),
           },
         },
-        session: { actorId: session.actorId, role: session.role, displayName: session.displayName },
+        session: {
+          actorId: session.actorId,
+          role: session.role,
+          roles: [...person.roles].sort(),
+          displayName: session.displayName,
+        },
       };
     },
     // Explicit, demo-only reset remains usable to recover corrupted local storage.
@@ -277,11 +309,12 @@ export function createDemoApplicationApi(storage, options = {}) {
   // UC-02: объект и роль — только из сессии; квартиры создаются лишь в доступном объекте-«квартирах».
   for (const [name, method] of Object.entries(apartments)) {
     api[name] = async (input = {}) => {
-      const { state, request, objectId } = resolve(input);
+      const { state, request, objectId, person } = resolve(input);
       const obj = state.objects.find((item) => item.id === objectId);
       if (obj?.type !== 'apt') throw missing();
-      // Журнал v8.12 пишет имя объекта (O().name), а не подпись реестра.
-      return method({ ...request, objectLabel: obj.name });
+      // Журнал v8.12 пишет имя объекта (O().name), а не подпись реестра. roles — из учётной
+      // записи сессии; присланные в теле roles затираются.
+      return method({ ...request, roles: [...person.roles], objectLabel: obj.name });
     };
   }
   // UC-06: наладчик и квартира — из сессии; квартира должна принадлежать выбранному объекту.
@@ -324,7 +357,8 @@ export function createDemoApplicationApi(storage, options = {}) {
     if (Object.hasOwn(api, name)) continue;
     api[name] = async (input = {}) => {
       const { state, session, request, objectId, person } = resolve(input);
-      if (session.role === 'dev' || session.role === 'manager') throw denied();
+      // Операции интегратора: сторона застройщика (в т. ч. смешанная запись) — отказ.
+      if (side(person) === 'developer') throw denied();
       const ids = [
         ...(input.rowId ? [input.rowId] : []),
         ...(Array.isArray(input.ids) ? input.ids : []),
@@ -346,15 +380,16 @@ export function createDemoApplicationApi(storage, options = {}) {
         name === 'assign' &&
         input.kind === 'worker' &&
         !state.people.some(
-          (person) =>
-            person.id === input.targetId &&
-            person.active &&
-            person.roles.includes('tech') &&
-            person.objects.includes(objectId),
+          (item) =>
+            item.id === input.targetId &&
+            item.active &&
+            item.roles.includes('tech') &&
+            item.objects.includes(objectId),
         )
       )
         throw missing();
-      return method(request);
+      // roles — из учётной записи сессии; присланные в теле roles затираются.
+      return method({ ...request, roles: [...person.roles] });
     };
   }
   return Object.freeze(api);

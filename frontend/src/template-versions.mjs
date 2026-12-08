@@ -1,3 +1,5 @@
+import { engineerCapable } from './users_object/rules.mjs';
+
 export const templateStates = {
   none: 'Не назначен',
   applied: 'Применён',
@@ -161,8 +163,9 @@ export function synchronizeUnstarted(state, { objectId, family }) {
   return next;
 }
 
-function authorize(role) {
-  if (role !== 'engineer') throw new Error('Решения по шаблонам доступны только инженеру');
+function authorize(role, roles) {
+  if (!engineerCapable({ role, roles }))
+    throw new Error('Решения по шаблонам доступны только инженеру');
 }
 
 export function publishVersion(state, { role, templateId }) {
@@ -178,8 +181,8 @@ export function publishVersion(state, { role, templateId }) {
   return synchronizeUnstarted(next, { objectId: draft.obj, family: draft.family });
 }
 
-export function decideVersion(state, { role, rowId, choice, reason = '' }) {
-  authorize(role);
+export function decideVersion(state, { role, roles, rowId, choice, reason = '' }) {
+  authorize(role, roles);
   const next = clone(state);
   const row = next.rows.find((item) => item.id === rowId);
   if (!row) throw new Error('Квартира не найдена');

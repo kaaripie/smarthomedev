@@ -332,7 +332,7 @@ async function scenario(browser, info) {
   // Во вкладке «У жителя» выбора строк нет: строку ищем по номеру.
   await manager2
     .getByRole('row')
-    .filter({ hasText: 'Этаж 3 · секция 1' })
+    .filter({ hasText: 'Этаж 3, секция 1' })
     .getByRole('button', { name: /Сведения|Открыть/ })
     .click();
   const archive = manager2.getByRole('region', { name: 'Архивный снимок' });
