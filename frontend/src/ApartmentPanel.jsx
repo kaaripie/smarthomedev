@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
-import { DemoTechnicianSession } from './demo/DemoTechnicianSession.jsx';
+import { TechnicianSession } from './TechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
 
 export function ApartmentPanel({ apartment, model, role, onClose }) {
@@ -126,7 +126,8 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
             role={role}
           />
         </section>
-        <DemoTechnicianSession
+        <TechnicianSession
+          model={model}
           role={role}
           workers={model.registry.workers}
           busy={model.busy}
@@ -141,7 +142,7 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
               actorId={actorId}
             />
           )}
-        </DemoTechnicianSession>
+        </TechnicianSession>
         <BodyXS className="panel-note">
           Полноэкранная карточка. Рабочие действия переносятся поэтапно.
         </BodyXS>

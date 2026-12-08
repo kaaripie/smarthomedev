@@ -57,8 +57,15 @@ const matches = (a, t) =>
 
 function App() {
   const model = useRegistry();
+  const session = model.registry?.session;
+  const screenKey = session ? `${session.actorId}:${session.role}` : 'demo';
+  return <RegistryScreen key={screenKey} model={model} />;
+}
+
+function RegistryScreen({ model }) {
   const opener = useRef(null);
-  const [role, setRole] = useDemoRole();
+  const [demoRole, setRole] = useDemoRole();
+  const role = model.isDemo ? demoRole : model.registry?.session?.role;
   const [tab, setTab] = useState('work');
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
@@ -93,13 +100,15 @@ function App() {
           model.refresh();
         }}
       />
-      <DemoResetMenu
-        disabled={model.busy}
-        onReset={() => {
-          clear();
-          model.reset();
-        }}
-      />
+      {model.isDemo && (
+        <DemoResetMenu
+          disabled={model.busy}
+          onReset={() => {
+            clear();
+            model.reset();
+          }}
+        />
+      )}
     </div>
   );
   if (!model.registry)
@@ -246,15 +255,24 @@ function App() {
               Квартиры
             </H3>
             <BodyS className="muted">
-              Объект 1 · Демонстрационный объект · {rows.length} квартир
+              {model.isDemo
+                ? 'Объект 1 · Демонстрационный объект'
+                : model.registry.objectLabel || 'Объект'}{' '}
+              · {rows.length} квартир
             </BodyS>
           </div>
-          <DemoRolePicker
-            value={role}
-            roles={roles}
-            disabled={model.busy}
-            onChange={(v) => change(setRole, v)}
-          />
+          {model.isDemo ? (
+            <DemoRolePicker
+              value={role}
+              roles={roles}
+              disabled={model.busy}
+              onChange={(v) => change(setRole, v)}
+            />
+          ) : (
+            <BodyS>
+              {model.registry.session.displayName} · {roles[role]}
+            </BodyS>
+          )}
         </header>
         <RegistryTabs
           value={tab}

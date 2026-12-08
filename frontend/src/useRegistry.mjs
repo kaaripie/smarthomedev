@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createRegistryApi } from './api/registry.mjs';
-const api = createRegistryApi({
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-});
-export function useRegistry() {
+import { applicationApi } from './api/application.mjs';
+
+export function useRegistry(api = applicationApi) {
   const [registry, setRegistry] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState('');
@@ -14,14 +11,20 @@ export function useRegistry() {
   const active = useRef(true),
     gate = useRef(false),
     generation = useRef(0);
+  const uncertain = useRef(false);
+  const identityKey = useRef(null);
   const invalidate = useCallback(() => {
     generation.current++;
     setPreview(null);
     setDecision(null);
   }, []);
   const run = useCallback(
-    async (operation) => {
+    async (operation, refresh = false) => {
       if (gate.current) return;
+      if (uncertain.current && !refresh) {
+        setError('Результат предыдущей операции неизвестен. Сначала обновите данные.');
+        return;
+      }
       gate.current = true;
       setBusy(true);
       setError('');
@@ -30,6 +33,8 @@ export function useRegistry() {
       } catch (e) {
         if (active.current) {
           setError(e.message || 'Ошибка операции');
+          if (e.outcomeUnknown) uncertain.current = true;
+          if (e.code === 'AUTH_REQUIRED') setRegistry(null);
           invalidate();
         }
       } finally {
@@ -41,27 +46,50 @@ export function useRegistry() {
   );
   const reload = useCallback(async () => {
     const next = await api.getRegistry();
-    if (active.current) setRegistry(next);
-  }, []);
+    if (active.current) {
+      const nextIdentity = next.session
+        ? JSON.stringify([next.session.actorId, next.session.role])
+        : 'demo';
+      if (identityKey.current !== nextIdentity) {
+        identityKey.current = nextIdentity;
+        invalidate();
+        setNotice('');
+      }
+      uncertain.current = false;
+      setRegistry(next);
+    }
+  }, [api, invalidate]);
   useEffect(() => {
     active.current = true;
-    run(reload);
+    run(reload, true);
     return () => {
       active.current = false;
     };
   }, [reload, run]);
   return {
     registry,
+    isDemo: api.mode === 'demo',
+    apiMode: api.mode,
     busy,
     error,
     preview,
     decision,
     notice,
     invalidate,
-    refresh: () =>
-      run(async () => {
+    refresh: () => {
+      const operation = async () => {
         invalidate();
         await reload();
+      };
+      return run(operation, true);
+    },
+    runApi: (operation) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await operation(api);
+        await reload();
+        return result;
       }),
     prepare: (request) =>
       run(async () => {

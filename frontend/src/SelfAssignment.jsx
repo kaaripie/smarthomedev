@@ -6,7 +6,12 @@ import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 export function SelfAssignment({ apartment, model, role, actorId }) {
   const [preview, setPreview] = useState(null);
   if (role !== 'tech') return null;
-  const reason = selfAssignmentReason(apartment, model.registry.templates, actorId);
+  const reason = selfAssignmentReason(
+    apartment,
+    model.registry.templates,
+    actorId,
+    model.registry.workers,
+  );
   const actor = model.registry.workers.find((item) => item.id === actorId);
   const currentPreview =
     preview &&

@@ -1,43 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { BodyS, Button, Table, TextField } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
-import { createHeadStageApi, headStageState } from './api/head-stage.mjs';
+import { headStageState } from './api/head-stage.mjs';
 import { headIdentityState, workSessionReason } from './api/work-session.mjs';
 import { headMarkingState } from './api/head-marking.mjs';
 import { HeadMarking } from './HeadMarking.jsx';
 import { headProgress } from './head-progress.mjs';
 
 export function useHeadStageCommands(model) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const gate = useRef(false);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  async function run(operation) {
-    if (gate.current || model.busy) return;
-    gate.current = true;
-    setPending(true);
-    setError('');
-    model.invalidate();
-    try {
-      await operation(createHeadStageApi(window.localStorage));
-      if (active.current) await model.refresh();
-    } catch (failure) {
-      if (active.current) setError(failure.message || 'Ошибка операции');
-    } finally {
-      gate.current = false;
-      if (active.current) setPending(false);
-    }
-  }
-  return { pending, error, run };
+  return { pending: false, error: '', run: model.runApi };
 }
 
 export function HeadStageDemoControl({ model, commands }) {
+  if (!model.isDemo) return null;
   return (
     <details className="head-stage-demo">
       <summary>Учебный сценарий Hn</summary>
