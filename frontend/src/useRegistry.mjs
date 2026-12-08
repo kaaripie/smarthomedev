@@ -95,6 +95,15 @@ export function useRegistry() {
         await reload();
         return result;
       }),
+    takeApartment: (request) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.takeAvailableApartment(request);
+        if (active.current) setNotice('Квартира назначена вам. Работа не начата.');
+        await reload();
+        return result;
+      }),
     assign: (targetId) =>
       run(async () => {
         if (!preview) return;

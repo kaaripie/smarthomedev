@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { Badge, BodyS, BodyXS, Button, Drawer, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
+import { SelfAssignment } from './SelfAssignment.jsx';
 import { templateStateLabel } from './presentation.mjs';
 
 export function ApartmentPanel({ apartment, model, role, onClose }) {
@@ -80,6 +81,12 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
               role={role}
             />
           </section>
+          <SelfAssignment
+            key={`self:${role}:${apartment.id}:${model.registry.revision}`}
+            model={model}
+            apartment={apartment}
+            role={role}
+          />
           <BodyXS className="panel-note">
             Краткие сведения реестра. Полная карточка наладки пока не перенесена.
           </BodyXS>
