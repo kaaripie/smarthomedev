@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+// Без ARIA error-context при падении (пишется и при trace/screenshot off): токены приглашений не попадают в отчёты.
+process.env.PLAYWRIGHT_NO_COPY_PROMPT ??= '1';
 
 const full = process.env.E2E_FULL === '1' || process.env.E2E_VISUAL === '1';
 

@@ -153,8 +153,23 @@ const REPORT = {
   workCase: subset(['id', ...WORK_CASE_FIELDS, 'worker']),
 };
 
+/**
+ * Фильтр «Статус комплекта» застройщика (v8.12 apartments() при managerInvites()): «Собран» —
+ * a.sealed && !serviceFor(a); «Сервис и доработки» — serviceOrRework(a), у отгруженной строки
+ * это inService: shipped && !resident && открытое обращение. Сервер отдаёт готовое значение,
+ * сами sealed/started во внешнюю строку не уходят.
+ */
+export const EXTERNAL_KIT_FILTERS = Object.freeze(['packed', 'service', 'none']);
+const openService = (row) => Boolean(row.service) || row.workCase?.kind === 'service';
+export function externalKitFilter(row) {
+  if (row.shipped && !row.resident && openService(row)) return 'service';
+  if (row.sealed && !openService(row)) return 'packed';
+  return 'none';
+}
+const kitFilter = (value) => (EXTERNAL_KIT_FILTERS.includes(value) ? value : undefined);
+
 /** Внешний реестр застройщика (dev/manager): только отгруженные строки, без рабочей кухни. */
-export const EXTERNAL_ROW_FIELDS = Object.freeze({ ...IDENTITY, ...REPORT });
+export const EXTERNAL_ROW_FIELDS = Object.freeze({ ...IDENTITY, ...REPORT, kitFilter });
 
 /**
  * Строка «У жителя» у интегратора: архивная карточка (archive_handoff archiveRegistryRow) плюс
@@ -217,7 +232,11 @@ export function projectRegistryRow(row, { external = false, templates = [] } = {
   const fields = registryRowFields(row, { external });
   if (!fields) return row;
   // Причины внимания (v8.12 attentionReasons) — готовые строки для отчёта и вкладок.
-  const derived = { ...counts(row, templates), attentionReasons: attentionReasons(row) };
+  const derived = {
+    ...counts(row, templates),
+    attentionReasons: attentionReasons(row),
+    ...(external && !('kitFilter' in row) ? { kitFilter: externalKitFilter(row) } : {}),
+  };
   return project({ ...derived, ...row }, fields);
 }
 

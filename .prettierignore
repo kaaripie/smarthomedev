@@ -3,3 +3,4 @@
 **/package-lock.json
 frontend/*audit*
 frontend/*.log
+frontend/src/vendor/

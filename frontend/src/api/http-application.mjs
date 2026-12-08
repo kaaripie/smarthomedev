@@ -6,18 +6,29 @@ import { createAssemblyFinishHttpFiles } from '../assembly_finish/http-files.mjs
 import { templateEditorApplicationRoutes } from '../template_editor/routes.mjs';
 import { headBindingRoutes } from './head-binding.mjs';
 import { registryRowAllowed, registryRowFields } from './registry-row-contract.mjs';
+import { archiveMatches } from '../archive/contract.mjs';
+import {
+  serviceCommandMatches,
+  serviceViewMatches,
+} from '../shipments_service/service-contract.mjs';
+import { serviceRequestRoutes } from '../shipments_service/service-routes.mjs';
+import { staffInvitationResponseMatches } from './staff-invitation-contract.mjs';
+import { residentInvitationRoutes } from '../resident/routes.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const revision = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export const applicationRoutes = Object.freeze({
+  getApartmentArchive: '/archive/apartment',
   ...usersObjectRoutes,
   ...shipmentRoutes,
+  ...serviceRequestRoutes,
   ...templateApplicationRoutes,
   ...assemblyFinishRoutes,
   ...templateEditorApplicationRoutes,
   ...headBindingRoutes,
+  ...residentInvitationRoutes,
   previewAssignment: '/previews/assignment',
   previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',
@@ -392,7 +403,20 @@ export function createHttpApplicationApi({
       const mutation = path.startsWith('/commands/');
       try {
         const result = await request(path, { payload, mutation });
+        if (name === 'getApartmentArchive' && !archiveMatches(result, payload, session))
+          throw contractError();
+        if (name === 'getApartmentService' && !serviceViewMatches(result, payload, session))
+          throw contractError();
+        // Приглашения жителя для сотрудника: точная форма и область ответа (только два запроса).
+        if (!staffInvitationResponseMatches(name, result, payload, session)) throw contractError();
         if (mutation && !revision(result.revision)) throw unknownOutcome();
+        // Команда UC-18 применена (revision есть), но ответ не по контракту — результат неизвестен.
+        if (
+          mutation &&
+          Object.hasOwn(serviceRequestRoutes, name) &&
+          !serviceCommandMatches(name, result, payload, session)
+        )
+          throw unknownOutcome();
         if (name === 'getWorkspace') {
           if (
             !revision(result.revision) ||

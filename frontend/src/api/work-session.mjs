@@ -10,6 +10,7 @@ import {
 export function knownWorker(state, row, actorId) {
   return objectTechnicians(state, row?.obj).some((worker) => worker.id === actorId);
 }
+import { activeServiceContext } from '../shipments_service/service-context.mjs';
 
 export function activeApartment(state, actorId, exceptId) {
   return state.rows.find((item) => {
@@ -19,7 +20,9 @@ export function activeApartment(state, actorId, exceptId) {
       (item.pending ||
         (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
     const service =
-      (item.workCase?.workerId || item.worker) === actorId && item.workCase?.status === 'В работе';
+      (item.workCase?.workerId || item.worker) === actorId &&
+      item.workCase?.status === 'В работе' &&
+      !item.paused;
     return ordinary || service;
   });
 }
@@ -29,6 +32,9 @@ export function workSessionReason(state, row, actorId, action) {
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (!['pause', 'resume'].includes(action)) return 'Неизвестное действие';
+  // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
+  if (activeServiceContext(state, row, actorId))
+    return serviceSessionReason(state, row, actorId, action);
   if (row.resident || row.shipped || row.sealed) return 'Обычная сборка уже завершена';
   if (row.service || row.rework || row.workCase || row.changeWork) {
     return 'Работы по изменению и сервису выполняются в отдельном контексте';
@@ -44,6 +50,18 @@ export function workSessionReason(state, row, actorId, action) {
   if (projectTemplateState(row, state.templates).blocksFinalization) {
     return 'Сначала решение инженера по версии шаблона';
   }
+  const occupied = activeApartment(state, actorId, row.id);
+  return occupied
+    ? `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`
+    : '';
+}
+
+function serviceSessionReason(state, row, actorId, action) {
+  if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
+  if (row.pending) return 'Сначала завершите операцию и выясните её фактический результат';
+  if (action === 'pause') return row.paused ? 'Работа уже приостановлена' : '';
+  if (!row.paused) return 'Работа не приостановлена';
+  if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const occupied = activeApartment(state, actorId, row.id);
   return occupied
     ? `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`

@@ -3,6 +3,8 @@
 // не импортирует, поэтому HTTP-сборка этот модуль и demo-templates не содержит.
 import { seed } from '../domain.mjs';
 import { shipmentRecord } from '../shipments_service/shipment-rules.mjs';
+import { seedDemoServices } from '../shipments_service/service-seed.mjs';
+import { seedArchiveRecords } from '../archive/demo-fixtures.mjs';
 import { migrateRegistryState, objectId } from '../api/registry-state.mjs';
 import { demoCodeLedger, demoTemplateContent } from '../api/demo-templates.mjs';
 
@@ -35,5 +37,6 @@ export function initialRegistryState() {
       at: date + 'T09:00:00Z',
     });
   });
-  return state;
+  seedArchiveRecords(state);
+  return seedDemoServices(state);
 }

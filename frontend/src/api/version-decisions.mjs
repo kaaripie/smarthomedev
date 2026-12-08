@@ -6,6 +6,10 @@ import {
   projectTemplateState,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
+import {
+  LinkedServiceError,
+  openLinkedServiceRequest,
+} from '../shipments_service/service-linked.mjs';
 
 const clone = (value) => structuredClone(value);
 const caseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
@@ -28,8 +32,22 @@ function caseMatches(row) {
   );
 }
 
-export function createVersionDecisionMethods({ read, save, ApiError }) {
-  function plan({ role, rowId, targetId, choice, reason = '', expectedRevision }) {
+export function createVersionDecisionMethods({
+  read,
+  save,
+  ApiError,
+  now = () => new Date().toISOString(),
+}) {
+  function plan({
+    role,
+    actorId,
+    displayName,
+    rowId,
+    targetId,
+    choice,
+    reason = '',
+    expectedRevision,
+  }) {
     if (role !== 'engineer') {
       throw new ApiError('FORBIDDEN', 'Решения по шаблонам доступны только инженеру');
     }
@@ -77,17 +95,35 @@ export function createVersionDecisionMethods({ read, save, ApiError }) {
       if (next.rows.some((item) => item.workCase?.id === id)) {
         throw new ApiError('CONFLICT', 'Идентификатор контекста работ уже занят');
       }
-      updated.workCase = {
-        id,
-        obj: row.obj,
-        rowId,
-        workId: updated.changeWork.id,
-        kind,
-        status: kind === 'service' ? 'На подтверждении' : 'Ожидает начала',
-        requiresRepack: kind === 'rework',
-      };
-      if (kind === 'service') updated.service = true;
+      if (kind !== 'service')
+        updated.workCase = {
+          id,
+          obj: row.obj,
+          rowId,
+          workId: updated.changeWork.id,
+          kind,
+          status: kind === 'service' ? 'На подтверждении' : 'Ожидает начала',
+          requiresRepack: kind === 'rework',
+        };
       if (kind === 'rework') updated.rework = true;
+      if (kind === 'service') {
+        // Отгруженный комплект (эталон commitChange): работа требует сервисной заявки
+        // origin «Интегратор», место «Стенд», решает застройщик. Заявка – источник истины,
+        // workCase/service – её зеркало (serviceId).
+        try {
+          openLinkedServiceRequest(next, {
+            rowId,
+            workId: updated.changeWork.id,
+            problem: `Применение версии v${target.version}`,
+            actorId: actorId || role,
+            actorName: displayName || actorId || role,
+            at: now(),
+          });
+        } catch (error) {
+          if (error instanceof LinkedServiceError) throw new ApiError('CONFLICT', error.message);
+          throw error;
+        }
+      }
     }
     next.revision++;
     try {

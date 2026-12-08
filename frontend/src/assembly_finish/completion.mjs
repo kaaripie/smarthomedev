@@ -6,7 +6,10 @@
 //   heads   — row.headStageHistory: переход to:'devices'
 //   devices — row.deviceStageHistory: переход to:'tests' (assembly_flow / UC-08)
 //   tests   — итоговые проверки готовы (row.finalChecks) + row.finishHistory to:'packing'
-//   packing — row.packing.done (в сервисной ветке сохраняется, повторная упаковка не требуется)
+//   packing — row.packing.done — отметка {by, at} completePacking (не true). Без пломбы (сервис
+//             начат) — только историческое свидетельство исходной пломбы (packingEvidence):
+//             отметка, finishHistory packing→sealed, finishJournal step-packing, readySnapshot
+//             той же пломбы и согласованная с ними сохранённая подпись.
 // Непройденные проверки — row.finalChecks.results.failures; лишние устройства — flow.extras.
 
 import { defaultFlowAdapter, finishGate, currentPacking } from './projection.mjs';
@@ -16,6 +19,77 @@ export const COMPLETION_BLOCKERS = Object.freeze({
   CHECKS_FAILED: 'Есть непройденные проверки',
   EXTRA_DEVICES: 'Уберите лишние устройства',
 });
+
+const isStamp = (done) =>
+  Boolean(done) &&
+  typeof done === 'object' &&
+  typeof done.by === 'string' &&
+  done.by.length > 0 &&
+  typeof done.at === 'string' &&
+  !Number.isNaN(Date.parse(done.at));
+
+const scalar = (value) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+/**
+ * Свидетельство шага «Упаковка» без пломбы — историческое, исходной пломбы. Одна транзакция
+ * methods.mjs (reconcile): completePacking → packing.done = {by, at}; finishHistory
+ * {from:'packing', to:'sealed', actorId, at}; finishJournal {key:'step-packing', by, at};
+ * row.readySnapshot (captureReadyRecord, schema 1, at той же пломбы). Сохранённая подпись
+ * упаковки — JSON-кортеж packingSignature на момент пломбы; она сверяется только с этими
+ * историческими записями, а не с текущим составом (эталон: packingSync/flowInvalidate в
+ * serviceWork сохраняют шаг «Упаковка»). Замена приборов и изменение проверок снимают шаги
+ * «Устройства»/«Проверка комплекта» (stepsDone/positionsComplete), а не упаковку.
+ * Это проверка согласованности записей ЛК, не подлинности: согласованную подмену всех историй
+ * она не исключает. Наружу — только нейтральный STEPS_NOT_CONFIRMED, без полей кортежа.
+ */
+function packingEvidence(row, packing) {
+  const done = packing?.done;
+  if (!isStamp(done)) return false;
+  const last = [...(Array.isArray(row.finishHistory) ? row.finishHistory : [])]
+    .reverse()
+    .find((x) => x?.to === 'sealed');
+  if (!last || last.from !== 'packing' || last.actorId !== done.by || last.at !== done.at)
+    return false;
+  const journaled = (Array.isArray(row.finishJournal) ? row.finishJournal : []).some(
+    (x) => x?.key === 'step-packing' && x.by === done.by && x.at === done.at,
+  );
+  if (!journaled) return false;
+  const ready = row.readySnapshot;
+  if (
+    !ready ||
+    ready.schema !== 1 ||
+    ready.at !== done.at ||
+    ready.rowId !== row.id ||
+    ready.objectId !== row.obj
+  )
+    return false;
+  const artifacts = packing.artifacts || {};
+  let tuple;
+  try {
+    tuple = JSON.parse(artifacts.signature);
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(tuple) || tuple.length !== 10) return false;
+  const [config, , , workerId, number, floor, section] = tuple;
+  if (!config || typeof config !== 'object' || config.obj !== ready.objectId) return false;
+  // Без row.snapshot шаблон брался из каталога, а снимок — из пустого snapshot: template '' и
+  // version строки — недостаточно данных для сверки версии, а не противоречие.
+  if (ready.template && scalar(config.version) !== ready.version) return false;
+  if (
+    scalar(number) !== ready.number ||
+    scalar(floor) !== ready.floor ||
+    scalar(section) !== ready.section
+  )
+    return false;
+  if (workerId !== done.by) return false;
+  const layout = artifacts.document?.layoutKey;
+  if (typeof layout === 'string' && layout.split('|')[0] !== (config.id || '')) return false;
+  const { seal, sealPdf } = artifacts;
+  if (seal && sealPdf && (seal.by !== sealPdf.by || seal.at !== sealPdf.at)) return false;
+  return true;
+}
 
 /**
  * '' | 'STEPS_NOT_CONFIRMED' | 'CHECKS_FAILED' | 'EXTRA_DEVICES'.
@@ -37,11 +111,31 @@ export function assemblyCompletionBlocker(row, state, options = {}) {
     s.prep &&
     s.heads &&
     s.devices &&
-    s.tests &&
+    testsWitnessed(row, g) &&
     g.gate.positionsComplete &&
-    (Boolean(row.sealed) || packing?.done === true);
+    (Boolean(row.sealed) || packingEvidence(row, packing));
   if (!steps) return 'STEPS_NOT_CONFIRMED';
+  // Проверки до finalReady: markFinalFailure (clearFrom) снимает подтверждения от строки провала.
   if (g.gate.failuresCount > 0) return 'CHECKS_FAILED';
+  if (!g.gate.finalReady) return 'STEPS_NOT_CONFIRMED';
   if (g.gate.extras > 0) return 'EXTRA_DEVICES';
   return '';
+}
+
+/**
+ * Шаг «Проверка комплекта» засвидетельствован и не инвалидирован (без finalReady, чтобы отличить
+ * непройденную проверку): переход tests→packing в finishHistory, фаза не откатана reconcile,
+ * результаты того же контекста (invalidateFinish их удаляет, смена состава меняет token).
+ */
+function testsWitnessed(row, g) {
+  return (
+    Boolean(
+      [...(Array.isArray(row.finishHistory) ? row.finishHistory : [])]
+        .reverse()
+        .find((x) => x?.to === 'packing')?.at,
+    ) &&
+    ['packing', '', null, undefined].includes(row.phase) &&
+    Boolean(row.finalChecks) &&
+    row.finalChecks.contextToken === g.kit.contextToken
+  );
 }

@@ -4,6 +4,13 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { applicationRoutes, createHttpApplicationApi } from './http-application.mjs';
 import { createApplicationApi, createLazyApplicationApi } from './application.mjs';
+import { serviceRequestRoutes } from '../shipments_service/service-routes.mjs';
+import {
+  serviceCommandDto,
+  serviceScope,
+  serviceViewDto,
+} from '../shipments_service/fixtures/service-contract.test-data.mjs';
+import { STAFF_INVITATION_QUERIES } from './staff-invitation-contract.mjs';
 
 const session = {
   actorId: 'server-user',
@@ -61,20 +68,46 @@ test('HTTP factory does not read storage and sanitizes the public session', asyn
 
 test('all routes use cookies and CSRF without trusting client identity', async () => {
   for (const [name, path] of Object.entries(applicationRoutes)) {
+    const service = Object.hasOwn(serviceRequestRoutes, name);
+    const scope =
+      name === 'getApartmentArchive'
+        ? { objectId: 'object', rowId: 'row' }
+        : service
+          ? { ...serviceScope }
+          : {};
     const { api, calls } = fixture(() =>
       json(
-        name === 'getWorkspace'
-          ? { revision: 8, account: { id: session.actorId }, role: session.role }
-          : { revision: 8 },
+        name === 'getApartmentService'
+          ? serviceViewDto(session.role)
+          : service
+            ? serviceCommandDto()
+            : name === 'getWorkspace'
+              ? { revision: 8, account: { id: session.actorId }, role: session.role }
+              : name === 'getApartmentArchive'
+                ? {
+                    ...scope,
+                    actorId: session.actorId,
+                    role: session.role,
+                    number: '101',
+                    received: true,
+                    receivedAt: null,
+                    responsible: null,
+                    ready: null,
+                    events: [],
+                  }
+                : { revision: 8 },
       ),
     );
     await api.getRegistry();
-    await api[name]({ actorId: 'forged', role: 'admin', expectedRevision: 7 });
+    const call = api[name]({ ...scope, actorId: 'forged', role: 'admin', expectedRevision: 7 });
+    // Запросы приглашений сотрудника застройщика: ответ без scope/формы — CONTRACT (запрос ушёл).
+    if (STAFF_INVITATION_QUERIES.includes(name)) await assert.rejects(call, { code: 'CONTRACT' });
+    else await call;
     const { url, options } = calls.at(-1);
     assert.equal(url, `/api/cabinet/v1${path}`);
     assert.equal(options.credentials, 'include');
     assert.equal(options.headers['X-CSRF-Token'], 'csrf');
-    assert.deepEqual(JSON.parse(options.body), { expectedRevision: 7 });
+    assert.deepEqual(JSON.parse(options.body), { ...scope, expectedRevision: 7 });
   }
 });
 

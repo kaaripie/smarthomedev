@@ -1,0 +1,81 @@
+.service-panel {
+  display: grid;
+  gap: 12px;
+  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.service-banner {
+  padding: 10px 12px;
+  border: 1px solid #efc3c3;
+  background: #fff7f7;
+  border-radius: 8px;
+}
+.service-banner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 3px;
+}
+.service-banner-line {
+  overflow-wrap: anywhere;
+}
+.service-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.service-history {
+  border: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.service-history summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.service-history-row {
+  padding: 9px 0;
+  border-top: 1px solid var(--outline-solid-tertiary, rgba(8, 8, 8, 0.08));
+  overflow-wrap: anywhere;
+}
+.service-history-row:first-of-type {
+  margin-top: 8px;
+}
+.service-history-row small {
+  display: block;
+  color: var(--text-secondary);
+}
+.shipments-field select {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.2));
+  background: var(--surface-solid-primary, #fff);
+  color: var(--text-primary);
+}
+.service-status {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.service-status-blue {
+  background: #e6f0ff;
+  color: #1a5fd0;
+}
+.service-status-green {
+  background: #e3f5e8;
+  color: #12843c;
+}
+.service-status-amber {
+  background: #fff1dc;
+  color: #a35a00;
+}

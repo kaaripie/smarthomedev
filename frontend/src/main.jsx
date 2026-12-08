@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Badge,
@@ -26,8 +26,32 @@ import { RegistryToast, useToast } from './registry/RegistryToast.jsx';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
 import { templateStateLabel } from './presentation.mjs';
-import { filterRegistryRows, templateStates } from './registry-view.mjs';
+import {
+  filterRegistryRows,
+  pickedOption,
+  projectionLag,
+  templateStates,
+} from './registry-view.mjs';
 import './styles.css';
+import { demoBuild } from './build-mode.mjs';
+import { parseResidentRoute } from './resident/route.mjs';
+import { useResidentRegistry } from './resident/ResidentRegistry.jsx';
+import {
+  DEVELOPER_DEFAULT_TAB,
+  DEVELOPER_TABS,
+  developerTabMatches,
+} from './resident/developer-tabs.mjs';
+
+// Публичные страницы жителя загружаются отдельно и не получают сессию сотрудника.
+const ResidentApp = lazy(() =>
+  import('./resident/ResidentApp.jsx').then((module) => ({ default: module.ResidentApp })),
+);
+// Эмуляция PWA «Салют» по ссылке получения — только в демо-сборке.
+const PwaReceive = demoBuild
+  ? lazy(() =>
+      import('./resident/demo/PwaReceive.jsx').then((module) => ({ default: module.PwaReceive })),
+    )
+  : null;
 
 const tabs = {
   work: 'В работе',
@@ -46,8 +70,10 @@ function Pick({ label, value, options, onChange }) {
         labelPlacement="outer"
         items={options}
         value={value}
+        // radio: повторный клик по выбранному пункту не снимает выбор (как <select> v8.12).
+        mode="radio"
         onChange={(...args) => {
-          const v = args.find((x) => typeof x === 'string');
+          const v = pickedOption(args, options);
           if (v !== undefined) onChange(v);
         }}
       />
@@ -64,9 +90,43 @@ const matches = (a, t) =>
 function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh }) {
   const scoped = useMemo(() => registryForWorkspace(api, workspace), [api, workspace]);
   const model = useRegistry(scoped);
+  const service = useMemo(
+    () => ({
+      api: scoped,
+      actorId: workspace.account.id,
+      displayName: workspace.account.displayName,
+      objectId: workspace.selectedObjectId,
+    }),
+    [scoped, workspace],
+  );
+  // Приглашения жителя и ответственный менеджер (manager, dev); для остальных ролей — null.
+  const resident = useResidentRegistry({ api, workspace });
+  // UC-20 и действия соседнего окна меняют обе проекции; каждая перечитывается своим
+  // источником (диалог/опрос/storage — обзор, команда/storage — реестр). Отстающую
+  // проекцию дочитываем (projectionLag); во время команды реестра — после неё (!busy).
+  const registryRevision = model.registry?.revision,
+    overviewRevision = resident?.overview?.revision;
+  const projectionSeen = useRef({});
+  const projectionReaders = useRef(null);
+  projectionReaders.current = { sync: model.sync, reload: resident?.reload };
+  useEffect(() => {
+    if (model.busy) return;
+    const seen = projectionSeen.current;
+    const lag = projectionLag(registryRevision, overviewRevision, seen, model.isDemo);
+    seen.overviewSeen = overviewRevision;
+    if (lag === 'registry') {
+      seen.registry = overviewRevision;
+      projectionReaders.current.sync();
+    } else if (lag === 'overview' && projectionReaders.current.reload) {
+      seen.overview = registryRevision;
+      projectionReaders.current.reload();
+    }
+  }, [registryRevision, overviewRevision, model.busy, model.isDemo]);
   return (
     <RegistryScreen
       model={{ ...model, api: scoped, switchDemoActor: onSwitchActor }}
+      resident={resident}
+      service={service}
       role={workspace.role}
       onTransfer={onTransfer}
       onRefresh={onRefresh}
@@ -74,10 +134,17 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh 
   );
 }
 
-function RegistryScreen({ model, role, onTransfer, onRefresh }) {
+function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh }) {
   const opener = useRef(null);
   const developer = ['dev', 'manager'].includes(role);
-  const [tab, setTab] = useState(developer ? 'all' : 'work');
+  // Вкладки застройщика — apartmentTabs() прототипа (side developer), состояние передачи — из
+  // проекции приглашений сервера; без неё (нет resident) — прежние вкладки.
+  const developerTabs = developer && Boolean(resident);
+  const [tab, setTab] = useState(
+    developerTabs ? DEVELOPER_DEFAULT_TAB : developer ? 'all' : 'work',
+  );
+  const tabMatches = (a, t) =>
+    developerTabs ? developerTabMatches(a, t, resident.byRow.get(a.id)) : matches(a, t);
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
     [tpl, setTpl] = useState('all'),
@@ -103,6 +170,8 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
   }
   function closeDetails() {
     model.invalidate();
+    // Вкладки застройщика считаются по проекции приглашений: после сервиса в карточке — свежая.
+    resident?.reload();
     setDetail(null);
     opener.current?.focus();
   }
@@ -131,12 +200,22 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
       </main>
     );
   const { rows, templates, workers, roles, stages, capabilities } = model.registry;
-  const filtered = filterRegistryRows(
-    rows.filter((a) => matches(a, tab)),
-    { query, status, tpl, worker, templateState },
-  ).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }));
+  const filteredRows = filterRegistryRows(
+    rows.filter((a) => tabMatches(a, tab)),
+    {
+      query,
+      status,
+      tpl,
+      worker,
+      templateState,
+      searchExtra: resident?.searchText,
+    },
+  );
+  const filtered = (resident ? resident.filterRows(filteredRows) : filteredRows).sort((a, b) =>
+    String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }),
+  );
   const checked = new Set(selected),
-    selectable = !developer && role !== 'tech' && tab !== 'archive',
+    selectable = (!developer || Boolean(resident)) && role !== 'tech' && tab !== 'archive',
     permissions = capabilities[role];
   const preview = model.preview,
     allowed = preview?.items.filter((a) => a.eligible).length || 0;
@@ -219,28 +298,63 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
       renderCell: (_, a) => (
         <div>
           {templateStateLabel(a)}
-          {a.workCase && <small>{a.workCase.status}</small>}
-          {!a.workCase && a.service && <small>Сервис</small>}
+          {a.workCase?.workId && <small>{a.workCase.status}</small>}
+          {!a.workCase?.workId && a.service && <small>Сервис</small>}
           {!a.workCase && a.rework && <small>Доработка</small>}
         </div>
       ),
     },
     { id: 'deliveryLabel', label: 'Отгрузка' },
-    { id: 'workerLabel', label: 'Исполнитель' },
+    // apartmentTable прототипа: у застройщика вместо «Исполнитель» — «Приглашение» и
+    // «Ответственный», во вкладке «Сервис» — ещё «Обращение».
+    ...(developerTabs
+      ? [
+          ...resident.columns,
+          ...(tab === 'service'
+            ? [
+                {
+                  id: 'serviceLabel',
+                  label: 'Обращение',
+                  renderCell: (_, a) => a.serviceLabel || '—',
+                },
+              ]
+            : []),
+        ]
+      : [
+          tab === 'service'
+            ? {
+                // Эталон serviceRowLabel: «SRV-… · статус» или доработка, ниже исполнитель.
+                id: 'workerLabel',
+                label: 'Обращение / исполнитель',
+                renderCell: (_, a) => (
+                  <div>
+                    {a.serviceLabel || '—'}
+                    <small>{a.workerLabel}</small>
+                  </div>
+                ),
+              }
+            : { id: 'workerLabel', label: 'Исполнитель' },
+          ...(resident ? resident.columns : []),
+        ]),
     {
       id: 'actions',
       label: 'Сведения',
-      width: 132,
+      width: resident ? undefined : 132,
       renderCell: (_, a) => (
-        <Button
-          view="secondary"
-          text="Сведения"
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            model.invalidate();
-            setDetail(a.id);
-          }}
-        />
+        <span className={resident ? 'row-actions row-actions-stack' : 'row-actions'}>
+          <Button
+            view="secondary"
+            size={resident ? 's' : undefined}
+            stretching={resident ? 'filled' : undefined}
+            text="Сведения"
+            onClick={(event) => {
+              opener.current = event.currentTarget;
+              model.invalidate();
+              setDetail(a.id);
+            }}
+          />
+          {resident?.rowActions(a)}
+        </span>
       ),
     },
   ];
@@ -283,6 +397,7 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
           />
         </div>
       )}
+      {resident?.elements}
       {!apartment && model.notice && (
         <div className="feedback">
           <Note role="status" text={model.notice} view="positive" size="s" />
@@ -334,13 +449,21 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
           value={tab}
           disabled={model.busy}
           onChange={(value) => change(setTab, value)}
-          items={Object.entries(tabs)
-            .filter(([id]) => !developer || id !== 'work')
-            .map(([value, label]) => ({
-              value,
-              label,
-              count: rows.filter((a) => matches(a, value)).length,
-            }))}
+          items={
+            developerTabs
+              ? Object.entries(DEVELOPER_TABS).map(([value, label]) => ({
+                  value,
+                  label,
+                  count: rows.filter((a) => tabMatches(a, value)).length,
+                }))
+              : Object.entries(tabs)
+                  .filter(([id]) => !developer || id !== 'work')
+                  .map(([value, label]) => ({
+                    value,
+                    label: developer && value === 'archive' ? 'У жителя' : label,
+                    count: rows.filter((a) => matches(a, value)).length,
+                  }))
+          }
         />
         <section aria-label="Фильтры" className="filter-card">
           <div className="filters">
@@ -356,14 +479,24 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
             <Pick
               label="Статус комплекта"
               value={status}
-              options={items({
-                all: 'Все статусы',
-                ...stages,
-                service: 'Сервис и доработки',
-                attention: 'Требует внимания',
-              })}
+              options={items(
+                // v8.12: у застройщика/менеджера только «Собран» и «Сервис и доработки».
+                developer
+                  ? {
+                      all: 'Все статусы комплекта',
+                      packed: 'Собран',
+                      service: 'Сервис и доработки',
+                    }
+                  : {
+                      all: 'Все статусы',
+                      ...stages,
+                      service: 'Сервис и доработки',
+                      attention: 'Требует внимания',
+                    },
+              )}
               onChange={(v) => change(setStatus, v)}
             />
+            {resident?.filterControls}
             <Button
               view="secondary"
               text="Сбросить фильтры"
@@ -373,6 +506,7 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
                 setTpl('all');
                 setWorker('all');
                 setTemplateState('all');
+                resident?.resetFilters();
                 clear();
               }}
             />
@@ -415,16 +549,19 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
                 })}
                 onChange={(v) => change(setTemplateState, v)}
               />
-              <Pick
-                label="Исполнитель"
-                value={worker}
-                options={[
-                  { value: 'all', label: 'Все исполнители' },
-                  { value: 'none', label: 'Не назначен' },
-                  ...workers.map((w) => ({ value: w.id, label: w.name })),
-                ]}
-                onChange={(v) => change(setWorker, v)}
-              />
+              {/* v8.12: селекта «Исполнитель» у застройщика/менеджера нет. */}
+              {!developer && (
+                <Pick
+                  label="Исполнитель"
+                  value={worker}
+                  options={[
+                    { value: 'all', label: 'Все исполнители' },
+                    { value: 'none', label: 'Не назначен' },
+                    ...workers.map((w) => ({ value: w.id, label: w.name })),
+                  ]}
+                  onChange={(v) => change(setWorker, v)}
+                />
+              )}
             </div>
           </details>
         </section>
@@ -457,6 +594,7 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
             {permissions.worker && (
               <Button text="Назначить наладчика" onClick={() => prepare('worker')} />
             )}
+            {resident?.batchButtons(selected, () => setSelected([]))}
             {onTransfer && (
               <Button
                 view="secondary"
@@ -549,8 +687,8 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
               )}
             </section>
             <BodyXS className="table-footer">
-              Показано {filtered.length} из {rows.filter((a) => matches(a, tab)).length} · Счётчики
-              вкладок — до фильтрации
+              Показано {filtered.length} из {rows.filter((a) => tabMatches(a, tab)).length} ·
+              Счётчики вкладок — до фильтрации
             </BodyXS>
           </div>
           {apartment && (
@@ -558,6 +696,9 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
               apartment={apartment}
               model={model}
               role={role}
+              service={service}
+              responsibleStrip={resident?.strip(apartment)}
+              onServiceChanged={resident?.reload}
               onClose={closeDetails}
             />
           )}
@@ -599,8 +740,31 @@ function ApartmentDialog({ kind, model, ...props }) {
   const query = useCallback((operation) => operation(model.api), [model.api]);
   return <Dialog {...props} query={query} run={model.runApi} error={model.error} />;
 }
+
+function Root() {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const route = parseResidentRoute(hash);
+  // Кабинет сотрудника на публичном маршруте не монтируется: сессия не запрашивается.
+  if (!route) return <Cabinet RegistrySection={RegistrySection} />;
+  const key = `${route.kind}:${route.token ?? 'invalid'}`;
+  return (
+    <Suspense fallback={null}>
+      {route.kind === 'receive' && PwaReceive ? (
+        <PwaReceive key={key} token={route.token} />
+      ) : (
+        <ResidentApp key={key} token={route.kind === 'resident' ? route.token : null} />
+      )}
+    </Suspense>
+  );
+}
+
 createRoot(document.getElementById('root')).render(
   <PopupProvider>
-    <Cabinet RegistrySection={RegistrySection} />
+    <Root />
   </PopupProvider>,
 );

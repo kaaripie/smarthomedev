@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  pickedOption,
   attentionReasons,
   filterRegistryRows,
   normalizeSearch,
@@ -84,4 +85,20 @@ test('registry filters: intersections, unassigned worker and no mutation', () =>
   assert.deepEqual(ids({ tpl: 'none', worker: 'none' }), ['a']);
   assert.deepEqual(ids({ query: 'нет совпадений' }), []);
   assert.deepEqual(rows, before);
+});
+
+test('pickedOption: повторный клик SDDS ("") и чужие значения не меняют фильтр', () => {
+  const options = [
+    { value: 'all', label: 'Все статусы комплекта' },
+    { value: 'packed', label: 'Собран' },
+    { value: 'service', label: 'Сервис и доработки' },
+  ];
+  const item = { value: 'all', label: 'Все статусы комплекта' };
+  assert.equal(pickedOption(['packed', options[1]], options), 'packed');
+  assert.equal(pickedOption(['all', item], options), 'all');
+  // SDDS useCheckedState: выбранный пункт кликнут повторно → handleChange('', item).
+  assert.equal(pickedOption(['', item], options), undefined);
+  assert.equal(pickedOption(['attention'], options), undefined);
+  assert.equal(pickedOption([undefined, item], options), undefined);
+  assert.equal(pickedOption([], options), undefined);
 });

@@ -45,6 +45,7 @@ export function registryForWorkspace(api, workspace) {
     loadPairingDemo: api.loadPairingDemo,
   };
   for (const method of [
+    'getApartmentArchive',
     'checkShipment',
     'previewAssignment',
     'assign',
@@ -87,6 +88,13 @@ export function registryForWorkspace(api, workspace) {
     'demoCreateServiceHome',
     'demoAddServiceHub',
     'dismissLayoutNote',
+    'getApartmentService',
+    'createServiceRequest',
+    'approveServiceRequest',
+    'rejectServiceRequest',
+    'withdrawServiceRequest',
+    'startServiceWork',
+    'completeServiceWork',
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.
     if (method.startsWith('demo') && typeof api[method] !== 'function') continue;

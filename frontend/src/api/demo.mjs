@@ -15,6 +15,11 @@ import { createHeadMarkingMethods } from './head-marking.mjs';
 import { ensureUsersObjectState } from '../users_object/methods.mjs';
 import { publicPairingSearches } from './device-pairing.mjs';
 import { publicSettingsDebts } from './device-checks.mjs';
+import {
+  openRequestFor,
+  serviceStatusLabel,
+  serviceWorkerAssignmentReason,
+} from '../shipments_service/service-rules.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -39,8 +44,14 @@ function kitKey(row, catalog) {
   return row.started ? 'assembly' : 'ready';
 }
 
-function assignmentReason(row, kind, catalog) {
+function assignmentReason(row, kind, catalog, services = []) {
   if (row.resident) return 'Комплект у жителя';
+  if (kind === 'worker') {
+    const service = serviceWorkerAssignmentReason(row, services);
+    if (service !== null) return service;
+    // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
+    if (row.service || activeChange(row)) return 'Открыт сервис или работа по изменению';
+  }
   if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
   if (kind === 'template') {
     if (row.shipped) return 'Отгружен: только через сервис';
@@ -54,6 +65,14 @@ function assignmentReason(row, kind, catalog) {
   if (row.pending) return 'Не достигнута безопасная точка';
   if (row.started && !row.paused) return 'Сначала безопасная пауза';
   return '';
+}
+
+// serviceRowLabel прототипа для вкладки «Сервис и доработки».
+function serviceRowLabel(row, services = []) {
+  const open = openRequestFor(row, services);
+  if (open) return `${open.id} · ${serviceStatusLabel(open.status)}`;
+  if (row.service) return 'Сервис';
+  return row.rework ? 'Доработка' : '';
 }
 
 export function createDemoStore(storage) {
@@ -91,7 +110,9 @@ export function createDemoApi(storage) {
       throw new ApiError('VALIDATION', 'Выберите квартиры');
     return [...new Set(ids)].map((id) => {
       const row = state.rows.find((item) => item.id === id);
-      const message = row ? assignmentReason(row, kind, state.templates) : 'Квартира не найдена';
+      const message = row
+        ? assignmentReason(row, kind, state.templates, state.services)
+        : 'Квартира не найдена';
       return { id, number: row?.number || id, eligible: !message, reason: message };
     });
   }
@@ -110,6 +131,7 @@ export function createDemoApi(storage) {
         kitLabel: stages[kitKey(row, state.templates)],
         deliveryLabel: delivery(row),
         workerLabel: workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
+        serviceLabel: serviceRowLabel(row, state.services),
       }));
       const capabilities = Object.fromEntries(
         Object.keys(roles).map((role) => [
@@ -161,7 +183,13 @@ export function createDemoApi(storage) {
         }
         state.rows = state.rows.map((row) => {
           if (!changedIds.includes(row.id)) return row;
-          if (kind === 'worker') return { ...row, worker: target.id };
+          if (kind === 'worker') {
+            const next = { ...row, worker: target.id };
+            if (next.workCase?.kind === 'service' && next.workCase.serviceId) {
+              next.workCase = { ...next.workCase, workerId: target.id };
+            }
+            return next;
+          }
           return {
             ...row,
             tpl: target.id,
@@ -171,6 +199,19 @@ export function createDemoApi(storage) {
             paused: false,
           };
         });
+        if (kind === 'worker') {
+          // Штатное переназначение: исполнитель открытой обычной заявки следует за строкой и
+          // workCase (completionBlocker отказывает при расхождении). Связанные UC-12 — у владельца.
+          state.services = (state.services || []).map((item) => {
+            const row = state.rows.find((r) => r.id === item.apt);
+            return row &&
+              changedIds.includes(row.id) &&
+              openRequestFor(row, state.services) === item &&
+              !item.workId
+              ? { ...item, worker: target.id }
+              : item;
+          });
+        }
         state.revision++;
         save(state);
       }

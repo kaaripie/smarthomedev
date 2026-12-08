@@ -125,7 +125,8 @@ test('resume enforces one active apartment including service', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
     { worker: 'w1', pending: true },
-    { workCase: { workerId: 'w1', status: 'В работе' } },
+    // Сервис отгруженного комплекта в работе (эталон: started && !paused).
+    { paused: false, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {
     const { api, store, request } = setup({ paused: true }, other);
     const before = store.value;
@@ -134,6 +135,15 @@ test('resume enforces one active apartment including service', async () => {
     });
     assert.equal(store.value, before);
   }
+});
+
+test('a paused service does not occupy the technician (prototype: started && !paused)', async () => {
+  const { api, request } = setup(
+    { paused: true },
+    { paused: true, workCase: { workerId: 'w1', status: 'В работе' } },
+  );
+  const result = await api.changeWorkSession({ ...request, action: 'resume' });
+  assert.ok(result);
 });
 
 test('stale revision and repeat pause do not duplicate history', async () => {

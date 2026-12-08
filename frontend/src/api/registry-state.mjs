@@ -1,6 +1,7 @@
 import { seed, templates } from '../domain.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
 import { isCreatedApartment } from '../registry/apartment-rules.mjs';
+import { checkServiceState } from '../shipments_service/service-seed.mjs';
 
 const clone = (value) => structuredClone(value);
 export const objectId = 'o1';
@@ -182,6 +183,9 @@ export function migrateRegistryState(input, { templateContent } = {}) {
   }
   const jobs = state.rows.filter((row) => row.changeWork).map((row) => row.changeWork.id);
   if (new Set(jobs).size !== jobs.length) {
+    fail();
+  }
+  if (!checkServiceState(state)) {
     fail();
   }
   return state;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canWork, createAssemblyFinishMethods, demoScenarioRunner } from './methods.mjs';
-import { assemblyFinishView, invalidateFinish } from './projection.mjs';
+import { assemblyFinishView, currentResults, finishKit, invalidateFinish } from './projection.mjs';
+import { failFinalCheck } from './final-checks.mjs';
 import { finishDemoState, T0 } from './test-fixtures.mjs';
 import { createMemoryPhotoBlobs } from './photo-blobs.mjs';
 import { assemblyCompletionBlocker } from './completion.mjs';
@@ -335,6 +336,137 @@ test('assemblyCompletionBlocker: шаги → проверки → лишние;
   await f.api.setPackingCheck(f.base({ key: 'sealglue', value: true }));
   await f.upload({ kind: 'sealed' });
   assert.equal(assemblyCompletionBlocker(f.row(), f.state), '');
+  // Сервис начат (поля startServiceWork): пломба снята, шаг «Упаковка» засчитывается только по
+  // свидетельству настоящего писателя (completePacking + finishHistory packing→sealed).
+  const started = (mutate = () => {}) => {
+    const st = structuredClone(f.state);
+    const r = st.rows.find((x) => x.id === 'a3');
+    Object.assign(r, { sealed: false, started: true, paused: false, phase: '' });
+    r.workCase = { kind: 'service', serviceId: 'SRV-1', status: 'В работе', workerId: r.worker };
+    mutate(r, st);
+    return assemblyCompletionBlocker(r, st, { request: { status: 'Работы начаты' } });
+  };
+  const tuple = (r, edit) =>
+    (r.packing.artifacts.signature = JSON.stringify(
+      edit(JSON.parse(r.packing.artifacts.signature)),
+    ));
+  const stamp = f.row().packing.done;
+  const sealedAt = f.row().finishHistory.at(-1);
+  assert.deepEqual(Object.keys(stamp).sort(), ['at', 'by']);
+  assert.deepEqual(
+    [sealedAt.from, sealedAt.to, sealedAt.actorId, sealedAt.at],
+    ['packing', 'sealed', stamp.by, stamp.at],
+  );
+  assert.equal(started(), '', 'отметка писателя + история пломбы + readySnapshot');
+  assert.equal(
+    started((r) => {
+      r.worker = 'w2';
+      r.workCase.workerId = 'w2';
+    }),
+    '',
+    'смена наладчика сервиса упаковку не снимает',
+  );
+  for (const [label, done] of [
+    ['нет отметки', undefined],
+    ['голый true', true],
+    ['пустой объект', {}],
+    ['без at', { by: stamp.by }],
+    ['пустой by', { by: '', at: stamp.at }],
+    ['by не строка', { by: 1, at: stamp.at }],
+    ['at не дата', { by: stamp.by, at: 'вчера' }],
+    ['отметка прежней пломбы', { by: stamp.by, at: new Date(T0).toISOString() }],
+    ['отметка другого исполнителя', { by: 'w9', at: stamp.at }],
+  ])
+    assert.equal(
+      started((r) => (r.packing.done = done)),
+      'STEPS_NOT_CONFIRMED',
+      label,
+    );
+  const blocked = {
+    'нет записи packing→sealed': (r) => (r.finishHistory = r.finishHistory.slice(0, -1)),
+    'новая пломба после этой отметки': (r) =>
+      r.finishHistory.push({ ...sealedAt, at: new Date(T0 + 9e6).toISOString() }),
+    'запись не из упаковки': (r) => (r.finishHistory.at(-1).from = 'tests'),
+    'нет подписи': (r) => delete r.packing.artifacts.signature,
+    'нет readySnapshot': (r) => delete r.readySnapshot,
+    'readySnapshot другой пломбы': (r) => (r.readySnapshot.at = new Date(T0).toISOString()),
+    'readySnapshot другой квартиры': (r) => (r.readySnapshot.rowId = 'a4'),
+    'readySnapshot другого объекта': (r) => (r.readySnapshot.objectId = 'o2'),
+    'пустая подпись': (r) => (r.packing.artifacts.signature = ''),
+    'подпись не JSON': (r) => (r.packing.artifacts.signature = 'unrelated-synthetic-configuration'),
+    'подпись не кортеж из 10': (r) => tuple(r, (t) => t.slice(0, 9)),
+    'синтетическая конфигурация при неизменном live': (r) =>
+      tuple(r, (t) => [{ id: 'synthetic', version: 1, obj: 'o1' }, ...t.slice(1)]),
+    'подпись другого объекта': (r) => tuple(r, (t) => [{ ...t[0], obj: 'o2' }, ...t.slice(1)]),
+    'подпись другой версии': (r) => tuple(r, (t) => [{ ...t[0], version: 99 }, ...t.slice(1)]),
+    'подпись другого исполнителя': (r) => tuple(r, (t) => (t.splice(3, 1, 'w9'), t)),
+    'подпись другой квартиры': (r) => tuple(r, (t) => (t.splice(4, 1, '999'), t)),
+    'подпись другого этажа': (r) => tuple(r, (t) => (t.splice(5, 1, 99), t)),
+    'подпись другой секции': (r) => tuple(r, (t) => (t.splice(6, 1, 99), t)),
+    'документ другого шаблона': (r) => (r.packing.artifacts.document.layoutKey = 'tX|1'),
+    'PDF пломбы не той записи': (r) =>
+      (r.packing.artifacts.sealPdf = { ...r.packing.artifacts.sealPdf, by: 'w9' }),
+    'нет записи журнала step-packing': (r) =>
+      (r.finishJournal = r.finishJournal.filter((x) => x.key !== 'step-packing')),
+    'журнал step-packing другого времени': (r) =>
+      (r.finishJournal = r.finishJournal.map((x) =>
+        x.key === 'step-packing' ? { ...x, at: new Date(T0).toISOString() } : x,
+      )),
+    'readySnapshot не schema 1': (r) => (r.readySnapshot.schema = 2),
+    'замена устройства без переподтверждения': (r) => (r.bound = { ...r.bound, S1: 'dev-s1-new' }),
+    'изменён план проверок': (r) => (r.snapshot.engineerChecks = []),
+    'сброс итоговых проверок в сервисе (invalidateFinish)': (r) => invalidateFinish(r),
+    'упаковка удалена': (r) => delete r.packing,
+  };
+  for (const [label, mutate] of Object.entries(blocked))
+    assert.equal(started(mutate), 'STEPS_NOT_CONFIRMED', label);
+  // Подпись исходной пломбы с текущим составом не сравнивается (эталон: в serviceWork шаг
+  // «Упаковка» сохраняется); данные строки, не входящие в шаги, на завершение не влияют.
+  const { seal, sealPdf, document } = f.row().packing.artifacts;
+  assert.ok([seal, sealPdf, document].every(Boolean), 'артефакты настоящего писателя на месте');
+  // Сохранённая подпись сверяется с историей, не с live: изменения строки вне шагов — ''.
+  assert.equal(
+    started((r) => (r.number = '9999')),
+    '',
+    'live-номер не сравнивается',
+  );
+  // Legacy: без row.snapshot шаблон из каталога, readySnapshot.template '' — версию не сверяем.
+  const legacy = (mutate = () => {}) =>
+    started((r) => {
+      r.readySnapshot.template = '';
+      r.readySnapshot.version = '77';
+      mutate(r);
+    });
+  assert.equal(legacy(), '', 'legacy без шаблона в снимке: версия — недостаточно данных');
+  assert.equal(
+    legacy((r) => tuple(r, (t) => [{ ...t[0], obj: 'o2' }, ...t.slice(1)])),
+    'STEPS_NOT_CONFIRMED',
+    'legacy: подменённый obj',
+  );
+  assert.equal(
+    started((r) => (r.floor = String(Number(r.floor || 0) + 1))),
+    '',
+  );
+  // Предикат только читает: исходный снимок готовности не меняется.
+  const before = JSON.stringify(f.row().readySnapshot);
+  let snap;
+  started((r) => (snap = r));
+  assert.equal(JSON.stringify(snap.readySnapshot), before);
+  assert.equal(
+    started((r) => (r.pairingExtras = [{ id: 'x' }])),
+    'EXTRA_DEVICES',
+  );
+  // Непройденная проверка: запрет (как и при пломбе ниже — шаг «Проверка комплекта» не готов).
+  assert.notEqual(
+    started((r) => {
+      r.finalChecks.results.failures = {
+        final_restore: { ...r.finalChecks.results.checks.final_restore, detail: 'нет' },
+      };
+    }),
+    '',
+  );
+  // Обычная пломба: без изменений.
+  assert.equal(f.row().sealed, true);
   const extra = structuredClone(f.state);
   extra.rows.find((r) => r.id === 'a3').pairingExtras = [{ id: 'x' }];
   assert.equal(
@@ -351,6 +483,117 @@ test('assemblyCompletionBlocker: шаги → проверки → лишние;
     final_restore: { ...fr.finalChecks.results.checks.final_restore, detail: 'нет' },
   };
   assert.notEqual(assemblyCompletionBlocker(fr, failed), '');
+});
+
+async function sealA3(f) {
+  await passTests(f);
+  for (const p of f.view().packing.positions) await f.upload({ kind: 'devices', code: p.code });
+  await f.api.setPackingCheck(f.base({ key: 'pack0', value: true }));
+  await f.api.buildKitDocument(f.base({ signature: f.view().packing.signature }));
+  await f.api.setPackingCheck(f.base({ key: 'pack1', value: true }));
+  await f.upload({ kind: 'box' });
+  await f.api.setPackingCheck(f.base({ key: 'pack3', value: true }));
+  await f.api.downloadSealPdf(f.base({ signature: f.view().packing.signature }));
+  await f.api.setPackingCheck(f.base({ key: 'sealreceived', value: true }));
+  await f.api.setPackingCheck(f.base({ key: 'sealglue', value: true }));
+  await f.upload({ kind: 'sealed' });
+  assert.equal(f.row().sealed, true);
+}
+
+/** Поля startServiceWork (service-api) поверх состояния после настоящей пломбы. */
+function serviceStarted(state) {
+  const st = structuredClone(state);
+  const r = st.rows.find((x) => x.id === 'a3');
+  Object.assign(r, { sealed: false, started: true, paused: false, phase: '', shipped: true });
+  r.workCase = { kind: 'service', serviceId: 'SRV-1', status: 'В работе', workerId: r.worker };
+  st.services = [
+    { id: 'SRV-1', kind: 'request', apt: 'a3', status: 'Работы начаты', worker: r.worker },
+  ];
+  return st;
+}
+
+test('assemblyCompletionBlocker: шаги → непройденные проверки → недостающие подтверждения → лишние', async () => {
+  const f = fixture();
+  await sealA3(f);
+  const svc = serviceStarted(f.state);
+  const a3 = (st) => st.rows.find((x) => x.id === 'a3');
+  const ready = JSON.stringify(a3(svc).readySnapshot);
+  const witnessAt = Date.parse(a3(svc).finishHistory.find((x) => x.to === 'packing').at);
+  const blocker = (st) => {
+    const before = JSON.stringify(st);
+    const out = assemblyCompletionBlocker(a3(st), st, { request: { status: 'Работы начаты' } });
+    assert.equal(JSON.stringify(st), before, 'предикат не меняет состояние');
+    return out;
+  };
+  assert.equal(blocker(svc), '');
+
+  // Настоящая команда провала после отгрузки не исполняется: load() отказывает SHIPPED
+  // (methods.mjs), и этап «Проверка» не активен, пока steps.tests не снят (flowFinalAllowed
+  // эталона). Состояние не меняется. Перепроверка в сервисе — gap G1–G4 (assembly_flow).
+  const g = fixture({ state: structuredClone(svc) });
+  const key = g.view().tests.rows.at(-1).key;
+  for (const st of [
+    svc,
+    (() => {
+      const x = structuredClone(svc);
+      invalidateFinish(a3(x));
+      return x;
+    })(),
+  ]) {
+    const h = fixture({ state: structuredClone(st) });
+    const frozen = JSON.stringify(h.state);
+    await assert.rejects(h.api.failFinalCheck(h.base({ key, detail: 'нет' })), {
+      code: 'BLOCKED',
+      message: 'Комплект уже передан застройщику',
+    });
+    assert.equal(JSON.stringify(h.state), frozen);
+  }
+
+  // Сохранённый провал канонической структуры (чистая failFinalCheck: clearFrom + failures)
+  // при засвидетельствованном и не инвалидированном этапе.
+  // Структура записи — от настоящей чистой failFinalCheck (clearFrom + failures); командами
+  // после отгрузки она не создаётся (см. выше), т. е. это сохранённые/перенесённые данные.
+  const failedAt = (st, at) => {
+    const r = a3(st);
+    const kit = finishKit(st, r);
+    const out = failFinalCheck(kit, currentResults(r, kit), key, 'нет реакции', {
+      actor: 'w1',
+      now: new Date(at).toISOString(),
+      active: true,
+    });
+    r.finalChecks = { ...r.finalChecks, results: out.results };
+    return st;
+  };
+  const failed = () => failedAt(structuredClone(svc), witnessAt + 1000);
+  assert.equal(blocker(failed()), 'CHECKS_FAILED');
+  // Пересечения.
+  const both = failed();
+  a3(both).pairingExtras = [{ id: 'x' }];
+  assert.equal(blocker(both), 'CHECKS_FAILED', 'провал важнее лишних');
+  const invalidated = failed();
+  invalidateFinish(a3(invalidated));
+  assert.equal(blocker(invalidated), 'STEPS_NOT_CONFIRMED', 'инвалидация важнее провала');
+  const noHeads = failed();
+  a3(noHeads).headStageHistory = [];
+  assert.equal(blocker(noHeads), 'STEPS_NOT_CONFIRMED', 'нет шага важнее провала');
+  const rolledBack = failed();
+  a3(rolledBack).phase = 'tests';
+  assert.equal(blocker(rolledBack), 'STEPS_NOT_CONFIRMED', 'откат фазы — этап не текущий');
+  const otherContext = failed();
+  a3(otherContext).finalChecks.contextToken = 'other';
+  assert.equal(blocker(otherContext), 'STEPS_NOT_CONFIRMED');
+  const noPacking = failed();
+  delete a3(noPacking).packing;
+  assert.equal(blocker(noPacking), 'STEPS_NOT_CONFIRMED');
+  // Снятое подтверждение без провала — шаги, не проверки.
+  const unchecked = structuredClone(svc);
+  delete a3(unchecked).finalChecks.results.checks[key];
+  assert.equal(blocker(unchecked), 'STEPS_NOT_CONFIRMED');
+  const extras = structuredClone(svc);
+  a3(extras).pairingExtras = [{ id: 'x' }];
+  assert.equal(blocker(extras), 'EXTRA_DEVICES');
+
+  assert.equal(JSON.stringify(a3(svc).readySnapshot), ready);
 });
 
 test('права наладчика по справочнику, а не по основной роли (rp2 = РП + наладчик)', async () => {

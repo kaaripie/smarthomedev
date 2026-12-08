@@ -4,7 +4,8 @@ import hooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default [
-  { ignores: ['**/node_modules/**', '**/dist/**'] },
+  // frontend/src/vendor — сторонний код без изменений (см. README.md там же).
+  { ignores: ['**/node_modules/**', '**/dist/**', 'frontend/src/vendor/**'] },
   {
     files: [
       'frontend/src/**/*.{js,jsx,mjs}',

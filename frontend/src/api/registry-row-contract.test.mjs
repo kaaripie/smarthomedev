@@ -6,12 +6,14 @@ import { devicePairingDemoState } from '../demo/device-pairing-demo.mjs';
 import {
   EXTERNAL_ROW_FIELDS,
   RESIDENT_ROW_FIELDS,
+  externalKitFilter,
   projectRegistryRow,
   registryRowAllowed,
 } from './registry-row-contract.mjs';
 import { createDemoApplicationApi } from '../demo/application-api.mjs';
 import { buildApartmentReport, reportBytes, reportRow } from '../registry/report.mjs';
 import { readZip } from '../registry/zip-reader.mjs';
+import { filterRegistryRows } from '../registry-view.mjs';
 
 // Контракт строки реестра по стороне и типу состояния: внешний реестр застройщика
 // (dev/manager) и архивная строка «У жителя» — allowlist, без живого состояния приборов,
@@ -460,4 +462,51 @@ test('mixed duty + archive response: telemetry maps only for duty rows', async (
     o1: { id: 'ps', obj: 'o1', rowId: duty.id, head: 'H1', active: true },
   };
   assert.doesNotThrow(() => validateRegistry(dutySearch, dto.session));
+});
+
+// v8.12 apartments() при managerInvites(): фильтр «Статус комплекта» застройщика —
+// «Собран» = sealed && нет открытого сервиса; «Сервис и доработки» = inService
+// (shipped && !resident && открытое обращение). Значение готовит сервер (kitFilter).
+test('external kit filter: v8.12 developer semantics without sealed/service internals', async () => {
+  const base = { shipped: true, sealed: true };
+  assert.equal(externalKitFilter(base), 'packed');
+  assert.equal(externalKitFilter({ ...base, resident: true }), 'packed');
+  assert.equal(externalKitFilter({ ...base, service: true }), 'service');
+  assert.equal(externalKitFilter({ ...base, workCase: { kind: 'service' } }), 'service');
+  assert.equal(externalKitFilter({ ...base, resident: true, service: true }), 'none');
+  assert.equal(externalKitFilter({ ...base, sealed: false }), 'none');
+  assert.equal(
+    externalKitFilter({ ...base, rework: true }),
+    'packed',
+    'inRework — только до отгрузки',
+  );
+
+  const state = initialRegistryState();
+  const data = new Map([[KEY, JSON.stringify(state)]]);
+  const api = createDemoApplicationApi({
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  });
+  for (const actorId of ['dev', 'manager']) {
+    await api.switchDemoAccount({ actorId });
+    const dto = await api.getRegistry({ objectId: 'o1' });
+    const numbers = (status) =>
+      filterRegistryRows(dto.rows, { status })
+        .map((row) => row.number)
+        .sort();
+    assert.deepEqual(numbers('all'), ['302', '401', '501']);
+    assert.deepEqual(numbers('packed'), ['302', '401']);
+    assert.deepEqual(numbers('service'), ['501']);
+    assert.ok(dto.rows.every((row) => row.sealed === undefined));
+    const bad = httpBody(dto);
+    bad.rows[0].kitFilter = 'assembly';
+    assert.throws(() => validateRegistry(bad, dto.session), { code: 'CONTRACT' });
+  }
+  // Интегратору фильтр застройщика не отдаётся; его статусы — прежние.
+  await api.switchDemoAccount({ actorId: 'rp' });
+  const rp = await api.getRegistry({ objectId: 'o1' });
+  assert.ok(rp.rows.every((row) => row.kitFilter === undefined));
+  const body = httpBody(rp);
+  body.rows.find((row) => row.resident).kitFilter = 'packed';
+  assert.throws(() => validateRegistry(body, rp.session), { code: 'CONTRACT' });
 });

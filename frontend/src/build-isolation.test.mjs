@@ -9,7 +9,16 @@ import { build, normalizePath } from 'vite';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const src = normalizePath(fileURLToPath(new URL('./', import.meta.url)));
 const demoOnly =
-  /^(?:demo\/|api\/(?:demo(?:-templates)?|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/shipment-api\.mjs$|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
+  /^(?:demo\/|resident\/(?:demo\/|invitation-methods\.mjs$)|api\/(?:demo(?:-templates)?|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/(?:fixtures\/|(?:shipment-api|service-api|service-seed|service-linked)\.mjs$)|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
+// Полный MIT notice qrcode-generator (copyright, permission, disclaimer) обязан быть в
+// записанном чанке с кодером в обеих сборках (см. resident/qr.mjs).
+const qrEncoder = src + 'vendor/qrcode-generator/qrcode.mjs';
+const qrLicense = (
+  await readFile(new URL('./vendor/qrcode-generator/LICENSE', import.meta.url), 'utf8')
+)
+  .split('\n')
+  .map((line) => line.trim())
+  .filter(Boolean);
 const markers = [
   'Демонстрационная сессия наладчика',
   'Сбросить демоданные',
@@ -31,6 +40,9 @@ const markers = [
   'DEMO-EXTRA-',
   'Дополнительный свет',
   'Демоколонка',
+  'SRV-101',
+  'Авторизоваться в PWA (эмуляция)',
+  'Житель (эмуляция)',
 ];
 
 // Inspect physical import edges as well as modules retained in emitted chunks. A shared
@@ -111,10 +123,18 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
         'demo/DemoTechnicianSession.jsx',
         'api/demo.mjs',
         'api/registry.mjs',
+        'resident/demo/public-lk.mjs',
+        'resident/demo/resident-demo-client.mjs',
+        'resident/demo/PwaReceive.jsx',
+        'resident/invitation-methods.mjs',
       ]) {
         assert.ok(found.includes(id), id);
       }
     }
+    const withEncoder = emitted.filter((_, index) => qrEncoder in chunks[index].modules);
+    assert.equal(withEncoder.length, 1, `${mode}: qrcode-generator ровно в одном чанке`);
+    const notice = withEncoder[0].bytes.toString('utf8').replace(/\s*\n\s*\*?\s*/g, ' ');
+    for (const line of qrLicense) assert.ok(notice.includes(line), `${mode}: ${line}`);
     for (const marker of markers) {
       const matches = emitted.filter(({ bytes }) => bytes.includes(marker)).map(({ file }) => file);
       if (mode === 'http') assert.deepEqual(matches, [], marker);

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applicationApi } from './api/application.mjs';
+import { createRegistryReader } from './registry-reader.mjs';
 
 export function useRegistry(api = applicationApi) {
   const [registry, setRegistry] = useState(null),
@@ -12,7 +13,10 @@ export function useRegistry(api = applicationApi) {
     gate = useRef(false),
     generation = useRef(0);
   const uncertain = useRef(false);
-  const identityKey = useRef(null);
+  // pendingSync — запрос пассивного чтения во время команды не теряется.
+  const pendingSync = useRef(false),
+    syncRef = useRef(null),
+    readerRef = useRef(null);
   const invalidate = useCallback(() => {
     generation.current++;
     setPreview(null);
@@ -34,40 +38,85 @@ export function useRegistry(api = applicationApi) {
         if (active.current) {
           setError(e.message || 'Ошибка операции');
           if (e.outcomeUnknown) uncertain.current = true;
-          if (e.code === 'AUTH_REQUIRED') setRegistry(null);
+          if (e.code === 'AUTH_REQUIRED') {
+            readerRef.current?.forget();
+            setRegistry(null);
+          }
           invalidate();
         }
       } finally {
         gate.current = false;
         if (active.current) setBusy(false);
+        if (pendingSync.current) {
+          pendingSync.current = false;
+          syncRef.current?.();
+        }
       }
     },
     [invalidate],
   );
+  const reader = useMemo(
+    () =>
+      createRegistryReader(() => api.getRegistry(), {
+        isActive: () => active.current,
+        apply: (next, mode) => {
+          if (mode === 'identity') {
+            invalidate();
+            setNotice('');
+          }
+          if (mode !== 'passive') uncertain.current = false;
+          setRegistry(next);
+        },
+      }),
+    [api, invalidate],
+  );
+  readerRef.current = reader;
   const reload = useCallback(async () => {
-    const next = await api.getRegistry();
-    if (active.current) {
-      const nextIdentity = next.session
-        ? JSON.stringify([next.session.actorId, next.session.role])
-        : 'demo';
-      if (identityKey.current !== nextIdentity) {
-        identityKey.current = nextIdentity;
-        invalidate();
-        setNotice('');
-      }
-      uncertain.current = false;
-      setRegistry(next);
+    await reader.read();
+  }, [reader]);
+  // Пассивное перечитывание реестра (сведение с проекцией приглашений после UC-20, событие
+  // storage из соседнего окна демо): без busy/gate на экране и без ошибок — явное «Обновить
+  // данные» покажет их. При неизвестном исходе команды не выполняется: неопределённость
+  // снимает только явное обновление. Во время команды откладывается до её завершения.
+  const sync = useCallback(async () => {
+    if (!active.current || uncertain.current) return;
+    if (gate.current) {
+      pendingSync.current = true;
+      return;
     }
-  }, [api, invalidate]);
+    try {
+      await reader.read({ passive: true });
+    } catch (e) {
+      // Авторитетный отказ сессии новейшего чтения — fail closed, как у команды: реестра нет,
+      // подготовленные действия сброшены. Прочие ошибки пассивного чтения UX не срывают —
+      // их покажет следующее явное действие.
+      if (active.current && e?.code === 'AUTH_REQUIRED') {
+        reader.forget();
+        setRegistry(null);
+        setError(e.message || 'Ошибка операции');
+        invalidate();
+      }
+    }
+  }, [reader, invalidate]);
+  syncRef.current = sync;
   useEffect(() => {
     active.current = true;
     run(reload, true);
     return () => {
       active.current = false;
+      reader.stop();
     };
-  }, [reload, run]);
+  }, [reader, reload, run]);
+  useEffect(() => {
+    if (api.mode !== 'demo' || typeof window === 'undefined') return undefined;
+    const onStorage = () => sync();
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [api, sync]);
   return {
     registry,
+    sync,
+    readArchive: api.getApartmentArchive,
     isDemo: api.mode === 'demo',
     apiMode: api.mode,
     busy,

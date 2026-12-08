@@ -1,0 +1,44 @@
+.handoff-archive {
+  max-width: 62rem;
+  margin: 1.5rem auto;
+  line-height: 1.5;
+}
+.handoff-archive > div,
+.handoff-archive > header,
+.handoff-archive > section {
+  padding: 1rem;
+  margin: 1rem 0;
+  border: 1px solid var(--outline-solid-secondary, #d3d9d7);
+  border-radius: 12px;
+}
+.handoff-archive h2,
+.handoff-archive h3 {
+  margin: 0.4rem 0;
+}
+.handoff-archive small {
+  display: block;
+  color: var(--text-secondary, #575d5a);
+}
+.handoff-archive ol li {
+  margin: 0.6rem 0;
+}
+.handoff-archive nav,
+.archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.handoff-archive button[type='button']:not([class]) {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #aeb8b3;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.handoff-archive button[aria-pressed='true']:not([class]) {
+  color: #093e30;
+  background: #dbf5e9;
+  border-color: #207759;
+}

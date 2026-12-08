@@ -10,7 +10,11 @@ export function VersionDecision({ model, apartment, role }) {
   const [reason, setReason] = useState('');
   const pending = apartment.templateState?.key === 'decision';
   const target = decisionTarget(apartment, model.registry.templates);
-  const existing = apartment.workCase;
+  // Отдельная сервисная заявка (workCase без workId) – не работа по изменению версии.
+  const existing =
+    apartment.workCase && (apartment.workCase.kind !== 'service' || apartment.workCase.workId)
+      ? apartment.workCase
+      : null;
   const command = model.decision?.request;
   const preview =
     command?.rowId === apartment.id &&

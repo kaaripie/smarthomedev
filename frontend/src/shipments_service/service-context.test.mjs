@@ -1,0 +1,148 @@
+// UC-18: отдельный сервисный контекст после отгрузки – пауза/возобновление только у
+// назначенного наладчика активной заявки; обычная наладка shipped-строк не открывается.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createApplicationApi } from '../api/application.mjs';
+import { activeServiceContext } from './service-context.mjs';
+
+const KEY = 'smarthome-sdds-registry-v1';
+function memory() {
+  const data = new Map();
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    state: () => JSON.parse(data.get(KEY)),
+    patch(fn) {
+      const state = JSON.parse(data.get(KEY));
+      fn(state);
+      data.set(KEY, JSON.stringify(state));
+    },
+  };
+}
+const o1 = { objectId: 'o1' };
+
+async function started() {
+  const storage = memory();
+  const api = await createApplicationApi({ mode: 'demo', storage });
+  const as = (actorId) => api.switchDemoAccount({ actorId });
+  await as('dev');
+  const created = await api.createServiceRequest({
+    ...o1,
+    apartmentId: 'a6',
+    problem: 'Не работает выключатель',
+    place: 'Квартира',
+    idempotencyKey: 'ctx',
+  });
+  await as('rp');
+  await api.approveServiceRequest({ ...o1, requestId: created.request.id, comment: '' });
+  await as('w2');
+  await api.startServiceWork({ ...o1, requestId: created.request.id });
+  const revision = async () => (await api.getRegistry(o1)).revision;
+  const session = async (action, rowId = 'a6') =>
+    api.changeWorkSession({ ...o1, rowId, action, expectedRevision: await revision() });
+  return { api, as, storage, id: created.request.id, session, revision };
+}
+
+test('назначенный наладчик: начало → безопасная пауза → возобновление; история сессии', async () => {
+  const { api, storage, id, session } = await started();
+  let view = await api.getApartmentService({ ...o1, apartmentId: 'a6' });
+  assert.equal(view.open.status, 'Работы начаты');
+  assert.ok(view.open.allowedActions.includes('pause'));
+  assert.ok(activeServiceContext(storage.state(), storage.state().rows[5], 'w2'));
+  await session('pause');
+  view = await api.getApartmentService({ ...o1, apartmentId: 'a6' });
+  assert.equal(view.open.paused, true);
+  assert.ok(view.open.allowedActions.includes('resume'));
+  await assert.rejects(session('pause'), { code: 'BLOCKED', message: 'Работа уже приостановлена' });
+  await session('resume');
+  const row = storage.state().rows.find((item) => item.id === 'a6');
+  assert.deepEqual(
+    [row.paused, row.workSessionHistory.map((item) => item.action)],
+    [false, ['pause', 'resume']],
+  );
+  // Завершение по-прежнему решает предикат мастера: у сид-строки нет фактов шагов.
+  view = await api.getApartmentService({ ...o1, apartmentId: 'a6' });
+  assert.equal(view.open.blockers.complete.reason, 'STEPS_NOT_CONFIRMED');
+  await assert.rejects(api.completeServiceWork({ ...o1, requestId: id, completion: 'готово' }), {
+    code: 'CONFLICT',
+    reason: 'STEPS_NOT_CONFIRMED',
+  });
+});
+
+test('негативы: другой наладчик, устаревшая ревизия, ожидание результата, занятость', async () => {
+  const { api, as, storage, session, revision } = await started();
+  const before = await revision();
+  await assert.rejects(
+    api.changeWorkSession({ ...o1, rowId: 'a6', action: 'pause', expectedRevision: before - 1 }),
+    { code: 'CONFLICT' },
+  );
+  await as('w1');
+  await assert.rejects(session('pause'), {
+    code: 'BLOCKED',
+    message: 'Действие доступно только назначенному наладчику',
+  });
+  await as('w2');
+  storage.patch((state) => {
+    state.rows.find((row) => row.id === 'a6').pending = true;
+  });
+  await assert.rejects(session('pause'), {
+    code: 'BLOCKED',
+    message: 'Сначала завершите операцию и выясните её фактический результат',
+  });
+  storage.patch((state) => {
+    state.rows.find((row) => row.id === 'a6').pending = false;
+  });
+  await session('pause');
+  // Пока сервис на паузе, наладчик может вести другую квартиру; тогда возобновить нельзя.
+  storage.patch((state) => {
+    Object.assign(
+      state.rows.find((row) => row.id === 'a4'),
+      { paused: false, started: true },
+    );
+  });
+  await assert.rejects(session('resume'), {
+    code: 'BLOCKED',
+    message: 'Сначала завершите или безопасно приостановите квартиру 202',
+  });
+  assert.equal(storage.state().revision, await revision());
+});
+
+test('без активной заявки shipped-строка не открывается; закрытие снимает контекст', async () => {
+  const { as, storage, id, session } = await started();
+  await as('w1');
+  // 301 отгружена, наладчик w1, активной заявки нет – обычная сборка завершена.
+  await assert.rejects(session('pause', 'a5'), {
+    code: 'BLOCKED',
+    message: 'Обычная сборка уже завершена',
+  });
+  await as('w2');
+  await session('pause');
+  // Смена ответственного/закрытие: контекст пропадает, старая вкладка получает отказ.
+  storage.patch((state) => {
+    state.services.find((item) => item.id === id).status = 'Завершена';
+  });
+  const state = storage.state();
+  assert.equal(
+    activeServiceContext(
+      state,
+      state.rows.find((r) => r.id === 'a6'),
+      'w2',
+    ),
+    null,
+  );
+  await assert.rejects(session('resume'), { code: 'BLOCKED' });
+  // Житель: архив неизменяем – контекста нет даже при открытой заявке.
+  storage.patch((s) => {
+    s.services.find((item) => item.id === id).status = 'Работы начаты';
+    s.rows.find((r) => r.id === 'a6').resident = true;
+  });
+  const resident = storage.state();
+  assert.equal(
+    activeServiceContext(
+      resident,
+      resident.rows.find((r) => r.id === 'a6'),
+      'w2',
+    ),
+    null,
+  );
+});

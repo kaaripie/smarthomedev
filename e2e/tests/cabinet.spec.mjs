@@ -76,7 +76,8 @@ test('main registry: mixed selection reviews, exact handover, history and develo
   const table = page.getByRole('region', { name: 'Реестр квартир' }).getByRole('table');
   await expect(table).toContainText('301');
   await expect(table).not.toContainText('101');
-  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  // v8.12 apartmentTable: devPick — РП застройщика выбирает квартиры для назначения ответственного.
+  await expect(table.getByRole('checkbox', { name: 'Выбрать квартиру 301', exact: true })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

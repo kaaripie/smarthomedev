@@ -9,6 +9,7 @@ import {
 } from '../users_object/methods.mjs';
 import { availableObjects, context } from '../users_object/rules.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
+import { createServiceRequestService } from '../shipments_service/service-api.mjs';
 import { createTemplateMethods } from '../templates/application-methods.mjs';
 import { apartmentLayoutNotices } from '../templates/layout-notices.mjs';
 import { liveTelemetry, projectRegistryRow } from '../api/registry-row-contract.mjs';
@@ -22,6 +23,33 @@ import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/proj
 import { defaultResetDependent } from '../api/head-binding.mjs';
 import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
+import { assemblyCompletionBlocker } from '../assembly_finish/completion.mjs';
+
+const serviceFinishFlow = finishFlowAdapterFrom(finishFlowAdapter);
+// Блокер завершения сервиса = предикат мастера (шаги → проверки → лишние устройства).
+const serviceAssemblyBlocker = (row, state, { request } = {}) =>
+  assemblyCompletionBlocker(row, state, { flow: serviceFinishFlow, request });
+
+// Строка «У жителя»: архивная проекция (замороженные значения приоритетны) плюс поля отчёта
+// v8.12, которые контракт RESIDENT_ROW_FIELDS оставляет (реквизиты передачи, причины внимания,
+// контекст сервиса). Остальное отсекает allowlist registry-row-contract.
+const RESIDENT_REPORT_KEYS = [
+  'shipdate',
+  'basis',
+  'problem',
+  'pending',
+  'workflow',
+  'workCase',
+  'attentionReasons',
+];
+function listRow(row) {
+  const archived = archiveRegistryRow(row);
+  if (!row.resident) return archived;
+  const report = Object.fromEntries(
+    RESIDENT_REPORT_KEYS.filter((key) => key in row).map((key) => [key, row[key]]),
+  );
+  return { ...report, ...archived };
+}
 
 // Подпись объекта в реестре (для демо-объекта o1 — как в v8.12).
 const objectLabel = (obj) =>
@@ -39,6 +67,8 @@ function withEditableTemplates(state) {
   }
   return state;
 }
+import { archiveProjection, archiveRegistryRow } from '../archive/projection.mjs';
+import { createResidentInvitationMethods } from '../resident/invitation-methods.mjs';
 
 const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
 const missing = () => new ApiError('NOT_FOUND', 'Запись недоступна');
@@ -67,7 +97,7 @@ const canWork = (person) =>
 
 // Each adapter instance stands for one demonstration login. Request payloads never select an
 // identity. Object membership and activity are looked up again before every business operation.
-export function createDemoApplicationApi(storage) {
+export function createDemoApplicationApi(storage, options = {}) {
   const store = createDemoStore(storage);
   const read = () => ensureUsersObjectState(store.read());
   const deps = { ...store, read };
@@ -82,6 +112,12 @@ export function createDemoApplicationApi(storage) {
   };
   const users = createUsersObjectMethods(deps);
   const shipments = createShipmentService(deps);
+  // UC-18: завершение сервиса проверяет мастер наладки (assemblyCompletionBlocker); без
+  // явного '' от него закрытие fail closed.
+  const services = createServiceRequestService({
+    ...deps,
+    assemblyBlocker: serviceAssemblyBlocker,
+  });
   const apartments = createApartmentMethods(deps);
   // Сброс Hn каскадом: привязки и результаты UC-08 зависимых приборов, итоговые проверки/упаковка.
   const headBinding = createHeadBindingDemoMethods({
@@ -108,6 +144,14 @@ export function createDemoApplicationApi(storage) {
       prepare: withEditableTemplates,
     }),
   };
+  // Приглашения жителя (UC-19) и ответственный менеджер — над тем же состоянием ЛК.
+  // options.now/options.random нужны только тестам.
+  const resident = createResidentInvitationMethods({
+    ...deps,
+    ...(options.now && { now: options.now }),
+    ...(options.random && { random: options.random }),
+    ...(options.serviceOpenFor && { serviceOpenFor: options.serviceOpenFor }),
+  });
   let actorId = 'engineer';
   function resolve(input = {}, { global = false, active = true } = {}) {
     const state = read();
@@ -126,6 +170,12 @@ export function createDemoApplicationApi(storage) {
   }
   const api = {
     mode: 'demo',
+    async getApartmentArchive(input = {}) {
+      const { state, session, objectId } = resolve(input);
+      const row = state.rows.find((r) => r.obj === objectId && r.id === input.rowId);
+      if (!row || (['dev', 'manager'].includes(session.role) && !row.shipped)) throw missing();
+      return archiveProjection(state, row, session);
+    },
     listDemoAccounts: users.listDemoAccounts,
     async switchDemoAccount({ actorId: next }) {
       if (!read().people.some((person) => person.id === next && person.active)) throw denied();
@@ -141,13 +191,14 @@ export function createDemoApplicationApi(storage) {
       const rows = dto.rows
         .filter((row) => row.obj === objectId && (!developer || row.shipped))
         .map((row) =>
-          // Контракт строки по стороне/состоянию (registry-row-contract): allowlist, не ...row.
+          // Контракт строки по стороне/состоянию (registry-row-contract): allowlist поверх
+          // архивной проекции (archive_handoff: без readySnapshot/handoffReceipt в списке).
           projectRegistryRow(
-            {
+            listRow({
               ...row,
               workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
               layoutNotices: apartmentLayoutNotices(row, state.templates, person),
-            },
+            }),
             { external: developer, templates: state.templates },
           ),
         );
@@ -236,11 +287,25 @@ export function createDemoApplicationApi(storage) {
       return method(name === 'getHeadBinding' ? { ...trusted, demo: true } : trusted);
     };
   }
+  for (const [name, method] of Object.entries(resident)) {
+    api[name] = async (input = {}) => {
+      const { request, state, objectId } = resolve(input);
+      if (state.objects.find((item) => item.id === objectId)?.type !== 'apt') throw missing();
+      return method(request);
+    };
+  }
   for (const [name, method] of Object.entries(shipments)) {
     api[name] = async (input = {}) => {
       const { session, request, state, objectId } = resolve(input);
       if (state.objects.find((item) => item.id === objectId)?.type !== 'apt') throw missing();
       return method(session, request);
+    };
+  }
+  for (const [name, method] of Object.entries(services)) {
+    api[name] = async (input = {}) => {
+      const { session, request, state, objectId, person } = resolve(input);
+      if (state.objects.find((item) => item.id === objectId)?.type !== 'apt') throw missing();
+      return method({ ...session, roles: [...person.roles] }, request);
     };
   }
   for (const [name, method] of Object.entries(legacy)) {
@@ -254,6 +319,8 @@ export function createDemoApplicationApi(storage) {
       ];
       if (ids.some((id) => !state.rows.some((row) => row.id === id && row.obj === objectId)))
         throw missing();
+      if (input.rowId && state.rows.some((row) => row.id === input.rowId && row.resident))
+        throw new ApiError('FORBIDDEN', 'Проект принят жителем. Изменения запрещены.');
       if (
         name === 'takeAvailableApartment' &&
         (session.role !== 'tech' || !canWork(person) || !person.objects.includes(objectId))

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
@@ -7,9 +7,28 @@ import { TechnicianSession } from './TechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { LayoutNotices } from './templates/LayoutNotices.jsx';
 import './templates/layout-notices.css';
+import { ServicePanel } from './shipments_service/ServicePanel.jsx';
+import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
+import { ArchiveCard } from './archive/ArchiveCard.jsx';
 
-export function ApartmentPanel({ apartment, model, role, onClose }) {
+// Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
+// это не работа по изменению версии: её показывает блок «Сервис».
+const changeCase = (apartment) =>
+  apartment.workCase && (apartment.workCase.kind !== 'service' || apartment.workCase.workId)
+    ? apartment.workCase
+    : null;
+
+export function ApartmentPanel({
+  apartment,
+  model,
+  role,
+  service,
+  responsibleStrip = null,
+  onServiceChanged,
+  onClose,
+}) {
   const heading = useRef(null);
+  const [previous, setPrevious] = useState(false);
   useEffect(() => {
     const trigger = document.activeElement;
     const root = document.getElementById('root');
@@ -67,7 +86,9 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
       >
         <div className="panel-heading">
           <div>
-            <BodyXS className="muted">Карточка квартиры и наладки</BodyXS>
+            <BodyXS className="muted">
+              {apartment.resident || previous ? 'Архивный снимок' : 'Карточка квартиры и наладки'}
+            </BodyXS>
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
@@ -77,6 +98,8 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
           </div>
           <Button view="secondary" text="Вернуться в реестр" onClick={onClose} />
         </div>
+        {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
+        {!apartment.resident && !previous && responsibleStrip}
         {model.error && (
           <BodyS role="alert" className="feedback problem">
             {model.error}
@@ -87,73 +110,116 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
             {model.notice}
           </BodyS>
         )}
-        <LayoutNotices
-          notices={apartment.layoutNotices}
-          busy={model.busy}
-          onDismiss={model.dismissLayoutNote}
-        />
-        <section className="facts" aria-label="Фактический комплект">
-          <H5 role="heading" aria-level={3}>
-            Фактический комплект
-          </H5>
-          <TextL>{apartment.templateLabel}</TextL>
-          <dl>
-            <div>
-              <dt>Версия</dt>
-              <dd>{apartment.tpl ? `v${apartment.version}` : 'Не назначена'}</dd>
-            </div>
-            <div>
-              <dt>Комплект</dt>
-              <dd>{apartment.kitLabel}</dd>
-            </div>
-            <div>
-              <dt>Отгрузка</dt>
-              <dd>{apartment.deliveryLabel}</dd>
-            </div>
-            <div>
-              <dt>Исполнитель</dt>
-              <dd>{apartment.workerLabel}</dd>
-            </div>
-          </dl>
-        </section>
-        <section className="planned-work" aria-label="Состояние изменений">
-          <H5 role="heading" aria-level={3}>
-            {apartment.workCase ? 'Назначенные работы' : 'Изменение версии'}
-          </H5>
-          <Badge text={templateStateLabel(apartment)} appearance="transparent" size="s" />
-          {target && (
-            <BodyS className="muted target-summary">
-              Целевая конфигурация: {target.name} · v{target.version}
-            </BodyS>
-          )}
-          <VersionDecision
-            key={`${role}:${apartment.id}:${model.registry.revision}`}
-            model={model}
-            apartment={apartment}
-            role={role}
+        {!apartment.resident && apartment.hasReadySnapshot && (
+          <Button
+            view="secondary"
+            size="s"
+            text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
+            onClick={() => setPrevious(!previous)}
           />
-        </section>
-        <TechnicianSession
-          model={model}
-          role={role}
-          workers={model.registry.workers}
-          busy={model.busy}
-          onChange={model.invalidate}
-        >
-          {(actorId) => (
-            <SelfAssignment
-              key={`self:${role}:${actorId}:${apartment.id}:${model.registry.revision}`}
-              model={model}
-              apartment={apartment}
-              role={role}
-              quickClaim={model.registry.technician.quickClaim}
-              actorId={actorId}
+        )}
+        {apartment.resident || previous ? (
+          <ArchiveCard
+            id={apartment.id}
+            readArchive={model.readArchive}
+            revision={model.registry.revision}
+          />
+        ) : (
+          <>
+            <LayoutNotices
+              notices={apartment.layoutNotices}
+              busy={model.busy}
+              onDismiss={model.dismissLayoutNote}
             />
-          )}
-        </TechnicianSession>
-        <BodyXS className="panel-note">
-          Полноэкранная карточка. Рабочие действия переносятся поэтапно.
-        </BodyXS>
+            {service && apartment.shipped && (
+              <ServicePanel
+                key={`${service.actorId}:${apartment.id}`}
+                api={service.api}
+                role={role}
+                actorId={service.actorId}
+                displayName={service.displayName}
+                objectId={service.objectId}
+                apartmentId={apartment.id}
+                revision={model.registry.revision}
+                onChanged={() => {
+                  model.refresh();
+                  // Вкладки/счётчики застройщика зависят от проекции приглашений (handoff).
+                  onServiceChanged?.();
+                }}
+                renderAssignWorker={() => (
+                  <ServiceAssignWorker
+                    model={model}
+                    role={role}
+                    apartment={apartment}
+                    workers={model.registry.workers}
+                  />
+                )}
+              />
+            )}
+            <section className="facts" aria-label="Фактический комплект">
+              <H5 role="heading" aria-level={3}>
+                Фактический комплект
+              </H5>
+              <TextL>{apartment.templateLabel}</TextL>
+              <dl>
+                <div>
+                  <dt>Версия</dt>
+                  <dd>{apartment.tpl ? `v${apartment.version}` : 'Не назначена'}</dd>
+                </div>
+                <div>
+                  <dt>Комплект</dt>
+                  <dd>{apartment.kitLabel}</dd>
+                </div>
+                <div>
+                  <dt>Отгрузка</dt>
+                  <dd>{apartment.deliveryLabel}</dd>
+                </div>
+                <div>
+                  <dt>Исполнитель</dt>
+                  <dd>{apartment.workerLabel}</dd>
+                </div>
+              </dl>
+            </section>
+            <section className="planned-work" aria-label="Состояние изменений">
+              <H5 role="heading" aria-level={3}>
+                {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
+              </H5>
+              <Badge text={templateStateLabel(apartment)} appearance="transparent" size="s" />
+              {target && (
+                <BodyS className="muted target-summary">
+                  Целевая конфигурация: {target.name} · v{target.version}
+                </BodyS>
+              )}
+              <VersionDecision
+                key={`${role}:${apartment.id}:${model.registry.revision}`}
+                model={model}
+                apartment={apartment}
+                role={role}
+              />
+            </section>
+            <TechnicianSession
+              model={model}
+              role={role}
+              workers={model.registry.workers}
+              busy={model.busy}
+              onChange={model.invalidate}
+            >
+              {(actorId) => (
+                <SelfAssignment
+                  key={`self:${role}:${actorId}:${apartment.id}:${model.registry.revision}`}
+                  model={model}
+                  apartment={apartment}
+                  role={role}
+                  quickClaim={model.registry.technician.quickClaim}
+                  actorId={actorId}
+                />
+              )}
+            </TechnicianSession>
+            <BodyXS className="panel-note">
+              Полноэкранная карточка. Рабочие действия переносятся поэтапно.
+            </BodyXS>
+          </>
+        )}
       </div>
     </section>,
     document.body,

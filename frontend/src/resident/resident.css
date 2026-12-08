@@ -1,0 +1,179 @@
+/* Публичная страница жителя (#/resident, #/receive): одна колонка по центру, карточка на фоне
+   страницы. Цвета и поверхности — токены темы SDDS Serv (светлая), размеры — в rem. */
+html:has(body.resident-mode),
+body.resident-mode {
+  margin: 0;
+  min-block-size: 100vh;
+  background: var(--background-primary);
+}
+.resident-page {
+  box-sizing: border-box;
+  inline-size: min(100%, 40rem);
+  margin-inline: auto;
+  padding: 1.5rem 1rem 2rem;
+  color: var(--text-primary);
+}
+.resident-brand {
+  margin-block-end: 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-accent-active);
+}
+.resident-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-block-size: 10rem;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--surface-solid-card);
+  box-shadow: 0 0.125rem 0.5rem var(--surface-transparent-secondary);
+}
+.resident-card h1,
+.resident-card h2 {
+  margin: 0;
+  color: var(--text-primary);
+}
+.resident-card h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.resident-card h2 {
+  margin-block-start: 0.5rem;
+  font-size: 1.125rem;
+}
+.resident-card p {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--text-paragraph);
+}
+.resident-card .resident-muted,
+.resident-address .resident-meta,
+.resident-expiry,
+.resident-demo {
+  /* text-secondary темы на белом ниже 4.5:1 — смешиваем с основным цветом (≈6.9:1). */
+  color: color-mix(in srgb, var(--text-primary) 70%, var(--surface-solid-card));
+}
+/* Квартира и адрес — главный факт страницы: житель сверяет их перед подтверждением. */
+.resident-address {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-inline-start: 0.25rem solid var(--surface-accent);
+  border-radius: 0.75rem;
+  background: var(--surface-transparent-secondary);
+}
+.resident-address .resident-apt {
+  font-size: 1.875rem;
+  line-height: 1.2;
+}
+.resident-address .resident-addr {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.resident-address .resident-meta {
+  font-size: 0.8125rem;
+}
+/* Уведомления: фон — прозрачная поверхность статуса, текст смешан с основным для контраста. */
+.resident-success,
+.resident-error,
+.resident-warning,
+.resident-offline {
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  line-height: 1.5;
+}
+.resident-success {
+  background: var(--surface-transparent-positive);
+  color: color-mix(in srgb, var(--text-positive) 75%, var(--text-primary));
+}
+.resident-error,
+.resident-offline {
+  background: var(--surface-transparent-negative);
+  color: color-mix(in srgb, var(--text-negative) 65%, var(--text-primary));
+}
+.resident-warning {
+  background: var(--surface-transparent-warning);
+  color: color-mix(in srgb, var(--text-warning) 60%, var(--text-primary));
+}
+.resident-offline {
+  margin-block-end: 0.75rem;
+}
+.resident-action {
+  display: grid;
+}
+.resident-link-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 3rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  /* Активный акцент темы: белый текст ≈6.6:1 (базовый акцент ниже 4.5:1). */
+  background: var(--text-accent-active);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.resident-link-button:focus-visible,
+.resident-inline:focus-visible {
+  outline: 2px solid var(--text-accent-active);
+  outline-offset: 2px;
+}
+.resident-url {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--text-info-active);
+}
+.resident-expiry {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.resident-contact {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-start: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--surface-transparent-tertiary);
+  border-radius: 0.75rem;
+  line-height: 1.5;
+}
+.resident-contact p {
+  margin: 0;
+}
+.resident-contact a,
+.resident-inline {
+  color: var(--text-info-active);
+  font-weight: 600;
+}
+.resident-inline {
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.resident-demo {
+  margin-block-start: 1rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+/* QR ссылки получения дома: тёмные модули на белом, поле вокруг входит в картинку. */
+.resident-qr {
+  display: block;
+  inline-size: min(100%, 14rem);
+  margin: 0.75rem auto;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  image-rendering: pixelated;
+}

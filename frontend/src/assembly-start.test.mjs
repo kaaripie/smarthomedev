@@ -136,7 +136,8 @@ test('active work, pending operations and active service block a second apartmen
   for (const patch of [
     { paused: false },
     { paused: true, pending: true },
-    { paused: true, workCase: { workerId: 'w1', status: 'В работе' } },
+    // Сервис в работе без паузы (эталон startServiceWork/startAssembly: started && !paused).
+    { paused: false, shipped: true, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {
     const state = fixture();
     Object.assign(
