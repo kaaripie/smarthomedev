@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox } from '@salutejs/sdds-serv';
 import { headMarkingState } from './api/head-marking.mjs';
+import { HeadLabelPrint } from './HeadLabelPrint.jsx';
 
 export function HeadMarking({ apartment, model, actorId, role, code }) {
   const [deviceLabel, setDeviceLabel] = useState(false);
@@ -21,6 +22,13 @@ export function HeadMarking({ apartment, model, actorId, role, code }) {
         действием не подтверждаются. Этап наладки не завершается.
       </BodyS>
       {view.reason && <BodyS>{view.reason}</BodyS>}
+      <HeadLabelPrint
+        apartment={apartment}
+        model={model}
+        actorId={actorId}
+        role={role}
+        code={code}
+      />
       {view.marked ? (
         <BodyS>Маркировка текущего экземпляра подтверждена.</BodyS>
       ) : (
