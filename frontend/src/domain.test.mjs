@@ -1,3 +1,4 @@
+import './version-decisions.test.mjs';
 import './template-versions.test.mjs';
 import './registry-view.test.mjs';
 import './api.test.mjs';

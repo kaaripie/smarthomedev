@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDemoApi } from './api/demo.mjs';
+
+async function setup() {
+  const storage = {
+    raw: null,
+    writes: 0,
+    fail: false,
+    getItem() {
+      return this.raw;
+    },
+    setItem(_, value) {
+      if (this.fail) throw new Error('quota');
+      this.raw = value;
+      this.writes++;
+    },
+  };
+  const api = createDemoApi(storage);
+  await api.resetDemo();
+  const state = JSON.parse(storage.raw);
+  const current = state.templates.find((item) => item.id === 't1');
+  state.templates.push({ ...current, id: 't1-v3', version: 3 });
+  state.templates.push({ ...current, id: 't1-v4', version: 4, published: false });
+  for (const id of ['a5', 'a10']) {
+    Object.assign(state.rows.find((row) => row.id === id), {
+      tpl: current.id,
+      version: current.version,
+      snapshot: current,
+    });
+  }
+  state.note = { preserve: true };
+  storage.raw = JSON.stringify(state);
+  const request = {
+    role: 'engineer',
+    rowId: 'a3',
+    targetId: 't1-v3',
+    choice: 'apply',
+    expectedRevision: state.revision,
+  };
+  return { api, storage, state, request };
+}
+
+test('decision API: keep needs reason and preserves snapshot without creating work', async () => {
+  const { api, storage, request, state } = await setup();
+  const raw = storage.raw;
+  await assert.rejects(api.decideTemplateVersion({ ...request, choice: 'keep', reason: ' ' }), {
+    code: 'VALIDATION',
+  });
+  assert.equal(storage.raw, raw);
+  const result = await api.decideTemplateVersion({
+    ...request,
+    choice: 'keep',
+    reason: '  Согласовано с заказчиком  ',
+  });
+  assert.equal(result.templateState.key, 'keep');
+  const saved = JSON.parse(storage.raw);
+  const row = saved.rows[2];
+  assert.deepEqual(row.snapshot, state.rows[2].snapshot);
+  assert.equal(row.changeWork, undefined);
+  assert.equal(row.workCase, undefined);
+  assert.equal(row.versionDecisions[0].reason, 'Согласовано с заказчиком');
+});
+
+test('decision API: creates work and required context in exactly one write', async () => {
+  for (const [rowId, kind, requiresRepack] of [
+    ['a3', 'assembly', false],
+    ['a5', 'rework', true],
+    ['a6', 'service', false],
+  ]) {
+    const { api, storage, request, state } = await setup();
+    const writes = storage.writes;
+    const before = state.rows.find((row) => row.id === rowId);
+    const result = await api.decideTemplateVersion({ ...request, rowId });
+    assert.equal(storage.writes, writes + 1);
+    const saved = JSON.parse(storage.raw);
+    const row = saved.rows.find((item) => item.id === rowId);
+    assert.equal(saved.revision, request.expectedRevision + 1);
+    assert.deepEqual(saved.note, state.note);
+    assert.equal(row.workCase.kind, kind);
+    assert.equal(row.workCase.requiresRepack, requiresRepack);
+    assert.equal(row.workCase.workId, row.changeWork.id);
+    assert.equal(row.workCase.rowId, rowId);
+    assert.equal(row.workCase.obj, row.obj);
+    assert.equal(row.changeWork.target.id, request.targetId);
+    assert.deepEqual(row.changeWork.source, before.snapshot);
+    assert.deepEqual(row.snapshot, before.snapshot);
+    assert.equal(row.tpl, before.tpl);
+    assert.equal(row.version, before.version);
+    assert.equal(row.sealed, before.sealed);
+    assert.equal(row.shipped, before.shipped);
+    assert.equal(result.templateState.blocksFinalization, true);
+    if (kind === 'service') {
+      assert.equal(row.service, true);
+      assert.equal(row.workCase.status, 'На подтверждении');
+    } else {
+      assert.equal(row.workCase.status, 'Ожидает начала');
+    }
+    if (kind === 'rework') assert.equal(row.rework, true);
+    const loaded = await createDemoApi(storage).getRegistry();
+    assert.equal(loaded.rows.find((item) => item.id === rowId).templateState.key, 'rework');
+  }
+});
+
+test('decision API: retry and stale target cannot create duplicate work', async () => {
+  const { api, storage, request } = await setup();
+  await api.decideTemplateVersion(request);
+  const raw = storage.raw;
+  await assert.rejects(api.decideTemplateVersion(request), { code: 'CONFLICT' });
+  await assert.rejects(api.decideTemplateVersion({ ...request, expectedRevision: 2 }), {
+    code: 'CONFLICT',
+  });
+  assert.equal(storage.raw, raw);
+});
+
+test('decision API: later release queues continuation in the same context', async () => {
+  const { api, storage, request } = await setup();
+  await api.decideTemplateVersion({ ...request, rowId: 'a6' });
+  const state = JSON.parse(storage.raw);
+  const original = structuredClone(state.rows[5]);
+  state.templates.find((item) => item.id === 't1-v4').published = true;
+  state.revision++;
+  storage.raw = JSON.stringify(state);
+  await api.decideTemplateVersion({
+    ...request,
+    rowId: 'a6',
+    targetId: 't1-v4',
+    expectedRevision: state.revision,
+  });
+  const next = JSON.parse(storage.raw);
+  assert.equal(next.workSequence, state.workSequence);
+  assert.equal(next.rows[5].changeWork.id, original.changeWork.id);
+  assert.equal(next.rows[5].changeWork.target.id, 't1-v3');
+  assert.equal(next.rows[5].changeWork.nextTarget.template.id, 't1-v4');
+  assert.deepEqual(next.rows[5].workCase, original.workCase);
+  assert.deepEqual(next.rows[5].snapshot, original.snapshot);
+});
+
+test('decision API: invalid roles, targets, resident and choice never write', async () => {
+  const { api, storage, request } = await setup();
+  const raw = storage.raw;
+  for (const role of ['rp', 'admin', 'tech', 'unknown']) {
+    await assert.rejects(api.decideTemplateVersion({ ...request, role }), { code: 'FORBIDDEN' });
+  }
+  for (const patch of [
+    { targetId: 't1' },
+    { targetId: 't1-v4' },
+    { rowId: 'a7' },
+    { expectedRevision: 0 },
+  ]) {
+    await assert.rejects(api.decideTemplateVersion({ ...request, ...patch }), { code: 'CONFLICT' });
+  }
+  await assert.rejects(api.decideTemplateVersion({ ...request, choice: 'bad' }), {
+    code: 'VALIDATION',
+  });
+  assert.equal(storage.raw, raw);
+});
+
+test('decision API: unknown legacy service/rework context is not silently replaced', async () => {
+  const { api, storage, request } = await setup();
+  const raw = storage.raw;
+  for (const rowId of ['a9', 'a10']) {
+    await assert.rejects(api.decideTemplateVersion({ ...request, rowId }), { code: 'UNSUPPORTED' });
+  }
+  assert.equal(storage.raw, raw);
+});
+
+test('decision API: storage failure cannot persist only the decision', async () => {
+  const { api, storage, request } = await setup();
+  const raw = storage.raw;
+  storage.fail = true;
+  await assert.rejects(api.decideTemplateVersion(request), { code: 'STORAGE' });
+  assert.equal(storage.raw, raw);
+  assert.equal((await api.getRegistry()).rows[2].templateState.key, 'decision');
+});
+
+test('decision API: damaged context and exhausted revision fail without writes', async () => {
+  const { api, storage, request } = await setup();
+  await api.decideTemplateVersion(request);
+  const state = JSON.parse(storage.raw);
+  state.templates.find((item) => item.id === 't1-v4').published = true;
+  state.rows[2].workCase.workId = 'another-work';
+  storage.raw = JSON.stringify(state);
+  const raw = storage.raw;
+  await assert.rejects(
+    api.decideTemplateVersion({ ...request, targetId: 't1-v4', expectedRevision: 2 }),
+    { code: 'UNSUPPORTED' },
+  );
+  assert.equal(storage.raw, raw);
+  state.revision = Number.MAX_SAFE_INTEGER;
+  storage.raw = JSON.stringify(state);
+  await assert.rejects(
+    api.decideTemplateVersion({ ...request, expectedRevision: state.revision }),
+    { code: 'VALIDATION' },
+  );
+  assert.equal(JSON.parse(storage.raw).revision, state.revision);
+});

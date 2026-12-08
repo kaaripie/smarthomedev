@@ -6,6 +6,7 @@ import {
   projectTemplateState,
 } from '../template-versions.mjs';
 import { initialRegistryState, migrateRegistryState } from './registry-state.mjs';
+import { createVersionDecisionMethods } from './version-decisions.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -82,6 +83,7 @@ export function createDemoApi(storage) {
     });
   }
   return {
+    ...createVersionDecisionMethods({ read, save, ApiError }),
     async getRegistry() {
       const state = read();
       const rows = state.rows.map((row) => ({
