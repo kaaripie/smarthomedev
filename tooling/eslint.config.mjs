@@ -6,7 +6,12 @@ import globals from 'globals';
 export default [
   { ignores: ['**/node_modules/**', '**/dist/**'] },
   {
-    files: ['frontend/src/**/*.{js,jsx,mjs}', 'frontend/vite.config.js', 'tooling/eslint.config.mjs', 'eslint.config.mjs'],
+    files: [
+      'frontend/src/**/*.{js,jsx,mjs}',
+      'frontend/vite.config.js',
+      'tooling/eslint.config.mjs',
+      'eslint.config.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

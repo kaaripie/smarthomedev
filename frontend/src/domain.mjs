@@ -1,23 +1,131 @@
-export const roles = { engineer: 'Инженер', rp: 'РП интегратора', admin: 'Администратор', tech: 'Наладчик' };
-export const stages = { design: 'Не готов к сборке', ready: 'Не начат', assembly: 'В работе', pause: 'Приостановлен', packed: 'Собран' };
-export const templates = [{ id: 't1', name: 'Однокомнатная', version: 2 }, { id: 't2', name: 'Двухкомнатная', version: 1 }];
-export const workers = [{ id: 'w1', name: 'Наладчик 1' }, { id: 'w2', name: 'Наладчик 2' }];
+export const roles = {
+  engineer: 'Инженер',
+  rp: 'РП интегратора',
+  admin: 'Администратор',
+  tech: 'Наладчик',
+};
+export const stages = {
+  design: 'Не готов к сборке',
+  ready: 'Не начат',
+  assembly: 'В работе',
+  pause: 'Приостановлен',
+  packed: 'Собран',
+};
+export const templates = [
+  { id: 't1', name: 'Однокомнатная', version: 2 },
+  { id: 't2', name: 'Двухкомнатная', version: 1 },
+];
+export const workers = [
+  { id: 'w1', name: 'Наладчик 1' },
+  { id: 'w2', name: 'Наладчик 2' },
+];
 export const seed = [
   { id: 'a1', number: '101', floor: 1, section: 1 },
   { id: 'a2', number: '102', floor: 1, section: 1, tpl: 't1', version: 2, worker: 'w1' },
-  { id: 'a3', number: '201', floor: 2, section: 1, tpl: 't1', version: 2, worker: 'w1', started: true },
-  { id: 'a4', number: '202', floor: 2, section: 1, tpl: 't2', version: 1, worker: 'w2', started: true, paused: true },
-  { id: 'a5', number: '301', floor: 3, section: 1, tpl: 't2', version: 1, worker: 'w1', sealed: true },
-  { id: 'a6', number: '302', floor: 3, section: 1, tpl: 't1', version: 2, worker: 'w2', sealed: true, shipped: true },
-  { id: 'a7', number: '401', floor: 4, section: 1, tpl: 't1', version: 2, sealed: true, shipped: true, resident: true },
-  { id: 'a8', number: '402', floor: 4, section: 1, tpl: 't2', version: 1, started: true, paused: true, problem: 'Не пройдена проверка устройства' },
-  { id: 'a9', number: '501', floor: 5, section: 1, tpl: 't1', version: 2, worker: 'w1', sealed: true, shipped: true, service: true },
-  { id: 'a10', number: '502', floor: 5, section: 1, tpl: 't2', version: 1, sealed: true, rework: true },
+  {
+    id: 'a3',
+    number: '201',
+    floor: 2,
+    section: 1,
+    tpl: 't1',
+    version: 2,
+    worker: 'w1',
+    started: true,
+  },
+  {
+    id: 'a4',
+    number: '202',
+    floor: 2,
+    section: 1,
+    tpl: 't2',
+    version: 1,
+    worker: 'w2',
+    started: true,
+    paused: true,
+  },
+  {
+    id: 'a5',
+    number: '301',
+    floor: 3,
+    section: 1,
+    tpl: 't2',
+    version: 1,
+    worker: 'w1',
+    sealed: true,
+  },
+  {
+    id: 'a6',
+    number: '302',
+    floor: 3,
+    section: 1,
+    tpl: 't1',
+    version: 2,
+    worker: 'w2',
+    sealed: true,
+    shipped: true,
+  },
+  {
+    id: 'a7',
+    number: '401',
+    floor: 4,
+    section: 1,
+    tpl: 't1',
+    version: 2,
+    sealed: true,
+    shipped: true,
+    resident: true,
+  },
+  {
+    id: 'a8',
+    number: '402',
+    floor: 4,
+    section: 1,
+    tpl: 't2',
+    version: 1,
+    started: true,
+    paused: true,
+    problem: 'Не пройдена проверка устройства',
+  },
+  {
+    id: 'a9',
+    number: '501',
+    floor: 5,
+    section: 1,
+    tpl: 't1',
+    version: 2,
+    worker: 'w1',
+    sealed: true,
+    shipped: true,
+    service: true,
+  },
+  {
+    id: 'a10',
+    number: '502',
+    floor: 5,
+    section: 1,
+    tpl: 't2',
+    version: 1,
+    sealed: true,
+    rework: true,
+  },
 ];
-export const can = (role, kind) => kind === 'template' ? role === 'engineer' : kind === 'worker' && ['engineer', 'rp', 'admin'].includes(role);
-export const templateOf = a => templates.find(t => t.id === a.tpl && t.version === a.version);
-export const stage = a => !templateOf(a) ? 'design' : a.resident || a.shipped || a.sealed || a.rework ? 'packed' : a.paused ? 'pause' : a.started ? 'assembly' : 'ready';
-export const delivery = a => a.resident ? 'У жителя' : a.shipped ? 'У застройщика' : 'Не отгружен';
+export const can = (role, kind) =>
+  kind === 'template'
+    ? role === 'engineer'
+    : kind === 'worker' && ['engineer', 'rp', 'admin'].includes(role);
+export const templateOf = (a) => templates.find((t) => t.id === a.tpl && t.version === a.version);
+export const stage = (a) =>
+  !templateOf(a)
+    ? 'design'
+    : a.resident || a.shipped || a.sealed || a.rework
+      ? 'packed'
+      : a.paused
+        ? 'pause'
+        : a.started
+          ? 'assembly'
+          : 'ready';
+export const delivery = (a) =>
+  a.resident ? 'У жителя' : a.shipped ? 'У застройщика' : 'Не отгружен';
 export function reason(a, kind) {
   if (a.resident) return 'Комплект у жителя';
   if (kind === 'template') {
@@ -34,14 +142,21 @@ export function reason(a, kind) {
   return '';
 }
 export function inTab(a, tab) {
-  return tab === 'all' || (tab === 'work' && !a.shipped && !a.resident) || (tab === 'handed' && a.shipped && !a.resident) || (tab === 'service' && (a.service || a.rework)) || (tab === 'archive' && a.resident);
+  return (
+    tab === 'all' ||
+    (tab === 'work' && !a.shipped && !a.resident) ||
+    (tab === 'handed' && a.shipped && !a.resident) ||
+    (tab === 'service' && (a.service || a.rework)) ||
+    (tab === 'archive' && a.resident)
+  );
 }
 export function applyBatch(rows, ids, kind, value, role) {
   if (!can(role, kind)) throw new Error('Нет права на операцию');
-  const target = (kind === 'template' ? templates : workers).find(x => x.id === value);
+  const target = (kind === 'template' ? templates : workers).find((x) => x.id === value);
   if (!target) throw new Error('Выберите допустимое значение');
-  const selected = new Set(ids); let count = 0;
-  const next = rows.map(a => {
+  const selected = new Set(ids);
+  let count = 0;
+  const next = rows.map((a) => {
     if (!selected.has(a.id) || reason(a, kind)) return a;
     count++;
     if (kind === 'worker') return { ...a, worker: target.id };

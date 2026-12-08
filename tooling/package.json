@@ -2,7 +2,9 @@
   "name": "smarthome-code-quality",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "lint": "cd .. && tooling/node_modules/.bin/eslint --max-warnings=0 frontend/src frontend/vite.config.js tooling/eslint.config.mjs eslint.config.mjs",
     "format:check": "cd .. && tooling/node_modules/.bin/prettier --check frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml docs/code-quality.md",
