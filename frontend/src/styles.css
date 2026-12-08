@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background-primary, #f7f8fa); color: var(--text-primary, #202329); font-family: 'SB Sans Text', Arial, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 24px; }
+header { margin-bottom: 32px; }
+h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.2; }
+h2 { font-size: 22px; }
+section { border: 1px solid #dfe3e8; border-radius: 20px; padding: 24px; margin-bottom: 24px; }
+.actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
+p, li { line-height: 1.6; }
+@media (max-width: 600px) { main { padding: 24px 16px; } section { padding: 16px; } }

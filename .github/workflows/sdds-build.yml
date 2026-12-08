@@ -1,0 +1,58 @@
+name: SDDS prototype build
+
+on:
+  push:
+    branches: [feat/sdds-prototype]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          if [ -f package-lock.json ]; then
+            npm ci 2>&1 | tee install.log
+          else
+            npm install 2>&1 | tee install.log
+          fi
+      - name: Record installed versions
+        run: npm ls --depth=0 > dependency-versions.txt
+      - name: Build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Upload built application
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-prototype-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload dependency lock and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-build-diagnostics
+          path: |
+            frontend/package-lock.json
+            frontend/dependency-versions.txt
+            frontend/install.log
+            frontend/build.log
+          if-no-files-found: warn
+          retention-days: 7
