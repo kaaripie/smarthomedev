@@ -12,7 +12,7 @@ body {
 main {
   max-width: 1800px;
   margin: auto;
-  padding: 24px 32px 48px;
+  padding: 20px 32px 40px;
 }
 .page-toolbar,
 .page-heading,
@@ -33,10 +33,10 @@ main {
   justify-content: space-between;
 }
 .page-toolbar {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 .page-heading {
-  margin: 0 0 24px;
+  margin: 0 0 16px;
 }
 .page-heading .muted {
   margin-top: 6px;
@@ -83,27 +83,22 @@ summary {
 }
 .tabs {
   gap: 8px;
-  margin: 0 0 20px;
-  padding-bottom: 16px;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--surface-transparent-tertiary);
 }
 .filter-card {
-  padding: 16px 20px;
-  background: var(--surface-solid-card);
-  border: 1px solid var(--surface-transparent-tertiary);
-  border-radius: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(220px, 300px) auto;
-  gap: 16px;
+  grid-template-columns: minmax(240px, 1fr) minmax(200px, 280px) auto;
+  gap: 12px;
   align-items: end;
 }
 .filters > *,
 .extra-filter-grid > *,
-.registry-content,
-.apartment-panel {
+.registry-content {
   min-width: 0;
 }
 .field-label {
@@ -111,37 +106,33 @@ summary {
   margin-bottom: 8px;
 }
 .extra-filters {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 .extra-filter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding-top: 16px;
+  gap: 12px;
+  padding-top: 12px;
 }
 .selection-line {
-  padding: 0 4px;
-  margin: 16px 0;
+  margin: 12px 0;
 }
 .batchbar {
   padding: 12px 16px;
   background: var(--surface-transparent-secondary);
   border-radius: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
-.workspace {
-  display: grid;
-  gap: 20px;
-  align-items: start;
-}
+.workspace,
 .workspace.has-panel {
-  grid-template-columns: minmax(0, 1fr) 420px;
+  display: block;
+  min-width: 0;
 }
 .table-wrap {
   overflow: auto;
   background: var(--surface-solid-card);
   border: 1px solid var(--surface-transparent-tertiary);
-  border-radius: 16px;
+  border-radius: 12px;
 }
 .table-wrap table {
   width: 100%;
@@ -150,21 +141,29 @@ summary {
 .table-wrap th {
   color: var(--text-secondary);
 }
+.table-wrap th:first-child,
+.table-wrap th:last-child,
+.table-wrap td:last-child,
+.table-wrap td:first-child {
+  white-space: nowrap;
+}
 .table-footer {
-  margin: 12px 4px;
+  margin: 10px 0;
+}
+.apartment-drawer {
+  border-left: 1px solid var(--surface-transparent-tertiary);
 }
 .apartment-panel {
-  position: sticky;
-  top: 20px;
+  min-width: 0;
+  height: 100%;
+  max-height: 100dvh;
+  overflow-y: auto;
   padding: 24px;
-  background: var(--surface-solid-card);
-  border: 1px solid var(--surface-transparent-tertiary);
-  border-radius: 16px;
   overflow-wrap: anywhere;
 }
 .panel-heading {
   align-items: flex-start;
-  padding-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--surface-transparent-tertiary);
 }
 .panel-heading > div > * + * {
@@ -172,7 +171,7 @@ summary {
 }
 .facts,
 .planned-work {
-  padding-top: 20px;
+  padding-top: 16px;
 }
 .facts > * + *,
 .planned-work > * + * {
@@ -192,7 +191,7 @@ dd {
   text-align: right;
 }
 .planned-work {
-  margin-top: 20px;
+  margin-top: 16px;
   border-top: 1px solid var(--surface-transparent-tertiary);
 }
 .panel-note {
@@ -234,15 +233,6 @@ summary:focus-visible,
 #apartment-heading:focus-visible {
   outline: 2px solid var(--text-info);
   outline-offset: 3px;
-}
-@media (max-width: 1100px) {
-  .workspace.has-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .apartment-panel {
-    position: static;
-    grid-row: 1;
-  }
 }
 @media (max-width: 700px) {
   main {
