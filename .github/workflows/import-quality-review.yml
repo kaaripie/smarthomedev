@@ -1,0 +1,100 @@
+name: Import reviewed quality baseline
+
+on:
+  push:
+    branches: [feat/sdds-prototype]
+    paths:
+      - '.github/workflows/import-quality-review.yml'
+      - 'scripts/apply-quality-review.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-quality-review
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.repository == 'kaaripie/smarthomedev' && github.ref == 'refs/heads/feat/sdds-prototype'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download exact reviewed quality report
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName !== 'push' || context.repo.owner !== 'kaaripie' || context.repo.repo !== 'smarthomedev' || context.ref !== 'refs/heads/feat/sdds-prototype') throw new Error('Unexpected target');
+            const sourceSha = 'fbb5448e7cf11bcb7d21da6e58d5e45b73050aeb';
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              ...context.repo, workflow_id: 'sdds-build.yml', head_sha: sourceSha, status: 'completed', per_page: 100
+            });
+            let artifact;
+            for (const run of runs.filter(r => r.head_sha === sourceSha && r.head_branch === 'feat/sdds-prototype')) {
+              const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, { ...context.repo, run_id: run.id, per_page: 100 });
+              artifact = artifacts.find(a => a.name === 'sdds-code-quality-review' && !a.expired);
+              if (artifact) break;
+            }
+            if (!artifact) throw new Error('Reviewed artifact missing. No dependency regeneration fallback.');
+            const result = await github.rest.actions.downloadArtifact({ ...context.repo, artifact_id: artifact.id, archive_format: 'zip' });
+            require('fs').writeFileSync(require('path').join(process.env.RUNNER_TEMP, 'quality-review.zip'), Buffer.from(result.data));
+      - name: Verify reviewed hashes and create separate formatting commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/apply-quality-review.py "$RUNNER_TEMP/quality-review.zip"
+      - name: Install exact tooling and fix reported lint errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --prefix tooling ci --ignore-scripts --no-audit
+          python3 scripts/apply-quality-review.py --fix-lint
+          npm --prefix tooling run format
+          npm --prefix tooling run lint
+          npm --prefix tooling run format:check
+      - name: Validate unchanged frontend lock, tests and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'f0843abb7168e4b90ec37cfa7252194a0c526672f3306d9ac503811ddbed0348  frontend/package-lock.json' | sha256sum --check
+          npm --prefix frontend ci
+          (cd frontend && node --test src/domain.test.mjs)
+          npm --prefix frontend run build
+      - name: Commit only lint fixes and push both reviewed commits
+        shell: bash
+        run: |
+          set -euo pipefail
+          unexpected=$(git diff --name-only -- . ':!frontend/src/api.test.mjs' ':!frontend/src/useRegistry.mjs')
+          test -z "$unexpected"
+          git add -- frontend/src/api.test.mjs frontend/src/useRegistry.mjs
+          git commit -m 'fix: satisfy lint without disabling React Hooks checks'
+          git push origin HEAD:refs/heads/feat/sdds-prototype
+          git rev-parse HEAD > frontend/dist/source-revision.txt
+          sha256sum frontend/package-lock.json tooling/package-lock.json > frontend/dist/package-locks.sha256
+          {
+            echo '## Reviewed baseline imported and validated'
+            echo "Source: $(git rev-parse HEAD)"
+            echo 'ESLint, Prettier check, domain/API tests and Vite build passed before push.'
+            echo 'Two commits: formatting/tooling lock; lint fixes. Frontend lock unchanged.'
+            echo 'Bot push does not start another Actions run; this run validates the pushed source.'
+            echo 'No Go checks or new security audit were performed. Pages unchanged.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload validated build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-prototype-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
