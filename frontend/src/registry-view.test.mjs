@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  attentionReasons,
+  filterRegistryRows,
+  normalizeSearch,
+  templateStateOf,
+  templateStates,
+} from './registry-view.mjs';
+
+const rows = [
+  { id: 'a', number: '001', kitKey: 'design', templateLabel: 'Не назначен' },
+  {
+    id: 'b',
+    number: '002',
+    tpl: 't1',
+    version: 2,
+    templateLabel: 'Однокомнатная',
+    kitKey: 'pause',
+    worker: 'w1',
+    workerLabel: 'Артём Иванов',
+    pending: true,
+  },
+  {
+    id: 'c',
+    number: '003',
+    tpl: 't1',
+    version: 2,
+    templateLabel: 'Однокомнатная',
+    kitKey: 'packed',
+    rework: true,
+    problem: 'Не пройдена проверка',
+  },
+  {
+    id: 'd',
+    number: '004',
+    tpl: 't1',
+    version: 2,
+    templateLabel: 'Однокомнатная',
+    kitKey: 'packed',
+    resident: true,
+  },
+];
+const ids = (options) => filterRegistryRows(rows, options).map((row) => row.id);
+
+test('registry states: exact seven labels, supported state precedence', () => {
+  assert.equal(Object.keys(templateStates).length, 7);
+  assert.equal(templateStates.frozen, 'Зафиксирован у жителя');
+  assert.equal(templateStateOf(rows[0]).key, 'none');
+  assert.equal(templateStateOf(rows[1]).key, 'applied');
+  assert.equal(templateStateOf(rows[3]).key, 'frozen');
+  assert.equal(templateStateOf({ ...rows[3], tpl: null }).key, 'none');
+  assert.equal(templateStateOf({ ...rows[3], templateLabel: 'Не назначен' }).key, 'none');
+});
+
+test('registry filters: independent kit, service and template states', () => {
+  assert.deepEqual(ids({ status: 'service' }), ['c']);
+  assert.deepEqual(ids({ status: 'packed' }), ['c', 'd']);
+  assert.deepEqual(ids({ templateState: 'frozen' }), ['d']);
+  assert.deepEqual(ids({ templateState: 'none' }), ['a']);
+  assert.deepEqual(ids({ status: 'service', templateState: 'frozen' }), []);
+  assert.deepEqual(ids({ templateState: 'decision' }), []);
+});
+
+test('registry attention: safe pause and failed checks without problem text', () => {
+  assert.deepEqual(ids({ status: 'attention' }), ['b', 'c']);
+  assert.equal(
+    attentionReasons({ workflow: { failures: { wifi: { detail: 'Нет сети' } } } }).length,
+    1,
+  );
+});
+
+test('registry search: yo/e, punctuation, Unicode spaces and visible template state', () => {
+  assert.equal(normalizeSearch('  АРТЁМ,  Иванов! '), 'артем иванов');
+  assert.deepEqual(ids({ query: 'Артем — Иванов' }), ['b']);
+  assert.deepEqual(ids({ query: 'зафиксирован у жителя' }), ['d']);
+  assert.deepEqual(ids({ query: '001' }), ['a']);
+  assert.deepEqual(ids({ query: '\u00a0' }), ['a', 'b', 'c', 'd']);
+});
+
+test('registry filters: intersections, unassigned worker and no mutation', () => {
+  const before = structuredClone(rows);
+  assert.deepEqual(ids({ tpl: 't1', worker: 'w1', templateState: 'applied' }), ['b']);
+  assert.deepEqual(ids({ tpl: 'none', worker: 'none' }), ['a']);
+  assert.deepEqual(ids({ query: 'нет совпадений' }), []);
+  assert.deepEqual(rows, before);
+});

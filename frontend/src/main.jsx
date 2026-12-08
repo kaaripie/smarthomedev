@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Button, Table, Checkbox, TextField, Select, PopupProvider } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
+import { filterRegistryRows, templateStateOf, templateStates } from './registry-view.mjs';
 import './styles.css';
 const tabs = {
   work: 'В работе',
@@ -41,7 +42,8 @@ function App() {
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
     [tpl, setTpl] = useState('all'),
-    [worker, setWorker] = useState('all');
+    [worker, setWorker] = useState('all'),
+    [templateState, setTemplateState] = useState('all');
   const [selected, setSelected] = useState([]),
     [target, setTarget] = useState(''),
     [detail, setDetail] = useState(null);
@@ -83,30 +85,10 @@ function App() {
       </main>
     );
   const { rows, templates, workers, roles, stages, capabilities } = model.registry;
-  const filtered = rows
-    .filter((a) => matches(a, tab))
-    .filter((a) => {
-      const text = [
-        a.number,
-        a.floor,
-        a.section,
-        a.templateLabel,
-        a.version && `v${a.version}`,
-        a.workerLabel,
-        a.kitLabel,
-        a.deliveryLabel,
-        a.problem,
-      ]
-        .join(' ')
-        .toLocaleLowerCase('ru');
-      return (
-        text.includes(query.trim().toLocaleLowerCase('ru')) &&
-        (status === 'all' || status === a.kitKey || (status === 'attention' && !!a.problem)) &&
-        (tpl === 'all' || (tpl === 'none' ? !a.tpl : tpl === a.tpl)) &&
-        (worker === 'all' || (worker === 'none' ? !a.worker : worker === a.worker))
-      );
-    })
-    .sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }));
+  const filtered = filterRegistryRows(
+    rows.filter((a) => matches(a, tab)),
+    { query, status, tpl, worker, templateState },
+  ).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }));
   const checked = new Set(selected),
     selectable = role !== 'tech' && tab !== 'archive',
     permissions = capabilities[role];
@@ -161,7 +143,9 @@ function App() {
       renderCell: (_, a) => (
         <div>
           {a.templateLabel}
-          <small>{a.tpl ? `v${a.version} · Применён` : 'Наладка недоступна'}</small>
+          <small>
+            {a.tpl ? `v${a.version} · ${templateStateOf(a).label}` : 'Наладка недоступна'}
+          </small>
         </div>
       ),
     },
@@ -252,7 +236,12 @@ function App() {
           <Pick
             label="Статус комплекта"
             value={status}
-            options={items({ all: 'Все статусы', ...stages, attention: 'Требует внимания' })}
+            options={items({
+              all: 'Все статусы',
+              ...stages,
+              service: 'Сервис и доработки',
+              attention: 'Требует внимания',
+            })}
             onChange={(v) => change(setStatus, v)}
           />
           <Pick
@@ -264,6 +253,12 @@ function App() {
               ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
             ]}
             onChange={(v) => change(setTpl, v)}
+          />
+          <Pick
+            label="Состояние шаблона в квартире"
+            value={templateState}
+            options={items({ all: 'Все состояния шаблона', ...templateStates })}
+            onChange={(v) => change(setTemplateState, v)}
           />
           <Pick
             label="Исполнитель"
@@ -283,6 +278,7 @@ function App() {
               setStatus('all');
               setTpl('all');
               setWorker('all');
+              setTemplateState('all');
               clear();
             }}
           />
@@ -380,6 +376,7 @@ function App() {
             <p>
               {apartment.kitLabel} · {apartment.deliveryLabel}
             </p>
+            <p>Состояние шаблона: {templateStateOf(apartment).label}</p>
             <p>Краткие сведения реестра, не полная карточка наладки.</p>
             <Button view="secondary" text="Закрыть сведения" onClick={() => setDetail(null)} />
           </section>

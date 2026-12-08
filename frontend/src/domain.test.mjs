@@ -1,3 +1,4 @@
+import './registry-view.test.mjs';
 import './api.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
