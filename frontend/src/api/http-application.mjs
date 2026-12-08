@@ -67,6 +67,7 @@ export function validateRegistry(body, session) {
     typeof rights.template !== 'boolean' ||
     typeof rights.worker !== 'boolean' ||
     body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
+    (['dev', 'manager'].includes(session.role) && body.rows.some((row) => row.shipped !== true)) ||
     body.workers.some((worker) => !text(worker.name)) ||
     (session.role === 'tech' && !body.workers.some((worker) => worker.id === session.actorId))
   ) {

@@ -48,7 +48,7 @@ jobs:
           node --check e2e/playwright.config.mjs
           node --check e2e/summary-reporter.mjs
           for file in e2e/tests/*.mjs e2e/helpers/*.mjs; do node --check "$file"; done
-          node --test frontend/src/*.test.mjs frontend/src/api/*.test.mjs
+          node --test frontend/src/*.test.mjs frontend/src/*/*.test.mjs
       - name: Build application
         run: npm --prefix frontend run build
       - name: Install Chromium

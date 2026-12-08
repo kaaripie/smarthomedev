@@ -125,6 +125,25 @@ test('malformed data and missing physical-context tokens fail closed', async () 
   await assert.rejects(api.getRegistry(), { code: 'CONTRACT' });
 });
 
+test('external registry requires an explicitly handed-over status on every row', async () => {
+  for (const role of ['dev', 'manager']) {
+    const body = {
+      ...bootstrap(),
+      objectId: 'o1',
+      session: { ...session, role },
+      roles: { [role]: role },
+      capabilities: { [role]: { template: false, worker: false } },
+      rows: [{ id: 'delivered', number: 42, shipped: true }],
+    };
+    const api = createHttpApplicationApi({ fetchImpl: async () => json(body) });
+    assert.equal((await api.getRegistry({ objectId: 'o1' })).rows.length, 1);
+    for (const shipped of [false, undefined, 'true', 1]) {
+      body.rows[1] = { id: 'not-delivered', number: 43, shipped };
+      await assert.rejects(api.getRegistry({ objectId: 'o1' }), { code: 'CONTRACT' });
+    }
+  }
+});
+
 test('HTTP workspace uses the current cookie identity, never substitutes an object, and recovers only after explicit refresh', async () => {
   let state = {
     revision: 9,
