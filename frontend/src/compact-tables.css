@@ -1,0 +1,48 @@
+/* Keep SDDS Table semantics, selection and controls. */
+main .table-wrap table,
+.apartment-panel table {
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+main .table-wrap table :is(th, td, tr),
+.apartment-panel table :is(th, td, tr) {
+  border: 0;
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.apartment-panel table {
+  border: 1px solid var(--surface-transparent-tertiary);
+  border-radius: 12px;
+}
+main .table-wrap table,
+.compact-sdds-table table {
+  border: 0;
+}
+main .table-wrap table td small,
+.apartment-panel table td small {
+  font-size: 11px;
+}
+main .table-wrap table tbody tr:hover > td,
+main .table-wrap table tbody tr:focus-within > td,
+.apartment-panel table tbody tr:hover > td,
+.apartment-panel table tbody tr:focus-within > td {
+  background-color: var(--surface-transparent-secondary);
+}
+.compact-sdds-table {
+  overflow: auto;
+  border: 1px solid var(--surface-transparent-tertiary);
+  border-radius: 12px;
+  background: var(--surface-solid-card);
+}
+.compact-sdds-table > div {
+  width: 100%;
+  min-width: 0;
+}
+.check-instruction {
+  white-space: pre-wrap;
+}
+.head-stage-demo {
+  margin: 12px 0;
+}

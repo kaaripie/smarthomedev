@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tabs, TabItem } from '@salutejs/sdds-serv';
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages } from './assembly-route.mjs';
 import { configuration } from './template-versions.mjs';
 import './assembly-workspace.css';
+import './compact-tables.css';
+import {
+  HeadStagePanel, DeviceStagePanel, HeadStageDemoControl, useHeadStageCommands,
+} from './HeadStagePanel.jsx';
 
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const current = assemblyStage(apartment);
   const [selected, setSelected] = useState(current || 'preparation');
   const [code, setCode] = useState(null);
+  const commands = useHeadStageCommands(model);
+  const viewModel = { ...model, busy: model.busy || commands.pending };
+  useEffect(() => {
+    setSelected(current || 'preparation');
+    setCode(null);
+  }, [apartment.id, current]);
   if (role !== 'tech' || apartment.worker !== actorId) return null;
   const snapshot = configuration(apartment, model.registry.templates);
   const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
@@ -23,9 +33,10 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const stage = assemblyStages[index];
   const position = positions.find((p) => p.code === code);
   function select(i) {
-    if (model.busy || !assemblyStages[i] || i === index) return;
+    if (viewModel.busy || !assemblyStages[i] || i === index) return;
     model.invalidate();
     setSelected(assemblyStages[i].key);
+    setCode(null);
   }
   return (
     <section className="assembly-layout" aria-label="Карточка наладки">
@@ -41,7 +52,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
                 key={`${p.code}:${i}`}
                 type="button"
                 aria-pressed={p.code === code}
-                disabled={model.busy}
+                disabled={viewModel.busy}
                 onClick={() => {
                   model.invalidate();
                   setCode(p.code);
@@ -57,6 +68,8 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
       </aside>
       <div className="assembly-stage">
         <h3>Наладка квартиры {apartment.number}</h3>
+        <HeadStageDemoControl model={viewModel} commands={commands} />
+        {commands.error && <p role="alert">{commands.error}</p>}
         <p>
           Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}
         </p>
@@ -73,7 +86,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
                 selected={i === index}
                 aria-selected={i === index}
                 aria-controls="assembly-content"
-                disabled={model.busy}
+                disabled={viewModel.busy}
                 onIndexChange={select}
                 onClick={() => select(i)}
               >
@@ -89,11 +102,18 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
               Выбранная позиция: {position.code} · {position.name || position.model}
             </p>
           )}
-          {selected === current || (!current && selected === 'preparation') ? (
+          {selected === current && current === 'heads' ? (
+            <HeadStagePanel key={`${actorId}:${code}:${model.registry.revision}`}
+              apartment={apartment} model={viewModel} actorId={actorId} role={role}
+              code={code} commands={commands} />
+          ) : selected === current && current === 'devices' ? (
+            <DeviceStagePanel apartment={apartment} model={viewModel} actorId={actorId}
+              role={role} code={code} />
+          ) : selected === current || (!current && selected === 'preparation') ? (
             <AssemblyPreparation
               key={`${selected}:${code}`}
               apartment={apartment}
-              model={model}
+              model={viewModel}
               actorId={actorId}
               role={role}
             />

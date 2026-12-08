@@ -1,4 +1,5 @@
 import { headIdentityState } from './work-session.mjs';
+import { reconcileHeadStage } from './head-stage.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
@@ -65,6 +66,7 @@ export function createHeadMarkingMethods({ read, save, ApiError }) {
       row.headMarkings = { ...(row.headMarkings || {}), [code]: result };
       row.headMarkingHistory = [...(row.headMarkingHistory || []), result];
       state.revision++;
+      reconcileHeadStage(state, row, actorId, ApiError);
       save(state);
       return { revision: state.revision, rowId, code };
     },
