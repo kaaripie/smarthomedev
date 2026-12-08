@@ -31,8 +31,9 @@ export function VersionDecision({ model, apartment, role }) {
     <section aria-label="Решение по версии шаблона">
       {existing && (
         <p>
-          Статус работ: {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}.
-          Фактическая конфигурация изменится только после исполнения работ.
+          Статус работ:{' '}
+          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}. Фактическая
+          конфигурация изменится только после исполнения работ.
         </p>
       )}
       {role === 'engineer' && pending && !target && (
