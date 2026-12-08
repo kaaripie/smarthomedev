@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Tabs, TabItem } from '@salutejs/sdds-serv';
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages } from './assembly-route.mjs';
+import { demoBuild } from './build-mode.mjs';
 import { configuration } from './template-versions.mjs';
 import './assembly-workspace.css';
 import './compact-tables.css';
@@ -71,7 +72,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
       </aside>
       <div className="assembly-stage">
         <h3>Наладка квартиры {apartment.number}</h3>
-        <HeadStageDemoControl model={viewModel} commands={commands} />
+        {demoBuild && <HeadStageDemoControl model={viewModel} commands={commands} />}
         {commands.error && <p role="alert">{commands.error}</p>}
         <p>
           Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}

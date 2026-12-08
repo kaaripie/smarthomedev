@@ -18,6 +18,7 @@ import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
+import { demoBuild } from './build-mode.mjs';
 import { DemoResetMenu, DemoRolePicker, useDemoRole } from './demo/DemoControls.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { filterRegistryRows, templateStates } from './registry-view.mjs';
@@ -31,6 +32,7 @@ const tabs = {
   archive: 'Архив',
 };
 const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
+const useRoleSelection = demoBuild ? useDemoRole : () => [];
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
 function Pick({ label, value, options, onChange }) {
   return (
@@ -64,8 +66,9 @@ function App() {
 
 function RegistryScreen({ model }) {
   const opener = useRef(null);
-  const [demoRole, setRole] = useDemoRole();
-  const role = model.isDemo ? demoRole : model.registry?.session?.role;
+  const [demoRole, setRole] = useRoleSelection();
+  const isDemo = demoBuild && model.isDemo;
+  const role = isDemo ? demoRole : model.registry?.session?.role;
   const [tab, setTab] = useState('work');
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
@@ -100,7 +103,7 @@ function RegistryScreen({ model }) {
           model.refresh();
         }}
       />
-      {model.isDemo && (
+      {isDemo && (
         <DemoResetMenu
           disabled={model.busy}
           onReset={() => {
@@ -255,13 +258,13 @@ function RegistryScreen({ model }) {
               Квартиры
             </H3>
             <BodyS className="muted">
-              {model.isDemo
+              {isDemo
                 ? 'Объект 1 · Демонстрационный объект'
                 : model.registry.objectLabel || 'Объект'}{' '}
               · {rows.length} квартир
             </BodyS>
           </div>
-          {model.isDemo ? (
+          {isDemo ? (
             <DemoRolePicker
               value={role}
               roles={roles}

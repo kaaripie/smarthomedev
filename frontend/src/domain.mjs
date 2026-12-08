@@ -1,3 +1,5 @@
+import { demoBuild } from './build-mode.mjs';
+
 export const roles = {
   engineer: 'Инженер',
   rp: 'РП интегратора',
@@ -15,10 +17,12 @@ export const templates = [
   { id: 't1', name: 'Однокомнатная', version: 2 },
   { id: 't2', name: 'Двухкомнатная', version: 1 },
 ];
-export const workers = [
-  { id: 'w1', name: 'Наладчик 1' },
-  { id: 'w2', name: 'Наладчик 2' },
-];
+export const workers = demoBuild
+  ? [
+      { id: 'w1', name: 'Наладчик 1' },
+      { id: 'w2', name: 'Наладчик 2' },
+    ]
+  : [];
 export const seed = [
   { id: 'a1', number: '101', floor: 1, section: 1 },
   { id: 'a2', number: '102', floor: 1, section: 1, tpl: 't1', version: 2, worker: 'w1' },

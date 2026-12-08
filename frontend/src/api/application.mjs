@@ -1,3 +1,4 @@
+import { demoBuild } from '../build-mode.mjs';
 import {
   applicationRoutes,
   createHttpApplicationApi,
@@ -7,7 +8,8 @@ import {
 export async function createApplicationApi(options = {}) {
   const { mode = 'demo' } = options;
   if (mode === 'http') return createHttpApplicationApi(options);
-  if (mode !== 'demo') throw new ApplicationApiError('CONFIG', 'Неизвестный режим API');
+  if (!demoBuild || mode !== 'demo')
+    throw new ApplicationApiError('CONFIG', 'Неизвестный режим API');
   const { createDemoApplicationApi } = await import('../demo/application-api.mjs');
   return createDemoApplicationApi(options.storage || globalThis.localStorage);
 }
