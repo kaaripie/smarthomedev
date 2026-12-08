@@ -1,16 +1,12 @@
+import { roles, workers, can, stages, delivery } from '../domain.mjs';
 import {
-  seed,
-  roles,
-  templates,
-  workers,
-  can,
-  reason,
-  applyBatch,
-  stages,
-  stage,
-  templateOf,
-  delivery,
-} from '../domain.mjs';
+  activeChange,
+  configuration,
+  latestPublishedVersion,
+  projectTemplateState,
+} from '../template-versions.mjs';
+import { initialRegistryState, migrateRegistryState } from './registry-state.mjs';
+
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
 export class ApiError extends Error {
@@ -19,8 +15,39 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
+
+function templateOptions(state) {
+  const families = [...new Set(state.templates.map((item) => item.family))];
+  return families
+    .map((family) => latestPublishedVersion(state.templates, 'o1', family))
+    .filter(Boolean);
+}
+
+function kitKey(row, catalog) {
+  if (!configuration(row, catalog)) return 'design';
+  if (row.resident || row.shipped || row.sealed || row.rework) return 'packed';
+  if (row.paused) return 'pause';
+  return row.started ? 'assembly' : 'ready';
+}
+
+function assignmentReason(row, kind, catalog) {
+  if (row.resident) return 'Комплект у жителя';
+  if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
+  if (kind === 'template') {
+    if (row.shipped) return 'Отгружен: только через сервис';
+    if (row.started || row.sealed) return 'Работа начата или комплект упакован: нужна доработка';
+    if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии';
+    return '';
+  }
+  if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';
+  if (row.shipped) return 'Назначение через сервисное обращение';
+  if (row.sealed) return 'Комплект уже собран';
+  if (row.pending) return 'Не достигнута безопасная точка';
+  if (row.started && !row.paused) return 'Сначала безопасная пауза';
+  return '';
+}
+
 export function createDemoApi(storage) {
-  const initial = () => ({ schema: 1, revision: 0, rows: clone(seed) });
   function read() {
     let raw;
     try {
@@ -28,20 +55,9 @@ export function createDemoApi(storage) {
     } catch {
       throw new ApiError('STORAGE', 'Хранилище браузера недоступно');
     }
-    if (!raw) return initial();
+    if (!raw) return initialRegistryState();
     try {
-      const state = JSON.parse(raw);
-      if (
-        state.schema !== 1 ||
-        !Array.isArray(state.rows) ||
-        state.rows.length !== seed.length ||
-        new Set(state.rows.map((a) => a.id)).size !== seed.length ||
-        !seed.every((a) => state.rows.some((b) => b.id === a.id))
-      )
-        throw Error();
-      if (state.revision === undefined) state.revision = 0;
-      if (!Number.isSafeInteger(state.revision) || state.revision < 0) throw Error();
-      return state;
+      return migrateRegistryState(JSON.parse(raw));
     } catch {
       throw new ApiError('CORRUPT', 'Повреждены демоданные. Сбросьте их с подтверждением.');
     }
@@ -60,21 +76,22 @@ export function createDemoApi(storage) {
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== 'string'))
       throw new ApiError('VALIDATION', 'Выберите квартиры');
     return [...new Set(ids)].map((id) => {
-      const a = state.rows.find((row) => row.id === id);
-      const message = a ? reason(a, kind) : 'Квартира не найдена';
-      return { id, number: a?.number || id, eligible: !message, reason: message };
+      const row = state.rows.find((item) => item.id === id);
+      const message = row ? assignmentReason(row, kind, state.templates) : 'Квартира не найдена';
+      return { id, number: row?.number || id, eligible: !message, reason: message };
     });
   }
   return {
     async getRegistry() {
       const state = read();
-      const rows = state.rows.map((a) => ({
-        ...a,
-        templateLabel: templateOf(a)?.name || 'Не назначен',
-        kitKey: stage(a),
-        kitLabel: stages[stage(a)],
-        deliveryLabel: delivery(a),
-        workerLabel: workers.find((w) => w.id === a.worker)?.name || 'Не назначен',
+      const rows = state.rows.map((row) => ({
+        ...row,
+        templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
+        templateState: projectTemplateState(row, state.templates),
+        kitKey: kitKey(row, state.templates),
+        kitLabel: stages[kitKey(row, state.templates)],
+        deliveryLabel: delivery(row),
+        workerLabel: workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
       }));
       const capabilities = Object.fromEntries(
         Object.keys(roles).map((role) => [
@@ -85,7 +102,7 @@ export function createDemoApi(storage) {
       return clone({
         revision: state.revision,
         rows,
-        templates,
+        templates: templateOptions(state),
         workers,
         roles,
         stages,
@@ -105,21 +122,33 @@ export function createDemoApi(storage) {
           'CONFLICT',
           'Данные изменились. Обновите список и повторите предпросмотр.',
         );
-      const list = kind === 'template' ? templates : workers;
-      if (!list.some((item) => item.id === targetId))
-        throw new ApiError('VALIDATION', 'Выберите допустимое значение');
+      const list = kind === 'template' ? templateOptions(state) : workers;
+      const target = list.find((item) => item.id === targetId);
+      if (!target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
       const items = preview(state, ids, kind);
-      const result = applyBatch(
-        state.rows,
-        items.map((item) => item.id),
-        kind,
-        targetId,
-        role,
-      );
-      if (result.count) save({ schema: 1, revision: state.revision + 1, rows: result.rows });
+      const changedIds = items.filter((item) => item.eligible).map((item) => item.id);
+      if (changedIds.length) {
+        if (!Number.isSafeInteger(state.revision + 1)) {
+          throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
+        }
+        state.rows = state.rows.map((row) => {
+          if (!changedIds.includes(row.id)) return row;
+          if (kind === 'worker') return { ...row, worker: target.id };
+          return {
+            ...row,
+            tpl: target.id,
+            version: target.version,
+            snapshot: clone(target),
+            started: false,
+            paused: false,
+          };
+        });
+        state.revision++;
+        save(state);
+      }
       return {
-        revision: state.revision + (result.count ? 1 : 0),
-        changedIds: items.filter((item) => item.eligible).map((item) => item.id),
+        revision: state.revision,
+        changedIds,
         skipped: items.filter((item) => !item.eligible),
       };
     },
@@ -130,7 +159,10 @@ export function createDemoApi(storage) {
       } catch (error) {
         if (error.code !== 'CORRUPT') throw error;
       }
-      save({ ...initial(), revision: revision + 1 });
+      if (!Number.isSafeInteger(revision + 1)) {
+        throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
+      }
+      save({ ...initialRegistryState(), revision: revision + 1 });
     },
   };
 }

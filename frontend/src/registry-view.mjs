@@ -1,14 +1,11 @@
-export const templateStates = {
-  none: 'Не назначен',
-  applied: 'Применён',
-  decision: 'Требуется решение инженера',
-  rework: 'Назначена доработка',
-  keep: 'Оставлена прежняя версия',
-  replacement: 'Назначена замена шаблона',
-  frozen: 'Зафиксирован у жителя',
-};
+import { templateStates } from './template-versions.mjs';
+
+export { templateStates };
 
 export function templateStateOf(row) {
+  if (row.templateState && Object.hasOwn(templateStates, row.templateState.key)) {
+    return row.templateState;
+  }
   const valid = Boolean(row.tpl && row.version && row.templateLabel !== 'Не назначен');
   const key = !valid ? 'none' : row.resident ? 'frozen' : 'applied';
   return { key, label: templateStates[key] };
@@ -27,6 +24,10 @@ export function attentionReasons(row) {
   const reasons = [];
   if (row.problem) reasons.push(row.problem);
   if (row.pending) reasons.push('Ожидает безопасной остановки');
+  const state = templateStateOf(row);
+  if (['decision', 'rework', 'replacement'].includes(state.key)) {
+    reasons.push(state.label);
+  }
   for (const [key, failure] of Object.entries(row.workflow?.failures || {})) {
     reasons.push(`Не пройдена проверка ${key}: ${failure?.detail || 'Нет описания'}`);
   }

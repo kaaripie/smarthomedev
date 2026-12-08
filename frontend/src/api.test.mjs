@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
 import { seed } from './domain.mjs';
+import { filterRegistryRows, templateStateOf } from './registry-view.mjs';
 function memory() {
   let raw = null;
   return {
@@ -71,4 +72,141 @@ test('demo API: migrates old data and requires explicit reset for corruption', a
   await assert.rejects(api.getRegistry(), { code: 'CORRUPT' });
   await api.resetDemo();
   assert.equal((await api.getRegistry()).rows.length, 10);
+});
+
+async function versionStore() {
+  const store = memory();
+  await createDemoApi(store).resetDemo();
+  const state = JSON.parse(store.getItem());
+  return { store, state, persist: () => store.setItem('', JSON.stringify(state)) };
+}
+
+test('schema 2: legacy read is lossless; successful assignment persists migration', async () => {
+  const store = memory();
+  const legacy = { schema: 1, revision: 12, note: { source: 'user' }, rows: structuredClone(seed) };
+  legacy.rows[1].number = '00102';
+  legacy.rows[1].worker = 'w2';
+  legacy.rows[1].extra = 'Не терять';
+  const raw = JSON.stringify(legacy);
+  store.setItem('', raw);
+  const api = createDemoApi(store);
+  const registry = await api.getRegistry();
+  assert.equal(store.getItem(), raw);
+  assert.equal(registry.rows[1].number, '00102');
+  assert.equal(registry.rows[1].worker, 'w2');
+  assert.equal(registry.rows[1].templateState.key, 'applied');
+  await api.assign({
+    role: 'rp',
+    kind: 'worker',
+    ids: ['a2'],
+    targetId: 'w1',
+    expectedRevision: 12,
+  });
+  const saved = JSON.parse(store.getItem());
+  assert.equal(saved.schema, 2);
+  assert.equal(saved.revision, 13);
+  assert.deepEqual(saved.note, legacy.note);
+  assert.equal(saved.rows[1].extra, 'Не терять');
+  assert.equal(saved.rows[1].snapshot.version, legacy.rows[1].version);
+  for (const row of legacy.rows) {
+    const next = saved.rows.find((item) => item.id === row.id);
+    for (const [key, value] of Object.entries(row)) {
+      if (row.id !== 'a2' || key !== 'worker') assert.deepEqual(next[key], value);
+    }
+  }
+});
+
+test('schema 2: API projects all seven states and view consumes that projection', async () => {
+  const { store, state, persist } = await versionStore();
+  const current = state.templates.find((item) => item.id === 't1');
+  const other = state.templates.find((item) => item.id === 't2');
+  const latest = { ...current, id: 't1-v3', version: 3 };
+  state.templates.push(latest);
+  for (const index of [2, 3, 4, 5]) {
+    Object.assign(state.rows[index], { tpl: current.id, version: 2, snapshot: current });
+  }
+  Object.assign(state.rows[1], { tpl: other.id, version: other.version, snapshot: other });
+  state.rows[3].changeWork = {
+    id: 'job1',
+    kind: 'update',
+    status: 'Назначена',
+    source: current,
+    target: latest,
+  };
+  state.rows[4].versionDecisions = [
+    { family: current.family, version: 3, choice: 'keep', reason: 'Согласованная комплектация' },
+  ];
+  state.rows[5].changeWork = {
+    id: 'job2',
+    kind: 'replace',
+    status: 'Назначена',
+    source: current,
+    target: other,
+  };
+  persist();
+  const raw = store.getItem();
+  const registry = await createDemoApi(store).getRegistry();
+  const keys = ['none', 'applied', 'decision', 'rework', 'keep', 'replacement', 'frozen'];
+  const actual = registry.rows.slice(0, 7).map((row) => row.templateState.key);
+  assert.deepEqual(actual, keys);
+  for (let index = 0; index < keys.length; index++) {
+    const row = registry.rows[index];
+    assert.equal(templateStateOf(row).key, keys[index]);
+    assert.equal(filterRegistryRows([row], { templateState: keys[index] }).length, 1);
+  }
+  assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 1);
+  assert.equal(store.getItem(), raw);
+  registry.rows[3].templateState.key = 'fake';
+  assert.equal((await createDemoApi(store).getRegistry()).rows[3].templateState.key, 'rework');
+});
+
+test('schema 2: new assignment updates snapshot and kit projection', async () => {
+  const { store, state, persist } = await versionStore();
+  const current = state.templates[0];
+  state.templates.push({ ...current, id: 't1-v3', version: 3 });
+  state.templates.push({ ...current, id: 't1-draft', version: 4, published: false });
+  state.note = 'Сохранить каталог и метаданные';
+  persist();
+  const api = createDemoApi(store);
+  const before = store.getItem();
+  await assert.rejects(api.assign({ ...request, targetId: 't1-draft', expectedRevision: 1 }), {
+    code: 'VALIDATION',
+  });
+  assert.equal(store.getItem(), before);
+  await api.assign({ ...request, ids: ['a1'], targetId: 't1-v3', expectedRevision: 1 });
+  const saved = JSON.parse(store.getItem());
+  assert.equal(saved.templates.length, 4);
+  assert.equal(saved.note, state.note);
+  assert.equal(saved.rows[0].snapshot.id, 't1-v3');
+  const row = (await api.getRegistry()).rows[0];
+  assert.equal(row.kitKey, 'ready');
+  assert.equal(row.templateState.key, 'applied');
+  await assert.rejects(api.assign({ ...request, targetId: 't2', expectedRevision: 1 }), {
+    code: 'CONFLICT',
+  });
+  assert.equal(api.publishVersion, undefined);
+  assert.equal(api.decideVersion, undefined);
+});
+
+test('schema 2: damaged versions and unknown schemas never overwrite stored data', async () => {
+  const { store, state } = await versionStore();
+  const invalid = [
+    { ...state, schema: 99 },
+    { ...state, workSequence: -1 },
+    { ...state, templates: [...state.templates, state.templates[0]] },
+    { ...state, rows: state.rows.map((row) => ({ ...row, obj: 'another-object' })) },
+  ];
+  const broken = structuredClone(state);
+  broken.rows[1].snapshot.version = 100;
+  invalid.push(broken);
+  for (const data of invalid) {
+    const raw = JSON.stringify(data);
+    store.setItem('', raw);
+    const api = createDemoApi(store);
+    await assert.rejects(api.getRegistry(), { code: 'CORRUPT' });
+    await assert.rejects(api.assign({ ...request, targetId: 't1', expectedRevision: 1 }), {
+      code: 'CORRUPT',
+    });
+    assert.equal(store.getItem(), raw);
+  }
 });
