@@ -1,6 +1,7 @@
 import { createRegistryApi } from '../api/registry.mjs';
 import { createHeadStageApi } from './head-stage-api.mjs';
 import { createDemoStore, ApiError } from '../api/demo.mjs';
+import { objectTechnicians } from '../api/object-technicians.mjs';
 import {
   createUsersObjectMethods,
   ensureUsersObjectState,
@@ -10,9 +11,17 @@ import { availableObjects, context } from '../users_object/rules.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
 import { createTemplateMethods } from '../templates/application-methods.mjs';
 import { apartmentLayoutNotices } from '../templates/layout-notices.mjs';
+import { liveTelemetry, projectRegistryRow } from '../api/registry-row-contract.mjs';
 import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
 import { roles } from '../domain.mjs';
 import { createApartmentMethods } from '../registry/apartment-server.mjs';
+import { finishFlowAdapter } from '../api/device-pairing.mjs';
+import { createDemoDevicePairingApi, createDemoPairingGateway } from './device-pairing-demo.mjs';
+import { createAssemblyFinishApi } from '../assembly_finish/demo-api.mjs';
+import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/projection.mjs';
+import { defaultResetDependent } from '../api/head-binding.mjs';
+import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
+import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
 
 // Подпись объекта в реестре (для демо-объекта o1 — как в v8.12).
 const objectLabel = (obj) =>
@@ -33,6 +42,28 @@ function withEditableTemplates(state) {
 
 const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
 const missing = () => new ApiError('NOT_FOUND', 'Запись недоступна');
+const workCommands = new Set([
+  'startAssembly',
+  'changeWorkSession',
+  'confirmHeadIdentity',
+  'confirmHeadMarking',
+  'recordHeadCheck',
+  // UC-07/UC-08 (assembly_flow): работа на объекте по праву наладчика, а не по основной роли.
+  'startDevicePairing',
+  'stopDevicePairing',
+  'rejectPairedDevice',
+  'removeExtraDevice',
+  'applyDeviceSettings',
+  'sendDeviceCommand',
+  'setDeviceCheck',
+  'recordDeviceLabelPrint',
+  'recordChannelFailure',
+  'retryChannel',
+]);
+const canWork = (person) =>
+  person.active &&
+  person.roles.includes('tech') &&
+  !person.roles.some((r) => r === 'dev' || r === 'manager');
 
 // Each adapter instance stands for one demonstration login. Request payloads never select an
 // identity. Object membership and activity are looked up again before every business operation.
@@ -40,10 +71,27 @@ export function createDemoApplicationApi(storage) {
   const store = createDemoStore(storage);
   const read = () => ensureUsersObjectState(store.read());
   const deps = { ...store, read };
-  const legacy = { ...createRegistryApi(storage), ...createHeadStageApi(storage) };
+  const legacy = {
+    ...createRegistryApi(storage),
+    ...createHeadStageApi(storage),
+    // Применение настроек в прототипе длится 5 секунд.
+    ...createDemoDevicePairingApi(storage, createDemoPairingGateway({ settingsDelay: 5000 }), {
+      invalidateFinish,
+    }),
+    ...createAssemblyFinishApi(storage, { flow: finishFlowAdapterFrom(finishFlowAdapter) }),
+  };
   const users = createUsersObjectMethods(deps);
   const shipments = createShipmentService(deps);
   const apartments = createApartmentMethods(deps);
+  // Сброс Hn каскадом: привязки и результаты UC-08 зависимых приборов, итоговые проверки/упаковка.
+  const headBinding = createHeadBindingDemoMethods({
+    ...deps,
+    resetDependent(row, code) {
+      defaultResetDependent(row, code);
+      resetDeviceResults(row, code);
+    },
+    invalidateFinish,
+  });
   // Один актор сессии для списка и редактора шаблонов: учётная запись демонстрационного входа.
   function templateActor(input, view) {
     const person = view.people.find((item) => item.id === actorId);
@@ -92,23 +140,32 @@ export function createDemoApplicationApi(storage) {
       const developer = person.roles.some((role) => role === 'dev' || role === 'manager');
       const rows = dto.rows
         .filter((row) => row.obj === objectId && (!developer || row.shipped))
-        .map((row) => ({
-          ...row,
-          workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
-          layoutNotices: apartmentLayoutNotices(row, state.templates, person),
-        }));
-      const staff = state.people.filter(
-        (employee) =>
-          employee.active && employee.roles.includes('tech') && employee.objects.includes(objectId),
-      );
+        .map((row) =>
+          // Контракт строки по стороне/состоянию (registry-row-contract): allowlist, не ...row.
+          projectRegistryRow(
+            {
+              ...row,
+              workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
+              layoutNotices: apartmentLayoutNotices(row, state.templates, person),
+            },
+            { external: developer, templates: state.templates },
+          ),
+        );
+      // Поиски/долги — только по рабочим строкам интегратора (не «У жителя», не внешним).
+      const visibleTelemetry = (filtered) => ({
+        ...filtered,
+        ...liveTelemetry(filtered, filtered.rows, { external: developer }),
+      });
+      const staff = objectTechnicians(state, objectId);
       const visibleWorkers = staff.filter(
         (employee) => !developer || rows.some((row) => row.worker === employee.id),
       );
       return {
         ...dto,
-        rows,
+        ...visibleTelemetry(filterDeviceTelemetry(dto, rows, { objectId, external: developer })),
         objectId,
         objectLabel: objectLabel(obj),
+        objectInfo: { id: obj.id, name: obj.name, address: obj.address || '' },
         workers: visibleWorkers.map((person) => ({
           id: person.id,
           name: person.name,
@@ -118,7 +175,12 @@ export function createDemoApplicationApi(storage) {
           (tpl) => tpl.obj === objectId && (!developer || rows.some((row) => row.tpl === tpl.id)),
         ),
         roles,
-        capabilities: { [session.role]: dto.capabilities[session.role] },
+        capabilities: {
+          [session.role]: {
+            ...dto.capabilities[session.role],
+            commission: canWork(person) && staff.some((p) => p.id === person.id),
+          },
+        },
         session: { actorId: session.actorId, role: session.role, displayName: session.displayName },
       };
     },
@@ -128,6 +190,11 @@ export function createDemoApplicationApi(storage) {
       const { session } = resolve({ objectId: 'o1' });
       if (session.role !== 'tech') throw denied();
       return legacy.loadDemo(expectedRevision);
+    },
+    async loadPairingDemo(expectedRevision) {
+      const { session } = resolve({ objectId: 'o1' });
+      if (session.role !== 'tech') throw denied();
+      return legacy.loadPairingDemo(expectedRevision);
     },
   };
   for (const [name, method] of Object.entries(users)) {
@@ -154,6 +221,21 @@ export function createDemoApplicationApi(storage) {
       return method({ ...request, objectLabel: obj.name });
     };
   }
+  // UC-06: наладчик и квартира — из сессии; квартира должна принадлежать выбранному объекту.
+  // Право — единый доверенный грант наладчика на объекте (как workCommands), а не основная роль
+  // навигации: совмещённый РП+наладчик работает на назначенной себе квартире; обычные РП/admin,
+  // dev/manager и пользователь без членства в объекте получают FORBIDDEN. Чужую назначенную
+  // квартиру блокирует доменная проверка исполнителя (workSessionReason).
+  for (const [name, method] of Object.entries(headBinding)) {
+    api[name] = async (input = {}) => {
+      const { state, request, objectId, person } = resolve(input);
+      if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
+      if (!state.rows.some((row) => row.id === input.rowId && row.obj === objectId))
+        throw missing();
+      const trusted = { ...request, role: 'tech' };
+      return method(name === 'getHeadBinding' ? { ...trusted, demo: true } : trusted);
+    };
+  }
   for (const [name, method] of Object.entries(shipments)) {
     api[name] = async (input = {}) => {
       const { session, request, state, objectId } = resolve(input);
@@ -164,7 +246,7 @@ export function createDemoApplicationApi(storage) {
   for (const [name, method] of Object.entries(legacy)) {
     if (Object.hasOwn(api, name)) continue;
     api[name] = async (input = {}) => {
-      const { state, session, request, objectId } = resolve(input);
+      const { state, session, request, objectId, person } = resolve(input);
       if (session.role === 'dev' || session.role === 'manager') throw denied();
       const ids = [
         ...(input.rowId ? [input.rowId] : []),
@@ -172,6 +254,15 @@ export function createDemoApplicationApi(storage) {
       ];
       if (ids.some((id) => !state.rows.some((row) => row.id === id && row.obj === objectId)))
         throw missing();
+      if (
+        name === 'takeAvailableApartment' &&
+        (session.role !== 'tech' || !canWork(person) || !person.objects.includes(objectId))
+      )
+        throw denied();
+      if (workCommands.has(name)) {
+        if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
+        return method({ ...request, role: 'tech' });
+      }
       if (
         name === 'assign' &&
         input.kind === 'worker' &&

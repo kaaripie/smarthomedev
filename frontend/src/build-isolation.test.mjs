@@ -24,6 +24,13 @@ const markers = [
   'Протечка под ванной',
   'Вода у стиральной',
   'встречаем гостей',
+  // Учебные данные этапов Hn/«Устройства» (demo/head-binding-demo.mjs, demo/device-pairing-demo.mjs).
+  'tech1@demo.invalid',
+  'HUB-STAND-',
+  'SN-STHUB-',
+  'DEMO-EXTRA-',
+  'Дополнительный свет',
+  'Демоколонка',
 ];
 
 // Inspect physical import edges as well as modules retained in emitted chunks. A shared

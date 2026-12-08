@@ -1,0 +1,62 @@
+import React from 'react';
+import { BodyS } from '@salutejs/sdds-serv';
+import { personName } from './kit-document.mjs';
+import { assemblyFinishView } from './projection.mjs';
+
+/** «Имя · дата» (flowStamp). */
+export function stampText(registry, item) {
+  if (!item?.at) return '';
+  return personName(registry, item.by) + ' · ' + new Date(item.at).toLocaleString('ru-RU');
+}
+
+/**
+ * Проекция области для UI. Только чтение: правила считает та же функция, что и команды API.
+ * capability запуска сценария: в демо — эмуляция. В HTTP — только то, что явно объявил сервер ЛК
+ * (registry.finishCapabilities.scenarioRun === 'real'); иначе 'unavailable' — возможность УД
+ * не подтверждена, строка не может стать успешной без реального запуска.
+ */
+export function finishView(model, apartment, actorId, flow) {
+  const declared = model.registry?.finishCapabilities?.scenarioRun;
+  const capabilities = {
+    scenarioRun: model.isDemo ? 'emulated' : declared === 'real' ? 'real' : 'unavailable',
+  };
+  return assemblyFinishView(model.registry, apartment, actorId, flow, capabilities);
+}
+
+/** Базовая часть команды: ревизия и контекст, по которым пользователь видел экран. */
+export function commandBase({ role, actorId, apartment, model, view }) {
+  return {
+    role,
+    actorId,
+    rowId: apartment.id,
+    expectedRevision: model.registry.revision,
+    contextToken: view.contextToken,
+  };
+}
+
+export function Stamp({ registry, item }) {
+  const text = stampText(registry, item);
+  return text ? <small className="finish-stamp">{text}</small> : null;
+}
+
+export function Blockers({ blockers, done }) {
+  return (
+    <section className="finish-next" aria-label="Завершение этапа">
+      <h3>{done ? 'Этап завершён' : 'Этап завершится автоматически'}</h3>
+      {!done && blockers.length > 0 && (
+        <details>
+          <summary>Осталось выполнить: {blockers.length}</summary>
+          <ul>
+            {blockers.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export function Reason({ text }) {
+  return text ? <BodyS className="finish-reason">{text}</BodyS> : null;
+}

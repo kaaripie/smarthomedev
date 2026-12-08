@@ -4,35 +4,70 @@ import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages } from './assembly-route.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { configuration } from './template-versions.mjs';
+import { AssemblyFinishStage } from './assembly_finish/AssemblyFinishStage.jsx';
+import { finishFlowAdapterFrom } from './assembly_finish/projection.mjs';
+import { finishFlowAdapter } from './api/device-pairing.mjs';
+import { deviceStageView } from './api/device-checks.mjs';
 import './assembly-workspace.css';
 import './compact-tables.css';
 import {
   HeadStagePanel,
   DeviceStagePanel,
   HeadStageDemoControl,
+  StageSessionControls,
   useHeadStageCommands,
 } from './HeadStagePanel.jsx';
 
+const finishFlow = finishFlowAdapterFrom(finishFlowAdapter);
+const FINISH = ['tests', 'packing'];
+
+// Выбранная позиция — только UI-состояние: карточка пересоздаётся на каждой ревизии,
+// а в v8.12 выбор Hn/устройства сохраняется, пока не сменились квартира или текущий этап.
+const remembered = new Map();
+
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const current = assemblyStage(apartment);
-  const [selected, setSelected] = useState(current || 'preparation');
-  const [code, setCode] = useState(null);
+  // Опломбированная квартира: шаги 4–5 доступны для просмотра (документы, фото, пломба).
+  const done = !current && apartment.sealed && apartment.packing ? 'packing' : null;
+  const memo = remembered.get(apartment.id);
+  const keep = memo && memo.current === current;
+  const [selected, setSelected] = useState(keep ? memo.selected : current || done || 'preparation');
+  const [code, setCode] = useState(keep ? memo.code : null);
+  const [channel, setChannel] = useState(keep ? memo.channel : null);
   const commands = useHeadStageCommands(model);
   const viewModel = { ...model, busy: model.busy || commands.pending };
   useEffect(() => {
-    setSelected(current || 'preparation');
+    const last = remembered.get(apartment.id);
+    if (last && last.current === current) return;
+    setSelected(current || done || 'preparation');
     setCode(null);
-  }, [apartment.id, current]);
-  if (role !== 'tech' || apartment.worker !== actorId) return null;
+    setChannel(null);
+  }, [apartment.id, current, done]);
+  useEffect(() => {
+    remembered.set(apartment.id, { current, selected, code, channel });
+  }, [apartment.id, current, selected, code, channel]);
+  if (!model.registry.technician?.work || apartment.worker !== actorId) return null;
   const snapshot = configuration(apartment, model.registry.templates);
   const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
   const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
+  // Дерево v8.12 (flowTree): логические позиции по комнатам, у многоканального — узел на канал.
+  const tree = deviceStageView(model.registry, apartment);
+  const nodes = tree.logical.length
+    ? tree.logical
+    : positions.map((p) => ({
+        key: p.code,
+        code: p.code,
+        channel: null,
+        name: p.name,
+        room: p.room,
+      }));
   const groups = new Map(rooms.filter(Boolean).map((room) => [room.id, []]));
-  for (const p of positions) {
-    const group = groups.has(p.room) ? p.room : null;
+  for (const node of nodes) {
+    const group = groups.has(node.room) ? node.room : null;
     if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(p);
+    groups.get(group).push(node);
   }
+  const counters = tree.counters;
   const index = assemblyStages.findIndex((s) => s.key === selected);
   const stage = assemblyStages[index];
   const position = positions.find((p) => p.code === code);
@@ -41,32 +76,61 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
     model.invalidate();
     setSelected(assemblyStages[i].key);
     setCode(null);
+    setChannel(null);
   }
   return (
     <section className="assembly-layout" aria-label="Карточка наладки">
       <aside aria-label="Комнаты и устройства">
         <h3>Комнаты и устройства</h3>
+        {tree.logical.length > 0 && (
+          <p>
+            <small>
+              Физических приборов: {counters.physicalBound} из {counters.physicalTotal} назначено
+            </small>
+            <br />
+            <small>
+              Логических устройств: {counters.logicalDone} из {counters.logicalTotal} проверено
+            </small>
+          </p>
+        )}
         {!positions.length && <p>В фактическом шаблоне нет списка устройств.</p>}
         {Array.from(groups, ([id, items]) => (
           <details key={id ?? 'unassigned'} open>
             <summary>{rooms.find((r) => r?.id === id)?.name || 'Без комнаты'}</summary>
             {!items.length && <small>Нет устройств</small>}
-            {items.map((p, i) => (
-              <button
-                key={`${p.code}:${i}`}
-                type="button"
-                aria-pressed={p.code === code}
-                disabled={viewModel.busy}
-                onClick={() => {
-                  model.invalidate();
-                  setCode(p.code);
-                  setSelected(p.type?.startsWith('head-') ? 'heads' : 'devices');
-                }}
-              >
-                {p.code} · {p.name || p.model || 'Устройство'}
-                {p.parent && <small>Головное устройство: {p.parent}</small>}
-              </button>
-            ))}
+            {items.map((node) => {
+              const p = positions.find((item) => item.code === node.code) || {};
+              const head = p.type?.startsWith('head-');
+              const mark = node.done ? '✓' : node.bound ? '●' : '○';
+              const identity = node.sn
+                ? `S/N: ${node.sn}`
+                : node.bound
+                  ? 'Подключено'
+                  : 'Экземпляр не назначен';
+              return (
+                <button
+                  key={node.key}
+                  type="button"
+                  aria-pressed={node.code === code && (node.channel ?? null) === (channel ?? null)}
+                  disabled={viewModel.busy}
+                  onClick={() => {
+                    model.invalidate();
+                    setCode(node.code);
+                    setChannel(node.channel ?? null);
+                    setSelected(head ? 'heads' : 'devices');
+                  }}
+                >
+                  {node.code} · {node.name || p.name || p.model || 'Устройство'}
+                  {node.label && <small>{node.label}</small>}
+                  {p.parent && <small>Головное устройство: {p.parent}</small>}
+                  {tree.logical.length > 0 && (
+                    <small>
+                      <span aria-hidden="true">{mark}</span> {identity}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
           </details>
         ))}
       </aside>
@@ -123,7 +187,28 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
               actorId={actorId}
               role={role}
               code={code}
+              channel={channel}
             />
+          ) : FINISH.includes(selected) &&
+            (selected === current || done || (current === 'packing' && selected === 'tests')) ? (
+            <>
+              {selected === current && (
+                <StageSessionControls
+                  apartment={apartment}
+                  model={viewModel}
+                  actorId={actorId}
+                  role={role}
+                />
+              )}
+              <AssemblyFinishStage
+                stage={selected}
+                apartment={apartment}
+                model={viewModel}
+                actorId={actorId}
+                role={role}
+                flow={finishFlow}
+              />
+            </>
           ) : selected === current || (!current && selected === 'preparation') ? (
             <AssemblyPreparation
               key={`${selected}:${code}`}

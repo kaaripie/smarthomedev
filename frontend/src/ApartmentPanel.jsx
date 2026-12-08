@@ -146,6 +146,7 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
               model={model}
               apartment={apartment}
               role={role}
+              quickClaim={model.registry.technician.quickClaim}
               actorId={actorId}
             />
           )}

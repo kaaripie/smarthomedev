@@ -9,9 +9,12 @@ import { migrateRegistryState } from './registry-state.mjs';
 import { initialRegistryState } from '../demo/initial-state.mjs';
 import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
+import { objectTechnicians } from './object-technicians.mjs';
 import { createAssemblyStartMethods } from './assembly-start.mjs';
 import { createHeadMarkingMethods } from './head-marking.mjs';
 import { ensureUsersObjectState } from '../users_object/methods.mjs';
+import { publicPairingSearches } from './device-pairing.mjs';
+import { publicSettingsDebts } from './device-checks.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -129,6 +132,8 @@ export function createDemoApi(storage) {
         roles,
         stages,
         capabilities,
+        pairingSearches: publicPairingSearches(state),
+        settingsDebts: publicSettingsDebts(state),
       });
     },
     async previewAssignment({ role, kind, ids }) {
@@ -136,7 +141,7 @@ export function createDemoApi(storage) {
       const state = read();
       return { revision: state.revision, role, kind, items: preview(state, ids, kind) };
     },
-    async assign({ role, kind, ids, targetId, expectedRevision }) {
+    async assign({ role, kind, ids, targetId, expectedRevision, objectId = 'o1' }) {
       authorize(role, kind);
       const state = read();
       if (expectedRevision !== state.revision)
@@ -145,11 +150,7 @@ export function createDemoApi(storage) {
           'Данные изменились. Обновите список и повторите предпросмотр.',
         );
       const list =
-        kind === 'template'
-          ? templateOptions(state)
-          : (state.people?.filter(
-              (p) => p.active && p.roles.includes('tech') && p.objects.includes('o1'),
-            ) ?? workers);
+        kind === 'template' ? templateOptions(state) : objectTechnicians(state, objectId);
       const target = list.find((item) => item.id === targetId);
       if (!target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
       const items = preview(state, ids, kind);

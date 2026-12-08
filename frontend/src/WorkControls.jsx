@@ -8,7 +8,12 @@ import { headProgress } from './head-progress.mjs';
 
 export function WorkControls({ apartment, model, actorId, role }) {
   const [preview, setPreview] = useState(null);
-  if (role !== 'tech' || apartment.worker !== actorId || apartment.started !== true) return null;
+  if (
+    !model.registry.technician?.work ||
+    apartment.worker !== actorId ||
+    apartment.started !== true
+  )
+    return null;
   const action = apartment.paused ? 'resume' : 'pause';
   const label = apartment.paused ? 'Продолжить работу' : 'Приостановить работу';
   const reason = workSessionReason(model.registry, apartment, actorId, action);

@@ -1,5 +1,5 @@
 import { configuration, projectTemplateState } from '../template-versions.mjs';
-import { assemblyManifest } from './assembly-start.mjs';
+import { HEAD_PLAN_REQUIRED, HEAD_PLAN_SOURCE, assemblyManifest } from './assembly-start.mjs';
 import { activeApartment, headIdentityState, workSessionReason } from './work-session.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -38,12 +38,39 @@ export function headStageState(state, row, actorId) {
   if (Object.keys(row.headBindings || {}).some((code) => !sources.some((p) => p.code === code))) {
     return blocked('Есть головные привязки вне фактического состава');
   }
-  const plan = snapshot.headCheckPlan;
+  // Учебный комплект несёт явный план в снимке; штатная сборка — замороженный при старте
+  // системный минимум v8.12 (без наблюдательных проверок). Старые начатые квартиры без плана
+  // задним числом не дополняются.
+  const frozen = row.assemblyStart?.headPlan;
+  if (!snapshot.headCheckPlan && record(frozen)) {
+    if (
+      frozen.schema !== 1 ||
+      frozen.source !== HEAD_PLAN_SOURCE ||
+      !Array.isArray(frozen.heads) ||
+      frozen.heads.some(
+        (item) =>
+          !record(item) || JSON.stringify(item.required) !== JSON.stringify(HEAD_PLAN_REQUIRED),
+      )
+    ) {
+      return blocked('Повреждён план обязательных проверок');
+    }
+    if (
+      frozen.heads.length !== sources.length ||
+      sources.some(
+        (p) => !frozen.heads.some((item) => item.code === p.code && item.model === p.model),
+      )
+    ) {
+      return blocked('План не покрывает все головные позиции');
+    }
+  }
+  const system = !snapshot.headCheckPlan && record(frozen);
+  const plan = system ? { schema: 1, checks: [] } : snapshot.headCheckPlan;
   if (
-    plan?.schema !== 1 ||
-    plan.scope !== (state.apiMode === 'http' ? 'server-v1' : 'demo-v1') ||
-    !Array.isArray(plan.checks) ||
-    !plan.checks.length
+    !system &&
+    (plan?.schema !== 1 ||
+      plan.scope !== (state.apiMode === 'http' ? 'server-v1' : 'demo-v1') ||
+      !Array.isArray(plan.checks) ||
+      !plan.checks.length)
   ) {
     return blocked('Нет поддерживаемого плана обязательных проверок Hn');
   }
@@ -62,7 +89,7 @@ export function headStageState(state, row, actorId) {
     }
     ids.add(check.id);
   }
-  if (sources.some((p) => !plan.checks.some((check) => check.code === p.code))) {
+  if (!system && sources.some((p) => !plan.checks.some((check) => check.code === p.code))) {
     return blocked('План не покрывает все головные позиции');
   }
   if (row.headCheckResults !== undefined && !record(row.headCheckResults)) {

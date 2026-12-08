@@ -12,7 +12,7 @@ const columns = [
 export function AssemblyPreparation({ apartment, model, actorId, role }) {
   const [checks, setChecks] = useState({});
   const [preview, setPreview] = useState(false);
-  if (role !== 'tech' || apartment.worker !== actorId) return null;
+  if (!model.registry.technician?.work || apartment.worker !== actorId) return null;
   if (apartment.started === true) {
     return <WorkControls apartment={apartment} model={model} actorId={actorId} role={role} />;
   }

@@ -4,7 +4,8 @@ import { demoBuild } from './build-mode.mjs';
 import { DemoTechnicianSession } from './demo/DemoTechnicianSession.jsx';
 
 export function TechnicianSession({ model, children, ...props }) {
-  if (demoBuild && model.isDemo) {
+  if (!model.registry.technician?.work) return null;
+  if (demoBuild && model.isDemo && props.role === 'tech') {
     return (
       <DemoTechnicianSession
         {...props}
@@ -15,7 +16,6 @@ export function TechnicianSession({ model, children, ...props }) {
       </DemoTechnicianSession>
     );
   }
-  if (props.role !== 'tech') return null;
   const session = model.registry?.session;
   if (!session?.actorId) return <BodyS>Требуется сессия наладчика.</BodyS>;
   return (

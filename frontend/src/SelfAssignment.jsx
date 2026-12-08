@@ -3,9 +3,11 @@ import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
 import { selfAssignmentReason } from './api/self-assignment.mjs';
 import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 
-export function SelfAssignment({ apartment, model, role, actorId }) {
+export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) {
   const [preview, setPreview] = useState(null);
-  if (role !== 'tech') return null;
+  if (!model.registry.technician?.work) return null;
+  if (!quickClaim)
+    return <AssemblyWorkspace apartment={apartment} model={model} actorId={actorId} role={role} />;
   const reason = selfAssignmentReason(
     apartment,
     model.registry.templates,

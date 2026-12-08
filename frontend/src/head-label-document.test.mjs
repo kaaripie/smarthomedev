@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.mjs';
 
 const context = () => ({
-  role: 'tech',
+  canWork: true,
   actorId: 'w1',
   rowId: 'a3',
   code: 'H1',
@@ -49,7 +49,8 @@ for (const code of ['<script>alert(1)</script>', 'H0', 'H1 ', 'H01', '', null]) 
 }
 
 for (const patch of [
-  { role: 'engineer' },
+  { canWork: false },
+  { canWork: undefined, role: 'tech' },
   { actorId: '' },
   { rowId: '' },
   { revision: -1 },

@@ -3,7 +3,10 @@ import {
   applicationRoutes,
   createHttpApplicationApi,
   ApplicationApiError,
+  demoOperations,
 } from './http-application.mjs';
+import { assemblyFinishFileRoutes } from '../assembly_finish/routes.mjs';
+import { HEAD_BINDING_DEMO_METHODS } from './head-binding.mjs';
 
 export async function createApplicationApi(options = {}) {
   const { mode = 'demo' } = options;
@@ -19,11 +22,11 @@ export function createLazyApplicationApi(options = {}) {
   const api = { mode: options.mode ?? 'demo' };
   for (const name of [
     'getRegistry',
+    'getDeviceOperation',
     ...Object.keys(applicationRoutes),
-    'resetDemo',
-    'loadDemo',
-    'listDemoAccounts',
-    'switchDemoAccount',
+    ...Object.keys(assemblyFinishFileRoutes),
+    ...demoOperations,
+    ...(demoBuild && api.mode === 'demo' ? HEAD_BINDING_DEMO_METHODS : []),
   ]) {
     api[name] = async (...args) => {
       instance ||= createApplicationApi(options);

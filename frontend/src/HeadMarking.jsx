@@ -22,13 +22,7 @@ export function HeadMarking({ apartment, model, actorId, role, code }) {
         действием не подтверждаются. Этап наладки не завершается.
       </BodyS>
       {view.reason && <BodyS>{view.reason}</BodyS>}
-      <HeadLabelPrint
-        apartment={apartment}
-        model={model}
-        actorId={actorId}
-        role={role}
-        code={code}
-      />
+      <HeadLabelPrint apartment={apartment} model={model} actorId={actorId} code={code} />
       {view.marked ? (
         <BodyS>Маркировка текущего экземпляра подтверждена.</BodyS>
       ) : (

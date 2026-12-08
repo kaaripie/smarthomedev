@@ -1,4 +1,5 @@
 import { workers } from '../domain.mjs';
+import { objectTechnicians } from './object-technicians.mjs';
 import { activeChange, configuration, projectTemplateState } from '../template-versions.mjs';
 
 export function selfAssignmentReason(row, catalog, actorId, staff = workers) {
@@ -26,15 +27,16 @@ export function createSelfAssignmentMethods({ read, save, ApiError }) {
       if (role !== 'tech') {
         throw new ApiError('FORBIDDEN', 'Самоназначение доступно только наладчику');
       }
-      if (typeof rowId !== 'string' || !rowId || !workers.some((item) => item.id === actorId)) {
+      const state = read();
+      const row = state.rows.find((item) => item.id === rowId);
+      const staff = objectTechnicians(state, row?.obj);
+      if (typeof rowId !== 'string' || !rowId || !staff.some((item) => item.id === actorId)) {
         throw new ApiError('VALIDATION', 'Укажите квартиру и допустимый демоаккаунт наладчика');
       }
-      const state = read();
       if (expectedRevision !== state.revision) {
         throw new ApiError('CONFLICT', 'Данные изменились. Повторите самоназначение.');
       }
-      const row = state.rows.find((item) => item.id === rowId);
-      const reason = selfAssignmentReason(row, state.templates, actorId);
+      const reason = selfAssignmentReason(row, state.templates, actorId, staff);
       if (reason) throw new ApiError('BLOCKED', reason);
       if (!Number.isSafeInteger(state.revision + 1)) {
         throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');

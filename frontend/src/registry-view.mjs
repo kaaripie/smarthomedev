@@ -64,11 +64,17 @@ export function filterRegistryRows(
       status === row.kitKey ||
       (status === 'service' && Boolean(row.service || row.rework)) ||
       (status === 'attention' && attentionReasons(row).length > 0);
+    const assignedWorker =
+      row.service && typeof row.service === 'object'
+        ? row.service.worker
+        : row.workCase?.kind === 'service'
+          ? (row.workCase.workerId ?? row.workCase.worker)
+          : row.worker;
     return (
       text.includes(needle) &&
       statusMatches &&
       (tpl === 'all' || (tpl === 'none' ? state.key === 'none' : tpl === row.tpl)) &&
-      (worker === 'all' || (worker === 'none' ? !row.worker : worker === row.worker)) &&
+      (worker === 'all' || (worker === 'none' ? !assignedWorker : worker === assignedWorker)) &&
       (templateState === 'all' || templateState === state.key)
     );
   });

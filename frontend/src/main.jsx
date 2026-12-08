@@ -376,6 +376,21 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
                 clear();
               }}
             />
+            {model.registry.technician?.work && (
+              <Button
+                view="secondary"
+                text="Только мои"
+                aria-pressed={worker === model.registry.session.actorId}
+                onClick={() =>
+                  change(
+                    setWorker,
+                    worker === model.registry.session.actorId
+                      ? 'all'
+                      : model.registry.session.actorId,
+                  )
+                }
+              />
+            )}
           </div>
           <details className="extra-filters">
             <summary>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</summary>

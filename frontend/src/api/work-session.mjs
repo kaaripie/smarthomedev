@@ -1,5 +1,15 @@
-import { workers } from '../domain.mjs';
+import { objectTechnicians } from './object-technicians.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
+import {
+  DEVICE_OPERATION_WAIT,
+  deviceOperationRunning,
+  markDeviceOperationPause,
+  stopPairingForPause,
+} from './pairing-pause.mjs';
+
+export function knownWorker(state, row, actorId) {
+  return objectTechnicians(state, row?.obj).some((worker) => worker.id === actorId);
+}
 
 export function activeApartment(state, actorId, exceptId) {
   return state.rows.find((item) => {
@@ -15,8 +25,7 @@ export function activeApartment(state, actorId, exceptId) {
 }
 
 export function workSessionReason(state, row, actorId, action) {
-  if (!(state.workers || workers).some((worker) => worker.id === actorId))
-    return 'Неизвестный демоаккаунт наладчика';
+  if (!knownWorker(state, row, actorId)) return 'Неизвестный демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (!['pause', 'resume'].includes(action)) return 'Неизвестное действие';
@@ -29,6 +38,7 @@ export function workSessionReason(state, row, actorId, action) {
   if (row.pending) return 'Сначала завершите операцию и выясните её фактический результат';
   if (action === 'pause') return row.paused ? 'Работа уже приостановлена' : '';
   if (!row.paused) return 'Работа не приостановлена';
+  if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
   if (projectTemplateState(row, state.templates).blocksFinalization) {
@@ -45,11 +55,7 @@ const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ reason, binding: null, token: null, verified: false });
 
 export function headIdentityState(state, row, actorId, code) {
-  if (
-    !row ||
-    row.worker !== actorId ||
-    !(state.workers || workers).some((worker) => worker.id === actorId)
-  ) {
+  if (!row || row.worker !== actorId || !knownWorker(state, row, actorId)) {
     return unavailable('Сверка доступна только назначенному наладчику');
   }
   const snapshot = configuration(row, state.templates);
@@ -116,6 +122,10 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       }
       state.revision++;
       row.paused = action === 'pause';
+      if (action === 'pause') {
+        stopPairingForPause(state, row, actorId);
+        markDeviceOperationPause(state, row, actorId);
+      }
       row.workSessionHistory = [
         ...(row.workSessionHistory || []),
         {

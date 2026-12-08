@@ -1,7 +1,11 @@
 import { usersObjectRoutes } from '../users_object/routes.mjs';
 import { shipmentRoutes } from '../shipments_service/shipment-routes.mjs';
 import { templateApplicationRoutes } from '../templates/routes.mjs';
+import { assemblyFinishRoutes } from '../assembly_finish/routes.mjs';
+import { createAssemblyFinishHttpFiles } from '../assembly_finish/http-files.mjs';
 import { templateEditorApplicationRoutes } from '../template_editor/routes.mjs';
+import { headBindingRoutes } from './head-binding.mjs';
+import { registryRowAllowed, registryRowFields } from './registry-row-contract.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -11,7 +15,9 @@ export const applicationRoutes = Object.freeze({
   ...usersObjectRoutes,
   ...shipmentRoutes,
   ...templateApplicationRoutes,
+  ...assemblyFinishRoutes,
   ...templateEditorApplicationRoutes,
+  ...headBindingRoutes,
   previewAssignment: '/previews/assignment',
   previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',
@@ -26,7 +32,38 @@ export const applicationRoutes = Object.freeze({
   previewApartmentImport: '/previews/apartment-import',
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
+  startDevicePairing: '/commands/start-device-pairing',
+  stopDevicePairing: '/commands/stop-device-pairing',
+  rejectPairedDevice: '/commands/reject-paired-device',
+  removeExtraDevice: '/commands/remove-extra-device',
+  applyDeviceSettings: '/commands/apply-device-settings',
+  sendDeviceCommand: '/commands/send-device-command',
+  setDeviceCheck: '/commands/set-device-check',
+  recordDeviceLabelPrint: '/commands/record-device-label-print',
+  recordChannelFailure: '/commands/record-channel-failure',
+  retryChannel: '/commands/retry-channel',
 });
+
+export const OPERATION_STATUSES = Object.freeze([
+  'running',
+  'applied',
+  'interrupted',
+  'unknown',
+  'superseded',
+]);
+
+// Операции эмулятора: только demo-сборка, в HTTP-режиме всегда DEMO_DISABLED.
+export const demoOperations = Object.freeze([
+  'resetDemo',
+  'loadDemo',
+  'loadPairingDemo',
+  'demoEmitPairingDevice',
+  'demoDeliverPairingEvent',
+  'demoAddExtraDevice',
+  'listDemoAccounts',
+  'switchDemoAccount',
+  'demoDeviceEvent',
+]);
 
 export class ApplicationApiError extends Error {
   constructor(code, message, { status = 0, outcomeUnknown = false } = {}) {
@@ -99,6 +136,7 @@ export function validateRegistry(body, session) {
     typeof rights.worker !== 'boolean' ||
     // UC-02: старый backend может не передавать apartments; иное значение, кроме boolean, — нарушение.
     (rights.apartments !== undefined && typeof rights.apartments !== 'boolean') ||
+    (rights.commission !== undefined && typeof rights.commission !== 'boolean') ||
     body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
     (['dev', 'manager'].includes(session.role) && body.rows.some((row) => row.shipped !== true)) ||
     body.workers.some((worker) => !text(worker.name)) ||
@@ -106,8 +144,67 @@ export function validateRegistry(body, session) {
   ) {
     throw contractError();
   }
+  // UC-07/UC-08: рабочая телеметрия только по квартирам ответа, ключ поиска — объект ответа;
+  // внешней стороне (dev/manager) телеметрия сборки не положена. Иначе — fail closed.
+  const external = ['dev', 'manager'].includes(session.role);
+  // Контракт строки по стороне/состоянию: лишний ключ или вложенные данные сверх allowlist
+  // (bound, deviceBindings, pairingHistory, deviceChecks, токены операций) — fail closed.
+  if (body.rows.some((row) => !registryRowAllowed(row, { external }))) throw contractError();
+  const rowById = new Map(body.rows.map((row) => [row.id, row]));
+  if (
+    body.rows.some(
+      (row) =>
+        row.deviceSettingsUnknown !== undefined || (external && row.deviceOperation !== undefined),
+    )
+  ) {
+    throw contractError();
+  }
+  if (body.pairingSearches !== undefined) {
+    if (!record(body.pairingSearches)) throw contractError();
+    if (external && Object.keys(body.pairingSearches).length) throw contractError();
+    for (const [obj, item] of Object.entries(body.pairingSearches)) {
+      if (
+        !record(item) ||
+        !text(item.id) ||
+        !text(item.rowId) ||
+        !text(item.head) ||
+        typeof item.active !== 'boolean' ||
+        item.obj !== obj ||
+        (body.objectId !== undefined && obj !== body.objectId) ||
+        rowById.get(item.rowId)?.obj !== obj ||
+        // Поиск сопряжения — только рабочей строки интегратора (не «У жителя»).
+        registryRowFields(rowById.get(item.rowId), { external }) ||
+        'actorId' in item
+      ) {
+        throw contractError();
+      }
+    }
+  }
+  // UC-08: {rowId: {code: {status:'unresolved', deviceId}}}; deviceId — текущая привязка строки.
+  if (body.settingsDebts !== undefined) {
+    if (!record(body.settingsDebts)) throw contractError();
+    if (external && Object.keys(body.settingsDebts).length) throw contractError();
+    for (const [rowId, debts] of Object.entries(body.settingsDebts)) {
+      const row = rowById.get(rowId);
+      if (!row || registryRowFields(row, { external }) || !record(debts)) throw contractError();
+      for (const [code, item] of Object.entries(debts)) {
+        if (
+          !record(item) ||
+          Object.keys(item).some((key) => key !== 'status' && key !== 'deviceId') ||
+          item.status !== 'unresolved' ||
+          !text(item.deviceId) ||
+          row.bound?.[code] !== item.deviceId
+        ) {
+          throw contractError();
+        }
+      }
+    }
+  }
   for (const row of body.rows) {
     if (!validLayoutNotices(row, session.role)) throw contractError();
+    // Токены команд сборки (uiTokens) нужны только рабочей строке интегратора; внешнему
+    // реестру и строке «У жителя» они не положены (registry-row-contract).
+    if (registryRowFields(row, { external })) continue;
     const snapshot = row.snapshot || body.templates.find((item) => item.id === row.tpl);
     if (!Array.isArray(snapshot?.positions) || !snapshot.positions.length) continue;
     const tokens = row.uiTokens;
@@ -258,6 +355,27 @@ export function createHttpApplicationApi({
       uncertain = false;
       return { ...registry, session: identity, apiMode: 'http' };
     },
+    // Пассивное чтение статуса долгой операции УД (UC-08): GET без изменения неопределённости,
+    // без снимка реестра. Решение о завершении принимает только сервер.
+    async getDeviceOperation({ rowId, operationId } = {}) {
+      if (!text(rowId) || !text(operationId)) {
+        throw new ApplicationApiError('VALIDATION', 'Некорректный запрос операции');
+      }
+      if (!session) adoptSession(await request('/session'));
+      const body = await request(
+        `/device-operations/${encodeURIComponent(rowId)}/${encodeURIComponent(operationId)}`,
+      );
+      if (!OPERATION_STATUSES.includes(body.status) || !revision(body.revision)) {
+        throw contractError();
+      }
+      return {
+        rowId,
+        operationId,
+        status: body.status,
+        pauseRequested: body.pauseRequested === true,
+        revision: body.revision,
+      };
+    },
   };
   for (const [name, path] of Object.entries(applicationRoutes)) {
     api[name] = async (input = {}, { reconcile = false } = {}) => {
@@ -296,7 +414,24 @@ export function createHttpApplicationApi({
       }
     };
   }
-  for (const name of ['resetDemo', 'loadDemo', 'listDemoAccounts', 'switchDemoAccount']) {
+  Object.assign(
+    api,
+    createAssemblyFinishHttpFiles({
+      base,
+      fetchImpl,
+      timeoutMs,
+      ApiError: ApplicationApiError,
+      onUnauthorized: () => {
+        session = null;
+      },
+      ensureSession: async () => {
+        if (uncertain) throw new ApplicationApiError('REFRESH_REQUIRED', 'Сначала обновите данные');
+        if (!session) adoptSession(await request('/session'));
+        return session;
+      },
+    }),
+  );
+  for (const name of demoOperations) {
     api[name] = async () => {
       throw new ApplicationApiError('DEMO_DISABLED', 'Демооперации недоступны в HTTP-режиме');
     };

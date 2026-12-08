@@ -215,3 +215,30 @@ test('loopback HTTP server detects revision conflicts between two clients', asyn
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('device operation status is a passive GET that keeps the uncertainty flag', async () => {
+  let fail = true;
+  const { api, calls } = fixture((url) => {
+    if (url.includes('/device-operations/')) return json({ status: 'running', revision: 9 });
+    if (fail) return json({ error: { message: 'boom' } }, 500);
+    return json({ revision: 10 });
+  });
+  await api.getRegistry();
+  await assert.rejects(api.applyDeviceSettings({ rowId: 'a3', code: 'S2', expectedRevision: 7 }));
+  const status = await api.getDeviceOperation({ rowId: 'a3', operationId: 'op/1' });
+  assert.deepEqual(status, {
+    rowId: 'a3',
+    operationId: 'op/1',
+    status: 'running',
+    pauseRequested: false,
+    revision: 9,
+  });
+  const read = calls.at(-1);
+  assert.match(read.url, /\/device-operations\/a3\/op%2F1$/);
+  assert.equal(read.options.method, 'GET');
+  fail = false;
+  await assert.rejects(
+    api.sendDeviceCommand({ rowId: 'a3', code: 'S2', command: 'on', expectedRevision: 9 }),
+    (e) => e.code === 'REFRESH_REQUIRED',
+  );
+});

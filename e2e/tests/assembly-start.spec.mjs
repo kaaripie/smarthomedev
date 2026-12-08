@@ -33,7 +33,19 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   const inventory = dialog.getByRole('complementary', { name: 'Комнаты и устройства' });
   const tabs = dialog.getByRole('tablist', { name: 'Этапы наладки' });
   await expect(tabs.getByRole('tab')).toHaveCount(5);
-  await inventory.getByRole('button', { name: /S1/ }).click();
+  // Legacy-позиция {code,type,model}: у двух клавиш — разные имена по умолчанию из каталога, без «undefined».
+  const keys = inventory.getByRole('button', { name: /^S1 · / });
+  await expect(keys).toHaveCount(2);
+  await expect(inventory).not.toContainText('undefined');
+  const left = inventory.getByRole('button', { name: /^S1 · Свет — левая клавиша Левая клавиша/ });
+  const right = inventory.getByRole('button', {
+    name: /^S1 · Свет — правая клавиша Правая клавиша/,
+  });
+  await expect(left).toHaveCount(1);
+  await expect(right).toHaveCount(1);
+  await left.click();
+  await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
   await expect(tabs.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(dialog.getByRole('tabpanel')).toContainText('S1');
   await expect(dialog.getByRole('tabpanel')).toContainText('Только просмотр');

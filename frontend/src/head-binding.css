@@ -1,0 +1,209 @@
+/* UC-06: оформление шагов первичной привязки Hn по proto.css v8.12. */
+.head-binding {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.head-binding-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.head-binding-title h4 {
+  margin: 0;
+}
+.head-binding .code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.head-binding .head-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #bfe3c7;
+  background: #f2fbf4;
+  border-radius: 11px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.head-binding .head-result.found-candidate {
+  border-color: #dce3eb;
+  background: #fff;
+  margin: 7px 0;
+}
+.head-binding .head-instruction {
+  margin: 8px 0 12px;
+  padding-left: 22px;
+}
+.head-binding .head-instruction li {
+  margin: 7px 0;
+}
+.head-binding .proto-test {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px dashed #d9a21b;
+  background: #fff8e6;
+  border-radius: 10px;
+}
+.head-binding .proto-test small {
+  flex: 1 1 240px;
+  color: #7a5b00;
+}
+.head-binding .proto-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #f5d27a;
+  color: #5f4500;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.head-binding .hub-context {
+  display: grid;
+  gap: 8px;
+}
+.head-binding .hub-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #dce3eb;
+}
+.head-binding .hub-status > span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: #8a94a3;
+  flex: none;
+}
+.head-binding .hub-status.ok > span {
+  background: #1b7a37;
+}
+.head-binding .hub-status.bad {
+  border-color: #f0c7cf;
+  background: #fff6f7;
+}
+.head-binding .hub-status.bad > span {
+  background: #b3263f;
+}
+.head-binding .hub-status > div {
+  flex: 1;
+  display: grid;
+}
+.head-binding .hub-status small,
+.head-binding .muted {
+  color: #5b6573;
+}
+.head-binding .hub-candidates-caption {
+  margin: 0 0 7px;
+  font-size: 13px;
+}
+.head-binding .hub-candidates > small {
+  display: block;
+  font-size: 12px;
+}
+.head-binding .step-locked {
+  color: #5b6573;
+}
+.head-binding .lock-note {
+  font-size: 12px;
+}
+.head-binding .flow-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.speaker-binding {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.speaker-stage {
+  padding: 10px 12px;
+  border: 1px solid #dce3eb;
+  border-radius: 8px;
+  background: #fff;
+}
+.speaker-stage.is-complete {
+  border-color: #bcdcc8;
+  background: #f8fcf9;
+}
+.speaker-stage.is-locked {
+  background: #f7f8fa;
+  color: #5b6573;
+}
+.speaker-stage-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.speaker-stage-title p {
+  flex: 1;
+  margin: 0;
+}
+.speaker-stage-number {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e8edf3;
+  flex: none;
+}
+.speaker-stage.is-complete .speaker-stage-number {
+  background: #1b7a37;
+  color: #fff;
+}
+.speaker-stage-done {
+  color: #1b7a37;
+  font-weight: 600;
+  font-size: 13px;
+}
+.speaker-stage-help {
+  display: block;
+  margin: 6px 0 0 31px;
+  font-size: 13px;
+  color: #5b6573;
+}
+.speaker-serial-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0 31px;
+}
+.speaker-serial-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.speaker-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0 31px;
+}
+.speaker-emulation {
+  margin: 4px 0 0 31px;
+}
+.head-binding .notice.warn {
+  border: 1px solid #f0d29a;
+  background: #fff8e6;
+  border-radius: 8px;
+  padding: 8px 10px;
+}

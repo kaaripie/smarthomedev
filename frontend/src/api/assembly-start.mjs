@@ -1,6 +1,5 @@
-import { workers } from '../domain.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
-import { activeApartment, createWorkSessionMethods } from './work-session.mjs';
+import { activeApartment, createWorkSessionMethods, knownWorker } from './work-session.mjs';
 
 export const preparationChecks = [
   { key: 'devices', label: 'Весь состав приборов подготовлен' },
@@ -13,6 +12,28 @@ export const preparationChecks = [
 
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ items: [], total: null, token: null, reason });
+
+// UC-06: системный минимум v8.12 для Hn (flowPositionReadyBase): привязка, сверка модели и S/N
+// с корпусом («Совпадают») и маркировка (печать, «Напечатаны», наклейки на устройство и слот).
+// Отдельных наблюдательных проверок Hn в эталоне нет; план формирует сервер при старте сборки
+// из типа и модели головных позиций снимка и замораживает его в состоянии работы.
+export const HEAD_PLAN_SOURCE = 'v8.12-system-minimum';
+export const HEAD_PLAN_REQUIRED = Object.freeze(['binding', 'identity', 'marking']);
+export function headSystemPlan(snapshot) {
+  const heads = (snapshot?.positions || []).filter(
+    (position) => typeof position?.type === 'string' && position.type.startsWith('head-'),
+  );
+  return {
+    schema: 1,
+    source: HEAD_PLAN_SOURCE,
+    heads: heads.map(({ code, type, model }) => ({
+      code,
+      model,
+      kind: type === 'head-hub' || model === 'hub' ? 'hub' : 'speaker',
+      required: [...HEAD_PLAN_REQUIRED],
+    })),
+  };
+}
 
 export function assemblyManifest(row, templates) {
   const snapshot = row && configuration(row, templates);
@@ -63,8 +84,7 @@ export function assemblyManifest(row, templates) {
 }
 
 export function assemblyStartReason(state, row, actorId) {
-  if (!(state.workers || workers).some((worker) => worker.id === actorId))
-    return 'Неизвестный демоаккаунт наладчика';
+  if (!knownWorker(state, row, actorId)) return 'Неизвестный демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Начать работу может только назначенный наладчик';
   if (row.resident || row.shipped) return 'Обычная сборка после отгрузки недоступна';
@@ -129,6 +149,7 @@ export function createAssemblyStartMethods({ read, save, ApiError }) {
         items: structuredClone(manifest.items),
         total: manifest.total,
         confirmations: Object.fromEntries(preparationChecks.map(({ key }) => [key, true])),
+        headPlan: headSystemPlan(snapshot),
       };
       save(state);
       return { revision: state.revision, rowId, actorId };

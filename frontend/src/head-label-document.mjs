@@ -1,5 +1,5 @@
-function labelContextReason({ role, actorId, rowId, code, revision, view } = {}) {
-  if (role !== 'tech' || !actorId || !rowId) return 'Печать доступна назначенному наладчику';
+function labelContextReason({ canWork, actorId, rowId, code, revision, view } = {}) {
+  if (canWork !== true || !actorId || !rowId) return 'Печать доступна назначенному наладчику';
   if (!/^H[1-9]\d*$/.test(code)) return 'Некорректный код головной позиции';
   if (!Number.isSafeInteger(revision) || revision < 0) return 'Некорректная ревизия';
   if (view?.reason) return view.reason;

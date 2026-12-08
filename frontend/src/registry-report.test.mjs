@@ -215,12 +215,13 @@ test('наладчик: только переданная сервером пр�
 
 test('доступность отчёта: только серверный объект и роли с полной проекцией строк', async () => {
   const registry = { objectId: 'o7', objectLabel: 'ЖК Север', rows: [] };
-  for (const role of ['engineer', 'rp', 'admin', 'tech'])
+  // v8.12 apartments(): «Сохранить отчёт» у обеих сторон (застройщику — его отгруженные строки).
+  for (const role of ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'])
     assert.deepEqual(reportAccess(registry, role), {
       visible: true,
       object: { id: 'o7', name: 'ЖК Север' },
     });
-  for (const role of ['developer', 'manager', undefined, 'unknown'])
+  for (const role of ['developer', undefined, 'unknown'])
     assert.equal(reportAccess(registry, role).visible, false);
   assert.equal(reportAccess({ objectLabel: 'ЖК Север' }, 'engineer').visible, false);
   assert.equal(reportAccess({ objectId: 'o7', objectLabel: ' ' }, 'engineer').visible, false);

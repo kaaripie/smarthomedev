@@ -3,14 +3,14 @@ import { BodyS, Button } from '@salutejs/sdds-serv';
 import { headMarkingState } from './api/head-marking.mjs';
 import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.mjs';
 
-export function HeadLabelPrint({ apartment, model, actorId, role, code }) {
+export function HeadLabelPrint({ apartment, model, actorId, code }) {
   const frame = useRef(null);
   const [draft, setDraft] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const view = headMarkingState(model.registry, apartment, actorId, code);
   const context = {
-    role,
+    canWork: model.registry.technician?.work,
     actorId,
     rowId: apartment.id,
     code,
@@ -18,8 +18,8 @@ export function HeadLabelPrint({ apartment, model, actorId, role, code }) {
     view,
   };
   const current = isCurrentHeadLabelDraft(draft, context);
-  const blocked = model.busy || role !== 'tech' || Boolean(view.reason) || !view.verified;
-  if (role !== 'tech') return null;
+  const blocked = model.busy || Boolean(view.reason) || !view.verified;
+  if (!context.canWork) return null;
   return (
     <section aria-label={`Печать этикеток ${code}`}>
       <BodyS>

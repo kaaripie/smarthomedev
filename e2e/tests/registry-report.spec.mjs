@@ -151,3 +151,33 @@ test('tech can export its registry snapshot without assignment privileges or a p
     before,
   );
 });
+
+// v8.12 apartments(): «Сохранить отчёт» общий для сторон; застройщику groupApartments() даёт только
+// отгруженные строки, колонки отгрузки заполнены теми же значениями, что у интегратора.
+test('developer and manager export only shipped apartments with the reference columns', async ({
+  page,
+}) => {
+  const sheet = async () => {
+    const save = page.getByRole('button', { name: 'Сохранить отчёт', exact: true });
+    await expect(save).toBeEnabled();
+    const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+    const files = readZip(new Uint8Array(await readFile(await download.path())));
+    const [header, ...rows] = cells(files.get('xl/worksheets/sheet1.xml'));
+    expect(header).toHaveLength(25);
+    // Метка времени (A) отличается между выгрузками; сравниваются остальные 24 колонки.
+    return new Map(rows.map((row) => [row[4], row.slice(1)]));
+  };
+  await page.goto('/');
+  const integrator = await sheet();
+  for (const name of ['РП застройщика', 'Менеджер застройщика']) {
+    await page.locator('.role').getByRole('combobox').click();
+    await page.getByRole('tree').getByText(name, { exact: true }).click();
+    const external = await sheet();
+    expect([...external.keys()]).toEqual(['302', '401', '501']);
+    for (const [number, row] of external)
+      expect(row, `${name}: ${number}`).toEqual(integrator.get(number));
+    expect(external.get('302').slice(18, 20)).toEqual(['2026-11-16', 'Учебный акт передачи №1']);
+    expect(external.get('501').slice(18, 20)).toEqual(['2026-11-23', 'Учебный акт передачи №2']);
+    expect(external.get('401')[9]).toBe('У жителя');
+  }
+});

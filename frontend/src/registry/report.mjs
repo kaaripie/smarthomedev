@@ -195,10 +195,11 @@ export function buildApartmentReport({
 
 export const reportBytes = (report) => xlsxBytes(report.sheets);
 
-// Роли, для которых проекция registry.rows совпадает с groupApartments() v8.12
-// (все квартиры объекта). Застройщик/менеджер видят только отгруженные — отчёт для них
-// включается только после авторизованной серверной проекции строк.
-export const REPORT_ROLES = Object.freeze(['engineer', 'rp', 'admin', 'tech']);
+// Роли, для которых проекция registry.rows совпадает с groupApartments() v8.12: у интегратора —
+// все квартиры объекта, у застройщика/менеджера — только отгруженные (кнопка в apartments()
+// общая для сторон). Строки застройщика — серверная проекция по allowlist
+// (api/registry-row-contract.mjs): атрибуты отчёта есть, рабочей телеметрии нет.
+export const REPORT_ROLES = Object.freeze(['engineer', 'rp', 'admin', 'tech', 'dev', 'manager']);
 
 const filled = (value) => typeof value === 'string' && Boolean(value.trim());
 

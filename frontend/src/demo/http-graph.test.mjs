@@ -33,6 +33,8 @@ test('HTTP-граф: демо-сид и demo-only состояние не имп
     'api/demo.mjs',
     'demo/initial-state.mjs',
     'demo/head-stage-api.mjs',
+    'demo/device-pairing-demo.mjs',
+    'demo/head-binding-demo.mjs',
     'demo/application-api.mjs',
   ]) {
     assert.ok(!graph.has(path.join(src, rel)), rel);

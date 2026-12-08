@@ -76,6 +76,9 @@ export function useRegistry(api = applicationApi) {
     decision,
     notice,
     invalidate,
+    // Пассивное чтение без блокировки экрана, без сброса неопределённости и без замены
+    // снимка реестра: бинарь фото, опрос долгой операции УД.
+    query: (operation) => operation(api),
     refresh: () => {
       const operation = async () => {
         invalidate();

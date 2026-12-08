@@ -1,0 +1,393 @@
+// UC-06: первичная привязка Hn на этапе «Головные устройства» (эталон v8.12: flowHeadPanel,
+// speakerBindingHTML, flowHubCards, flowHeadWrong). Только через API ЛК; действия УД в демо
+// явно эмулируются («Тест прототипа», «эмулировать успешную привязку»).
+import React, { useEffect, useRef, useState } from 'react';
+import { Badge, BodyS, Button, Spinner, TextField } from '@salutejs/sdds-serv';
+import {
+  HEAD_BINDING_TEXT as T,
+  accountMissing,
+  dependentsReset,
+  hubHomeStep,
+  hubsFound,
+} from './api/head-binding.mjs';
+import { headMarkingState } from './api/head-marking.mjs';
+import { RegistryModal } from './registry/RegistryModal.jsx';
+import './head-binding.css';
+
+const DELAY = 650; // как setTimeout(…, 650) в v8.12
+
+export function headBadge(view, done) {
+  if (done) return { text: 'Готово', view: 'positive' };
+  return view?.binding
+    ? { text: 'Назначен', view: 'accent' }
+    : { text: 'Не назначен', view: 'default' };
+}
+
+const refocus = new Set();
+
+export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
+  const revision = model.registry.revision;
+  const [loaded, setLoaded] = useState(null);
+  const [failure, setFailure] = useState('');
+  const [serial, setSerial] = useState(null);
+  const [busy, setBusy] = useState(null); // { kind: 'speaker' | 'hub' }
+  const [wrong, setWrong] = useState(null);
+  const timer = useRef(null);
+  const field = useRef(null);
+  const rowId = apartment.id;
+
+  useEffect(() => {
+    let alive = true;
+    setFailure('');
+    model.api
+      .getHeadBinding({ role, actorId, rowId, code })
+      .then((result) => {
+        if (!alive) return;
+        setLoaded({ revision: result.revision, code, view: result.view });
+      })
+      .catch(
+        (error) => alive && setFailure(error.message || 'Не удалось получить состояние привязки'),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [model.api, revision, role, actorId, rowId, code]);
+
+  // Смена позиции, квартиры, аккаунта или ревизии прерывает эмулируемое ожидание (как flowOperation).
+  useEffect(() => {
+    clearTimeout(timer.current);
+    setBusy(null);
+    setWrong(null);
+  }, [rowId, code, actorId]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const view = loaded?.code === code && loaded.revision === revision ? loaded.view : null;
+  const editable = Boolean(view?.speaker && !view.speaker.serialConfirmed);
+  useEffect(() => {
+    const key = `${rowId}:${code}`;
+    if (!editable || !refocus.has(key) || !field.current) return;
+    refocus.delete(key);
+    field.current.focus();
+    field.current.select?.();
+  }, [editable, rowId, code]);
+  if (failure) return <BodyS role="alert">{failure}</BodyS>;
+  if (!view) return <BodyS>Загрузка состояния привязки…</BodyS>;
+  if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;
+
+  const base = { role, actorId, rowId, code };
+  const enabled = !view.reason && !model.busy;
+  const marking = headMarkingState(model.registry, apartment, actorId, code);
+  const badge = headBadge(view, Boolean(view.binding && marking.verified && marking.marked));
+  const run = (method, extra = {}) =>
+    model.runApi((api) => api[method]({ ...base, ...extra, expectedRevision: revision }));
+  function emulate(kind, method) {
+    clearTimeout(timer.current);
+    setBusy({ kind });
+    const expectedRevision = revision;
+    timer.current = setTimeout(() => {
+      setBusy(null);
+      model.runApi((api) => api[method]({ ...base, expectedRevision }));
+    }, DELAY);
+  }
+  function stop() {
+    clearTimeout(timer.current);
+    setBusy(null);
+  }
+
+  return (
+    <section className="head-binding" aria-label={`${T.search} ${code}`}>
+      <div className="head-binding-title">
+        <h4>{T.search}</h4>
+        <Badge text={badge.text} view={badge.view} size="s" />
+      </div>
+      {view.reason && <BodyS>{view.reason}</BodyS>}
+      {view.binding ? (
+        <div
+          className="head-result"
+          role="status"
+          aria-label={`Подключено: ${view.name || view.model}`}
+        >
+          <div>
+            <b>✓ {view.name || view.model}</b> · {view.kind === 'hub' ? 'Хаб' : 'Колонка'}
+            <br />
+            S/N: <span className="code">{view.binding.sn}</span> · Device ID:{' '}
+            <span className="code">{view.binding.deviceId}</span>
+          </div>
+          <Button
+            text={T.wrongDevice}
+            view="clear"
+            size="s"
+            disabled={model.busy || Boolean(view.returnReason)}
+            onClick={() => setWrong({ expectedRevision: revision })}
+          />
+        </div>
+      ) : view.kind === 'speaker' ? (
+        <SpeakerSteps
+          view={view}
+          enabled={enabled}
+          busy={busy?.kind === 'speaker'}
+          serial={serial}
+          setSerial={setSerial}
+          field={field}
+          onApp={() => run('confirmSpeakerApp')}
+          onSerial={() => {
+            const sn = String(
+              field.current?.value ?? serial ?? view.speaker.serialDraft ?? '',
+            ).trim();
+            if (!sn) return;
+            run('confirmSpeakerSerial', { sn });
+          }}
+          onReopen={async () => {
+            stop();
+            // Карточка пересоздаётся на новой ревизии: фокус переносим в новое поле (v8.12 focus+select).
+            refocus.add(`${rowId}:${code}`);
+            const ok = await run('reopenSpeakerSerial');
+            if (!ok) refocus.delete(`${rowId}:${code}`);
+          }}
+          onEmulate={() => emulate('speaker', 'demoSpeakerPhrase')}
+        />
+      ) : (
+        <HubSteps
+          view={view}
+          enabled={enabled}
+          busy={busy?.kind === 'hub'}
+          onRegister={() => run('demoRegisterServiceAccount')}
+          onCreateHome={() => run('demoCreateServiceHome')}
+          onUse={(deviceId) => run('useServiceHub', { deviceId })}
+          onEmulate={() => emulate('hub', 'demoAddServiceHub')}
+          onStop={stop}
+        />
+      )}
+      {!view.binding && (
+        <BodyS className="step-locked">
+          Сверка с корпусом ·{' '}
+          <span className="lock-note">
+            {view.kind === 'hub' ? T.verifyLockedHub : T.verifyLockedSpeaker}
+          </span>
+        </BodyS>
+      )}
+      {wrong && (
+        <RegistryModal
+          id="head-wrong-device"
+          title={T.wrongTitle}
+          onClose={() => setWrong(null)}
+          footer={
+            <>
+              <Button text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
+              <Button
+                text={T.wrongConfirm}
+                view="default"
+                disabled={model.busy || wrong.expectedRevision !== revision}
+                onClick={() => {
+                  const expectedRevision = wrong.expectedRevision;
+                  setWrong(null);
+                  model.runApi((api) => api.returnHeadDevice({ ...base, expectedRevision }));
+                }}
+              />
+            </>
+          }
+        >
+          <p>{view.kind === 'hub' ? T.wrongHub : T.wrongSpeaker}</p>
+          {view.dependents.length > 0 && (
+            <div className="notice warn">{dependentsReset(view.dependents)}</div>
+          )}
+          {wrong.expectedRevision !== revision && (
+            <BodyS role="alert">Данные изменились. Закройте форму и откройте её снова.</BodyS>
+          )}
+        </RegistryModal>
+      )}
+    </section>
+  );
+}
+
+function SpeakerSteps({
+  view,
+  enabled,
+  busy,
+  serial,
+  setSerial,
+  field,
+  onApp,
+  onSerial,
+  onReopen,
+  onEmulate,
+}) {
+  const first = view.speaker.appConfirmed;
+  const second = Boolean(first && view.speaker.serialConfirmed);
+  const value = second ? view.speaker.serialConfirmed : (serial ?? view.speaker.serialDraft ?? '');
+  return (
+    <ol className="speaker-binding">
+      <li className={`speaker-stage ${first ? 'is-complete' : ''}`} data-speaker-stage="1">
+        <div className="speaker-stage-title">
+          <span className="speaker-stage-number">{first ? '✓' : '1'}</span>
+          <p>{T.speakerStep1}</p>
+          {first ? (
+            <span className="speaker-stage-done">{T.done}</span>
+          ) : (
+            <Button text={T.done} size="s" disabled={!enabled} onClick={onApp} />
+          )}
+        </div>
+      </li>
+      <li
+        className={`speaker-stage ${!first ? 'is-locked' : ''} ${second ? 'is-complete' : ''}`}
+        data-speaker-stage="2"
+      >
+        <div className="speaker-stage-title">
+          <span className="speaker-stage-number">{second ? '✓' : '2'}</span>
+          <p>{T.speakerStep2}</p>
+        </div>
+        <p className="speaker-stage-help">{T.speakerStep2Help}</p>
+        <div className="speaker-serial-row">
+          <TextField
+            ref={field}
+            aria-label={T.speakerSerialLabel}
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            disabled={!first || second || !enabled}
+            onChange={(event) => setSerial(event.target.value)}
+          />
+          {second ? (
+            <Button
+              text={T.wrongDevice}
+              view="clear"
+              size="s"
+              disabled={!enabled && !busy}
+              onClick={onReopen}
+            />
+          ) : (
+            <Button
+              text={T.done}
+              size="s"
+              disabled={!first || !enabled || !String(value).trim()}
+              onClick={onSerial}
+            />
+          )}
+        </div>
+      </li>
+      <li className={`speaker-stage ${!second ? 'is-locked' : ''}`} data-speaker-stage="3">
+        <div className="speaker-stage-title">
+          <span className="speaker-stage-number">3</span>
+          <p>
+            {T.speakerStep3Before}
+            <b>{T.speakerPhrase}</b>
+            {T.speakerStep3After}
+          </p>
+        </div>
+        {second ? (
+          <>
+            <div className="speaker-wait" role="status" aria-live="polite">
+              <Spinner size="s" aria-hidden="true" />
+              <span>{busy ? T.speakerAppearing : T.speakerWaiting}</span>
+            </div>
+            <small className="speaker-stage-help">
+              Серийный номер: <span className="code">{view.speaker.serialConfirmed}</span>
+            </small>
+            {view.demo && (
+              <div className="speaker-emulation">
+                <Button
+                  text={T.speakerEmulate}
+                  view="clear"
+                  size="s"
+                  disabled={!enabled || busy}
+                  onClick={onEmulate}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="speaker-stage-help">{T.speakerStep3Locked}</p>
+        )}
+      </li>
+    </ol>
+  );
+}
+
+function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmulate, onStop }) {
+  const hub = view.hub;
+  const ready = hub.registered && hub.home;
+  return (
+    <>
+      <div className="hub-context">
+        <div className={`hub-status ${hub.registered ? 'ok' : 'bad'}`}>
+          <span aria-hidden="true">{hub.registered ? '✓' : '!'}</span>
+          <div>
+            <b>{T.account}</b>
+            <small>{hub.registered ? hub.email : accountMissing(hub.actorName)}</small>
+          </div>
+          {!hub.registered && view.demo && (
+            <Button text={T.register} size="s" disabled={!enabled} onClick={onRegister} />
+          )}
+        </div>
+        <div className={`hub-status ${hub.home ? 'ok' : 'bad'}`}>
+          <span aria-hidden="true">{hub.home ? '✓' : '!'}</span>
+          <div>
+            <b>{T.home}</b>
+            <small>
+              {hub.home ? hub.home.name : hub.registered ? T.homeMissing : T.homeAfterRegistration}
+            </small>
+          </div>
+          {hub.registered && !hub.home && view.demo && (
+            <Button text={T.createHome} size="s" disabled={!enabled} onClick={onCreateHome} />
+          )}
+        </div>
+        {hub.home && (
+          <>
+            <ol className="head-instruction">
+              <li>{T.hubSteps[0]}</li>
+              <li>{hubHomeStep(hub.home.name)}</li>
+              <li>{T.hubSteps[2]}</li>
+              <li>{T.hubSteps[3]}</li>
+            </ol>
+            <div className="hub-candidates">
+              <p className="muted hub-candidates-caption">
+                {hub.hubs.length ? hubsFound(hub.hubs.length) : T.hubsNone}
+              </p>
+              {hub.hubs.map((item) => (
+                <div
+                  key={item.deviceId}
+                  className="head-result found-candidate"
+                  role="status"
+                  aria-label={`Найдено: ${item.name}`}
+                >
+                  <div>
+                    <b>● {item.name}</b> · Хаб
+                    <br />
+                    S/N: <span className="code">{item.sn}</span> · Device ID:{' '}
+                    <span className="code">{item.deviceId}</span>
+                  </div>
+                  <Button
+                    text={T.use}
+                    size="s"
+                    disabled={!enabled || busy || !item.compatible}
+                    onClick={() => onUse(item.deviceId)}
+                  />
+                </div>
+              ))}
+              <small className="muted">{T.hubsNote}</small>
+            </div>
+          </>
+        )}
+      </div>
+      {busy && (
+        <div className="flow-row">
+          <span role="status">{T.hubSearching}</span>
+          <Button text={T.stop} view="secondary" size="s" onClick={onStop} />
+        </div>
+      )}
+      {view.demo && (
+        <div className="proto-test">
+          <span className="proto-badge">{T.testBadge}</span>
+          <Button
+            text={busy ? T.hubEmulateBusy : T.hubEmulate}
+            view="secondary"
+            size="s"
+            disabled={!enabled || busy || !ready}
+            onClick={onEmulate}
+          />
+          <small>{T.hubEmulateNote}</small>
+        </div>
+      )}
+    </>
+  );
+}

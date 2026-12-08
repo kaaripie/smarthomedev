@@ -1,3 +1,6 @@
+import { assemblyFinishMethodNames } from './assembly_finish/routes.mjs';
+import { technicianAccess } from './technician-access.mjs';
+
 export function readCabinetRoute(hash) {
   if (!hash || hash === '#' || hash === '#/') return { page: 'apartments' };
   const found = /^#\/objects\/([^/]+)\/([a-z]+)$/.exec(hash);
@@ -35,7 +38,12 @@ export function validateWorkspace(dto) {
 // command can reuse the previous object's identifiers after the workspace remounts.
 export function registryForWorkspace(api, workspace) {
   const objectId = workspace.selectedObjectId;
-  const bound = { mode: api.mode, resetDemo: api.resetDemo, loadDemo: api.loadDemo };
+  const bound = {
+    mode: api.mode,
+    resetDemo: api.resetDemo,
+    loadDemo: api.loadDemo,
+    loadPairingDemo: api.loadPairingDemo,
+  };
   for (const method of [
     'checkShipment',
     'previewAssignment',
@@ -52,9 +60,51 @@ export function registryForWorkspace(api, workspace) {
     'createApartment',
     'previewApartmentImport',
     'commitApartmentImport',
+    'startDevicePairing',
+    'stopDevicePairing',
+    'rejectPairedDevice',
+    'removeExtraDevice',
+    'demoEmitPairingDevice',
+    'demoDeliverPairingEvent',
+    'demoAddExtraDevice',
+    'applyDeviceSettings',
+    'sendDeviceCommand',
+    'setDeviceCheck',
+    'recordDeviceLabelPrint',
+    'recordChannelFailure',
+    'retryChannel',
+    'demoDeviceEvent',
+    'getDeviceOperation',
+    ...assemblyFinishMethodNames,
+    'getHeadBinding',
+    'confirmSpeakerApp',
+    'confirmSpeakerSerial',
+    'reopenSpeakerSerial',
+    'useServiceHub',
+    'returnHeadDevice',
+    'demoSpeakerPhrase',
+    'demoRegisterServiceAccount',
+    'demoCreateServiceHome',
+    'demoAddServiceHub',
     'dismissLayoutNote',
   ]) {
-    bound[method] = (input) => api[method]({ ...input, objectId });
+    // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.
+    if (method.startsWith('demo') && typeof api[method] !== 'function') continue;
+    bound[method] = (input) => {
+      // UI state belongs to this workspace; it must never select a principal, nor survive a login change.
+      const payload = { ...input, objectId };
+      if (
+        (payload.actorId && payload.actorId !== workspace.account.id) ||
+        (payload.role && payload.role !== workspace.role)
+      ) {
+        return Promise.reject(new Error('Контекст сессии изменился. Обновите кабинет.'));
+      }
+      delete payload.role;
+      delete payload.actorId;
+      if (api.mode === 'demo')
+        Object.assign(payload, { actorId: workspace.account.id, role: workspace.role });
+      return api[method](payload);
+    };
   }
   bound.getRegistry = async () => {
     const data = await api.getRegistry({ objectId });
@@ -64,7 +114,7 @@ export function registryForWorkspace(api, workspace) {
       data.session?.role !== workspace.role
     )
       throw new Error('Контекст сессии изменился. Обновите кабинет.');
-    return data;
+    return { ...data, technician: technicianAccess(workspace, data) };
   };
   return bound;
 }
