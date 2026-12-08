@@ -1,78 +1,103 @@
 import React, { useState } from 'react';
-import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
+import { Tabs, TabItem } from '@salutejs/sdds-serv';
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages } from './assembly-route.mjs';
+import { configuration } from './template-versions.mjs';
+import './assembly-workspace.css';
 
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const current = assemblyStage(apartment);
-  const [selected, setSelected] = useState(current);
+  const [selected, setSelected] = useState(current || 'preparation');
+  const [code, setCode] = useState(null);
   if (role !== 'tech' || apartment.worker !== actorId) return null;
-  const stage = assemblyStages.find((item) => item.key === selected);
-  const currentStage = assemblyStages.find((item) => item.key === current);
-  const currentView = selected === current;
-  function select(key) {
+  const snapshot = configuration(apartment, model.registry.templates);
+  const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
+  const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
+  const groups = new Map(rooms.filter(Boolean).map((room) => [room.id, []]));
+  for (const p of positions) {
+    const group = groups.has(p.room) ? p.room : null;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(p);
+  }
+  const index = assemblyStages.findIndex((s) => s.key === selected);
+  const stage = assemblyStages[index];
+  const position = positions.find((p) => p.code === code);
+  function select(i) {
+    if (model.busy || !assemblyStages[i] || i === index) return;
     model.invalidate();
-    setSelected(key);
+    setSelected(assemblyStages[i].key);
   }
   return (
-    <section className="confirmation" aria-label="Карточка наладки">
-      <H5 role="heading" aria-level={3}>
-        Карточка наладки
-      </H5>
-      <BodyS>Реализована часть рабочих действий. Просмотр этапов не меняет прогресс сборки.</BodyS>
-      {currentStage ? (
-        <BodyS>{`Текущий этап: ${currentStage.title}.`}</BodyS>
-      ) : (
-        <BodyS>
-          Текущий этап обычной наладки не определён или недоступен. Существующие рабочие действия
-          сохраняют собственные проверки и блокировки.
-        </BodyS>
-      )}
-      <nav className="actions" aria-label="Этапы наладки">
-        {assemblyStages.map((item, index) => (
-          <Button
-            key={item.key}
-            text={`${index + 1}. ${item.title}`}
-            view={selected === item.key ? 'primary' : 'secondary'}
-            aria-current={current === item.key ? 'step' : undefined}
-            aria-pressed={selected === item.key}
-            disabled={model.busy}
-            onClick={() => select(item.key)}
-          />
+    <section className="assembly-layout" aria-label="Карточка наладки">
+      <aside aria-label="Комнаты и устройства">
+        <h3>Комнаты и устройства</h3>
+        {!positions.length && <p>В фактическом шаблоне нет списка устройств.</p>}
+        {Array.from(groups, ([id, items]) => (
+          <details key={id ?? 'unassigned'} open>
+            <summary>{rooms.find((r) => r?.id === id)?.name || 'Без комнаты'}</summary>
+            {!items.length && <small>Нет устройств</small>}
+            {items.map((p, i) => (
+              <button
+                key={`${p.code}:${i}`}
+                type="button"
+                aria-pressed={p.code === code}
+                disabled={model.busy}
+                onClick={() => {
+                  model.invalidate();
+                  setCode(p.code);
+                  setSelected(p.type?.startsWith('head-') ? 'heads' : 'devices');
+                }}
+              >
+                {p.code} · {p.name || p.model || 'Устройство'}
+                {p.parent && <small>Головное устройство: {p.parent}</small>}
+              </button>
+            ))}
+          </details>
         ))}
-      </nav>
-      {stage && <BodyS>{stage.description}</BodyS>}
-      {!currentView && (
-        <>
-          <BodyS>
-            Режим просмотра. Изменяющие действия этого этапа недоступны. Переход не означает
-            выполнение или завершение этапа.
-          </BodyS>
-          <Button
-            text="Вернуться к текущей работе"
-            view="secondary"
-            disabled={model.busy}
-            onClick={() => select(current)}
-          />
-        </>
-      )}
-      {currentView && (
-        <>
-          {current && !['preparation', 'heads'].includes(current) && (
-            <BodyS>
-              Действия текущего этапа ещё не перенесены. Ниже доступны существующие рабочие блоки;
-              допустимость каждого действия проверяет API.
-            </BodyS>
+      </aside>
+      <div className="assembly-stage">
+        <h3>Наладка квартиры {apartment.number}</h3>
+        <p>Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}</p>
+        <div className="assembly-tabs">
+          <Tabs aria-label="Этапы наладки" view="divider" size="s" index={index}>
+            {assemblyStages.map((s, i) => (
+              <TabItem
+                key={s.key}
+                id={`stage-${s.key}`}
+                type="button"
+                view="divider"
+                size="s"
+                itemIndex={i}
+                selected={i === index}
+                aria-selected={i === index}
+                aria-controls="assembly-content"
+                disabled={model.busy}
+                onIndexChange={select}
+                onClick={() => select(i)}
+              >
+                {s.title}
+              </TabItem>
+            ))}
+          </Tabs>
+        </div>
+        <section id="assembly-content" role="tabpanel" aria-labelledby={`stage-${selected}`}>
+          <p>{stage.description}</p>
+          {position && ['heads', 'devices'].includes(selected) && (
+            <p>Выбранная позиция: {position.code} · {position.name || position.model}</p>
           )}
-          <AssemblyPreparation
-            key={`${actorId}:${selected}`}
-            apartment={apartment}
-            model={model}
-            actorId={actorId}
-            role={role}
-          />
-        </>
-      )}
+          {selected === current || (!current && selected === 'preparation') ? (
+            <AssemblyPreparation
+              key={`${selected}:${code}`}
+              apartment={apartment}
+              model={model}
+              actorId={actorId}
+              role={role}
+            />
+          ) : (
+            <p>Только просмотр. Выбор вкладки не меняет этап сборки.</p>
+          )}
+        </section>
+      </div>
     </section>
   );
 }
