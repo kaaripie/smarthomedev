@@ -9,13 +9,15 @@ export function useRegistry() {
     [busy, setBusy] = useState(true),
     [error, setError] = useState('');
   const [preview, setPreview] = useState(null),
-    [notice, setNotice] = useState('');
+    [notice, setNotice] = useState(''),
+    [decision, setDecision] = useState(null);
   const active = useRef(true),
     gate = useRef(false),
     generation = useRef(0);
   const invalidate = useCallback(() => {
     generation.current++;
     setPreview(null);
+    setDecision(null);
   }, []);
   const run = useCallback(
     async (operation) => {
@@ -53,6 +55,7 @@ export function useRegistry() {
     busy,
     error,
     preview,
+    decision,
     notice,
     invalidate,
     refresh: () =>
@@ -62,12 +65,35 @@ export function useRegistry() {
       }),
     prepare: (request) =>
       run(async () => {
-        const ticket = ++generation.current;
+        invalidate();
+        const ticket = generation.current;
         const result = await api.previewAssignment(request);
         if (active.current && ticket === generation.current) {
           setPreview(result);
           setNotice('');
         }
+      }),
+    prepareDecision: (request) =>
+      run(async () => {
+        invalidate();
+        const ticket = generation.current;
+        const command = { ...request, expectedRevision: registry.revision };
+        const result = await api.previewTemplateVersionDecision(command);
+        if (active.current && ticket === generation.current) {
+          setDecision({ request: command, result });
+          setNotice('');
+        }
+      }),
+    confirmDecision: () =>
+      run(async () => {
+        if (!decision) return;
+        const result = await api.decideTemplateVersion(decision.request);
+        if (active.current) {
+          invalidate();
+          setNotice('Решение сохранено. Фактическая конфигурация не изменена.');
+        }
+        await reload();
+        return result;
       }),
     assign: (targetId) =>
       run(async () => {

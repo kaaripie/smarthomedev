@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Button, Table, Checkbox, TextField, Select, PopupProvider } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
+import { VersionDecision } from './VersionDecision.jsx';
 import { filterRegistryRows, templateStateOf, templateStates } from './registry-view.mjs';
 import './styles.css';
 const tabs = {
@@ -169,7 +170,14 @@ function App() {
       label: 'Сведения',
       width: 150,
       renderCell: (_, a) => (
-        <Button view="secondary" text="Сведения" onClick={() => setDetail(a.id)} />
+        <Button
+          view="secondary"
+          text="Сведения"
+          onClick={() => {
+            model.invalidate();
+            setDetail(a.id);
+          }}
+        />
       ),
     },
   ];
@@ -377,8 +385,21 @@ function App() {
               {apartment.kitLabel} · {apartment.deliveryLabel}
             </p>
             <p>Состояние шаблона: {templateStateOf(apartment).label}</p>
+            <VersionDecision
+              key={`${role}:${apartment.id}:${model.registry.revision}`}
+              model={model}
+              apartment={apartment}
+              role={role}
+            />
             <p>Краткие сведения реестра, не полная карточка наладки.</p>
-            <Button view="secondary" text="Закрыть сведения" onClick={() => setDetail(null)} />
+            <Button
+              view="secondary"
+              text="Закрыть сведения"
+              onClick={() => {
+                model.invalidate();
+                setDetail(null);
+              }}
+            />
           </section>
         )}
       </fieldset>

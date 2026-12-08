@@ -1,3 +1,4 @@
+import './decision-view.test.mjs';
 import './version-decision-preview.test.mjs';
 import './version-decisions.test.mjs';
 import './template-versions.test.mjs';
