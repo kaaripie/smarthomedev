@@ -1,0 +1,19 @@
+{
+  "name": "smarthome-code-quality",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "lint": "cd .. && tooling/node_modules/.bin/eslint --max-warnings=0 frontend/src frontend/vite.config.js tooling/eslint.config.mjs eslint.config.mjs",
+    "format:check": "cd .. && tooling/node_modules/.bin/prettier --check frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml docs/code-quality.md",
+    "format": "cd .. && tooling/node_modules/.bin/prettier --write frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml docs/code-quality.md"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "eslint": "9.39.1",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "globals": "16.5.0",
+    "prettier": "3.6.2"
+  }
+}

@@ -1,0 +1,76 @@
+name: SDDS code quality
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bootstrap isolated tooling lock if absent
+        id: lock
+        working-directory: tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ]; then
+            echo 'bootstrap=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'bootstrap=true' >> "$GITHUB_OUTPUT"
+            npm install --package-lock-only --ignore-scripts --no-audit
+            echo '::warning::Review and commit tooling/package-lock.json from the quality artifact. Frontend lock is not changed.'
+          fi
+      - name: Install exact tooling dependencies
+        working-directory: tooling
+        run: npm ci --ignore-scripts --no-audit
+      - name: Run ESLint and Prettier and prepare review patch
+        id: checks
+        shell: bash
+        run: |
+          mkdir -p quality-report
+          git rev-parse HEAD > quality-report/source-revision.txt
+          sha256sum frontend/package-lock.json tooling/package-lock.json > quality-report/locks.sha256
+          set +e
+          npm --prefix tooling run lint > quality-report/eslint.log 2>&1
+          lint_status=$?
+          npm --prefix tooling run format:check > quality-report/prettier.log 2>&1
+          format_status=$?
+          npm --prefix tooling run format > quality-report/prettier-write.log 2>&1
+          write_status=$?
+          npm --prefix tooling audit --json > quality-report/tooling-audit.json 2> quality-report/tooling-audit.stderr.log
+          audit_status=$?
+          set -e
+          git diff --binary > quality-report/formatting.patch
+          cp tooling/package-lock.json quality-report/tooling-package-lock.json
+          printf 'eslint=%s\nprettier_check=%s\nprettier_write=%s\naudit_diagnostic=%s\n' "$lint_status" "$format_status" "$write_status" "$audit_status" > quality-report/status.txt
+          cat quality-report/eslint.log quality-report/prettier.log
+          {
+            echo '## JavaScript quality gate'
+            echo "ESLint: $lint_status; Prettier check: $format_status; patch preparation: $write_status"
+            echo 'Tooling audit is diagnostic only; inspect JSON/stderr. Tool versions are pinned, not claimed latest or vulnerability-free.'
+            echo 'No automatic source edits are pushed. Review formatting.patch, tooling lock and ESLint findings.'
+            echo 'Go: not run. No Go backend exists yet; this is not a successful Go lint result.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.lock.outputs.bootstrap }}" = true ] || [ "$lint_status" -ne 0 ] || [ "$format_status" -ne 0 ] || [ "$write_status" -ne 0 ]; then
+            exit 1
+          fi
+      - name: Upload code quality review artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-code-quality-review
+          path: |
+            quality-report/
+            tooling/package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
