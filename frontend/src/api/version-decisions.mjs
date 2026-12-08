@@ -29,76 +29,106 @@ function caseMatches(row) {
 }
 
 export function createVersionDecisionMethods({ read, save, ApiError }) {
+  function plan({ role, rowId, targetId, choice, reason = '', expectedRevision }) {
+    if (role !== 'engineer') {
+      throw new ApiError('FORBIDDEN', 'Решения по шаблонам доступны только инженеру');
+    }
+    if (typeof rowId !== 'string' || !rowId || typeof targetId !== 'string' || !targetId) {
+      throw new ApiError('VALIDATION', 'Укажите квартиру и целевую версию');
+    }
+    const state = read();
+    if (expectedRevision !== state.revision) {
+      throw new ApiError('CONFLICT', 'Данные изменились. Повторите решение.');
+    }
+    if (!Number.isSafeInteger(state.revision + 1)) {
+      throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
+    }
+    const row = state.rows.find((item) => item.id === rowId);
+    if (!row) {
+      throw new ApiError('VALIDATION', 'Квартира не найдена');
+    }
+    const target = pendingVersionDecision(row, state.templates);
+    if (!target || target.id !== targetId) {
+      throw new ApiError('CONFLICT', 'Нет решения по указанной последней опубликованной версии');
+    }
+    if (choice === 'apply') {
+      if (activeChange(row)) {
+        const current = configuration(row, state.templates);
+        const source = row.changeWork.source;
+        if (!caseMatches(row) || source.id !== current.id || source.version !== current.version) {
+          throw new ApiError('UNSUPPORTED', 'Сначала перенесите контекст существующих работ');
+        }
+      } else if (row.service || row.rework || row.workCase) {
+        throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
+      } else if (!(row.started || row.paused || row.sealed || row.shipped || row.pending)) {
+        throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
+      }
+    }
+    let next;
+    try {
+      next = decideVersion(state, { role, rowId, choice, reason });
+    } catch (error) {
+      throw new ApiError('VALIDATION', error.message);
+    }
+    const updated = next.rows.find((item) => item.id === rowId);
+    if (choice === 'apply' && !activeChange(row)) {
+      const kind = caseKind(row);
+      const id = `wc-${updated.changeWork.id}`;
+      if (next.rows.some((item) => item.workCase?.id === id)) {
+        throw new ApiError('CONFLICT', 'Идентификатор контекста работ уже занят');
+      }
+      updated.workCase = {
+        id,
+        obj: row.obj,
+        rowId,
+        workId: updated.changeWork.id,
+        kind,
+        status: kind === 'service' ? 'На подтверждении' : 'Ожидает начала',
+        requiresRepack: kind === 'rework',
+      };
+      if (kind === 'service') updated.service = true;
+      if (kind === 'rework') updated.rework = true;
+    }
+    next.revision++;
+    try {
+      next = migrateRegistryState(next);
+    } catch {
+      throw new ApiError('CORRUPT', 'Решение не сохранено: нарушена целостность состояния');
+    }
+    return { state, next, row, target };
+  }
+
   return {
-    async decideTemplateVersion({ role, rowId, targetId, choice, reason = '', expectedRevision }) {
-      if (role !== 'engineer') {
-        throw new ApiError('FORBIDDEN', 'Решения по шаблонам доступны только инженеру');
-      }
-      if (typeof rowId !== 'string' || !rowId || typeof targetId !== 'string' || !targetId) {
-        throw new ApiError('VALIDATION', 'Укажите квартиру и целевую версию');
-      }
-      const state = read();
-      if (expectedRevision !== state.revision) {
-        throw new ApiError('CONFLICT', 'Данные изменились. Повторите решение.');
-      }
-      if (!Number.isSafeInteger(state.revision + 1)) {
-        throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
-      }
-      const row = state.rows.find((item) => item.id === rowId);
-      if (!row) {
-        throw new ApiError('VALIDATION', 'Квартира не найдена');
-      }
-      const target = pendingVersionDecision(row, state.templates);
-      if (!target || target.id !== targetId) {
-        throw new ApiError('CONFLICT', 'Нет решения по указанной последней опубликованной версии');
-      }
-      if (choice === 'apply') {
-        if (activeChange(row)) {
-          const current = configuration(row, state.templates);
-          const source = row.changeWork.source;
-          if (!caseMatches(row) || source.id !== current.id || source.version !== current.version) {
-            throw new ApiError('UNSUPPORTED', 'Сначала перенесите контекст существующих работ');
-          }
-        } else if (row.service || row.rework || row.workCase) {
-          throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
-        } else if (!(row.started || row.paused || row.sealed || row.shipped || row.pending)) {
-          throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
-        }
-      }
-      let next;
-      try {
-        next = decideVersion(state, { role, rowId, choice, reason });
-      } catch (error) {
-        throw new ApiError('VALIDATION', error.message);
-      }
-      const updated = next.rows.find((item) => item.id === rowId);
-      if (choice === 'apply' && !activeChange(row)) {
-        const kind = caseKind(row);
-        const id = `wc-${updated.changeWork.id}`;
-        if (next.rows.some((item) => item.workCase?.id === id)) {
-          throw new ApiError('CONFLICT', 'Идентификатор контекста работ уже занят');
-        }
-        updated.workCase = {
-          id,
-          obj: row.obj,
-          rowId,
-          workId: updated.changeWork.id,
-          kind,
-          status: kind === 'service' ? 'На подтверждении' : 'Ожидает начала',
-          requiresRepack: kind === 'rework',
-        };
-        if (kind === 'service') updated.service = true;
-        if (kind === 'rework') updated.rework = true;
-      }
-      next.revision++;
-      try {
-        next = migrateRegistryState(next);
-      } catch {
-        throw new ApiError('CORRUPT', 'Решение не сохранено: нарушена целостность состояния');
-      }
+    async previewTemplateVersionDecision(request) {
+      const { state, next, row, target } = plan(request);
+      const proposed = next.rows.find((item) => item.id === row.id);
+      const item = proposed.workCase;
+      return clone({
+        revision: state.revision,
+        rowId: row.id,
+        choice: request.choice,
+        source: configuration(row, state.templates),
+        target,
+        changesConfiguration: false,
+        preservesExistingWork: Boolean(activeChange(row)),
+        work:
+          request.choice === 'apply'
+            ? {
+                action: activeChange(row) ? 'continue' : 'create',
+                kind: item.kind,
+                status: item.status,
+                requiresRepack: item.requiresRepack,
+                requiresDeveloperConfirmation: item.kind === 'service',
+              }
+            : null,
+      });
+    },
+    async decideTemplateVersion(request) {
+      const { next, row } = plan(request);
+      const updated = next.rows.find((item) => item.id === row.id);
       const result = {
         revision: next.revision,
-        rowId,
+        rowId: row.id,
         templateState: projectTemplateState(updated, next.templates),
         workId: updated.changeWork?.id || null,
         workCaseId: updated.workCase?.id || null,
