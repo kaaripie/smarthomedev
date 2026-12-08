@@ -127,3 +127,55 @@ test('mobile shell fits at 375px; manager can save their own resident contact', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({ path: info.outputPath('cabinet-mobile.png') });
 });
+
+test('mobile templates: both roles use the full catalog without horizontal page scroll', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/#/objects/o1/templates');
+  for (const role of ['Инженер', 'Администратор']) {
+    if (role === 'Администратор') await actor(page, role);
+    const family = page.getByRole('region', { name: 'Шаблон Однокомнатная', exact: true });
+    await expect(family).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375,
+    );
+    const scroller = family.locator('.table-scrollable-container');
+    expect(
+      await scroller.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth;
+        return el.scrollLeft > 0;
+      }),
+    ).toBe(true);
+    if (role === 'Инженер') {
+      for (const control of [
+        button(page, '＋ Создать'),
+        family.getByRole('button', { name: 'Переименовать' }),
+      ]) {
+        const bounds = await control.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(375);
+      }
+      await family.getByRole('button', { name: 'Переименовать' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await button(page, 'Закрыть').click();
+    }
+    await page.screenshot({
+      path: info.outputPath(
+        'templates-375-' + (role === 'Инженер' ? 'engineer' : 'admin') + '.png',
+      ),
+    });
+  }
+  await section(page, 'Об объекте').click();
+  await expect(page.getByRole('heading', { name: 'Объект 1', exact: true })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Разделы объекта' });
+  await expect
+    .poll(() =>
+      nav.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const active = el.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+        return active && active.left >= rect.left - 1 && active.right <= rect.right + 1;
+      }),
+    )
+    .toBe(true);
+});

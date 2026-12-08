@@ -94,6 +94,15 @@ function ActionButton({ subject, action, text, onClick, view = 'secondary' }) {
 }
 
 function FamilyBlock({ family, manage, act, external }) {
+  const actionHandlers = {
+    open: external.onOpen,
+    report: external.onReport,
+    decisions: external.onDecisions,
+    delete: act.deleteVersion,
+  };
+  const showActions = family.versions.some((row) =>
+    row.allowedActions.some((action) => typeof actionHandlers[action] === 'function'),
+  );
   const columns = [
     { id: 'label', label: 'Версия' },
     {
@@ -163,7 +172,7 @@ function FamilyBlock({ family, manage, act, external }) {
         </div>
       ),
     },
-  ];
+  ].filter((column) => column.id !== 'actions' || showActions);
   return (
     <section className="templates-family" aria-label={`Шаблон ${family.name}`}>
       <div className="templates-family-header">

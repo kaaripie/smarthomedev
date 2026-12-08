@@ -1,3 +1,8 @@
+.templates-page,
+.templates-family {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
 .templates-page {
   display: grid;
   gap: 16px;
@@ -20,6 +25,12 @@
 
 .templates-toolbar {
   max-width: 360px;
+}
+.templates-family-header > *,
+.templates-head > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .templates-family {
@@ -62,6 +73,12 @@
 
 .templates-table {
   width: 100%;
+  min-width: 0;
+}
+.templates-table .table-scrollable-container {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .templates-modal {

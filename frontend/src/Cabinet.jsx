@@ -28,6 +28,16 @@ export function Cabinet({ RegistrySection }) {
   const epoch = useRef(0);
   const reconcile = useRef(false);
   const profile = useRef(null);
+  const sectionNav = useRef(null);
+  useEffect(() => {
+    const nav = sectionNav.current;
+    const link = nav?.querySelector('[aria-current="page"]');
+    if (!link || nav.scrollWidth <= nav.clientWidth) return;
+    const box = nav.getBoundingClientRect();
+    const current = link.getBoundingClientRect();
+    if (current.right > box.right) nav.scrollLeft += Math.ceil(current.right - box.right);
+    else if (current.left < box.left) nav.scrollLeft -= Math.ceil(box.left - current.left);
+  }, [workspace, route.page]);
   const refresh = useCallback(() => {
     reconcile.current = true;
     epoch.current++;
@@ -204,7 +214,7 @@ export function Cabinet({ RegistrySection }) {
                 }}
               />
             </div>
-            <nav className="cab-nav" aria-label="Разделы объекта">
+            <nav ref={sectionNav} className="cab-nav" aria-label="Разделы объекта">
               {sections.map((item) => (
                 <a
                   key={item.id}
