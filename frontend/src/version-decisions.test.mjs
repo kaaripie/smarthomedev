@@ -23,11 +23,14 @@ async function setup() {
   state.templates.push({ ...current, id: 't1-v3', version: 3 });
   state.templates.push({ ...current, id: 't1-v4', version: 4, published: false });
   for (const id of ['a5', 'a10']) {
-    Object.assign(state.rows.find((row) => row.id === id), {
-      tpl: current.id,
-      version: current.version,
-      snapshot: current,
-    });
+    Object.assign(
+      state.rows.find((row) => row.id === id),
+      {
+        tpl: current.id,
+        version: current.version,
+        snapshot: current,
+      },
+    );
   }
   state.note = { preserve: true };
   storage.raw = JSON.stringify(state);
