@@ -1,0 +1,155 @@
+/**
+ * Операции области «Шаблоны» в форме существующего applicationApi:
+ *  - демо: createTemplateMethods({ read, save, ApiError, now }) подмешивается в createDemoApi,
+ *    как createVersionDecisionMethods / createShipmentMethods;
+ *  - HTTP: templateApplicationRoutes добавляются в applicationRoutes (POST, role/actorId
+ *    HTTP-клиент вырезает, сервер берёт актора из сессии).
+ * Вход каждой операции: { role, actorId, objectId, ... }; команды – с expectedRevision.
+ * Актор: resolveActor(input, view) от оболочки (авторитетная сессия) или state.people; без fallback.
+ */
+import { roles as roleLabels } from '../domain.mjs';
+import {
+  createTemplate,
+  createTemplateVersion,
+  deleteTemplateFamily,
+  deleteTemplateVersion,
+  duplicateTemplateFamily,
+  renameTemplateFamily,
+} from './commands.mjs';
+import {
+  buildTemplateFamilyList,
+  resolveTemplatesWriteScope,
+  TemplatesError,
+} from './read-model.mjs';
+
+export const templateApplicationRoutes = Object.freeze({
+  listTemplateFamilies: '/queries/template-families',
+  createTemplate: '/commands/create-template',
+  createTemplateVersion: '/commands/create-template-version',
+  duplicateTemplateFamily: '/commands/duplicate-template-family',
+  renameTemplateFamily: '/commands/rename-template-family',
+  deleteTemplateFamily: '/commands/delete-template-family',
+  deleteTemplateVersion: '/commands/delete-template-version',
+});
+
+export const REVISION_CONFLICT_TEXT = 'Данные изменились. Обновите список и повторите действие.';
+
+/** Представление состояния эмулятора для области (ссылки на те же массивы/объекты). */
+export function templatesView(state) {
+  state.templateFamilies ||= {};
+  state.versionCounters ||= {};
+  state.audit ||= [];
+  const objectIds = [...new Set(state.rows.map((row) => row.obj).filter(Boolean))];
+  return {
+    objects:
+      state.objects ||
+      objectIds.map((id, index) => ({ id, name: `Объект ${index + 1}`, type: 'apt' })),
+    people: state.people || [],
+    templates: state.templates,
+    templateFamilies: state.templateFamilies,
+    versionCounters: state.versionCounters,
+    audit: state.audit,
+    apartments: state.rows,
+  };
+}
+
+/**
+ * Актор берётся только из учётной записи: state.people по actorId, и роль должна у неё быть.
+ * Доступ ни к каким объектам по одной роли не достраивается: неизвестный актор получает null
+ * (UNAUTHENTICATED). Оболочка с авторитетной сессией передаёт resolveActor в createTemplateMethods.
+ */
+export function templatesActor(view, { role, actorId } = {}) {
+  if (typeof role !== 'string' || !roleLabels[role] || typeof actorId !== 'string') return null;
+  const person = view.people.find((item) => item.id === actorId);
+  return person && (person.roles || []).includes(role) ? person : null;
+}
+
+/** Проверка формы актора от внешней сессии; битая форма – как отсутствие актора. */
+export function checkedActor(person) {
+  const strings = (list) => Array.isArray(list) && list.every((item) => typeof item === 'string');
+  return person &&
+    typeof person.id === 'string' &&
+    typeof person.name === 'string' &&
+    strings(person.roles) &&
+    strings(person.objects) &&
+    typeof person.active === 'boolean'
+    ? person
+    : null;
+}
+
+function nextTemplateId(state) {
+  const used = new Set(state.templates.map((item) => item.id));
+  let id;
+  do {
+    state.templateSequence = (state.templateSequence || 0) + 1;
+    id = `t${state.templateSequence}`;
+  } while (used.has(id));
+  return id;
+}
+
+export function createTemplateMethods({
+  read,
+  save,
+  ApiError,
+  now = () => new Date().toISOString(),
+  resolveActor = (input, view) => templatesActor(view, input),
+}) {
+  const actorOf = (view, input) => checkedActor(resolveActor(input || {}, view));
+
+  function toApiError(error) {
+    if (!(error instanceof TemplatesError)) return error;
+    return Object.assign(new ApiError(error.code, error.message), {
+      reason: error.reason,
+      ...(error.details ? { details: error.details } : {}),
+    });
+  }
+
+  function query(input, run) {
+    const state = read();
+    const view = templatesView(state);
+    try {
+      return { ...run(view, actorOf(view, input)), revision: state.revision };
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  function command(input, operation) {
+    const state = read();
+    const view = templatesView(state);
+    const actor = actorOf(view, input);
+    try {
+      // Права и объект проверяются раньше ревизии: чужой роли не сообщаем о состоянии данных.
+      resolveTemplatesWriteScope(view, actor, input?.objectId);
+      if (input.expectedRevision !== state.revision) {
+        throw new TemplatesError('CONFLICT', 'REVISION_MISMATCH', REVISION_CONFLICT_TEXT);
+      }
+      const ctx = { person: actor, now, nextTemplateId: () => nextTemplateId(state) };
+      const result = operation(view, ctx, input);
+      if (result.changed !== false) {
+        if (!Number.isSafeInteger(state.revision + 1)) {
+          throw new TemplatesError('VALIDATION', 'REVISION_EXHAUSTED', 'Исчерпан счётчик ревизий');
+        }
+        state.revision++;
+        save(state);
+      }
+      return { ...result, revision: state.revision };
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  return {
+    async listTemplateFamilies(input) {
+      return query(input, (view, person) =>
+        buildTemplateFamilyList(view, { person, objectId: input?.objectId, q: input?.q ?? '' }),
+      );
+    },
+    createTemplate: async (input) => command(input, createTemplate),
+    createTemplateVersion: async (input) => command(input, createTemplateVersion),
+    duplicateTemplateFamily: async (input) => command(input, duplicateTemplateFamily),
+    renameTemplateFamily: async (input) => command(input, renameTemplateFamily),
+    deleteTemplateFamily: async (input) => command(input, deleteTemplateFamily),
+    deleteTemplateVersion: async (input) => command(input, deleteTemplateVersion),
+  };
+}

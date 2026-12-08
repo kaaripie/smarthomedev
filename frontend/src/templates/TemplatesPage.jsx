@@ -1,0 +1,461 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Badge, BodyS, BodyXS, Button, H3, H4, Modal, Table, TextField } from '@salutejs/sdds-serv';
+import { useTemplateFamilies } from './useTemplateFamilies.mjs';
+import './templates.css';
+
+/**
+ * Страница «Шаблоны» (перенос templates/templateTable 8.12) поверх applicationApi.
+ * Права и блокировки приходят с сервера ЛК (allowedActions/blockers); компонент их только отображает.
+ *
+ * Действия области, работающие здесь: «＋ Создать», «Новая версия», «Дублировать шаблон»,
+ * «Переименовать», «Удалить шаблон», «Удалить» (версия).
+ * Внешние действия показываются, только если оболочка передала обработчик (иначе кнопки нет):
+ *   onOpen(templateId)       – «Открыть» и переход после создания (редактор, template_editor);
+ *   onReport(templateId)     – «Отчёт»;
+ *   onDecisions(templateId)  – «Решения по квартирам»;
+ *   onShowApplied(templateId)– число в колонке «Квартиры» (иначе – текст);
+ *   onImport()               – «Импорт файлов».
+ */
+
+const statusView = { published: 'positive', draft: 'warning' };
+const TOAST_MS = 5000;
+
+function Person({ attribution }) {
+  const person = attribution.person;
+  return <span title={person?.email || undefined}>{person?.name || 'Не зафиксировано'}</span>;
+}
+
+/** proto `modal`: заголовок, тело, подвал «Закрыть» + основная кнопка. */
+function TemplatesDialog({
+  id,
+  title,
+  children,
+  confirmLabel,
+  confirmView = 'default',
+  busy,
+  onConfirm,
+  onClose,
+}) {
+  return (
+    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
+      <form
+        className="templates-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) onConfirm();
+        }}
+      >
+        <H4 id={`${id}-title`} role="heading" aria-level={2}>
+          {title}
+        </H4>
+        <div className="templates-modal-body">{children}</div>
+        <div className="templates-modal-footer">
+          <Button type="button" size="s" view="secondary" text="Закрыть" onClick={onClose} />
+          <Button type="submit" size="s" view={confirmView} text={confirmLabel} disabled={busy} />
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function NameField({ label, value, onChange, placeholder }) {
+  const ref = useRef(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <TextField
+      ref={ref}
+      size="s"
+      label={label}
+      labelPlacement="outer"
+      value={value}
+      maxLength={160}
+      placeholder={placeholder}
+      autoComplete="off"
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function ActionButton({ subject, action, text, onClick, view = 'secondary' }) {
+  if (!subject.allowedActions.includes(action) || !onClick) return null;
+  // Как в 8.12: недоступная кнопка просто disabled, без подсказки.
+  return (
+    <Button
+      size="s"
+      view={view}
+      text={text}
+      disabled={Boolean(subject.blockers[action])}
+      onClick={onClick}
+    />
+  );
+}
+
+function FamilyBlock({ family, manage, act, external }) {
+  const columns = [
+    { id: 'label', label: 'Версия' },
+    {
+      id: 'status',
+      label: 'Статус',
+      renderCell: (_, row) => (
+        <Badge size="s" text={row.statusLabel} view={statusView[row.status]} />
+      ),
+    },
+    {
+      id: 'attribution',
+      label: 'Последнее изменение',
+      renderCell: (_, row) => (
+        <div className="templates-attribution">
+          <Person attribution={row.attribution} />
+          <BodyXS>{row.attribution.dateLabel}</BodyXS>
+        </div>
+      ),
+    },
+    {
+      id: 'appliedCount',
+      label: 'Квартиры',
+      renderCell: (_, row) =>
+        row.allowedActions.includes('showApplied') && external.onShowApplied ? (
+          <Button
+            size="s"
+            view="clear"
+            text={String(row.appliedCount)}
+            aria-label={`Квартиры с версией ${row.label}: ${row.appliedCount}`}
+            onClick={() => external.onShowApplied(row.id)}
+          />
+        ) : (
+          String(row.appliedCount)
+        ),
+    },
+    { id: 'positionsCount', label: 'Устройства' },
+    {
+      id: 'actions',
+      label: manage ? 'Действия' : 'Просмотр',
+      renderCell: (_, row) => (
+        <div className="templates-actions">
+          <ActionButton
+            subject={row}
+            action="open"
+            text="Открыть"
+            onClick={external.onOpen && (() => external.onOpen(row.id))}
+          />
+          <ActionButton
+            subject={row}
+            action="report"
+            text="Отчёт"
+            onClick={external.onReport && (() => external.onReport(row.id))}
+          />
+          <ActionButton
+            subject={row}
+            action="decisions"
+            text="Решения по квартирам"
+            onClick={external.onDecisions && (() => external.onDecisions(row.id))}
+          />
+          <ActionButton
+            subject={row}
+            action="delete"
+            text="Удалить"
+            view="critical"
+            onClick={() => act.deleteVersion(family, row)}
+          />
+        </div>
+      ),
+    },
+  ];
+  return (
+    <section className="templates-family" aria-label={`Шаблон ${family.name}`}>
+      <div className="templates-family-header">
+        <div>
+          <H4 as="h2">{family.name}</H4>
+          <BodyS className="templates-family-attribution">
+            Последнее изменение: <Person attribution={family.attribution} /> ·{' '}
+            {family.attribution.dateLabel}
+          </BodyS>
+        </div>
+        {family.allowedActions.length > 0 && (
+          <div className="templates-actions">
+            <ActionButton
+              subject={family}
+              action="newVersion"
+              text="Новая версия"
+              view="default"
+              onClick={() => act.newVersion(family)}
+            />
+            <ActionButton
+              subject={family}
+              action="duplicate"
+              text="Дублировать шаблон"
+              onClick={family.duplicateSource ? () => act.duplicate(family) : null}
+            />
+            <ActionButton
+              subject={family}
+              action="rename"
+              text="Переименовать"
+              onClick={() => act.rename(family)}
+            />
+            <ActionButton
+              subject={family}
+              action="delete"
+              text="Удалить шаблон"
+              view="critical"
+              onClick={() => act.deleteFamily(family)}
+            />
+          </div>
+        )}
+      </div>
+      <Table className="templates-table" data={family.versions} columns={columns} />
+    </section>
+  );
+}
+
+/**
+ * @param {{
+ *   api: object, role: string, actorId?: string, objectId: string,
+ *   onOpen?: Function, onReport?: Function, onDecisions?: Function, onShowApplied?: Function, onImport?: Function
+ * }} props
+ */
+export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
+  const [query, setQuery] = useState('');
+  const [dialog, setDialog] = useState(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState('');
+  const { data, error, reload } = useTemplateFamilies(api, { role, actorId, objectId, q: query });
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(''), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  function close() {
+    setDialog(null);
+    setName('');
+  }
+
+  /** Команда API; ошибка – тост (диалог остаётся открытым, как в 8.12). */
+  async function run(operation, input, { onDone } = {}) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await api[operation]({
+        role,
+        actorId,
+        objectId,
+        expectedRevision: data.revision,
+        ...input,
+      });
+      close();
+      reload();
+      onDone?.(result);
+    } catch (failure) {
+      setToast(failure.message || 'Операция не выполнена');
+      if (failure.code === 'CONFLICT' || failure.code === 'REFRESH_REQUIRED') reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openCreated = (result) => {
+    if (result.message) setToast(result.message);
+    if (result.openTemplateId && external.onOpen) external.onOpen(result.openTemplateId);
+  };
+
+  const act = {
+    newVersion: (family) =>
+      run('createTemplateVersion', { familyId: family.familyId }, { onDone: openCreated }),
+    duplicate: (family) => {
+      setName('');
+      setDialog({ kind: 'duplicate', family, source: family.duplicateSource });
+    },
+    rename: (family) => {
+      setName(family.name);
+      setDialog({ kind: 'rename', family });
+    },
+    deleteFamily: (family) => setDialog({ kind: 'deleteFamily', family }),
+    deleteVersion: (family, version) => setDialog({ kind: 'deleteVersion', family, version }),
+  };
+
+  if (error?.code === 'FORBIDDEN') {
+    return (
+      <div className="templates-empty" role="status">
+        <H4 as="h2">Нет доступа</H4>
+        <BodyS>
+          Просмотр доступен инженеру, администратору и РП интегратора в доступных объектах.
+        </BodyS>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <p role="alert" className="templates-error">
+        {error.message || 'API кабинета недоступен'}
+      </p>
+    );
+  }
+  if (!data) return <BodyS role="status">Загрузка…</BodyS>;
+  const manage = data.mode === 'manage';
+
+  return (
+    <div className="templates-page">
+      <header className="templates-head">
+        <div>
+          <H3 as="h1">Шаблоны</H3>
+          <BodyS>{data.subtitle}</BodyS>
+        </div>
+        <div className="templates-actions">
+          {data.capabilities.import && external.onImport && (
+            <Button
+              size="s"
+              view="secondary"
+              text="Импорт файлов"
+              onClick={() => external.onImport()}
+            />
+          )}
+          {data.capabilities.create && (
+            <Button
+              size="s"
+              view="default"
+              text="＋ Создать"
+              onClick={() => {
+                setName('');
+                setDialog({ kind: 'create' });
+              }}
+            />
+          )}
+        </div>
+      </header>
+      <div className="templates-toolbar">
+        <TextField
+          type="search"
+          size="s"
+          placeholder="Название или версия"
+          aria-label="Название или версия"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+      {data.families.length ? (
+        data.families.map((family) => (
+          <FamilyBlock
+            key={family.familyId}
+            family={family}
+            manage={manage}
+            act={act}
+            external={external}
+          />
+        ))
+      ) : (
+        <div className="templates-empty" role="status">
+          <H4 as="h2">Шаблонов нет</H4>
+          <BodyS>По выбранным условиям шаблонов нет</BodyS>
+        </div>
+      )}
+
+      {dialog?.kind === 'create' && (
+        <TemplatesDialog
+          id="templates-create"
+          title="Новый шаблон"
+          confirmLabel="Создать"
+          busy={busy}
+          onClose={close}
+          onConfirm={() => run('createTemplate', { name }, { onDone: openCreated })}
+        >
+          <NameField label="Название" value={name} onChange={setName} />
+        </TemplatesDialog>
+      )}
+      {dialog?.kind === 'duplicate' && (
+        <TemplatesDialog
+          id="templates-duplicate"
+          title="Дублировать шаблон"
+          confirmLabel="Создать черновик"
+          busy={busy}
+          onClose={close}
+          onConfirm={() =>
+            run(
+              'duplicateTemplateFamily',
+              {
+                familyId: dialog.family.familyId,
+                sourceTemplateId: dialog.source.templateId,
+                name,
+              },
+              {
+                onDone: (result) => {
+                  setQuery('');
+                  openCreated(result);
+                },
+              },
+            )
+          }
+        >
+          <BodyS as="p">
+            Основа: {dialog.family.name} · v{dialog.source.version} ·{' '}
+            {dialog.source.published ? 'Опубликована' : 'Черновик (сохранённый)'}
+          </BodyS>
+          <NameField
+            label="Новое название (обязательно)"
+            placeholder="Введите новое название шаблона"
+            value={name}
+            onChange={setName}
+          />
+          <BodyS as="p">
+            Будет создан отдельный шаблон: v1, черновик. Устройства, комнаты, настройки, сценарии и
+            размещение копируются. Квартиры и история решений не переносятся.
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {dialog?.kind === 'rename' && (
+        <TemplatesDialog
+          id="templates-rename"
+          title="Название шаблона"
+          confirmLabel="Сохранить"
+          busy={busy}
+          onClose={close}
+          onConfirm={() => run('renameTemplateFamily', { familyId: dialog.family.familyId, name })}
+        >
+          <NameField label="Название" value={name} onChange={setName} />
+          <BodyS as="p">
+            Имя изменится у всех версий без новой конфигурации, проверок или работ.
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {dialog?.kind === 'deleteFamily' && (
+        <TemplatesDialog
+          id="templates-delete-family"
+          title="Удалить шаблон"
+          confirmLabel="Удалить шаблон"
+          busy={busy}
+          onClose={close}
+          onConfirm={() => run('deleteTemplateFamily', { familyId: dialog.family.familyId })}
+        >
+          <BodyS as="p">
+            Будут удалены все версии. История кодов и выполненных работ сохраняется.
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {dialog?.kind === 'deleteVersion' && (
+        <TemplatesDialog
+          id="templates-delete-version"
+          title="Удалить версию"
+          confirmLabel="Удалить"
+          busy={busy}
+          onClose={close}
+          onConfirm={() =>
+            run('deleteTemplateVersion', { templateId: dialog.version.id, origin: 'list' })
+          }
+        >
+          <BodyS as="p">
+            {dialog.family.name} v{dialog.version.version}. Исторические отчёты работ сохраняются.
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {toast && (
+        <div className="templates-toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

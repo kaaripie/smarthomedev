@@ -1,0 +1,145 @@
+.shipments-page,
+.shipments-modal {
+  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.shipments-page {
+  display: grid;
+  gap: 16px;
+  color: var(--text-primary);
+}
+.shipments-head {
+  display: grid;
+  gap: 4px;
+}
+.shipments-muted {
+  color: var(--text-secondary);
+}
+.shipments-error {
+  color: var(--text-negative);
+}
+.shipments-block {
+  display: grid;
+  gap: 12px;
+}
+.shipments-history {
+  margin-top: 28px;
+}
+.shipments-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.shipments-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.shipments-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
+  border-radius: 12px;
+}
+.shipments-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+}
+.shipments-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
+}
+.shipments-table td {
+  padding: 10px 12px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--outline-solid-tertiary, rgba(8, 8, 8, 0.06));
+}
+.shipments-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.shipments-table tr.picked td {
+  background: var(--surface-transparent-accent, rgba(21, 141, 255, 0.08));
+}
+.shipments-pick {
+  width: 48px;
+}
+.shipments-mono {
+  font-family: 'SB Sans Text Mono', ui-monospace, monospace;
+}
+.shipments-reason {
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.shipments-table-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
+}
+.basis-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.shipments-modal {
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--background-primary, #fff);
+  color: var(--text-primary);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.shipments-modal-body {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.shipments-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shipments-field {
+  display: grid;
+  gap: 6px;
+}
+.shipments-field input,
+.shipments-field textarea {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.2));
+  background: var(--surface-solid-primary, #fff);
+  color: var(--text-primary);
+}
+.shipments-field textarea {
+  resize: vertical;
+}
+.shipments-subtitle {
+  margin-top: 4px;
+}
+.shipments-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--surface-solid-default, #1a1a1a);
+  color: var(--text-primary-inverse, #fff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
