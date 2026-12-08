@@ -6,12 +6,15 @@ import { activeApartment } from './api/work-session.mjs';
 
 function setup(patch = {}, otherPatch = {}) {
   const state = initialRegistryState();
-  Object.assign(state.rows.find((row) => row.id === 'a3'), {
-    phase: 'heads',
-    bound: { H1: { deviceId: 'demo-1', sn: 'serial-1' } },
-    checks: { H1: true },
-    ...patch,
-  });
+  Object.assign(
+    state.rows.find((row) => row.id === 'a3'),
+    {
+      phase: 'heads',
+      bound: { H1: { deviceId: 'demo-1', sn: 'serial-1' } },
+      checks: { H1: true },
+      ...patch,
+    },
+  );
   Object.assign(
     state.rows.find((row) => row.id === 'a4'),
     otherPatch,
@@ -63,7 +66,10 @@ test('pause and resume preserve progress and legacy preparation', async () => {
   assert.deepEqual(progress(apartment(after)), progress(apartment(before)));
   assert.equal(after.revision, 2);
   const history = apartment(after).workSessionHistory;
-  assert.deepEqual(history.map((item) => item.action), ['pause', 'resume']);
+  assert.deepEqual(
+    history.map((item) => item.action),
+    ['pause', 'resume'],
+  );
   for (const entry of history) {
     assert.equal(entry.actorId, 'w1');
     assert.equal(Number.isNaN(Date.parse(entry.at)), false);
