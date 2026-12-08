@@ -33,7 +33,8 @@ export function createHeadMarkingMethods({ read, save, ApiError }) {
       if (view.token !== expectedBinding) {
         throw new ApiError('CONFLICT', 'Экземпляр изменился. Повторите маркировку.');
       }
-      if (view.marked) throw new ApiError('BLOCKED', 'Маркировка этого экземпляра уже подтверждена');
+      if (view.marked)
+        throw new ApiError('BLOCKED', 'Маркировка этого экземпляра уже подтверждена');
       if (deviceLabel !== true || slotLabel !== true) {
         throw new ApiError('VALIDATION', 'Подтвердите код на устройстве и слоте коробки');
       }

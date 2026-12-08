@@ -5,12 +5,23 @@ import { headIdentityState } from './api/work-session.mjs';
 
 function setup() {
   const template = {
-    id: 'template', obj: 'o1', family: 'family', version: 1, published: true,
+    id: 'template',
+    obj: 'o1',
+    family: 'family',
+    version: 1,
+    published: true,
     positions: [{ code: 'H1', type: 'head-hub', model: 'hub' }],
   };
   const row = {
-    id: 'a', obj: 'o1', tpl: template.id, version: 1, snapshot: template,
-    worker: 'w1', started: true, phase: 'heads', paused: false,
+    id: 'a',
+    obj: 'o1',
+    tpl: template.id,
+    version: 1,
+    snapshot: template,
+    worker: 'w1',
+    started: true,
+    phase: 'heads',
+    paused: false,
     bound: { H1: 'device' },
     headBindings: { H1: { status: 'confirmed', deviceId: 'device', sn: 'serial', model: 'hub' } },
   };
@@ -20,7 +31,10 @@ function setup() {
   let writes = 0;
   let fail = false;
   class ApiError extends Error {
-    constructor(code, message) { super(message); this.code = code; }
+    constructor(code, message) {
+      super(message);
+      this.code = code;
+    }
   }
   const api = createHeadMarkingMethods({
     read: () => JSON.parse(value),
@@ -32,15 +46,32 @@ function setup() {
     ApiError,
   });
   const request = {
-    role: 'tech', actorId: 'w1', rowId: 'a', code: 'H1', expectedRevision: 0,
-    expectedBinding: row.headIdentityChecks.H1.token, deviceLabel: true, slotLabel: true,
+    role: 'tech',
+    actorId: 'w1',
+    rowId: 'a',
+    code: 'H1',
+    expectedRevision: 0,
+    expectedBinding: row.headIdentityChecks.H1.token,
+    deviceLabel: true,
+    slotLabel: true,
   };
   return {
-    api, request,
-    get value() { return value; },
-    get writes() { return writes; },
-    mutate(fn) { const next = JSON.parse(value); fn(next, next.rows[0]); value = JSON.stringify(next); },
-    fail() { fail = true; },
+    api,
+    request,
+    get value() {
+      return value;
+    },
+    get writes() {
+      return writes;
+    },
+    mutate(fn) {
+      const next = JSON.parse(value);
+      fn(next, next.rows[0]);
+      value = JSON.stringify(next);
+    },
+    fail() {
+      fail = true;
+    },
   };
 }
 
@@ -68,23 +99,39 @@ test('both physical labels require explicit confirmation', async () => {
   for (const patch of [{ deviceLabel: false }, { slotLabel: false }, { slotLabel: 'true' }]) {
     const s = setup();
     const before = s.value;
-    await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }), { code: 'VALIDATION' });
+    await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }), {
+      code: 'VALIDATION',
+    });
     assert.equal(s.value, before);
     assert.equal(s.writes, 0);
   }
 });
 
 test('roles, actors, unsafe state and separate contexts cannot mark a head', async () => {
-  for (const patch of [{ role: 'engineer' }, { role: 'admin' }, { actorId: 'w2' }, { actorId: 'unknown' }]) {
+  for (const patch of [
+    { role: 'engineer' },
+    { role: 'admin' },
+    { actorId: 'w2' },
+    { actorId: 'unknown' },
+  ]) {
     const s = setup();
     const before = s.value;
     await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }));
     assert.equal(s.value, before);
   }
   for (const patch of [
-    { paused: true }, { pending: true }, { started: false }, { phase: 'devices' },
-    { problem: 'error' }, { sealed: true }, { shipped: true }, { resident: true },
-    { service: true }, { rework: true }, { workCase: {} }, { changeWork: {} },
+    { paused: true },
+    { pending: true },
+    { started: false },
+    { phase: 'devices' },
+    { problem: 'error' },
+    { sealed: true },
+    { shipped: true },
+    { resident: true },
+    { service: true },
+    { rework: true },
+    { workCase: {} },
+    { changeWork: {} },
     { headIdentityChecks: {} },
   ]) {
     const s = setup();
@@ -100,7 +147,9 @@ test('stale revision and binding token cannot save marking', async () => {
   for (const patch of [{ expectedRevision: 1 }, { expectedBinding: 'old' }]) {
     const s = setup();
     const before = s.value;
-    await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }), { code: 'CONFLICT' });
+    await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }), {
+      code: 'CONFLICT',
+    });
     assert.equal(s.value, before);
   }
 });
@@ -108,10 +157,13 @@ test('stale revision and binding token cannot save marking', async () => {
 test('duplicate calls do not duplicate marking history', async () => {
   const s = setup();
   const results = await Promise.allSettled([
-    s.api.confirmHeadMarking(s.request), s.api.confirmHeadMarking(s.request),
+    s.api.confirmHeadMarking(s.request),
+    s.api.confirmHeadMarking(s.request),
   ]);
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-  await assert.rejects(s.api.confirmHeadMarking({ ...s.request, expectedRevision: 1 }), { code: 'BLOCKED' });
+  await assert.rejects(s.api.confirmHeadMarking({ ...s.request, expectedRevision: 1 }), {
+    code: 'BLOCKED',
+  });
   assert.equal(s.writes, 1);
 });
 
@@ -138,9 +190,14 @@ test('corrupt history, overflow and storage failure preserve persisted state', a
     assert.equal(s.value, before);
   }
   const s = setup();
-  s.mutate((state) => { state.revision = Number.MAX_SAFE_INTEGER; });
+  s.mutate((state) => {
+    state.revision = Number.MAX_SAFE_INTEGER;
+  });
   const before = s.value;
-  await assert.rejects(s.api.confirmHeadMarking({ ...s.request, expectedRevision: Number.MAX_SAFE_INTEGER }), { code: 'VALIDATION' });
+  await assert.rejects(
+    s.api.confirmHeadMarking({ ...s.request, expectedRevision: Number.MAX_SAFE_INTEGER }),
+    { code: 'VALIDATION' },
+  );
   assert.equal(s.value, before);
   const failing = setup();
   failing.fail();
