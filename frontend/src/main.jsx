@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Table, Checkbox, TextField, Select, PopupProvider } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
-import { VersionDecision } from './VersionDecision.jsx';
-import { filterRegistryRows, templateStateOf, templateStates } from './registry-view.mjs';
+import { ApartmentPanel } from './ApartmentPanel.jsx';
+import { templateStateLabel } from './presentation.mjs';
+import { filterRegistryRows, templateStates } from './registry-view.mjs';
 import './styles.css';
+
 const tabs = {
   work: 'В работе',
   all: 'Все',
@@ -36,8 +38,10 @@ const matches = (a, t) =>
   (t === 'handed' && a.shipped && !a.resident) ||
   (t === 'service' && (a.service || a.rework)) ||
   (t === 'archive' && a.resident);
+
 function App() {
   const model = useRegistry();
+  const opener = useRef(null);
   const [role, setRole] = useState('engineer'),
     [tab, setTab] = useState('work');
   const [query, setQuery] = useState(''),
@@ -57,6 +61,11 @@ function App() {
     setter(value);
     clear();
   }
+  function closeDetails() {
+    model.invalidate();
+    setDetail(null);
+    opener.current?.focus();
+  }
   function reset() {
     if (window.confirm('Сбросить изменения демонстрационных данных?')) {
       clear();
@@ -66,6 +75,7 @@ function App() {
   const controls = (
     <div className="actions">
       <Button
+        view="secondary"
         text="Обновить данные"
         disabled={model.busy}
         onClick={() => {
@@ -73,7 +83,13 @@ function App() {
           model.refresh();
         }}
       />
-      <Button view="secondary" text="Сбросить демоданные" disabled={model.busy} onClick={reset} />
+      <details className="demo-menu">
+        <summary>Деморежим</summary>
+        <div className="demo-popover">
+          <p>Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.</p>
+          <Button view="secondary" text="Сбросить демоданные" disabled={model.busy} onClick={reset} />
+        </div>
+      </details>
     </div>
   );
   if (!model.registry)
@@ -95,6 +111,7 @@ function App() {
     permissions = capabilities[role];
   const preview = model.preview,
     allowed = preview?.items.filter((a) => a.eligible).length || 0;
+  const extraCount = [tpl, worker, templateState].filter((value) => value !== 'all').length;
   function toggle(id) {
     model.invalidate();
     setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -113,7 +130,7 @@ function App() {
           {
             id: 'pick',
             label: 'Выбор',
-            width: 76,
+            width: 64,
             renderCell: (_, a) => (
               <Checkbox
                 aria-label={`Выбрать квартиру ${a.number}`}
@@ -127,7 +144,6 @@ function App() {
     {
       id: 'number',
       label: 'Квартира',
-      width: 140,
       renderCell: (_, a) => (
         <div>
           <strong>{a.number}</strong>
@@ -139,41 +155,48 @@ function App() {
     },
     {
       id: 'templateLabel',
-      label: 'Шаблон',
-      width: 220,
+      label: 'Фактический шаблон',
       renderCell: (_, a) => (
         <div>
           {a.templateLabel}
-          <small>
-            {a.tpl ? `v${a.version} · ${templateStateOf(a).label}` : 'Наладка недоступна'}
-          </small>
+          <small>{a.tpl ? `v${a.version}` : 'Наладка недоступна'}</small>
         </div>
       ),
     },
     {
       id: 'kitLabel',
-      label: 'Статус комплекта',
-      width: 210,
+      label: 'Комплект',
       renderCell: (_, a) => (
         <div>
           <span className={`tag ${a.kitKey}`}>{a.kitLabel}</span>
-          {a.service && <small>Сервис</small>}
-          {a.rework && <small>Доработка</small>}
           {a.problem && <small className="problem">{a.problem}</small>}
         </div>
       ),
     },
-    { id: 'deliveryLabel', label: 'Статус отгрузки', width: 180 },
-    { id: 'workerLabel', label: 'Исполнитель', width: 180 },
+    {
+      id: 'changes',
+      label: 'Изменения',
+      renderCell: (_, a) => (
+        <div>
+          {templateStateLabel(a)}
+          {a.workCase && <small>{a.workCase.status}</small>}
+          {!a.workCase && a.service && <small>Сервис</small>}
+          {!a.workCase && a.rework && <small>Доработка</small>}
+        </div>
+      ),
+    },
+    { id: 'deliveryLabel', label: 'Отгрузка' },
+    { id: 'workerLabel', label: 'Исполнитель' },
     {
       id: 'actions',
       label: 'Сведения',
-      width: 150,
+      width: 132,
       renderCell: (_, a) => (
         <Button
           view="secondary"
           text="Сведения"
-          onClick={() => {
+          onClick={(event) => {
+            opener.current = event.currentTarget;
             model.invalidate();
             setDetail(a.id);
           }}
@@ -184,13 +207,13 @@ function App() {
   const apartment = rows.find((a) => a.id === detail);
   return (
     <main aria-busy={model.busy}>
-      <div className="demo">
-        <span>Демо-API · этап 1 · Только реестр интегратора</span>
+      <div className="page-toolbar">
+        <p className="eyebrow">Умные квартиры / Реестр интегратора</p>
         {controls}
       </div>
       {model.busy && <p role="status">Выполняется операция…</p>}
       {model.error && (
-        <p role="alert" className="scope">
+        <p role="alert" className="scope error-notice">
           {model.error}
         </p>
       )}
@@ -199,12 +222,11 @@ function App() {
           {model.notice}
         </p>
       )}
-      <fieldset disabled={model.busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <header>
+      <fieldset disabled={model.busy} className="registry-fieldset">
+        <header className="page-heading">
           <div>
-            <p className="eyebrow">Умные квартиры / Демонстрационный объект</p>
             <h1>Квартиры</h1>
-            <p>Объект 1 · Квартир: {rows.length}</p>
+            <p className="muted">Объект 1 · Демонстрационный объект · {rows.length} квартир</p>
           </div>
           <div className="role">
             <Pick
@@ -215,84 +237,90 @@ function App() {
             />
           </div>
         </header>
-        <aside className="scope">
-          React обращается к асинхронному демо-API. Данные синтетические и сохраняются в браузере.
-          Настоящего сервера и авторизации нет. Полная карточка, импорт, отгрузка, приглашения и
-          сервис пока не перенесены.
-        </aside>
         <nav aria-label="Разделы квартир" className="tabs">
           {Object.entries(tabs).map(([key, title]) => (
             <Button
               key={key}
-              view={tab === key ? 'accent' : 'secondary'}
+              view="secondary"
               text={`${title} (${rows.filter((a) => matches(a, key)).length})`}
               aria-pressed={tab === key}
               onClick={() => change(setTab, key)}
             />
           ))}
         </nav>
-        <section aria-label="Фильтры" className="filters">
-          <div>
-            <span className="field-label">Поиск по всем полям</span>
-            <TextField
-              aria-label="Поиск квартир"
-              value={query}
-              placeholder="Квартира, шаблон, исполнитель"
-              onChange={(e) => change(setQuery, e.target.value)}
+        <section aria-label="Фильтры" className="filter-card">
+          <div className="filters">
+            <div>
+              <span className="field-label">Поиск по реестру</span>
+              <TextField
+                aria-label="Поиск квартир"
+                value={query}
+                placeholder="Квартира, шаблон, исполнитель"
+                onChange={(e) => change(setQuery, e.target.value)}
+              />
+            </div>
+            <Pick
+              label="Статус комплекта"
+              value={status}
+              options={items({
+                all: 'Все статусы',
+                ...stages,
+                service: 'Сервис и доработки',
+                attention: 'Требует внимания',
+              })}
+              onChange={(v) => change(setStatus, v)}
+            />
+            <Button
+              view="secondary"
+              text="Сбросить фильтры"
+              onClick={() => {
+                setQuery('');
+                setStatus('all');
+                setTpl('all');
+                setWorker('all');
+                setTemplateState('all');
+                clear();
+              }}
             />
           </div>
-          <Pick
-            label="Статус комплекта"
-            value={status}
-            options={items({
-              all: 'Все статусы',
-              ...stages,
-              service: 'Сервис и доработки',
-              attention: 'Требует внимания',
-            })}
-            onChange={(v) => change(setStatus, v)}
-          />
-          <Pick
-            label="Шаблон"
-            value={tpl}
-            options={[
-              { value: 'all', label: 'Все шаблоны' },
-              { value: 'none', label: 'Не назначен' },
-              ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
-            ]}
-            onChange={(v) => change(setTpl, v)}
-          />
-          <Pick
-            label="Состояние шаблона в квартире"
-            value={templateState}
-            options={items({ all: 'Все состояния шаблона', ...templateStates })}
-            onChange={(v) => change(setTemplateState, v)}
-          />
-          <Pick
-            label="Исполнитель"
-            value={worker}
-            options={[
-              { value: 'all', label: 'Все исполнители' },
-              { value: 'none', label: 'Не назначен' },
-              ...workers.map((w) => ({ value: w.id, label: w.name })),
-            ]}
-            onChange={(v) => change(setWorker, v)}
-          />
-          <Button
-            view="secondary"
-            text="Сбросить фильтры"
-            onClick={() => {
-              setQuery('');
-              setStatus('all');
-              setTpl('all');
-              setWorker('all');
-              setTemplateState('all');
-              clear();
-            }}
-          />
+          <details className="extra-filters">
+            <summary>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</summary>
+            <div className="extra-filter-grid">
+              <Pick
+                label="Шаблон"
+                value={tpl}
+                options={[
+                  { value: 'all', label: 'Все шаблоны' },
+                  { value: 'none', label: 'Не назначен' },
+                  ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
+                ]}
+                onChange={(v) => change(setTpl, v)}
+              />
+              <Pick
+                label="Состояние шаблона в квартире"
+                value={templateState}
+                options={items({
+                  all: 'Все состояния шаблона',
+                  ...templateStates,
+                  rework: 'Назначены работы по обновлению',
+                })}
+                onChange={(v) => change(setTemplateState, v)}
+              />
+              <Pick
+                label="Исполнитель"
+                value={worker}
+                options={[
+                  { value: 'all', label: 'Все исполнители' },
+                  { value: 'none', label: 'Не назначен' },
+                  ...workers.map((w) => ({ value: w.id, label: w.name })),
+                ]}
+                onChange={(v) => change(setWorker, v)}
+              />
+            </div>
+          </details>
         </section>
         {selectable && (
-          <div className="batchbar">
+          <div className="selection-line">
             <Checkbox
               label="Выбрать все показанные"
               checked={!!filtered.length && filtered.every((a) => checked.has(a.id))}
@@ -307,27 +335,19 @@ function App() {
                 );
               }}
             />
-            <span>Выбрано: {selected.length}</span>
+            <span className="muted">Найдено: {filtered.length}</span>
+          </div>
+        )}
+        {selectable && selected.length > 0 && (
+          <div className="batchbar">
+            <strong>Выбрано: {selected.length}</strong>
             {permissions.template && (
-              <Button
-                text="Назначить шаблон"
-                disabled={!selected.length}
-                onClick={() => prepare('template')}
-              />
+              <Button text="Назначить шаблон" onClick={() => prepare('template')} />
             )}
             {permissions.worker && (
-              <Button
-                text="Назначить наладчика"
-                disabled={!selected.length}
-                onClick={() => prepare('worker')}
-              />
+              <Button text="Назначить наладчика" onClick={() => prepare('worker')} />
             )}
-            <Button
-              view="secondary"
-              text="Снять выбор"
-              disabled={!selected.length}
-              onClick={clear}
-            />
+            <Button view="secondary" text="Снять выбор" onClick={clear} />
           </div>
         )}
         {preview && (
@@ -353,10 +373,7 @@ function App() {
               }))}
               onChange={setTarget}
             />
-            <p>
-              Исключённые квартиры не изменятся. Назначенное значение будет заменено у доступных
-              квартир.
-            </p>
+            <p>Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.</p>
             <div className="actions">
               <Button
                 text="Подтвердить назначение"
@@ -367,41 +384,29 @@ function App() {
             </div>
           </section>
         )}
-        <section aria-label="Реестр квартир" className="table-wrap">
-          {filtered.length ? (
-            <Table data={filtered} columns={columns} />
-          ) : (
-            <p className="empty">Квартиры не найдены. Измените фильтры.</p>
-          )}
-        </section>
-        <p className="muted">
-          Показано {filtered.length} из {rows.filter((a) => matches(a, tab)).length} · Счётчики
-          вкладок — до фильтрации. При смене контекста выбор снимается.
-        </p>
-        {apartment && (
-          <section className="confirmation">
-            <h2>Квартира {apartment.number}</h2>
-            <p>
-              {apartment.kitLabel} · {apartment.deliveryLabel}
+        <div className={`workspace${apartment ? ' has-panel' : ''}`}>
+          <div className="registry-content">
+            <section aria-label="Реестр квартир" className="table-wrap">
+              {filtered.length ? (
+                <Table data={filtered} columns={columns} />
+              ) : (
+                <p className="empty">Квартиры не найдены. Измените фильтры.</p>
+              )}
+            </section>
+            <p className="table-footer">
+              Показано {filtered.length} из {rows.filter((a) => matches(a, tab)).length} · Счётчики
+              вкладок — до фильтрации
             </p>
-            <p>Состояние шаблона: {templateStateOf(apartment).label}</p>
-            <VersionDecision
-              key={`${role}:${apartment.id}:${model.registry.revision}`}
-              model={model}
+          </div>
+          {apartment && (
+            <ApartmentPanel
               apartment={apartment}
+              model={model}
               role={role}
+              onClose={closeDetails}
             />
-            <p>Краткие сведения реестра, не полная карточка наладки.</p>
-            <Button
-              view="secondary"
-              text="Закрыть сведения"
-              onClick={() => {
-                model.invalidate();
-                setDetail(null);
-              }}
-            />
-          </section>
-        )}
+          )}
+        </div>
       </fieldset>
     </main>
   );

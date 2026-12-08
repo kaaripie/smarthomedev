@@ -3,17 +3,34 @@
 }
 body {
   margin: 0;
-  background: var(--background-primary, #fff);
+  background: #f5f6f8;
   color: var(--text-primary, #171717);
   font-family: 'SB Sans Text', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
 }
 main {
-  max-width: 1600px;
+  max-width: 1800px;
   margin: auto;
-  padding: 24px;
+  padding: 24px 32px 48px;
 }
-header,
-.demo,
+h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -0.8px;
+}
+h2 {
+  margin: 0;
+  font-size: 22px;
+}
+h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.page-toolbar,
+.page-heading,
+.panel-heading,
+.selection-line,
 .batchbar,
 .actions,
 .tabs {
@@ -22,72 +39,225 @@ header,
   gap: 12px;
   flex-wrap: wrap;
 }
-header {
+.page-toolbar,
+.page-heading,
+.panel-heading,
+.selection-line {
   justify-content: space-between;
-  margin: 28px 0;
 }
-.demo {
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--surface-transparent-secondary, #f0f2f4);
-  border-radius: 16px;
+.page-toolbar {
+  margin-bottom: 20px;
+}
+.page-heading {
+  margin: 0 0 24px;
+}
+.page-heading p {
+  margin: 6px 0 0;
 }
 .role {
-  width: 260px;
+  width: 220px;
 }
-h1 {
-  font-size: 36px;
-  margin: 6px 0;
-}
-h2 {
-  font-size: 22px;
+.registry-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
 }
 .eyebrow,
 .muted,
-small {
+small,
+dt,
+.table-footer,
+.panel-note {
   color: var(--text-secondary, #626870);
 }
-.scope {
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+}
+summary {
+  cursor: pointer;
+  border-radius: 6px;
+}
+.demo-menu {
+  position: relative;
+  font-size: 12px;
+}
+.demo-menu summary {
+  padding: 8px;
+}
+.demo-popover {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(320px, 85vw);
   padding: 16px;
+  background: #fff;
   border: 1px solid #dfe3e8;
   border-radius: 12px;
-  line-height: 1.6;
+  box-shadow: 0 8px 32px #1720331a;
+  z-index: 20;
+}
+.demo-popover p {
+  margin-top: 0;
 }
 .tabs {
-  margin: 24px 0;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #dfe3e8;
+}
+.tabs button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 currentColor;
+  font-weight: 700;
+}
+.filter-card {
+  padding: 16px 20px;
+  background: #fff;
+  border: 1px solid #e4e7ec;
+  border-radius: 16px;
+  margin-bottom: 16px;
 }
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 300px) auto;
   gap: 16px;
-  margin: 24px 0;
   align-items: end;
 }
-.filters > * {
+.filters > *,
+.extra-filter-grid > *,
+.registry-content,
+.apartment-panel {
   min-width: 0;
 }
 .field-label {
   display: block;
   font-size: 13px;
-  margin: 0 0 8px;
+  margin-bottom: 8px;
+}
+.extra-filters {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.extra-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 16px;
+}
+.selection-line {
+  padding: 0 4px;
+  margin: 16px 0;
+  font-size: 13px;
 }
 .batchbar {
-  padding: 16px;
-  background: var(--surface-transparent-secondary, #f0f2f4);
+  padding: 12px 16px;
+  background: #e9edf4;
   border-radius: 12px;
-  margin: 16px 0;
+  margin-bottom: 16px;
+}
+.workspace {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.workspace.has-panel {
+  grid-template-columns: minmax(0, 1fr) 420px;
 }
 .table-wrap {
   overflow: auto;
-  border: 1px solid #dfe3e8;
+  background: #fff;
+  border: 1px solid #e4e7ec;
   border-radius: 16px;
 }
-.confirmation {
+.table-wrap table {
+  width: 100%;
+  min-width: 900px;
+}
+.table-wrap th {
+  color: #626870;
+  font-size: 12px;
+}
+.table-footer {
+  font-size: 12px;
+  margin: 12px 4px;
+}
+.apartment-panel {
+  position: sticky;
+  top: 20px;
   padding: 24px;
-  margin: 20px 0;
-  border: 2px solid var(--text-accent, #19883b);
+  background: #fff;
+  border: 1px solid #dfe3e8;
   border-radius: 16px;
-  max-width: 900px;
+  box-shadow: 0 8px 32px #1720330a;
+  overflow-wrap: anywhere;
+}
+.panel-heading {
+  align-items: flex-start;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e9ecf0;
+}
+.panel-heading h2 {
+  margin-top: 4px;
+}
+.panel-heading .muted {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.facts,
+.planned-work {
+  padding-top: 20px;
+}
+.configuration-name {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+dl {
+  margin: 0;
+}
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0;
+}
+dd {
+  margin: 0;
+  text-align: right;
+}
+.planned-work {
+  margin-top: 20px;
+  border-top: 1px solid #e9ecf0;
+}
+.state-label {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 8px;
+  background: #eef2f8;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.planned-work p {
+  line-height: 1.6;
+}
+.panel-note {
+  margin: 20px 0 0;
+  font-size: 12px;
+}
+.scope,
+.confirmation {
+  padding: 16px;
+  border: 1px solid #dfe3e8;
+  border-radius: 12px;
+  line-height: 1.6;
+  background: #fff;
+}
+.confirmation {
+  margin: 16px 0;
+}
+.apartment-panel .confirmation {
+  background: #f7f8fb;
 }
 .confirmation li {
   margin: 8px 0;
@@ -95,18 +265,21 @@ small {
 .confirmation .actions {
   margin-top: 16px;
 }
+.error-notice {
+  border-color: #e7b6b6;
+}
 small {
   display: block;
   font-size: 12px;
   line-height: 1.5;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .tag {
   display: inline-block;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
   background: #eef2f6;
-  font-size: 13px;
+  font-size: 12px;
 }
 .assembly {
   background: #e8efff;
@@ -129,29 +302,36 @@ small {
   text-align: center;
 }
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid #3184d7;
   outline-offset: 3px;
 }
-@media (max-width: 1000px) {
-  .filters {
-    grid-template-columns: 1fr 1fr;
+@media (max-width: 1100px) {
+  .workspace.has-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .apartment-panel {
+    position: static;
+    grid-row: 1;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   main {
     padding: 16px;
   }
-  .filters {
-    grid-template-columns: 1fr;
+  .filters,
+  .extra-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .role {
     width: 100%;
   }
+  .apartment-panel {
+    padding: 20px;
+  }
   h1 {
     font-size: 28px;
-  }
-  .confirmation {
-    padding: 16px;
   }
 }
