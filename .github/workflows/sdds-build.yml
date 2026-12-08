@@ -29,10 +29,30 @@ jobs:
           if [ -f package-lock.json ]; then
             npm ci 2>&1 | tee install.log
           else
+            echo '::warning::Lock file is not committed; transitive dependencies are not yet reproducible.'
             npm install 2>&1 | tee install.log
           fi
       - name: Record installed versions
         run: npm ls --depth=0 > dependency-versions.txt
+      - name: Collect dependency audit reports
+        run: |
+          set +e
+          npm audit --json > npm-audit-all.json 2> npm-audit-all.stderr.log
+          all_status=$?
+          npm audit --omit=dev --json > npm-audit-production.json 2> npm-audit-production.stderr.log
+          production_status=$?
+          set -e
+          printf 'all_dependencies_exit=%s\nproduction_dependencies_exit=%s\n' "$all_status" "$production_status" > npm-audit-status.txt
+          {
+            echo '## Dependency audit (diagnostic only)'
+            echo "Full audit exit code: $all_status"
+            echo "Production dependency audit exit code: $production_status"
+            echo 'Reports and stderr are in sdds-build-diagnostics. Nonzero may indicate vulnerabilities OR an audit service error; inspect the JSON.'
+            echo 'This step does not fix dependencies or certify application security.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$all_status" -ne 0 ] || [ "$production_status" -ne 0 ]; then
+            echo '::warning::Dependency audit needs review. See diagnostic artifacts; successful build does not mean audit passed.'
+          fi
       - name: Build
         run: |
           set -o pipefail
@@ -54,5 +74,8 @@ jobs:
             frontend/dependency-versions.txt
             frontend/install.log
             frontend/build.log
+            frontend/npm-audit-*.json
+            frontend/npm-audit-*.log
+            frontend/npm-audit-status.txt
           if-no-files-found: warn
           retention-days: 7
