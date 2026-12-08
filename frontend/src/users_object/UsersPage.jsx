@@ -1,0 +1,205 @@
+// Страница «Пользователи» (UC-01). Эталон – прототип v8.12: users(), viewAccountRoles, revokeOne.
+// Список, счётчики и разрешённые действия приходят из listObjectTeam; страница их не вычисляет.
+import React, { useRef, useState } from 'react';
+import { Button, Select, TextField } from '@salutejs/sdds-serv';
+import {
+  Dialog,
+  EmptyState,
+  ErrorNote,
+  Heading,
+  Loading,
+  RoleBadges,
+  useApiQuery,
+} from './common.jsx';
+import { ui } from './texts.mjs';
+import './users-object.css';
+
+/**
+ * @param {{
+ *   api: { listObjectTeam: Function, getAccountRoles: Function, revokeObjectAccess: Function },
+ *   identity: { role?: string, actorId?: string }, // в демо – выбранный вход; в HTTP – {}
+ *   objectId: string,
+ *   onChanged?: (result) => void, // после успешной команды (оболочка обновляет getWorkspace)
+ * }} props
+ */
+export function UsersPage({ api, identity = {}, objectId, onChanged }) {
+  const [q, setQ] = useState('');
+  const [filterRole, setFilterRole] = useState('');
+  const [dialog, setDialog] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const opener = useRef(null);
+  const team = useApiQuery(
+    () => api.listObjectTeam({ ...identity, objectId, q, filterRole }),
+    [api, identity.role, identity.actorId, objectId, q, filterRole],
+  );
+
+  if (team.error && !team.data)
+    return team.error.code === 'FORBIDDEN' ? (
+      <EmptyState title="Нет доступа" hint={team.error.message} />
+    ) : (
+      <ErrorNote error={team.error} />
+    );
+  if (!team.data) return <Loading />;
+  const data = team.data;
+
+  function close() {
+    setDialog(null);
+    setError(null);
+    opener.current?.focus();
+  }
+
+  async function openRoles(person, target) {
+    opener.current = target;
+    setError(null);
+    try {
+      const roles = await api.getAccountRoles({ ...identity, objectId, personId: person.id });
+      setDialog({ kind: 'roles', roles });
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  async function revoke(person) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.revokeObjectAccess({
+        ...identity,
+        objectId,
+        personId: person.id,
+        expectedRevision: data.revision,
+      });
+      setDialog(null);
+      team.reload();
+      onChanged?.(result);
+    } catch (e) {
+      setError(e);
+      if (e.code === 'CONFLICT' || e.code === 'FORBIDDEN') team.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="uo-page" aria-busy={team.loading || busy}>
+      <Heading title={ui.usersTitle} subtitle={data.summary} />
+      <div className="uo-toolbar">
+        <TextField
+          aria-label={ui.searchLabel}
+          placeholder={ui.searchPlaceholder}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Select
+          aria-label={ui.roleFilterLabel}
+          items={data.roleFilterOptions.map((o) => ({ value: o.id, label: o.label }))}
+          value={filterRole}
+          onChange={(...args) => {
+            const next = args.find((item) => typeof item === 'string');
+            if (next !== undefined) setFilterRole(next);
+          }}
+        />
+      </div>
+      {!dialog && <ErrorNote error={error} />}
+      <div className="uo-table-wrap">
+        <table className="uo-table">
+          <thead>
+            <tr>
+              {ui.columns.map((c) => (
+                <th key={c} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  {p.name}
+                  <br />
+                  <small className="uo-muted">{p.email}</small>
+                </td>
+                <td>
+                  <RoleBadges labels={p.roleLabels} />
+                </td>
+                <td>
+                  <div className="uo-actions">
+                    {p.actions.includes('viewAccountRoles') && (
+                      <Button
+                        size="s"
+                        view="secondary"
+                        text={ui.viewAccountRoles}
+                        onClick={(e) => openRoles(p, e.currentTarget)}
+                      />
+                    )}
+                    {p.actions.includes('revokeObjectAccess') && (
+                      <Button
+                        size="s"
+                        view="negative"
+                        text={ui.revoke}
+                        onClick={(e) => {
+                          opener.current = e.currentTarget;
+                          setError(null);
+                          setDialog({ kind: 'revoke', person: p });
+                        }}
+                      />
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {dialog?.kind === 'roles' && <AccountRolesDialog roles={dialog.roles} onClose={close} />}
+      {dialog?.kind === 'revoke' && (
+        <Dialog
+          id="uo-revoke"
+          title={ui.revokeTitle}
+          onClose={close}
+          confirm={{
+            label: ui.revokeConfirm,
+            disabled: busy,
+            onClick: () => revoke(dialog.person),
+          }}
+        >
+          <p>
+            {dialog.person.name} · {data.objectName}
+          </p>
+          <p>{ui.revokeHint}</p>
+          <ErrorNote error={error} />
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+export function AccountRolesDialog({ roles, onClose }) {
+  const { person, objects } = roles;
+  return (
+    <Dialog id="uo-account-roles" title={`Роли аккаунта · ${person.name}`} onClose={onClose}>
+      <p>{person.email}</p>
+      <p>
+        <RoleBadges labels={[ui.readOnly]} />
+      </p>
+      <h3 className="uo-subtitle">{ui.globalRoles}</h3>
+      <p>
+        <RoleBadges labels={person.roleLabels} />
+      </p>
+      <p className="uo-muted">{ui.globalRolesHint}</p>
+      <h3 className="uo-subtitle">{ui.accountObjects}</h3>
+      <p>
+        {objects.length
+          ? objects.map((name, i) => (
+              <React.Fragment key={name}>
+                {i > 0 && <br />}
+                {name}
+              </React.Fragment>
+            ))
+          : ui.accountObjectsEmpty}
+      </p>
+    </Dialog>
+  );
+}

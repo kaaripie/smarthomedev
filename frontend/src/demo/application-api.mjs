@@ -1,10 +1,153 @@
 import { createRegistryApi } from '../api/registry.mjs';
 import { createHeadStageApi } from '../api/head-stage.mjs';
+import { createDemoStore, ApiError } from '../api/demo.mjs';
+import {
+  createUsersObjectMethods,
+  ensureUsersObjectState,
+  primaryRoleOf,
+} from '../users_object/methods.mjs';
+import { availableObjects, context } from '../users_object/rules.mjs';
+import { createShipmentService } from '../shipments_service/shipment-api.mjs';
+import { createTemplateMethods } from '../templates/application-methods.mjs';
+import { roles } from '../domain.mjs';
 
+const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
+const missing = () => new ApiError('NOT_FOUND', 'Запись недоступна');
+
+// Each adapter instance stands for one demonstration login. Request payloads never select an
+// identity. Object membership and activity are looked up again before every business operation.
 export function createDemoApplicationApi(storage) {
-  return Object.freeze({
-    mode: 'demo',
-    ...createRegistryApi(storage),
-    ...createHeadStageApi(storage),
+  const store = createDemoStore(storage);
+  const read = () => ensureUsersObjectState(store.read());
+  const deps = { ...store, read };
+  const legacy = { ...createRegistryApi(storage), ...createHeadStageApi(storage) };
+  const users = createUsersObjectMethods(deps);
+  const shipments = createShipmentService(deps);
+  const templates = createTemplateMethods({
+    ...deps,
+    resolveActor(input, view) {
+      const person = view.people.find((item) => item.id === actorId);
+      if (!person || !person.roles.includes(input.role)) return null;
+      return person.roles.includes('admin')
+        ? { ...person, objects: view.objects.map((object) => object.id) }
+        : person;
+    },
   });
+  let actorId = 'engineer';
+  function resolve(input = {}, { global = false, active = true } = {}) {
+    const state = read();
+    const ctx = context(state, actorId);
+    if (!ctx.me) throw new ApiError('AUTH_REQUIRED', 'Требуется вход в систему');
+    if (active && !ctx.me.active) throw denied();
+    const role = primaryRoleOf(ctx.me);
+    const ids = availableObjects(ctx).map((obj) => obj.id);
+    if ((input.role && input.role !== role) || (input.actorId && input.actorId !== actorId))
+      throw denied();
+    const objectId = input.objectId ?? ids[0] ?? '';
+    if (!global && !ids.includes(objectId)) throw missing();
+    const session = { actorId, role, displayName: ctx.me.name, objectIds: ids };
+    const request = { ...input, ...session, objectId };
+    return { state, session, request, objectId, person: ctx.me };
+  }
+  const api = {
+    mode: 'demo',
+    listDemoAccounts: users.listDemoAccounts,
+    async switchDemoAccount({ actorId: next }) {
+      if (!read().people.some((person) => person.id === next && person.active)) throw denied();
+      actorId = next;
+      return { actorId };
+    },
+    async getRegistry(input = {}) {
+      const { state, session, objectId, person } = resolve(input);
+      const obj = state.objects.find((item) => item.id === objectId);
+      if (obj.type !== 'apt') throw missing();
+      const dto = await legacy.getRegistry();
+      const developer = person.roles.some((role) => role === 'dev' || role === 'manager');
+      const rows = dto.rows
+        .filter((row) => row.obj === objectId && (!developer || row.shipped))
+        .map((row) => ({
+          ...row,
+          workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
+        }));
+      const staff = state.people.filter(
+        (employee) =>
+          employee.active && employee.roles.includes('tech') && employee.objects.includes(objectId),
+      );
+      const visibleWorkers = staff.filter(
+        (employee) => !developer || rows.some((row) => row.worker === employee.id),
+      );
+      return {
+        ...dto,
+        rows,
+        objectId,
+        objectLabel: obj.name === 'Объект 1' && obj.id === 'o1' ? dto.objectLabel : obj.name,
+        workers: visibleWorkers.map((person) => ({
+          id: person.id,
+          name: person.name,
+          primaryRole: primaryRoleOf(person),
+        })),
+        templates: dto.templates.filter(
+          (tpl) => tpl.obj === objectId && (!developer || rows.some((row) => row.tpl === tpl.id)),
+        ),
+        roles,
+        capabilities: { [session.role]: dto.capabilities[session.role] },
+        session: { actorId: session.actorId, role: session.role, displayName: session.displayName },
+      };
+    },
+    // Explicit, demo-only reset remains usable to recover corrupted local storage.
+    resetDemo: legacy.resetDemo,
+    async loadDemo(expectedRevision) {
+      const { session } = resolve({ objectId: 'o1' });
+      if (session.role !== 'tech') throw denied();
+      return legacy.loadDemo(expectedRevision);
+    },
+  };
+  for (const [name, method] of Object.entries(users)) {
+    if (name === 'listDemoAccounts') continue;
+    api[name] = async (input = {}) => {
+      const workspace = name === 'getWorkspace';
+      const global =
+        workspace ||
+        ['getProfile', 'updateClientContact', 'reserveObjectId', 'createObject'].includes(name);
+      const { request } = resolve(input, { global, active: !workspace });
+      return method(request);
+    };
+  }
+  for (const [name, method] of Object.entries(templates)) {
+    api[name] = async (input = {}) => method(resolve(input).request);
+  }
+  for (const [name, method] of Object.entries(shipments)) {
+    api[name] = async (input = {}) => {
+      const { session, request, state, objectId } = resolve(input);
+      if (state.objects.find((item) => item.id === objectId)?.type !== 'apt') throw missing();
+      return method(session, request);
+    };
+  }
+  for (const [name, method] of Object.entries(legacy)) {
+    if (Object.hasOwn(api, name)) continue;
+    api[name] = async (input = {}) => {
+      const { state, session, request, objectId } = resolve(input);
+      if (session.role === 'dev' || session.role === 'manager') throw denied();
+      const ids = [
+        ...(input.rowId ? [input.rowId] : []),
+        ...(Array.isArray(input.ids) ? input.ids : []),
+      ];
+      if (ids.some((id) => !state.rows.some((row) => row.id === id && row.obj === objectId)))
+        throw missing();
+      if (
+        name === 'assign' &&
+        input.kind === 'worker' &&
+        !state.people.some(
+          (person) =>
+            person.id === input.targetId &&
+            person.active &&
+            person.roles.includes('tech') &&
+            person.objects.includes(objectId),
+        )
+      )
+        throw missing();
+      return method(request);
+    };
+  }
+  return Object.freeze(api);
 }

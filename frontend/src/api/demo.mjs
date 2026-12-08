@@ -10,6 +10,7 @@ import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
 import { createAssemblyStartMethods } from './assembly-start.mjs';
 import { createHeadMarkingMethods } from './head-marking.mjs';
+import { ensureUsersObjectState } from '../users_object/methods.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -51,7 +52,7 @@ function assignmentReason(row, kind, catalog) {
   return '';
 }
 
-export function createDemoApi(storage) {
+export function createDemoStore(storage) {
   function read() {
     let raw;
     try {
@@ -59,9 +60,9 @@ export function createDemoApi(storage) {
     } catch {
       throw new ApiError('STORAGE', 'Хранилище браузера недоступно');
     }
-    if (!raw) return initialRegistryState();
+    if (!raw) return ensureUsersObjectState(initialRegistryState());
     try {
-      return migrateRegistryState(JSON.parse(raw));
+      return ensureUsersObjectState(migrateRegistryState(JSON.parse(raw)));
     } catch {
       throw new ApiError('CORRUPT', 'Повреждены демоданные. Сбросьте их с подтверждением.');
     }
@@ -73,6 +74,11 @@ export function createDemoApi(storage) {
       throw new ApiError('STORAGE', 'Изменения не сохранены: хранилище недоступно');
     }
   }
+  return { read, save, ApiError };
+}
+
+export function createDemoApi(storage) {
+  const { read, save } = createDemoStore(storage);
   function authorize(role, kind) {
     if (!roles[role] || !can(role, kind)) throw new ApiError('FORBIDDEN', 'Нет права на операцию');
   }
@@ -132,7 +138,12 @@ export function createDemoApi(storage) {
           'CONFLICT',
           'Данные изменились. Обновите список и повторите предпросмотр.',
         );
-      const list = kind === 'template' ? templateOptions(state) : workers;
+      const list =
+        kind === 'template'
+          ? templateOptions(state)
+          : (state.people?.filter(
+              (p) => p.active && p.roles.includes('tech') && p.objects.includes('o1'),
+            ) ?? workers);
       const target = list.find((item) => item.id === targetId);
       if (!target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
       const items = preview(state, ids, kind);

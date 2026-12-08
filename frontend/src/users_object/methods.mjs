@@ -32,8 +32,11 @@ const IMPLEMENTED = new Set(['viewAccountRoles', 'revokeObjectAccess']);
 
 // Состояние области внутри общего состояния эмулятора; недостающее заполняется синтетикой.
 export function ensureUsersObjectState(state) {
-  if (!Array.isArray(state.objects) || !state.objects.length) state.objects = usersObjectObjects();
-  if (!Array.isArray(state.people) || !state.people.length) state.people = usersObjectPeople();
+  // Синтетика – только если поля нет вовсе; пустой массив – реально пустое состояние.
+  if (state.objects === undefined) state.objects = usersObjectObjects();
+  if (state.people === undefined) state.people = usersObjectPeople();
+  if (!Array.isArray(state.objects) || !Array.isArray(state.people))
+    throw new TypeError('Некорректная схема демоданных');
   for (const o of state.objects) o.integrator ||= DEMO_INTEGRATOR;
   if (!Number.isSafeInteger(state.objectCounter)) state.objectCounter = 100;
   state.audit ||= [];
@@ -135,7 +138,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
   // markPending прототипа: начатые работы исполнителя на объекте – ждать безопасной точки.
   function markPending(state, personId, objectIds) {
     const serviceActive = (row) =>
-      Boolean(row.service) || (state.services || []).some((s) => s.apt === row.id && s.active);
+      (state.services || []).some((s) => s.apt === row.id && s.status === 'Работы начаты');
     const changed = [];
     for (const row of state.rows || []) {
       if (
@@ -169,7 +172,9 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
     },
 
     async getWorkspace(input = {}) {
-      return query(input, (ctx) => workspace(ctx, typeof input.page === 'string' ? input.page : ''));
+      return query(input, (ctx) =>
+        workspace(ctx, typeof input.page === 'string' ? input.page : ''),
+      );
     },
 
     async listObjectTeam(input = {}) {
@@ -182,10 +187,11 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
         );
         const count = (role) => team.filter((p) => p.roles.includes(role)).length;
         const q = text(input.q).toLocaleLowerCase('ru-RU');
-        const role = typeof input.role === 'string' ? input.role : '';
+        const role = typeof input.filterRole === 'string' ? input.filterRole : '';
         const admin = ctx.me.roles.includes('admin');
         return {
           objectId: object.id,
+          objectName: object.name,
           summary:
             `${object.name} · В команде ${team.length}` +
             (side(ctx.me) === 'integrator'

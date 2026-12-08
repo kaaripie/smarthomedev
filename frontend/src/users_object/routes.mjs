@@ -21,7 +21,7 @@ export const usersObjectDemoOperations = Object.freeze(['listDemoAccounts']);
 // Поля тела запроса (контракт для Go-сервера).
 export const usersObjectRequestFields = Object.freeze({
   getWorkspace: ['objectId', 'page'],
-  listObjectTeam: ['objectId', 'q', 'role'],
+  listObjectTeam: ['objectId', 'q', 'filterRole'],
   getAccountRoles: ['objectId', 'personId'],
   getObjectInfo: ['objectId'],
   getProfile: ['objectId'],

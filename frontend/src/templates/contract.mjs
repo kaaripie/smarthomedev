@@ -4,7 +4,7 @@
  * (по умолчанию /api/cabinet/v1). Все вызовы – POST JSON; актор берётся из сессии, команды
  * передают expectedRevision и возвращают revision. Ошибка: { error: { code, reason, message, details? } }.
  */
-import { templateApplicationRoutes as routes } from './application-methods.mjs';
+import { templateApplicationRoutes as routes } from './routes.mjs';
 
 export const TEMPLATE_VERSION_ACTIONS = Object.freeze([
   'open',

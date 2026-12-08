@@ -5,6 +5,8 @@ export const roles = {
   rp: 'РП интегратора',
   admin: 'Администратор',
   tech: 'Наладчик',
+  dev: 'РП застройщика',
+  manager: 'Менеджер застройщика',
 };
 export const stages = {
   design: 'Не готов к сборке',

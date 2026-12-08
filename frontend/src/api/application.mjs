@@ -17,7 +17,14 @@ export async function createApplicationApi(options = {}) {
 export function createLazyApplicationApi(options = {}) {
   let instance;
   const api = { mode: options.mode ?? 'demo' };
-  for (const name of ['getRegistry', ...Object.keys(applicationRoutes), 'resetDemo', 'loadDemo']) {
+  for (const name of [
+    'getRegistry',
+    ...Object.keys(applicationRoutes),
+    'resetDemo',
+    'loadDemo',
+    'listDemoAccounts',
+    'switchDemoAccount',
+  ]) {
     api[name] = async (...args) => {
       instance ||= createApplicationApi(options);
       return (await instance)[name](...args);

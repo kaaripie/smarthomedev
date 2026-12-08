@@ -22,15 +22,7 @@ import {
   TemplatesError,
 } from './read-model.mjs';
 
-export const templateApplicationRoutes = Object.freeze({
-  listTemplateFamilies: '/queries/template-families',
-  createTemplate: '/commands/create-template',
-  createTemplateVersion: '/commands/create-template-version',
-  duplicateTemplateFamily: '/commands/duplicate-template-family',
-  renameTemplateFamily: '/commands/rename-template-family',
-  deleteTemplateFamily: '/commands/delete-template-family',
-  deleteTemplateVersion: '/commands/delete-template-version',
-});
+export { templateApplicationRoutes } from './routes.mjs';
 
 export const REVISION_CONFLICT_TEXT = 'Данные изменились. Обновите список и повторите действие.';
 

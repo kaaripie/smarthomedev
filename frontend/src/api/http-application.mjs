@@ -1,8 +1,15 @@
+import { usersObjectRoutes } from '../users_object/routes.mjs';
+import { shipmentRoutes } from '../shipments_service/shipment-routes.mjs';
+import { templateApplicationRoutes } from '../templates/routes.mjs';
+
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const revision = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export const applicationRoutes = Object.freeze({
+  ...usersObjectRoutes,
+  ...shipmentRoutes,
+  ...templateApplicationRoutes,
   previewAssignment: '/previews/assignment',
   previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',
@@ -150,17 +157,20 @@ export function createHttpApplicationApi({
         if (mutation && (response.status >= 500 || response.status === 408)) {
           throw unknownOutcome(response.status);
         }
-        const codes = { 403: 'FORBIDDEN', 409: 'CONFLICT', 422: 'VALIDATION' };
+        const codes = { 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT', 422: 'VALIDATION' };
         let error;
         try {
           error = (await response.json()).error;
         } catch {
           error = null;
         }
-        throw new ApplicationApiError(
-          codes[response.status] || 'HTTP',
-          text(error?.message) ? error.message : `Ошибка API кабинета: ${response.status}`,
-          { status: response.status },
+        throw Object.assign(
+          new ApplicationApiError(
+            codes[response.status] || 'HTTP',
+            text(error?.message) ? error.message : `Ошибка API кабинета: ${response.status}`,
+            { status: response.status },
+          ),
+          { reason: error?.reason, details: error?.details },
         );
       }
       let body;
@@ -198,10 +208,18 @@ export function createHttpApplicationApi({
 
   const api = {
     mode: 'http',
-    async getRegistry() {
-      const body = await request('/registry');
+    async getRegistry({ objectId } = {}) {
+      const body = await request(
+        '/registry' + (objectId ? '?objectId=' + encodeURIComponent(objectId) : ''),
+      );
       const identity = adoptSession(body.session);
       const registry = validateRegistry(body, identity);
+      if (
+        objectId &&
+        (registry.objectId !== objectId ||
+          registry.rows.some((row) => row.obj && row.obj !== objectId))
+      )
+        throw contractError();
       uncertain = false;
       return { ...registry, session: identity, apiMode: 'http' };
     },
@@ -214,6 +232,9 @@ export function createHttpApplicationApi({
       const payload = { ...input };
       delete payload.role;
       delete payload.actorId;
+      delete payload.objectIds;
+      delete payload.displayName;
+      delete payload.roles;
       const mutation = path.startsWith('/commands/');
       try {
         const result = await request(path, { payload, mutation });
@@ -225,7 +246,7 @@ export function createHttpApplicationApi({
       }
     };
   }
-  for (const name of ['resetDemo', 'loadDemo']) {
+  for (const name of ['resetDemo', 'loadDemo', 'listDemoAccounts', 'switchDemoAccount']) {
     api[name] = async () => {
       throw new ApplicationApiError('DEMO_DISABLED', 'Демооперации недоступны в HTTP-режиме');
     };

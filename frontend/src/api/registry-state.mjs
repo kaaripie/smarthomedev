@@ -9,12 +9,12 @@ const fail = () => {
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
-function checkTemplate(item) {
+function checkTemplate(item, allowedObjects = [objectId]) {
   if (
     !record(item) ||
     typeof item.id !== 'string' ||
     !item.id ||
-    item.obj !== objectId ||
+    !allowedObjects.includes(item.obj) ||
     typeof item.family !== 'string' ||
     !item.family ||
     typeof item.name !== 'string' ||
@@ -136,13 +136,12 @@ export function migrateRegistryState(input) {
     state.revision < 0 ||
     !Number.isSafeInteger(state.workSequence) ||
     state.workSequence < 0 ||
-    !Array.isArray(state.templates) ||
-    !state.templates.length
+    !Array.isArray(state.templates)
   ) {
     fail();
   }
   for (const item of state.templates) {
-    checkTemplate(item);
+    checkTemplate(item, state.objects?.map((object) => object.id) || [objectId]);
   }
   const ids = state.templates.map((item) => item.id);
   const releases = state.templates

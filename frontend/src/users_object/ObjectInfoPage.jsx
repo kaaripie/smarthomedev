@@ -1,0 +1,234 @@
+// «Об объекте», «Помещения» (гостиничный объект) и окно «Добавить объект» (UC-01).
+// Эталон – прототип v8.12: info(), saveObjectInfo(), hotel(), newObject().
+import React, { useEffect, useState } from 'react';
+import { BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
+import {
+  Dialog,
+  EmptyState,
+  ErrorNote,
+  Field,
+  Heading,
+  Loading,
+  StatusNote,
+  useApiQuery,
+} from './common.jsx';
+import { messages, ui } from './texts.mjs';
+import './users-object.css';
+
+const subtitleOf = (type) => (type === 'hotel' ? ui.hotelSubtitle : ui.aptSubtitle);
+
+function Input({ label, value, onChange, maxLength, readOnly }) {
+  return (
+    <Field label={label}>
+      <TextField
+        aria-label={label}
+        value={value}
+        maxLength={maxLength}
+        readOnly={readOnly}
+        aria-readonly={readOnly || undefined}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+      />
+    </Field>
+  );
+}
+
+/**
+ * @param {{
+ *   api: { getObjectInfo: Function, updateObjectInfo: Function },
+ *   identity: { role?: string, actorId?: string },
+ *   objectId: string,
+ *   onChanged?: (result) => void, // после сохранения: оболочка обновляет getWorkspace (имя объекта)
+ * }} props
+ */
+export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
+  const info = useApiQuery(
+    () => api.getObjectInfo({ ...identity, objectId }),
+    [api, identity.role, identity.actorId, objectId],
+  );
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (info.data) setDraft({ ...info.data.object });
+  }, [info.data]);
+
+  if (info.error && !info.data)
+    return info.error.code === 'FORBIDDEN' ? (
+      <EmptyState title="Нет доступа" hint={info.error.message} />
+    ) : (
+      <ErrorNote error={info.error} />
+    );
+  if (!info.data || !draft) return <Loading />;
+  const { object, editable } = info.data;
+  const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    setNotice('');
+    try {
+      const result = await api.updateObjectInfo({
+        ...identity,
+        objectId,
+        name: draft.name,
+        address: draft.address,
+        customer: draft.customer,
+        expectedRevision: info.data.revision,
+      });
+      setNotice(messages.objectSaved);
+      info.reload();
+      onChanged?.(result);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="uo-page" aria-busy={info.loading || busy}>
+      <Heading title={object.name} subtitle={subtitleOf(object.type)} />
+      <section className="uo-card">
+        <div className="uo-fields">
+          <Input
+            label={ui.fieldName}
+            value={draft.name}
+            maxLength={160}
+            readOnly={!editable}
+            onChange={editable ? set('name') : undefined}
+          />
+          <Input
+            label={ui.fieldAddress}
+            value={draft.address}
+            maxLength={300}
+            readOnly={!editable}
+            onChange={editable ? set('address') : undefined}
+          />
+          <Input
+            label={ui.fieldCustomer}
+            value={draft.customer}
+            maxLength={200}
+            readOnly={!editable}
+            onChange={editable ? set('customer') : undefined}
+          />
+          <Input label={ui.fieldIntegrator} value={object.integrator} readOnly />
+          <Input label={ui.fieldId} value={object.id} readOnly />
+        </div>
+        {editable && (
+          <div className="uo-saveline">
+            <Button view="primary" text={ui.save} disabled={busy} onClick={save} />
+          </div>
+        )}
+        <ErrorNote error={error} />
+        <StatusNote text={notice} />
+      </section>
+    </div>
+  );
+}
+
+/** Экран гостиничного объекта (hotel() прототипа). Данные – из getWorkspace оболочки. */
+export function HotelPage({ objectName }) {
+  return (
+    <div className="uo-page">
+      <Heading title={objectName} subtitle={ui.hotelSubtitle} />
+      <section className="uo-card">
+        <H4 role="heading" aria-level={2}>
+          {ui.hotelCardTitle}
+        </H4>
+        <BodyS>{ui.hotelCardText}</BodyS>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Окно «Добавить объект». Оболочка показывает его только при workspace.canCreateObject.
+ * При открытии резервирует идентификатор (reserveObjectId), как прототип (nextId при открытии).
+ * @param {{
+ *   api: { reserveObjectId: Function, createObject: Function },
+ *   identity: { role?: string, actorId?: string },
+ *   revision: number, // workspace.revision
+ *   onCreated: (result: { object: { id, name, type }, page: string, revision: number }) => void,
+ *   onClose: () => void,
+ * }} props
+ */
+export function AddObjectDialog({ api, identity = {}, revision, onCreated, onClose }) {
+  const [reserved, setReserved] = useState(null);
+  const [form, setForm] = useState({ type: 'apt', name: '', address: '', customer: '' });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.reserveObjectId({ ...identity, expectedRevision: revision }).then(
+      (result) => alive && setReserved(result),
+      (e) => alive && setError(e),
+    );
+    return () => {
+      alive = false;
+    };
+    // Резерв – один раз на открытие окна.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.createObject({
+        ...identity,
+        objectId: reserved.objectId,
+        ...form,
+        expectedRevision: reserved.revision,
+      });
+      onCreated(result);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      id="uo-add-object"
+      title={ui.addObjectTitle}
+      onClose={onClose}
+      confirm={{ label: ui.create, disabled: busy || !reserved, onClick: create }}
+    >
+      <div className="uo-fields">
+        <Field label={ui.fieldType}>
+          <Select
+            aria-label={ui.fieldType}
+            items={[
+              { value: 'apt', label: ui.aptSubtitle },
+              { value: 'hotel', label: ui.hotelSubtitle },
+            ]}
+            value={form.type}
+            onChange={(...args) => {
+              const next = args.find((item) => item === 'apt' || item === 'hotel');
+              if (next) set('type')(next);
+            }}
+          />
+        </Field>
+        <Input label={ui.fieldName} value={form.name} maxLength={160} onChange={set('name')} />
+        <Input
+          label={ui.fieldAddress}
+          value={form.address}
+          maxLength={300}
+          onChange={set('address')}
+        />
+        <Input
+          label={ui.fieldCustomer}
+          value={form.customer}
+          maxLength={200}
+          onChange={set('customer')}
+        />
+        <Input label={ui.fieldIntegrator} value={reserved?.integrator || ''} readOnly />
+        <Input label={ui.fieldId} value={reserved?.objectId || ''} readOnly />
+      </div>
+      <ErrorNote error={error} />
+    </Dialog>
+  );
+}
