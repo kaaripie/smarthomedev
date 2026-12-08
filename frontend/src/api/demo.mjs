@@ -110,7 +110,12 @@ export function createDemoApi(storage) {
       const capabilities = Object.fromEntries(
         Object.keys(roles).map((role) => [
           role,
-          { template: can(role, 'template'), worker: can(role, 'worker') },
+          {
+            template: can(role, 'template'),
+            worker: can(role, 'worker'),
+            // UC-02 (v8.12 allow('engineer')): добавление и импорт квартир.
+            apartments: role === 'engineer',
+          },
         ]),
       );
       return clone({

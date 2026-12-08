@@ -1,6 +1,7 @@
 import { seed, templates } from '../domain.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
 import { shipmentRecord } from '../shipments_service/shipment-rules.mjs';
+import { isCreatedApartment } from '../registry/apartment-rules.mjs';
 
 const clone = (value) => structuredClone(value);
 const objectId = 'o1';
@@ -34,8 +35,8 @@ function checkSnapshot(item, row) {
   }
 }
 
-function checkRow(row, catalog) {
-  if (row.obj !== objectId) {
+function checkRow(row, catalog, apartmentObjects) {
+  if (!apartmentObjects.includes(row.obj)) {
     fail();
   }
   if (row.tpl) {
@@ -97,10 +98,15 @@ export function migrateRegistryState(input) {
     !record(state) ||
     ![1, 2].includes(state.schema) ||
     !Array.isArray(state.rows) ||
-    state.rows.length !== seed.length ||
     state.rows.some((row) => !record(row)) ||
-    new Set(state.rows.map((row) => row.id)).size !== seed.length ||
-    !seed.every((row) => state.rows.some((item) => item.id === row.id))
+    new Set(state.rows.map((row) => row.id)).size !== state.rows.length ||
+    !seed.every((row) => state.rows.some((item) => item.id === row.id)) ||
+    (state.schema === 1 && state.rows.length !== seed.length) ||
+    // UC-02: сверх демо-набора допускаются только квартиры, созданные добавлением/импортом.
+    state.rows.some(
+      (row) => !seed.some((item) => item.id === row.id) && !isCreatedApartment(row),
+    ) ||
+    (state.objects !== undefined && !Array.isArray(state.objects))
   ) {
     fail();
   }
@@ -151,8 +157,23 @@ export function migrateRegistryState(input) {
   if (new Set(ids).size !== ids.length || new Set(releases).size !== releases.length) {
     fail();
   }
+  // Квартиры живут только в объектах типа «квартиры» (до первого сохранения справочника объектов
+  // в хранилище — только демо-объект o1). Номер уникален внутри объекта, внешний ID — глобально.
+  const apartmentObjects = state.objects
+    ? state.objects.filter((item) => record(item) && item.type === 'apt').map((item) => item.id)
+    : [objectId];
   for (const row of state.rows) {
-    checkRow(row, state.templates);
+    checkRow(row, state.templates, apartmentObjects);
+  }
+  const numbers = state.rows.map((row) => JSON.stringify([row.obj, String(row.number)]));
+  const externalIds = state.rows.map((row) => row.externalId).filter((value) => value != null);
+  if (
+    new Set(numbers).size !== numbers.length ||
+    new Set(externalIds).size !== externalIds.length ||
+    (state.apartmentCounter !== undefined && !Number.isSafeInteger(state.apartmentCounter)) ||
+    (state.registryAudit !== undefined && !Array.isArray(state.registryAudit))
+  ) {
+    fail();
   }
   const jobs = state.rows.filter((row) => row.changeWork).map((row) => row.changeWork.id);
   if (new Set(jobs).size !== jobs.length) {

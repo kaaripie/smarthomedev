@@ -6,3 +6,84 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
+.registry-toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  background: #25374b;
+  color: #fff;
+  padding: 14px 20px;
+  border-radius: 10px;
+  z-index: 10000;
+  max-width: 85vw;
+}
+.registry-toast[hidden] {
+  display: none;
+}
+.registry-modal {
+  width: min(560px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.registry-modal-wide {
+  width: min(960px, 92vw);
+}
+.registry-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 65vh;
+  overflow: auto;
+}
+.registry-modal-footer,
+.registry-modal-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.registry-modal-footer {
+  justify-content: flex-end;
+}
+.registry-modal-row {
+  justify-content: space-between;
+}
+.registry-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.registry-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.registry-import-table {
+  overflow: auto;
+}
+.registry-import-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.registry-import-table th,
+.registry-import-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: top;
+}
+.registry-import-table th {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.56);
+}
+.registry-import-result small {
+  display: block;
+}
+.registry-notice-warn {
+  background: #fff4e0;
+  border: 1px solid #f5c77e;
+  color: #6b4400;
+  padding: 10px 14px;
+  border-radius: 8px;
+}

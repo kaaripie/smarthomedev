@@ -10,7 +10,11 @@ import { availableObjects, context } from '../users_object/rules.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
 import { createTemplateMethods } from '../templates/application-methods.mjs';
 import { roles } from '../domain.mjs';
+import { createApartmentMethods } from '../registry/apartment-server.mjs';
 
+// Подпись объекта в реестре (для демо-объекта o1 — как в v8.12).
+const objectLabel = (obj) =>
+  obj.name === 'Объект 1' && obj.id === 'o1' ? 'Объект 1 · Демонстрационный объект' : obj.name;
 const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
 const missing = () => new ApiError('NOT_FOUND', 'Запись недоступна');
 
@@ -23,6 +27,7 @@ export function createDemoApplicationApi(storage) {
   const legacy = { ...createRegistryApi(storage), ...createHeadStageApi(storage) };
   const users = createUsersObjectMethods(deps);
   const shipments = createShipmentService(deps);
+  const apartments = createApartmentMethods(deps);
   const templates = createTemplateMethods({
     ...deps,
     resolveActor(input, view) {
@@ -80,7 +85,7 @@ export function createDemoApplicationApi(storage) {
         ...dto,
         rows,
         objectId,
-        objectLabel: obj.name === 'Объект 1' && obj.id === 'o1' ? dto.objectLabel : obj.name,
+        objectLabel: objectLabel(obj),
         workers: visibleWorkers.map((person) => ({
           id: person.id,
           name: person.name,
@@ -115,6 +120,16 @@ export function createDemoApplicationApi(storage) {
   }
   for (const [name, method] of Object.entries(templates)) {
     api[name] = async (input = {}) => method(resolve(input).request);
+  }
+  // UC-02: объект и роль — только из сессии; квартиры создаются лишь в доступном объекте-«квартирах».
+  for (const [name, method] of Object.entries(apartments)) {
+    api[name] = async (input = {}) => {
+      const { state, request, objectId } = resolve(input);
+      const obj = state.objects.find((item) => item.id === objectId);
+      if (obj?.type !== 'apt') throw missing();
+      // Журнал v8.12 пишет имя объекта (O().name), а не подпись реестра.
+      return method({ ...request, objectLabel: obj.name });
+    };
   }
   for (const [name, method] of Object.entries(shipments)) {
     api[name] = async (input = {}) => {

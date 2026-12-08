@@ -20,6 +20,10 @@ export const applicationRoutes = Object.freeze({
   confirmHeadIdentity: '/commands/confirm-head-identity',
   confirmHeadMarking: '/commands/confirm-head-marking',
   recordHeadCheck: '/commands/record-head-check',
+  suggestApartmentExternalId: '/previews/apartment-external-id',
+  previewApartmentImport: '/previews/apartment-import',
+  createApartment: '/commands/create-apartment',
+  commitApartmentImport: '/commands/import-apartments',
 });
 
 export class ApplicationApiError extends Error {
@@ -66,6 +70,8 @@ export function validateRegistry(body, session) {
   if (
     typeof rights.template !== 'boolean' ||
     typeof rights.worker !== 'boolean' ||
+    // UC-02: старый backend может не передавать apartments; иное значение, кроме boolean, — нарушение.
+    (rights.apartments !== undefined && typeof rights.apartments !== 'boolean') ||
     body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
     (['dev', 'manager'].includes(session.role) && body.rows.some((row) => row.shipped !== true)) ||
     body.workers.some((worker) => !text(worker.name)) ||

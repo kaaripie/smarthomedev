@@ -48,6 +48,10 @@ export function registryForWorkspace(api, workspace) {
     'confirmHeadIdentity',
     'confirmHeadMarking',
     'recordHeadCheck',
+    'suggestApartmentExternalId',
+    'createApartment',
+    'previewApartmentImport',
+    'commitApartmentImport',
   ]) {
     bound[method] = (input) => api[method]({ ...input, objectId });
   }

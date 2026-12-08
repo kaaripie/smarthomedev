@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Badge,
@@ -20,6 +20,9 @@ import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
 import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
 import { reportAccess } from './registry/report.mjs';
+import { AddApartmentDialog } from './registry/AddApartmentDialog.jsx';
+import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
+import { RegistryToast, useToast } from './registry/RegistryToast.jsx';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
 import { templateStateLabel } from './presentation.mjs';
@@ -63,7 +66,7 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh 
   const model = useRegistry(scoped);
   return (
     <RegistryScreen
-      model={{ ...model, switchDemoActor: onSwitchActor }}
+      model={{ ...model, api: scoped, switchDemoActor: onSwitchActor }}
       role={workspace.role}
       onTransfer={onTransfer}
       onRefresh={onRefresh}
@@ -85,6 +88,8 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
     [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [transfer, setTransfer] = useState(null);
+  const [toastText, toast] = useToast();
+  const [dialog, setDialog] = useState(null);
   function clear() {
     setTransfer(null);
     setReport(null);
@@ -241,6 +246,15 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
   ];
   const apartment = rows.find((a) => a.id === detail);
   const reporting = reportAccess(model.registry, role);
+  // Диалог UC-02 привязан к объекту и входу: при их смене он не показывается и не отправляет команд.
+  // Fail-closed: UC-02 только для инженера (v8.12 allow('engineer')), даже если сервер ошибочно
+  // выдал apartments: true другой роли.
+  const apartmentsAllowed = role === 'engineer' && permissions?.apartments === true;
+  const dialogContext = JSON.stringify([
+    model.registry.objectId,
+    model.registry.session?.actorId,
+    role,
+  ]);
   const reportContext = JSON.stringify([
     model.registry.objectId,
     model.registry.session?.actorId,
@@ -281,7 +295,7 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
               Квартиры
             </H3>
             <BodyS className="muted">
-              {model.registry.objectLabel || 'Объект'} · {rows.length} квартир
+              {model.registry.objectLabel || 'Объект'} · Квартир: {rows.length}
             </BodyS>
           </div>
           <div className="registry-heading-actions">
@@ -297,6 +311,22 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
                 onSaved={(text) => setReport({ text, context: reportContext })}
                 onError={(text) => setReport({ text, context: reportContext, error: true })}
               />
+            )}
+            {apartmentsAllowed && (
+              <>
+                <Button
+                  view="secondary"
+                  text="Добавить квартиру"
+                  disabled={model.busy}
+                  onClick={() => setDialog({ kind: 'add', context: dialogContext })}
+                />
+                <Button
+                  view="default"
+                  text="Импортировать список квартир"
+                  disabled={model.busy}
+                  onClick={() => setDialog({ kind: 'import', context: dialogContext })}
+                />
+              </>
             )}
           </div>
         </header>
@@ -518,8 +548,41 @@ function RegistryScreen({ model, role, onTransfer, onRefresh }) {
           )}
         </div>
       </fieldset>
+      {dialog?.context === dialogContext && apartmentsAllowed && (
+        <ApartmentDialog
+          key={dialog.context + dialog.kind}
+          kind={dialog.kind}
+          role={role}
+          objectLabel={model.registry.objectLabel || ''}
+          rows={rows}
+          model={model}
+          toast={toast}
+          onClose={() => setDialog(null)}
+          onDone={(message) => {
+            // v8.12 resetList(): после успешного добавления/импорта сбрасываются выбор и фильтры,
+            // открывается «В работе» — новая квартира видна. Отмена и ошибка фильтры не трогают.
+            setDialog(null);
+            setQuery('');
+            setStatus('all');
+            setTpl('all');
+            setWorker('all');
+            setTemplateState('all');
+            setTab('work');
+            clear();
+            toast(message);
+          }}
+        />
+      )}
+      <RegistryToast text={toastText} />
     </main>
   );
+}
+
+// Предпросмотры UC-02 идут через тот же API, привязанный к выбранному объекту, что и реестр.
+function ApartmentDialog({ kind, model, ...props }) {
+  const Dialog = kind === 'add' ? AddApartmentDialog : ApartmentImportDialog;
+  const query = useCallback((operation) => operation(model.api), [model.api]);
+  return <Dialog {...props} query={query} run={model.runApi} error={model.error} />;
 }
 createRoot(document.getElementById('root')).render(
   <PopupProvider>
