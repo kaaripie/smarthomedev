@@ -23,10 +23,10 @@ for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
     }, { key: KEY, value: valid });
     const button = (name) => page.getByRole('button', { name, exact: true });
     const capture = async (name) => {
+      if (process.env.E2E_VISUAL !== '1') return;
       await settledDrawer(page);
-      const path = info.outputPath(`${kind}-${name}.png`);
-      await page.screenshot({ path, fullPage: true });
-      await info.attach(`${kind}-${name}`, { path, contentType: 'image/png' });
+      const body = await page.screenshot({ fullPage: true });
+      await info.attach(`${kind}-${name}`, { body, contentType: 'image/png' });
     };
     await page.goto('/');
     await page.getByRole('tab', { name: /^Все \(/ }).click();

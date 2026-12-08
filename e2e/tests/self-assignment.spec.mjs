@@ -126,8 +126,11 @@ async function openFreeApartment(page) {
     }
   }, { key: KEY, state: fixture() });
   await page.goto('/');
-  await page.getByText('Инженер', { exact: true }).click();
-  await page.getByText('Наладчик', { exact: true }).click();
+  const role = page.locator('.role').getByRole('combobox');
+  await expect(role).toHaveValue('Инженер');
+  await role.click();
+  await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
+  await expect(role).toHaveValue('Наладчик');
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('102');
   await page.getByRole('button', { name: 'Сведения', exact: true }).click();
   return settledDrawer(page);

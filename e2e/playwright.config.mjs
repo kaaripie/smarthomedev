@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
+const full = process.env.E2E_FULL === '1' || process.env.E2E_VISUAL === '1';
+
 export default defineConfig({
   testDir: './tests',
+  testIgnore: full ? [] : ['**/layout.spec.mjs', '**/registry-layout.spec.mjs', '**/visual-states.spec.mjs'],
   timeout: 30000,
   expect: { timeout: 7000 },
   fullyParallel: false,

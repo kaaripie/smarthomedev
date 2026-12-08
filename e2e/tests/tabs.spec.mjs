@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 for (const width of [768, 1280, 1440]) {
-  test(`registry tabs support keyboard navigation at ${width}px`, async ({ page }, info) => {
+  test(`registry tabs support keyboard navigation at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     const tabs = page.getByRole('tablist', { name: 'Разделы квартир', exact: true });
@@ -20,9 +20,6 @@ for (const width of [768, 1280, 1440]) {
     const registry = page.getByRole('region', { name: 'Реестр квартир', exact: true });
     await expect(registry.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(count);
     await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
-    const path = info.outputPath(`all-tabs-${width}.png`);
-    await page.screenshot({ path, fullPage: true });
-    await info.attach(`all-tabs-${width}`, { path, contentType: 'image/png' });
     await page.keyboard.press('End');
     await expect(archive).toBeFocused();
     await expect(archive).toHaveAttribute('aria-selected', 'true');

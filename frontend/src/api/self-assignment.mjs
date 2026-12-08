@@ -15,7 +15,8 @@ export function selfAssignmentReason(row, catalog, actorId) {
   if (row.started || row.paused) return 'Начатую квартиру передаёт уполномоченный сотрудник';
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';
-  if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии шаблона';
+  if (projectTemplateState(row, catalog).blocksFinalization)
+    return 'Сначала решение по версии шаблона';
   return '';
 }
 
@@ -45,7 +46,13 @@ export function createSelfAssignmentMethods({ read, save, ApiError }) {
       row.worker = actorId;
       row.assignmentHistory = [
         ...(row.assignmentHistory || []),
-        { action: 'self-assign', actorId, workerId: actorId, revision: state.revision, at: new Date().toISOString() },
+        {
+          action: 'self-assign',
+          actorId,
+          workerId: actorId,
+          revision: state.revision,
+          at: new Date().toISOString(),
+        },
       ];
       save(state);
       return { revision: state.revision, rowId, actorId };

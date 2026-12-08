@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { settledDrawer, expectDrawerBounds } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {
-  test(`unfiltered registry and drawer at ${width}px`, async ({ page }, info) => {
+  test(`unfiltered registry and drawer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     const search = page.getByRole('textbox', { name: 'Поиск квартир', exact: true });
@@ -12,12 +12,6 @@ for (const width of [768, 1280, 1440]) {
     await expect(openers.first()).toBeVisible();
     expect(await openers.count()).toBeGreaterThan(1);
     const before = await registry.boundingBox();
-    const capture = async (state) => {
-      const path = info.outputPath(`full-registry-${width}-${state}.png`);
-      await page.screenshot({ path, fullPage: true });
-      await info.attach(`full-registry-${width}-${state}`, { path, contentType: 'image/png' });
-    };
-    await capture('closed');
     await openers.first().click();
     const dialog = await settledDrawer(page);
     await expectDrawerBounds(dialog);
@@ -30,7 +24,6 @@ for (const width of [768, 1280, 1440]) {
       document.documentElement.scrollWidth - document.documentElement.clientWidth
     ))).toBeLessThanOrEqual(1);
     await expect(search).toHaveValue('');
-    await capture('open');
     await dialog.getByRole('button', { name: 'Закрыть сведения', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(openers.first()).toBeFocused();

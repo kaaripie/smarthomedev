@@ -4,6 +4,12 @@ on:
   push:
     branches: [feat/sdds-prototype]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Check suite (visual also captures six targeted screenshots)
+        type: choice
+        options: [business, full, visual]
+        default: business
 
 permissions:
   contents: read
@@ -13,6 +19,9 @@ jobs:
     if: github.ref == 'refs/heads/feat/sdds-prototype'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      E2E_FULL: ${{ inputs.mode == 'full' && '1' || '0' }}
+      E2E_VISUAL: ${{ inputs.mode == 'visual' && '1' || '0' }}
     defaults:
       run:
         shell: bash
@@ -38,7 +47,7 @@ jobs:
         run: |
           node --check e2e/playwright.config.mjs
           node --check e2e/summary-reporter.mjs
-          node --check e2e/tests/decisions.spec.mjs
+          for file in e2e/tests/*.mjs e2e/helpers/*.mjs; do node --check "$file"; done
           node --test frontend/src/*.test.mjs
       - name: Build application
         run: npm --prefix frontend run build

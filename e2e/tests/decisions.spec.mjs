@@ -49,17 +49,6 @@ test.beforeEach(async ({ page }) => {
   await expect(button(page, 'Обновить данные')).toBeEnabled();
 });
 
-test.afterEach(async ({ page }, info) => {
-  if (!page.isClosed()) {
-    if (await page.getByRole('dialog', { name: /^Квартира / }).count()) {
-      await settledDrawer(page);
-    }
-    const path = info.outputPath('screen.png');
-    await page.screenshot({ path, fullPage: true });
-    await info.attach('screen', { path, contentType: 'image/png' });
-  }
-});
-
 test('keep: validation, read-only preview, confirmation and reload', async ({ page }) => {
   await openApartment(page, '201');
   const before = await saved(page);

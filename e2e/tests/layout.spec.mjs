@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { settledDrawer, expectDrawerBounds } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {
-  test(`registry keeps its width with apartment drawer at ${width}px`, async ({ page }, info) => {
+  test(`registry keeps its width with apartment drawer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     await page.getByRole('tab', { name: /^Все \(/ }).click();
@@ -26,9 +26,6 @@ for (const width of [768, 1280, 1440]) {
       document.documentElement.scrollWidth - document.documentElement.clientWidth
     ));
     expect(overflow).toBeLessThanOrEqual(1);
-    const path = info.outputPath(`registry-drawer-${width}.png`);
-    await page.screenshot({ path, fullPage: true });
-    await info.attach(`registry-drawer-${width}`, { path, contentType: 'image/png' });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();

@@ -8,12 +8,20 @@ export function SelfAssignment({ apartment, model, role }) {
   if (role !== 'tech') return null;
   const reason = selfAssignmentReason(apartment, model.registry.templates, actorId);
   const actor = model.registry.workers.find((item) => item.id === actorId);
-  const currentPreview = preview && preview.rowId === apartment.id &&
-    preview.actorId === actorId && preview.expectedRevision === model.registry.revision;
+  const currentPreview =
+    preview &&
+    preview.rowId === apartment.id &&
+    preview.actorId === actorId &&
+    preview.expectedRevision === model.registry.revision;
   return (
     <section className="confirmation" aria-label="Самоназначение наладчика">
-      <H5 role="heading" aria-level={3}>Самоназначение наладчика</H5>
-      <BodyS>Демоаккаунт выбирается вручную: авторизации в прототипе нет. В рабочей системе сотрудника определяет сервер.</BodyS>
+      <H5 role="heading" aria-level={3}>
+        Самоназначение наладчика
+      </H5>
+      <BodyS>
+        Демоаккаунт выбирается вручную: авторизации в прототипе нет. В рабочей системе сотрудника
+        определяет сервер.
+      </BodyS>
       <Select
         label="Демоаккаунт наладчика"
         labelPlacement="outer"
@@ -29,15 +37,28 @@ export function SelfAssignment({ apartment, model, role }) {
           }
         }}
       />
-      <BodyS>{reason || 'Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.'}</BodyS>
+      <BodyS>
+        {reason ||
+          'Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.'}
+      </BodyS>
       <Button
         text="Взять квартиру себе"
         disabled={model.busy || Boolean(reason)}
-        onClick={() => setPreview({ role, rowId: apartment.id, actorId, expectedRevision: model.registry.revision })}
+        onClick={() =>
+          setPreview({
+            role,
+            rowId: apartment.id,
+            actorId,
+            expectedRevision: model.registry.revision,
+          })
+        }
       />
       {currentPreview && (
         <section className="confirmation" aria-label="Подтверждение самоназначения">
-          <BodyS>Квартира {apartment.number} будет назначена сотруднику «{actor.name}». Шаблон, фактическая версия и статус комплекта не изменятся. Работа не начнётся.</BodyS>
+          <BodyS>
+            Квартира {apartment.number} будет назначена сотруднику «{actor.name}». Шаблон,
+            фактическая версия и статус комплекта не изменятся. Работа не начнётся.
+          </BodyS>
           <div className="actions">
             <Button
               text="Подтвердить самоназначение"
@@ -48,7 +69,12 @@ export function SelfAssignment({ apartment, model, role }) {
                 model.takeApartment(request);
               }}
             />
-            <Button view="secondary" text="Отменить самоназначение" disabled={model.busy} onClick={() => setPreview(null)} />
+            <Button
+              view="secondary"
+              text="Отменить самоназначение"
+              disabled={model.busy}
+              onClick={() => setPreview(null)}
+            />
           </div>
         </section>
       )}
