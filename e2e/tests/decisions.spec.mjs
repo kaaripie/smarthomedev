@@ -134,7 +134,7 @@ test('cancellation and context switch discard confirmation without writes', asyn
   await button(page, 'Отменить решение').click();
   await expect(confirmation(page)).toHaveCount(0);
   await preview(page);
-  await button(page, 'Закрыть сведения').click();
+  await button(page, 'Вернуться в реестр').click();
   await expect(confirmation(page)).toHaveCount(0);
   await button(page, 'Сведения').click();
   await expect(confirmation(page)).toHaveCount(0);

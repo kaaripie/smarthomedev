@@ -57,7 +57,9 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
       </aside>
       <div className="assembly-stage">
         <h3>Наладка квартиры {apartment.number}</h3>
-        <p>Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}</p>
+        <p>
+          Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}
+        </p>
         <div className="assembly-tabs">
           <Tabs aria-label="Этапы наладки" view="divider" size="s" index={index}>
             {assemblyStages.map((s, i) => (
@@ -83,7 +85,9 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
         <section id="assembly-content" role="tabpanel" aria-labelledby={`stage-${selected}`}>
           <p>{stage.description}</p>
           {position && ['heads', 'devices'].includes(selected) && (
-            <p>Выбранная позиция: {position.code} · {position.name || position.model}</p>
+            <p>
+              Выбранная позиция: {position.code} · {position.name || position.model}
+            </p>
           )}
           {selected === current || (!current && selected === 'preparation') ? (
             <AssemblyPreparation

@@ -241,12 +241,12 @@ function App() {
         {controls}
       </div>
       {model.busy && <p role="status">Выполняется операция…</p>}
-      {model.error && (
+      {!apartment && model.error && (
         <div className="feedback">
           <Note role="alert" text={model.error} view="negative" size="s" />
         </div>
       )}
-      {model.notice && (
+      {!apartment && model.notice && (
         <div className="feedback">
           <Note role="status" text={model.notice} view="positive" size="s" />
         </div>

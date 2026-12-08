@@ -30,19 +30,37 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   const preview = preparation.getByRole('region', { name: 'Подтверждение начала сборки', exact: true });
   const devices = preparation.getByRole('checkbox', { name: 'Весь состав приборов подготовлен' });
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
+  const inventory = dialog.getByRole('complementary', { name: 'Комнаты и устройства' });
+  const tabs = dialog.getByRole('tablist', { name: 'Этапы наладки' });
+  await expect(tabs.getByRole('tab')).toHaveCount(5);
+  await inventory.getByRole('button', { name: /S1/ }).click();
+  await expect(tabs.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('tabpanel')).toContainText('S1');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Только просмотр');
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
+  await tabs.getByRole('tab', { name: 'Подготовка', exact: true }).click();
+  async function toggle(checkbox) {
+    const wasChecked = await checkbox.isChecked();
+    await preparation.locator('label').filter({ hasText: await checkbox.getAttribute('aria-label') }).click();
+    await expect(checkbox).toBeChecked({ checked: !wasChecked });
+  }
   await expect(preparation).toContainText('Физических приборов: 2');
   await expect(start).toBeDisabled();
   await expect(preparation.getByRole('checkbox', { name: 'Рабочий стенд подготовлен' })).toBeDisabled();
-  await devices.check();
-  for (const checkbox of await preparation.getByRole('checkbox').all()) await checkbox.check();
+  await toggle(devices);
+  for (const checkbox of await preparation.getByRole('checkbox').all()) {
+    if (!(await checkbox.isChecked())) await toggle(checkbox);
+  }
   await start.click();
   await expect(preview).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
-  await devices.uncheck();
+  await toggle(devices);
   await expect(preview).toHaveCount(0);
   await expect(start).toBeDisabled();
-  await devices.check();
-  for (const checkbox of await preparation.getByRole('checkbox').all()) await checkbox.check();
+  await toggle(devices);
+  for (const checkbox of await preparation.getByRole('checkbox').all()) {
+    if (!(await checkbox.isChecked())) await toggle(checkbox);
+  }
   await start.click();
   await preparation.getByRole('button', { name: 'Отменить начало сборки', exact: true }).click();
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
