@@ -26,7 +26,13 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
         <div className="panel-heading">
           <div>
             <BodyXS className="muted">Сведения о квартире</BodyXS>
-            <H4 id="apartment-heading" ref={focusHeading} role="heading" aria-level={2} tabIndex={-1}>
+            <H4
+              id="apartment-heading"
+              ref={focusHeading}
+              role="heading"
+              aria-level={2}
+              tabIndex={-1}
+            >
               Квартира {apartment.number}
             </H4>
             <BodyXS className="muted">
@@ -36,7 +42,9 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
           <Button view="secondary" text="Закрыть сведения" onClick={onClose} />
         </div>
         <section className="facts" aria-label="Фактический комплект">
-          <H5 role="heading" aria-level={3}>Фактический комплект</H5>
+          <H5 role="heading" aria-level={3}>
+            Фактический комплект
+          </H5>
           <TextL>{apartment.templateLabel}</TextL>
           <dl>
             <div>

@@ -116,7 +116,9 @@ function App() {
   if (!model.registry)
     return (
       <main>
-        <H3 role="heading" aria-level={1}>Квартиры</H3>
+        <H3 role="heading" aria-level={1}>
+          Квартиры
+        </H3>
         <p role="status">{model.busy ? 'Загрузка данных…' : 'Данные не загружены'}</p>
         {model.error && <Note role="alert" text={model.error} view="negative" size="s" />}
         {controls}
@@ -251,7 +253,9 @@ function App() {
       <fieldset disabled={model.busy} className="registry-fieldset">
         <header className="page-heading">
           <div>
-            <H3 role="heading" aria-level={1}>Квартиры</H3>
+            <H3 role="heading" aria-level={1}>
+              Квартиры
+            </H3>
             <BodyS className="muted">
               Объект 1 · Демонстрационный объект · {rows.length} квартир
             </BodyS>
