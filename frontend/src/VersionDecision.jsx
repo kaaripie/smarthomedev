@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, TextField } from '@salutejs/sdds-serv';
+import { Button, H5, TextField } from '@salutejs/sdds-serv';
 import { decisionTarget } from './decision-view.mjs';
 
 const workLabel = (kind) =>
@@ -31,9 +31,8 @@ export function VersionDecision({ model, apartment, role }) {
     <section aria-label="Решение по версии шаблона">
       {existing && (
         <p>
-          {workLabel(existing.kind)}:{' '}
-          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}. Фактическая
-          конфигурация изменится только после исполнения работ.
+          Статус работ: {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}.
+          Фактическая конфигурация изменится только после исполнения работ.
         </p>
       )}
       {role === 'engineer' && pending && !target && (
@@ -41,7 +40,9 @@ export function VersionDecision({ model, apartment, role }) {
       )}
       {role === 'engineer' && target && (
         <>
-          <h3>Решение инженера по версии</h3>
+          <H5 role="heading" aria-level={3}>
+            Решение инженера по версии
+          </H5>
           <p>
             Доступна {target.name} · v{target.version}. Решение назначает работы, но не выполняет
             обновление комплекта.
@@ -93,7 +94,9 @@ export function VersionDecision({ model, apartment, role }) {
           )}
           {preview && (
             <section className="confirmation" aria-label="Подтверждение решения инженера">
-              <h3>Последствия решения</h3>
+              <H5 role="heading" aria-level={4}>
+                Последствия решения
+              </H5>
               <p>
                 Фактически: {preview.source.name} · v{preview.source.version}. Новая версия:{' '}
                 {preview.target.name} · v{preview.target.version}.
