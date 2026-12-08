@@ -41,10 +41,10 @@ jobs:
         run: |
           set -o pipefail
           npm ci 2>&1 | tee install.log
-      - name: Test domain rules and demo API
+      - name: Test all frontend suites
         run: |
           set -o pipefail
-          node --test src/domain.test.mjs 2>&1 | tee test.log
+          node --test ../scripts/test-all.mjs 2>&1 | tee test.log
       - name: Record source and lock identity
         run: |
           git rev-parse HEAD > source-revision.txt
