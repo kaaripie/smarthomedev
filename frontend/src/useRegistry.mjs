@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDemoApi } from './api/demo.mjs';
-const api = createDemoApi({
+import { createRegistryApi } from './api/registry.mjs';
+const api = createRegistryApi({
   getItem: (key) => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value),
 });

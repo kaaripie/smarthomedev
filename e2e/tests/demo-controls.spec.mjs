@@ -29,7 +29,10 @@ async function resetButton(page) {
 test('changing demo role is read-only and clears pending assignment', async ({ page }) => {
   await open(page);
   const before = await raw(page);
-  await page.getByRole('checkbox', { name: 'Выбрать все показанные', exact: true }).check();
+  const selected = page.getByRole('checkbox', { name: 'Выбрать квартиру 102', exact: true });
+  await expect(selected).toBeVisible();
+  await selected.click();
+  await expect(selected).toBeChecked();
   await page.getByRole('button', { name: 'Назначить наладчика', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Подтверждение назначения', exact: true })).toBeVisible();
   const role = page.locator('.role').getByRole('combobox');
