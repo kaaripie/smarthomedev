@@ -3,8 +3,8 @@ import { reconcileHeadStage } from './head-stage.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
-export function headMarkingState(state, row, actorId, code) {
-  const identity = headIdentityState(state, row, actorId, code);
+export function headMarkingState(state, row, actorId, code, options = {}) {
+  const identity = headIdentityState(state, row, actorId, code, options);
   const saved = row?.headMarkings?.[code];
   const marked = Boolean(identity.token && saved?.token === identity.token);
   const reason = identity.reason || (!identity.verified ? 'Сначала сверьте модель и S/N' : '');

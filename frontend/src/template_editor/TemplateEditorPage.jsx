@@ -564,11 +564,7 @@ export function TemplateEditorPage({
     );
 
   const publish = async () => {
-    if (state.dirty) {
-      const saved = await session.save();
-      if (!saved.ok) return;
-    }
-    action('publish');
+    if (await session.preparePublish()) action('publish');
   };
 
   return (

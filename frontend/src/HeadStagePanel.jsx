@@ -110,15 +110,19 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
   const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
   const heads = positions.filter((p) => typeof p.type === 'string' && p.type.startsWith('head-'));
   const position = heads.find((p) => p.code === code) || heads[0];
-  const state = headStageState(model.registry, apartment, actorId);
+  const state = headStageState(model.registry, apartment, actorId, { client: true });
   const progress = headProgress(
     heads.map((p) => ({
       code: p.code,
-      ...headMarkingState(model.registry, apartment, actorId, p.code),
+      ...headMarkingState(model.registry, apartment, actorId, p.code, { client: true }),
     })),
   );
-  const identity = position && headIdentityState(model.registry, apartment, actorId, position.code);
-  const marking = position && headMarkingState(model.registry, apartment, actorId, position.code);
+  const identity =
+    position &&
+    headIdentityState(model.registry, apartment, actorId, position.code, { client: true });
+  const marking =
+    position &&
+    headMarkingState(model.registry, apartment, actorId, position.code, { client: true });
   const current = preview?.request.expectedRevision === model.registry.revision;
   function offer(kind, details) {
     model.invalidate();

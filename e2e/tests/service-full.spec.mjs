@@ -410,20 +410,64 @@ async function ship(page) {
   await page.getByRole('link', { name: 'Квартиры', exact: true }).click();
 }
 
-test('отгрузка → приглашение → сервис: передать, решить, назначить, смена исполнителя, начать, пауза/возобновление, завершить → история → приглашение снова действует', async ({
-  page,
-  context,
-}, info) => {
-  try {
-    await scenario(page, context, info);
-  } catch (error) {
-    const clean = new Error(redact(error?.message));
-    clean.stack = redact(error?.stack);
-    throw clean;
-  }
-});
+for (const [title, replace] of [
+  [
+    'отгрузка → приглашение → сервис: передать, решить, назначить, смена исполнителя, начать, пауза/возобновление, завершить → история → приглашение снова действует',
+    false,
+  ],
+  ['сервис: замена Ws1 с новой привязкой и техническими проверками без повторной упаковки', true],
+]) {
+  test(title, async ({ page, context }, info) => {
+    try {
+      await scenario(page, context, info, replace);
+    } catch (error) {
+      const clean = new Error(redact(error?.message));
+      clean.stack = redact(error?.stack);
+      throw clean;
+    }
+  });
+}
 
-async function scenario(page, context, info) {
+async function replaceLeakSensor(page, drawer, sealed, finish) {
+  const code = 'Ws1';
+  const previous = sealed.bound[code];
+  expect(typeof previous).toBe('string');
+  await stageTab(drawer, 'Устройства').click();
+  const card = await select(drawer, code);
+  await button(card, 'Не то устройство').click();
+  await button(
+    drawer.getByRole('region', { name: 'Не то устройство', exact: true }),
+    'Отключить устройство',
+  ).click();
+  await expect(finish).toBeDisabled();
+  const invalid = await apartment(page);
+  expect(invalid.phase).toBe('devices');
+  expect(invalid.bound[code]).toBeUndefined();
+  expect(invalid.finalChecks).toBeUndefined();
+  expect(invalid.deviceStageHistory.at(-1)).toMatchObject({ reason: 'service-reset', code });
+  const replacement = await select(drawer, code);
+  await bind(drawer, replacement);
+  const settings = button(replacement, 'Применить настройки к устройству');
+  if (await settings.count()) await applySettings(replacement);
+  const observation = replacement.locator('[aria-label="Последнее событие"]');
+  await expect(observation.locator('strong')).toHaveText(/\S/);
+  await expect(observation.locator('time')).toBeVisible();
+  await tickDev(replacement, 'Проверено');
+  await label(drawer, replacement, code, { last: true });
+  await expect(stageTab(drawer, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
+  await expect(finish).toBeDisabled();
+  const paired = await apartment(page);
+  expect(typeof paired.bound[code]).toBe('string');
+  expect(paired.bound[code]).not.toBe(previous);
+  await passFinalChecks(drawer, sealed.snapshot.positions.length);
+  await expect(finish).toBeEnabled();
+  const checked = await apartment(page);
+  expect(checked.finishHistory.map((h) => h.to)).toEqual(['packing', 'sealed', 'packing']);
+  expect(checked.packing).toEqual(sealed.packing);
+  expect(checked.readySnapshot).toEqual(sealed.readySnapshot);
+}
+
+async function scenario(page, context, info, replace) {
   test.setTimeout(600000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -533,6 +577,7 @@ async function scenario(page, context, info) {
   expect(resumed.paused).toBe(false);
 
   const finish = button(banner(card), 'Завершить сервис');
+  if (replace) await replaceLeakSensor(page, card, sealed, finish);
   await expect(finish).toBeVisible();
   // Обёртка <span> получает title только при блокере; без блокера атрибута нет.
   info.annotations.push({
@@ -547,7 +592,13 @@ async function scenario(page, context, info) {
   await button(form, 'Завершить сервис').click();
   await toast(page, 'Опишите выполненные работы');
   expect((await services(page)).find((s) => s.id === request.id).status).toBe('Работы начаты');
-  await form.locator('#serviceCompletion').fill('Датчик протечки заменён, проверки пройдены');
+  await form
+    .locator('#serviceCompletion')
+    .fill(
+      replace
+        ? 'Датчик протечки заменён, проверки пройдены'
+        : 'Проверки пройдены, замена не потребовалась',
+    );
   await button(form, 'Завершить сервис').click();
   await expect(banner(card)).toHaveCount(0);
   const history = card.locator('details.service-history');
@@ -559,7 +610,8 @@ async function scenario(page, context, info) {
   expect(closed.status).toBe('Завершена');
   const done = saved.rows.find((r) => r.number === NUMBER);
   expect([done.sealed, done.shipped, done.resident ?? false]).toEqual([true, true, false]);
-  expect(done.readySnapshot.rowId).toBe(sealed.id);
+  expect(done.readySnapshot).toEqual(sealed.readySnapshot);
+  expect(done.packing).toEqual(sealed.packing);
 
   // Ранее выданное приглашение снова действует.
   await publicPage.reload();

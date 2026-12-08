@@ -3,7 +3,12 @@
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
 // emulatePeripheral / pairingTick / flowWrongPeripheral / flowAddExtra / flowRemoveExtra.
 import { configuration, projectTemplateState } from '../template-versions.mjs';
-import { activeApartment, workSessionReason } from './work-session.mjs';
+import { activeApartment, serviceSessionReason, workSessionReason } from './work-session.mjs';
+import {
+  clientServiceAssemblyContext,
+  SERVICE_CONTEXT_TEXT,
+  serviceAssemblyContext,
+} from './service-assembly.mjs';
 import { deviceModel } from './device-models.mjs';
 import {
   DEVICE_OPERATION_WAIT,
@@ -33,6 +38,10 @@ export class DevicePairingError extends Error {
 // Дословные тексты прототипа (pairingPanel, flowRecord, apartmentFlowV81).
 export const PAIRING_TEXT = Object.freeze({
   paused: 'Работа приостановлена. Нажмите «Продолжить» в верхнем блоке.',
+  serviceWrongDevice:
+    'Сервисная замена: устройство будет отключено, его настройки и проверки позиции сброшены. Этап «Устройства» и «Проверку комплекта» нужно пройти заново; упаковка и пломба повторно не требуются.',
+  serviceReplace:
+    'Сервис: для замены выберите дефектное устройство и нажмите «Не то устройство» — этап «Устройства» и проверки будут пройдены заново.',
   statusHere: 'Поиск запущен · до нахождения одного устройства',
   statusIdle: 'Поиск не запущен',
   hintActive:
@@ -76,13 +85,29 @@ export function headReady(row, code) {
 }
 
 // Общий запрет рабочих действий этапа «Устройства» (canWork прототипа в терминах репозитория).
-export function devicePairingReason(state, row, actorId) {
+// { reset: true } — «Не то устройство» (flowWrongPeripheral/flowResetPosition эталона): в
+// сервисной замене доступно на любом этапе отгруженной квартиры (canWork && serviceWork).
+// { client: true } — только проекции UI (по реестру и serviceContexts); команды сервера
+// всегда используют строгий serviceAssemblyContext по журналу state.services.
+export function devicePairingReason(state, row, actorId, { reset = false, client = false } = {}) {
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
-  const session = workSessionReason(state, row, actorId, 'pause');
+  const service = row.workCase?.kind === 'service';
+  const context = client ? clientServiceAssemblyContext : serviceAssemblyContext;
+  const serviceContext = service ? context(state, row, actorId) : null;
+  // Строка в сервисе вне единого контекста (связь с UC-12, расхождение назначения, другая
+  // работа) — честный текст отдельного контекста, а не «сборка завершена».
+  if (service && !serviceContext) return SERVICE_CONTEXT_TEXT;
+  const session = serviceContext
+    ? serviceSessionReason(state, row, actorId, 'pause')
+    : workSessionReason(state, row, actorId, 'pause');
   if (session) return row.paused === true && row.started === true ? PAIRING_TEXT.paused : session;
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
-  if (row.phase !== 'devices') return 'Подключение устройств доступно на этапе «Устройства»';
+  if (row.phase !== 'devices' && !(serviceContext && reset)) {
+    return serviceContext
+      ? PAIRING_TEXT.serviceReplace
+      : 'Подключение устройств доступно на этапе «Устройства»';
+  }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (projectTemplateState(row, state.templates).blocksFinalization) {
     return 'Сначала решение инженера по версии шаблона';
@@ -116,8 +141,9 @@ export function publicPairingSearches(state) {
   );
 }
 
+// Проекция UI: состояние — реестр клиента (клиентский контекст сервиса).
 export function devicePairingView(state, row, actorId) {
-  const reason = devicePairingReason(state, row, actorId);
+  const reason = devicePairingReason(state, row, actorId, { client: true });
   const session = row ? pairingSession(state, row) : null;
   const active = session?.active === true ? session : null;
   const positions = row
@@ -146,6 +172,10 @@ export function devicePairingView(state, row, actorId) {
     : [];
   return {
     reason,
+    resetReason: row
+      ? devicePairingReason(state, row, actorId, { reset: true, client: true })
+      : reason,
+    service: Boolean(row && clientServiceAssemblyContext(state, row, actorId)),
     session: active,
     positions,
     stage: deviceStageView(state, row),
@@ -156,6 +186,29 @@ export function devicePairingView(state, row, actorId) {
       total: positions.length,
     },
   };
+}
+
+// Сервисная замена после подтверждённого комплекта: flowInvalidate(a, 2) эталона — этап
+// «Устройства» и следующие за ним проверки снова не пройдены; упаковка сохраняется
+// (invalidateFinish при workCase «В работе»). Возврат фиксируется в истории этапа, поэтому
+// «Устройства» считаются пройденными только после нового перехода devices → tests.
+function returnToDevices(state, row, actorId, code) {
+  if (row.deviceStageHistory !== undefined && !Array.isArray(row.deviceStageHistory)) {
+    throw new DevicePairingError('CORRUPT', 'Повреждена история этапа устройств');
+  }
+  row.deviceStageHistory = [
+    ...(row.deviceStageHistory || []),
+    {
+      from: row.phase || 'service',
+      to: 'devices',
+      reason: 'service-reset',
+      code,
+      actorId,
+      at: new Date().toISOString(),
+      revision: state.revision,
+    },
+  ];
+  row.phase = 'devices';
 }
 
 export function note(state, row, actorId, text, detail = '') {
@@ -298,8 +351,8 @@ export function createDevicePairingMethods({
     const row = state.rows.find((item) => item.id === rowId);
     return { state, row };
   }
-  function workable(state, row, actorId) {
-    const reason = devicePairingReason(state, row, actorId);
+  function workable(state, row, actorId, options) {
+    const reason = devicePairingReason(state, row, actorId, options);
     if (reason) throw new ApiError('BLOCKED', reason);
   }
   function position(state, row, code) {
@@ -412,7 +465,7 @@ export function createDevicePairingMethods({
     async rejectPairedDevice(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
-      workable(state, row, actorId);
+      workable(state, row, actorId, { reset: true });
       const p = position(state, row, code);
       const binding = row.deviceBindings?.[p.code];
       if (!record(binding) || row.bound?.[p.code] !== binding.deviceId) {
@@ -436,6 +489,7 @@ export function createDevicePairingMethods({
       delete bindings[p.code];
       row.deviceBindings = bindings;
       resetDeviceResults(row, p.code);
+      if (row.phase !== 'devices') returnToDevices(state, row, actorId, p.code);
       invalidateFinish(row);
       note(state, row, actorId, PAIRING_TEXT.reset, p.code);
       save(state);

@@ -527,26 +527,36 @@ test('assemblyCompletionBlocker: шаги → непройденные пров�
   };
   assert.equal(blocker(svc), '');
 
-  // Настоящая команда провала после отгрузки не исполняется: load() отказывает SHIPPED
-  // (methods.mjs), и этап «Проверка» не активен, пока steps.tests не снят (flowFinalAllowed
-  // эталона). Состояние не меняется. Перепроверка в сервисе — gap G1–G4 (assembly_flow).
+  // Настоящая команда провала после отгрузки (G6, assembly_flow): load() пускает отгруженную
+  // квартиру только в едином серверном контексте сервиса (serviceAssemblyContext). Дальше —
+  // правила этапа эталона: пока steps.tests не снят, «Проверка» не активна (flowFinalAllowed);
+  // после invalidateFinish — только по порядку строк. Отказы не меняют состояние.
   const g = fixture({ state: structuredClone(svc) });
-  const key = g.view().tests.rows.at(-1).key;
-  for (const st of [
-    svc,
-    (() => {
-      const x = structuredClone(svc);
-      invalidateFinish(a3(x));
-      return x;
-    })(),
+  const rows = g.view().tests.rows;
+  const key = rows.at(-1).key;
+  const reopened = (() => {
+    const x = structuredClone(svc);
+    invalidateFinish(a3(x));
+    return x;
+  })();
+  for (const [st, k, message] of [
+    [svc, key, 'Этап проверки комплекта сейчас недоступен'],
+    [reopened, key, 'Сначала подтвердите предыдущие проверки'],
   ]) {
     const h = fixture({ state: structuredClone(st) });
     const frozen = JSON.stringify(h.state);
-    await assert.rejects(h.api.failFinalCheck(h.base({ key, detail: 'нет' })), {
+    await assert.rejects(h.api.failFinalCheck(h.base({ key: k, detail: 'нет' })), {
       code: 'BLOCKED',
-      message: 'Комплект уже передан застройщику',
+      message,
     });
     assert.equal(JSON.stringify(h.state), frozen);
+  }
+  {
+    // Реальный провал первой строки после инвалидации — команда исполняется, завершение
+    // сервиса блокируется (не '').
+    const h = fixture({ state: structuredClone(reopened) });
+    await h.api.failFinalCheck(h.base({ key: rows[0].key, detail: 'нет' }));
+    assert.equal(blocker(h.state), 'CHECKS_FAILED');
   }
 
   // Сохранённый провал канонической структуры (чистая failFinalCheck: clearFrom + failures)

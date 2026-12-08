@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Tabs, TabItem } from '@salutejs/sdds-serv';
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
-import { assemblyStage, assemblyStages } from './assembly-route.mjs';
+import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { configuration } from './template-versions.mjs';
 import { AssemblyFinishStage } from './assembly_finish/AssemblyFinishStage.jsx';
@@ -26,7 +26,11 @@ const FINISH = ['tests', 'packing'];
 const remembered = new Map();
 
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
-  const current = assemblyStage(apartment);
+  const current = assemblyStage(apartment, model.registry, actorId);
+  // Сервисная замена: «Не то устройство» эталона (pairingPanel → foundDeviceCard) доступно на
+  // любом этапе (canWork && !sealed), поэтому вкладка «Устройства» открывает панель позиций и
+  // после перехода к проверкам/упаковке. Прочие действия панели закрыты причиной сервера.
+  const service = Boolean(serviceAssemblyStage(apartment, model.registry, actorId));
   // Опломбированная квартира: шаги 4–5 доступны для просмотра (документы, фото, пломба).
   const done = !current && apartment.sealed && apartment.packing ? 'packing' : null;
   const memo = remembered.get(apartment.id);
@@ -170,7 +174,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
               Выбранная позиция: {position.code} · {position.name || position.model}
             </p>
           )}
-          {selected === current && current === 'heads' ? (
+          {selected === 'heads' && (current === 'heads' || service) ? (
             <HeadStagePanel
               key={`${actorId}:${code}:${model.registry.revision}`}
               apartment={apartment}
@@ -180,7 +184,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
               code={code}
               commands={commands}
             />
-          ) : selected === current && current === 'devices' ? (
+          ) : selected === 'devices' && (current === 'devices' || service) ? (
             <DeviceStagePanel
               apartment={apartment}
               model={viewModel}
@@ -192,7 +196,11 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
           ) : FINISH.includes(selected) &&
             (selected === current || done || (current === 'packing' && selected === 'tests')) ? (
             <>
-              {selected === current && (
+              {/* Отгруженная квартира (сервисная замена): пауза/возобновление — единственная
+                  штатная кнопка сервисного баннера (ServicePanel, pauseWork эталона). Здесь без
+                  дубля: workSessionReason ординарной сборки дал бы отключённую кнопку с
+                  «Обычная сборка уже завершена». */}
+              {selected === current && !apartment.shipped && (
                 <StageSessionControls
                   apartment={apartment}
                   model={viewModel}

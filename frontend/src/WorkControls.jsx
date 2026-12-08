@@ -11,7 +11,11 @@ export function WorkControls({ apartment, model, actorId, role }) {
   if (
     !model.registry.technician?.work ||
     apartment.worker !== actorId ||
-    apartment.started !== true
+    apartment.started !== true ||
+    // Отгруженная квартира: пауза/возобновление сервиса — единственная штатная кнопка
+    // сервисного баннера (ServicePanel; в эталоне одна pauseWork() в шапке). Здесь дубль дал бы
+    // отключённую кнопку с «Обычная сборка уже завершена».
+    apartment.shipped
   )
     return null;
   const action = apartment.paused ? 'resume' : 'pause';

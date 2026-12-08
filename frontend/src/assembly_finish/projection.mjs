@@ -9,7 +9,8 @@
 //   row.finishJournal = [{ key, text, detail, by, at, revision }]
 
 import { activeChange, configuration, pendingVersionDecision } from '../template-versions.mjs';
-import { activeApartment, workSessionReason } from '../api/work-session.mjs';
+import { activeApartment, serviceSessionReason, workSessionReason } from '../api/work-session.mjs';
+import { clientServiceAssemblyContext } from '../api/service-assembly.mjs';
 import { createDeviceCatalog } from '../scenarios/catalog.mjs';
 import { createScenarioModel } from '../scenarios/model.mjs';
 import * as finalScenarios from '../scenarios/final.mjs';
@@ -72,7 +73,8 @@ export function finishFlowAdapterFrom(adapter) {
     positionDone(state, row, code) {
       const head = row?.headBindings?.[code];
       if (head) {
-        const leftHeads = (row.headStageHistory || []).some((x) => x?.from === 'heads');
+        // Последний переход, а не «когда-либо»: сервисный сброс Hn дописывает to:'heads'.
+        const leftHeads = lastTo(row.headStageHistory) === 'devices';
         return (
           leftHeads &&
           head.status === 'confirmed' &&
@@ -237,6 +239,8 @@ function changeReasons(row) {
   return out;
 }
 
+const lastTo = (list) => (Array.isArray(list) && list.length ? list.at(-1)?.to : null);
+
 const lastAt = (list, to) =>
   [...(Array.isArray(list) ? list : [])].reverse().find((x) => x?.to === to)?.at || null;
 
@@ -244,9 +248,23 @@ const lastAt = (list, to) =>
  * Условия этапов. Активность считается так же, как у других этапов в repo:
  * назначенный наладчик, сборка начата и не на паузе, нет другой активной квартиры.
  */
-export function finishGate(state, row, actorId, flow = defaultFlowAdapter) {
+// { client: true } — только assemblyFinishView (реестр клиента): сервисный контекст берётся из
+// проекции serviceContexts (clientServiceAssemblyContext). Сервер (methods.mjs, completion.mjs)
+// вызывает без опции: workSessionReason → строгий activeServiceContext по state.services.
+export function finishGate(
+  state,
+  row,
+  actorId,
+  flow = defaultFlowAdapter,
+  { client = false } = {},
+) {
   const kit = finishKit(state, row);
-  const session = row ? workSessionReason(state, row, actorId, 'pause') : 'Квартира не найдена';
+  const clientService = client && row ? clientServiceAssemblyContext(state, row, actorId) : null;
+  const session = !row
+    ? 'Квартира не найдена'
+    : clientService
+      ? serviceSessionReason(state, row, actorId, 'pause')
+      : workSessionReason(state, row, actorId, 'pause');
   const block = row ? finalStageBlock(state, row) : '';
   const sealed = Boolean(row?.sealed);
   const base =
@@ -271,17 +289,32 @@ export function finishGate(state, row, actorId, flow = defaultFlowAdapter) {
     : null;
   const stepsDone = {
     prep: Boolean(row?.assemblyStart),
-    heads: Boolean(lastAt(row?.headStageHistory, 'devices')),
-    devices: Boolean(lastAt(row?.deviceStageHistory, 'tests')),
+    // Последний переход: сервисная замена Hn (assembly_flow, returnHeadDevice) дописывает
+    // to:'heads' — шаг снова не пройден до нового heads → devices (обычный поток пишет только
+    // to:'devices', поэтому для него итог прежний).
+    heads: lastTo(row?.headStageHistory) === 'devices',
+    // Последний переход этапа: сервисная замена (assembly_flow, rejectPairedDevice) возвращает
+    // «Устройства» записью to:'devices' — шаг снова не пройден до нового devices → tests.
+    devices: lastTo(row?.deviceStageHistory) === 'tests',
     tests:
       ready &&
       ['packing', '', null, undefined].includes(row?.phase) &&
       Boolean(lastAt(row?.finishHistory, 'packing')),
   };
   // flowFirst прототипа: активен первый незавершённый этап.
+  // Сервис (workCase «В работе»): упаковка не повторяется (flowInvalidate эталона сохраняет
+  // шаг «Упаковка»), поэтому после повторной проверки комплекта активного этапа нет
+  // (flowFirst = 5): ни автопломбы, ни новой readySnapshot. first = null НЕ означает
+  // «упаковка засчитана»: это только отсутствие активного этапа в мастере. Засчитана ли
+  // исходная упаковка — решает только packingEvidence в completion.mjs (completeServiceWork).
+  const servicePacked =
+    row?.workCase?.kind === 'service' &&
+    row.workCase.status === 'В работе' &&
+    row.workCase.requiresRepack !== true;
   const first = sealed
     ? null
-    : ['prep', 'heads', 'devices', 'tests'].find((k) => !stepsDone[k]) || 'packing';
+    : ['prep', 'heads', 'devices', 'tests'].find((k) => !stepsDone[k]) ||
+      (servicePacked ? null : 'packing');
   return {
     kit,
     results,
@@ -324,7 +357,7 @@ export function assemblyFinishView(
   flow = defaultFlowAdapter,
   capabilities = { scenarioRun: 'unavailable' },
 ) {
-  const g = finishGate(state, row, actorId, flow);
+  const g = finishGate(state, row, actorId, flow, { client: true });
   if (!g.kit) return { reason: g.reason, phase: row?.phase || null, tests: null, packing: null };
   const packing = currentPacking(row, g.gate);
   // Строки проверок выключены не молча: если этап «Проверка комплекта» записан, а предыдущий

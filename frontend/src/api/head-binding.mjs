@@ -8,7 +8,8 @@
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration, projectTemplateState } from '../template-versions.mjs';
-import { activeApartment, workSessionReason } from './work-session.mjs';
+import { activeApartment, assemblySessionReason } from './work-session.mjs';
+import { deviceOperationRunning, DEVICE_OPERATION_WAIT } from './pairing-pause.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
@@ -131,10 +132,21 @@ function freeHubs(state, account) {
 }
 
 // Общий запрет рабочих действий первичной привязки (speakerEditable/canWork v8.12).
-export function headBindingReason(state, row, actorId) {
-  const reason = workSessionReason(state, row, actorId, 'pause');
+// { reset: true } — «Не то устройство» Hn (flowHeadWrong → flowHeadReturn → flowResetPosition
+// эталона): в сервисной замене доступно на любом этапе (canWork && !sealed), но не во время
+// операции на устройстве и не при активном поиске этой квартиры (отмену поиска в УД не
+// заявляем — сначала штатная остановка). Только серверное состояние (view — getHeadBinding).
+export function headBindingReason(state, row, actorId, { reset = false } = {}) {
+  if (!row) return 'Квартира не найдена';
+  const reason = assemblySessionReason(state, row, actorId);
   if (reason) return reason;
-  if ((row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
+  const serviceReset = reset && row.workCase?.kind === 'service';
+  if (serviceReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
+  const search = state.pairingSearches?.[row.obj];
+  if (serviceReset && search?.active === true && search.rowId === row.id) {
+    return 'Сначала остановите поиск устройств';
+  }
+  if (!serviceReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
   }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
@@ -177,7 +189,9 @@ export function headBindingView(state, row, actorId, code, { demo = false, accou
     status: binding ? 'bound' : 'unbound',
     dependents,
     // «Не то устройство» после привязки: v8.12 разрешает, пока квартира в работе и не опечатана.
-    returnReason: binding ? reason : 'Устройство не привязано',
+    returnReason: binding
+      ? headBindingReason(state, row, actorId, { reset: true })
+      : 'Устройство не привязано',
   };
   if (kind === 'speaker') {
     view.speaker = {
@@ -271,6 +285,21 @@ function resetHead(state, row, code, { resetDependent, invalidateFinish }) {
   return snapshot;
 }
 
+function returnToHeads(state, row, actorId, code) {
+  const entry = {
+    from: row.phase || 'service',
+    to: 'heads',
+    reason: 'service-reset',
+    code,
+    actorId,
+    at: new Date().toISOString(),
+    revision: state.revision,
+  };
+  row.headStageHistory = [...(row.headStageHistory || []), entry];
+  row.deviceStageHistory = [...(row.deviceStageHistory || []), { ...entry }];
+  row.phase = 'heads';
+}
+
 export function createHeadBindingMethods({
   read,
   save,
@@ -294,12 +323,12 @@ export function createHeadBindingMethods({
     if (!row) throw new ApiError('NOT_FOUND', 'Квартира не найдена');
     return { state, row };
   }
-  function workable(state, row, actorId, code, kind) {
+  function workable(state, row, actorId, code, kind, { reset = false } = {}) {
     const position = headPosition(state, row, code);
     if (!position) {
       throw new ApiError('VALIDATION', 'Выберите уникальную головную позицию из снимка шаблона');
     }
-    const reason = headBindingReason(state, row, actorId);
+    const reason = headBindingReason(state, row, actorId, { reset });
     if (reason) throw new ApiError('BLOCKED', reason);
     if (kind && kindOf(position) !== kind) {
       throw new ApiError('VALIDATION', 'Действие не соответствует типу головного устройства');
@@ -491,9 +520,17 @@ export function createHeadBindingMethods({
     async returnHeadDevice(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
-      const position = workable(state, row, actorId, code);
+      const position = workable(state, row, actorId, code, undefined, { reset: true });
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
+      const service = row.workCase?.kind === 'service';
+      if (
+        service &&
+        ((row.headStageHistory !== undefined && !Array.isArray(row.headStageHistory)) ||
+          (row.deviceStageHistory !== undefined && !Array.isArray(row.deviceStageHistory)))
+      ) {
+        throw new ApiError('CORRUPT', 'Повреждена история этапов');
+      }
       const kind = kindOf(position);
       await call(kind === 'hub' ? 'returnHub' : 'returnSpeaker', {
         rowId: row.id,
@@ -503,6 +540,10 @@ export function createHeadBindingMethods({
       });
       bump(state);
       const affected = resetHead(state, row, code, { resetDependent, invalidateFinish });
+      // Сервис: flowInvalidate(a, 1) — сняты «Головные», «Устройства», «Проверка комплекта»;
+      // «Упаковка» и её доказательства сохраняются (invalidateFinish). Переходы дописываются в
+      // историю этапов (прежние записи не переписываются), мастер ведёт на «Головные».
+      if (service) returnToHeads(state, row, actorId, code);
       note(state, row, actorId, HEAD_BINDING_TEXT.logReset, JSON.stringify(affected));
       if (kind === 'hub') {
         const account = serviceAccount(state, actorId, accounts);

@@ -11,6 +11,11 @@ export function knownWorker(state, row, actorId) {
   return objectTechnicians(state, row?.obj).some((worker) => worker.id === actorId);
 }
 import { activeServiceContext } from '../shipments_service/service-context.mjs';
+import {
+  clientServiceAssemblyContext,
+  serviceAssemblyContext,
+  SERVICE_CONTEXT_TEXT,
+} from './service-assembly.mjs';
 
 export function activeApartment(state, actorId, exceptId) {
   return state.rows.find((item) => {
@@ -56,7 +61,7 @@ export function workSessionReason(state, row, actorId, action) {
     : '';
 }
 
-function serviceSessionReason(state, row, actorId, action) {
+export function serviceSessionReason(state, row, actorId, action) {
   if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
   if (row.pending) return 'Сначала завершите операцию и выясните её фактический результат';
   if (action === 'pause') return row.paused ? 'Работа уже приостановлена' : '';
@@ -72,7 +77,19 @@ const record = (value) => value && typeof value === 'object' && !Array.isArray(v
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ reason, binding: null, token: null, verified: false });
 
-export function headIdentityState(state, row, actorId, code) {
+// Причина сессии мастера с учётом сервисной замены (UC-18 × UC-06/07): строка в сервисе —
+// только в едином контексте (сервер — serviceAssemblyContext по state.services; клиент —
+// { client: true }, capability реестра) и по правилам паузы сервиса; иначе — обычная сборка.
+export function assemblySessionReason(state, row, actorId, { client = false } = {}) {
+  if (row?.workCase?.kind === 'service') {
+    const context = client ? clientServiceAssemblyContext : serviceAssemblyContext;
+    if (!context(state, row, actorId)) return SERVICE_CONTEXT_TEXT;
+    return serviceSessionReason(state, row, actorId, 'pause');
+  }
+  return workSessionReason(state, row, actorId, 'pause');
+}
+
+export function headIdentityState(state, row, actorId, code, { client = false } = {}) {
   if (!row || row.worker !== actorId || !knownWorker(state, row, actorId)) {
     return unavailable('Сверка доступна только назначенному наладчику');
   }
@@ -98,7 +115,7 @@ export function headIdentityState(state, row, actorId, code) {
     row.uiTokens?.heads?.[code] ??
     JSON.stringify([row.tpl, row.version, code, binding.deviceId, binding.sn, binding.model]);
   const verified = row.headIdentityChecks?.[code]?.token === token;
-  let reason = workSessionReason(state, row, actorId, 'pause');
+  let reason = assemblySessionReason(state, row, actorId, { client });
   if (!reason && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     reason = 'Сверка доступна только на этапе головных устройств';
   }

@@ -1,3 +1,4 @@
+import { clientServiceAssemblyContext } from './api/service-assembly.mjs';
 export const assemblyStages = [
   {
     key: 'preparation',
@@ -27,7 +28,22 @@ export const assemblyStages = [
   },
 ];
 
-export function assemblyStage(row) {
+// Сервисная замена (UC-18 × UC-07/08): отгруженная квартира в работе по сервисной заявке
+// открывает мастер только назначенному наладчику с серверной capability строки
+// (registry.serviceContexts, clientServiceAssemblyContext): без неё — ни навигации, ни запроса.
+// Команды мастера всё равно проверяет сервер (serviceAssemblyContext). Hn-замена ведёт на
+// «Головные» (phase heads). Вход — этап
+// «Устройства», если замена ещё не начата (phase '' после startServiceWork).
+const serviceStages = ['heads', 'devices', 'tests', 'packing'];
+export function serviceAssemblyStage(row, registry, actorId) {
+  if (!row || row.workCase?.kind !== 'service') return null;
+  if (!clientServiceAssemblyContext(registry, row, actorId)) return null;
+  return serviceStages.includes(row.phase) ? row.phase : 'devices';
+}
+
+export function assemblyStage(row, registry = null, actorId = null) {
+  const service = serviceAssemblyStage(row, registry, actorId);
+  if (service) return service;
   if (
     !row ||
     row.sealed ||

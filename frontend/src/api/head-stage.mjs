@@ -1,6 +1,6 @@
 import { configuration, projectTemplateState } from '../template-versions.mjs';
 import { HEAD_PLAN_REQUIRED, HEAD_PLAN_SOURCE, assemblyManifest } from './assembly-start.mjs';
-import { activeApartment, headIdentityState, workSessionReason } from './work-session.mjs';
+import { activeApartment, assemblySessionReason, headIdentityState } from './work-session.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -12,9 +12,12 @@ export class HeadStageError extends Error {
   }
 }
 
-export function headStageState(state, row, actorId) {
+// { client: true } — только проекция UI по реестру клиента (HeadStagePanel); команды сервера
+// (recordHeadCheck, reconcileHeadStage) — строгий серверный контекст.
+export function headStageState(state, row, actorId, { client = false } = {}) {
   const blocked = (reason) => ({ reason, heads: [], checks: [], ready: false });
-  const reason = workSessionReason(state, row, actorId, 'pause');
+  if (!row) return blocked('Квартира не найдена');
+  const reason = assemblySessionReason(state, row, actorId, { client });
   if (reason) return blocked(reason);
   if ((row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return blocked('Проверки доступны только на этапе головных устройств');
@@ -96,7 +99,7 @@ export function headStageState(state, row, actorId) {
     return blocked('Повреждены результаты проверок');
   }
   const heads = sources.map((position) => {
-    const view = headIdentityState(state, row, actorId, position.code);
+    const view = headIdentityState(state, row, actorId, position.code, { client });
     return {
       ...position,
       ...view,

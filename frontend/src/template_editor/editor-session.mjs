@@ -341,17 +341,37 @@ export function createEditorSession({
       }
     },
 
+    async preparePublish() {
+      if (!editable() || state.busy) return false;
+      if (!state.dirty) return true;
+      const saved = await session.save();
+      return saved.ok && !state.dirty;
+    },
+
     async save() {
       if (!editable() || state.busy) return { ok: false };
       set({ busy: true });
+      const sent = state.draft;
       try {
         const view = await api.saveDraft({
           objectId,
           templateId,
-          template: state.draft,
+          template: sent,
           expectedRevision: state.view.revision,
         });
         const selected = state.selected;
+        if (state.draft !== sent) {
+          // Пока шёл запрос, черновик изменили (например, выбрали файл плана): сохранённое
+          // принимается, а более поздние правки не затираются ответом и остаются несохранёнными.
+          set({
+            view,
+            dirty: true,
+            busy: false,
+            selected,
+            toast: toast('Новые изменения ещё не сохранены'),
+          });
+          return { ok: true };
+        }
         set({
           view,
           draft: openDraft(cat, view.template).draft,

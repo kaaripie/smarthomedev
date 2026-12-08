@@ -211,6 +211,34 @@ export function validateRegistry(body, session) {
       }
     }
   }
+  // UC-18 × UC-08: {rowId: {active: true}} — одна позитивная capability только для своей
+  // рабочей строки наладчика с зеркалом сервиса. Право — существующий rights.commission
+  // (грант наладчика объекта, в т. ч. совмещённый РП+наладчик), не основная роль сессии.
+  // Иным сторонам/строкам — пусто; лишние ключи, false, id заявки — fail closed (CONTRACT).
+  if (body.serviceContexts !== undefined) {
+    if (!record(body.serviceContexts)) throw contractError();
+    const entries = Object.entries(body.serviceContexts);
+    if (entries.length && (external || rights.commission !== true)) throw contractError();
+    for (const [rowId, item] of entries) {
+      const row = rowById.get(rowId);
+      if (
+        !row ||
+        registryRowFields(row, { external }) ||
+        row.resident ||
+        row.shipped !== true ||
+        row.worker !== session.actorId ||
+        !body.workers.some((worker) => worker.id === session.actorId) ||
+        row.workCase?.kind !== 'service' ||
+        !text(row.workCase.serviceId) ||
+        row.workCase.workerId !== session.actorId ||
+        !record(item) ||
+        Object.keys(item).length !== 1 ||
+        item.active !== true
+      ) {
+        throw contractError();
+      }
+    }
+  }
   for (const row of body.rows) {
     if (!validLayoutNotices(row, session.role)) throw contractError();
     // Токены команд сборки (uiTokens) нужны только рабочей строке интегратора; внешнему

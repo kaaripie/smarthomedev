@@ -29,6 +29,8 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
     model.runApi(operation);
   };
   const enabled = !view.reason && !model.busy;
+  // «Не то устройство» (flowWrongPeripheral): в сервисной замене доступно и после этапа.
+  const resetEnabled = !view.resetReason && !model.busy;
   const current = confirm?.revision === revision ? confirm : null;
   return (
     <section aria-label="Подключение устройств" className="device-pairing">
@@ -100,7 +102,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     text="Не то устройство"
                     view="clear"
                     size="s"
-                    disabled={!enabled}
+                    disabled={!resetEnabled}
                     onClick={() => {
                       model.invalidate();
                       setConfirm({ kind: 'reject', code: position.code, revision });
@@ -196,7 +198,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
       {current?.kind === 'reject' && (
         <section className="confirmation" aria-label="Не то устройство">
           <h5>Не то устройство</h5>
-          <BodyS>{PAIRING_TEXT.wrongDevice}</BodyS>
+          <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
           <Button
             text="Отключить устройство"
             view="critical"

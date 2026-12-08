@@ -23,6 +23,7 @@ import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/proj
 import { defaultResetDependent } from '../api/head-binding.mjs';
 import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
+import { publicServiceContexts } from '../api/service-assembly.mjs';
 import { assemblyCompletionBlocker } from '../assembly_finish/completion.mjs';
 
 const serviceFinishFlow = finishFlowAdapterFrom(finishFlowAdapter);
@@ -214,6 +215,17 @@ export function createDemoApplicationApi(storage, options = {}) {
       return {
         ...dto,
         ...visibleTelemetry(filterDeviceTelemetry(dto, rows, { objectId, external: developer })),
+        // UC-18 × UC-08: одна позитивная capability {active:true} своей законной рабочей строки
+        // (без id/текста/автора заявки). Внешней стороне, не-наладчику и чужим строкам — пусто.
+        // Решает по-прежнему сервер (serviceAssemblyContext).
+        serviceContexts: developer
+          ? {}
+          : publicServiceContexts(state, rows, {
+              actorId: session.actorId,
+              // Тот же доверенный грант, что у рабочих команд (canWork + наладчик объекта):
+              // совмещённый РП+наладчик получает capability своей строки, обычный РП — нет.
+              technician: canWork(person) && staff.some((p) => p.id === person.id),
+            }),
         objectId,
         objectLabel: objectLabel(obj),
         objectInfo: { id: obj.id, name: obj.name, address: obj.address || '' },

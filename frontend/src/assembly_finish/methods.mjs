@@ -2,6 +2,7 @@
 // Форма как у createAssemblyStartMethods: { role, actorId, rowId, expectedRevision, contextToken, … }.
 // Каждая команда заново строит проекцию из текущего состояния; браузерные флаги не используются.
 
+import { serviceAssemblyContext } from '../api/service-assembly.mjs';
 import { workers } from '../domain.mjs';
 import { AssemblyFinishError } from './errors.mjs';
 import {
@@ -125,7 +126,10 @@ export function createAssemblyFinishMethods({
     if (!row) throw fail('NOT_FOUND', 'Квартира не найдена', 'ROW');
     // Эталон: квартира у жильца/передана — никаких записей и файлов (до reconcile и генерации).
     if (row.resident) throw fail('BLOCKED', 'Квартира уже передана жителю', 'RESIDENT');
-    if (row.shipped) throw fail('BLOCKED', 'Комплект уже передан застройщику', 'SHIPPED');
+    // Сервисная замена (UC-18 × UC-08): повторная проверка комплекта отгруженной квартиры —
+    // только в едином серверном контексте сервиса (serviceAssemblyContext).
+    if (row.shipped && !serviceAssemblyContext(state, row, actorId))
+      throw fail('BLOCKED', 'Комплект уже передан застройщику', 'SHIPPED');
     // Долгая операция УД этой квартиры (контракт assembly_flow row.deviceOperation).
     if (row.deviceOperation?.status === 'running')
       throw fail('BLOCKED', 'Дождитесь завершения операции на устройстве', 'DEVICE_OPERATION');
