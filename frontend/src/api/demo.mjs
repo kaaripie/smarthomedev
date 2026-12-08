@@ -5,7 +5,8 @@ import {
   latestPublishedVersion,
   projectTemplateState,
 } from '../template-versions.mjs';
-import { initialRegistryState, migrateRegistryState } from './registry-state.mjs';
+import { migrateRegistryState } from './registry-state.mjs';
+import { initialRegistryState } from '../demo/initial-state.mjs';
 import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
 import { createAssemblyStartMethods } from './assembly-start.mjs';

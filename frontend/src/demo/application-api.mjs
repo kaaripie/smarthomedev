@@ -1,5 +1,5 @@
 import { createRegistryApi } from '../api/registry.mjs';
-import { createHeadStageApi } from '../api/head-stage.mjs';
+import { createHeadStageApi } from './head-stage-api.mjs';
 import { createDemoStore, ApiError } from '../api/demo.mjs';
 import {
   createUsersObjectMethods,
@@ -9,12 +9,28 @@ import {
 import { availableObjects, context } from '../users_object/rules.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
 import { createTemplateMethods } from '../templates/application-methods.mjs';
+import { apartmentLayoutNotices } from '../templates/layout-notices.mjs';
+import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
 import { roles } from '../domain.mjs';
 import { createApartmentMethods } from '../registry/apartment-server.mjs';
 
 // Подпись объекта в реестре (для демо-объекта o1 — как в v8.12).
 const objectLabel = (obj) =>
   obj.name === 'Объект 1' && obj.id === 'o1' ? 'Объект 1 · Демонстрационный объект' : obj.name;
+
+// Версии шаблонов из исходного сида реестра хранят только имя и номер; для редактора это пустой
+// состав (комната «Без комнаты», без устройств и сценариев). В хранилище попадает только вместе с
+// первой записью команды редактора.
+function withEditableTemplates(state) {
+  for (const item of state.templates || []) {
+    if (!Array.isArray(item.rooms) || item.rooms[0]?.id !== 'r0')
+      item.rooms = [{ id: 'r0', name: 'Без комнаты' }, ...(item.rooms || [])];
+    item.positions ||= [];
+    item.scenarios ||= [];
+  }
+  return state;
+}
+
 const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
 const missing = () => new ApiError('NOT_FOUND', 'Запись недоступна');
 
@@ -28,16 +44,22 @@ export function createDemoApplicationApi(storage) {
   const users = createUsersObjectMethods(deps);
   const shipments = createShipmentService(deps);
   const apartments = createApartmentMethods(deps);
-  const templates = createTemplateMethods({
-    ...deps,
-    resolveActor(input, view) {
-      const person = view.people.find((item) => item.id === actorId);
-      if (!person || !person.roles.includes(input.role)) return null;
-      return person.roles.includes('admin')
-        ? { ...person, objects: view.objects.map((object) => object.id) }
-        : person;
-    },
-  });
+  // Один актор сессии для списка и редактора шаблонов: учётная запись демонстрационного входа.
+  function templateActor(input, view) {
+    const person = view.people.find((item) => item.id === actorId);
+    if (!person || !person.roles.includes(input.role)) return null;
+    return person.roles.includes('admin')
+      ? { ...person, objects: view.objects.map((object) => object.id) }
+      : person;
+  }
+  const templates = {
+    ...createTemplateMethods({ ...deps, resolveActor: templateActor }),
+    ...createTemplateEditorMethods({
+      ...deps,
+      resolveActor: templateActor,
+      prepare: withEditableTemplates,
+    }),
+  };
   let actorId = 'engineer';
   function resolve(input = {}, { global = false, active = true } = {}) {
     const state = read();
@@ -73,6 +95,7 @@ export function createDemoApplicationApi(storage) {
         .map((row) => ({
           ...row,
           workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
+          layoutNotices: apartmentLayoutNotices(row, state.templates, person),
         }));
       const staff = state.people.filter(
         (employee) =>

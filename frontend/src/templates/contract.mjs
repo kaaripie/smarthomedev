@@ -290,4 +290,141 @@ export const templateOperations = Object.freeze([
     ],
     ['openTemplateId – последняя опубликованная версия семейства (куда перейти редактору).'],
   ),
+  {
+    operationId: 'previewTemplatePublish',
+    method: 'POST',
+    path: routes.previewTemplatePublish,
+    tag: 'templates',
+    summary: '«Опубликовать» в редакторе: проверка сохранённого черновика и данные модалки выпуска',
+    roles: write,
+    request: { body: { objectId: 'string', templateId: 'string' } },
+    response: {
+      200: {
+        revision: 'integer',
+        ok: 'boolean',
+        title: "'Проверьте шаблон' | 'Выпуск версии v<N>'",
+        errors: 'string[] (ok=false)',
+        report:
+          '{ title, rows: [{ label, type, categories }] } | null (ok=true, только version > 1)',
+        reasonLabel: 'string',
+        reasonMaxLength: 4000,
+        notice: 'string',
+        submit: "'Опубликовать'",
+      },
+    },
+    errors: [...writeErrors, { code: 'CONFLICT', reason: 'TEMPLATE_PUBLISHED' }],
+    rules: [
+      'Проверяется сохранённый черновик (редактор сохраняет несохранённые правки до вызова).',
+      'Ошибки в порядке 8.12: validateTemplate, codeIssues (коды позиций против baseSnapshot и реестра кодов семейства), «Нужна хотя бы одна голова».',
+      'Отчёт – configDiff(baseSnapshot || предыдущая опубликованная, черновик) с категориями работ changeWorkCategories.',
+    ],
+  },
+  command(
+    'publishTemplate',
+    '«Опубликовать» в модалке «Выпуск версии vN»',
+    { templateId: 'string', reason: 'string 1..4000 (после trim)' },
+    { templateId: 'string', version: 'integer', updatedIds: 'string[]', message: 'string' },
+    [
+      { code: 'VALIDATION', reason: 'REASON_REQUIRED', message: 'Обоснование обязательно' },
+      { code: 'VALIDATION', reason: 'REASON_TOO_LONG' },
+      {
+        code: 'VALIDATION',
+        reason: 'TEMPLATE_INVALID',
+        message: 'первая ошибка проверки',
+        details: '{ errors: string[] }',
+      },
+      { code: 'CONFLICT', reason: 'TEMPLATE_PUBLISHED' },
+    ],
+    [
+      'Проверки повторяются на сервере в момент выпуска, права – по текущей сессии.',
+      'Сохраняются reason, changeReport (version > 1), publishedAt/By/ByName/ByEmail; коды позиций закрепляются в реестре семейства.',
+      'Автоматически получают версию (как assignConfig без сохранения прогресса) квартиры этого объекта на более ранней версии семейства: без жителя, не начатые (нет started/paused/sealed/shipped, привязок и шагов), без сервиса, доработки, ожидания и активной работы изменения. Остальные – решение инженера (UC-04).',
+      'Аудит «Выпущена <имя> vN; основание: <обоснование>; автоматически обновлено неначатых квартир: <число>». Ответ message – «Версия опубликована. Автоматически обновлено: <число>».',
+    ],
+  ),
+  {
+    operationId: 'getTemplateVersionReport',
+    method: 'POST',
+    path: routes.getTemplateVersionReport,
+    tag: 'templates',
+    summary: '«Отчёт» версии в списке и «Отчёт изменений» в редакторе',
+    roles: ['admin', 'rp', 'engineer'],
+    request: {
+      body: {
+        objectId: 'string',
+        templateId: 'string',
+        draft:
+          'TemplateDraft? (только неопубликованная версия: живой несохранённый черновик редактора)',
+      },
+    },
+    response: {
+      200: {
+        revision: 'integer',
+        title: "'Отчёт · <имя> v<N>'",
+        heading: "'Изменения и категории работ'",
+        columns: 'string[3]',
+        rows: '[{ label, type, categories }]',
+        empty: 'string',
+        reason: "'Обоснование выпуска: <обоснование | Заполняется при публикации>'",
+      },
+    },
+    errors: [
+      { code: 'NOT_FOUND', reason: 'TEMPLATE_NOT_FOUND' },
+      { code: 'NOT_FOUND', reason: 'REPORT_NOT_AVAILABLE' },
+      { code: 'VALIDATION', reason: 'DRAFT_MISMATCH' },
+    ],
+    rules: [
+      'Только version > 1. Опубликованная версия – сохранённый changeReport, черновик – сравнение сохранённого состояния с baseSnapshot или предыдущей опубликованной.',
+      'Как showVersionReport 8.12: для неопубликованной версии с draft сравнивается живой несохранённый черновик (содержимое: name, description, rooms, positions, scenarios, engineerChecks, offlineChecks, extra, pins, image, notes); id/family/obj/version/baseSnapshot/reason – из сохранённого состояния. Это query: ничего не сохраняется, revision не меняется. Для опубликованной версии draft игнорируется (сохранённый changeReport).',
+    ],
+  },
+  {
+    operationId: 'getTemplateVersionDecisions',
+    method: 'POST',
+    path: routes.getTemplateVersionDecisions,
+    tag: 'templates',
+    summary: '«Решения по квартирам» у последней опубликованной версии (UC-04)',
+    roles: write,
+    request: { body: { objectId: 'string', templateId: 'string' } },
+    response: {
+      200: {
+        revision: 'integer',
+        title: "'Решения по квартирам · v<N>'",
+        templateId: 'string',
+        version: 'integer',
+        intro: 'string',
+        rows: '[{ id, number, version, keepVersion, state }]',
+      },
+    },
+    errors: [...writeErrors, { code: 'NOT_FOUND', reason: 'DECISIONS_NOT_AVAILABLE' }],
+    rules: [
+      'Квартиры – versionDecisionRequired: начатые, без жителя, на более ранней версии семейства, без замены шаблона и без принятого решения по этой версии; сортировка по номеру.',
+      'Решения выполняет decideTemplateVersion (choice apply | keep, reason для keep обязателен) – тот же контракт, что в карточке квартиры.',
+    ],
+  },
+  {
+    operationId: 'dismissLayoutNote',
+    method: 'POST',
+    path: routes.dismissLayoutNote,
+    tag: 'templates',
+    summary:
+      '«Понятно» в пометке «Размещение обновлено» карточки квартиры (proto dismissLayoutNote)',
+    roles: ['admin', 'rp', 'engineer', 'tech'],
+    request: {
+      body: { objectId: 'string', rowId: 'string', expectedRevision: 'integer' },
+    },
+    response: { 200: { revision: 'integer', rowId: 'string' } },
+    errors: [
+      { code: 'UNAUTHENTICATED', reason: 'NO_ACTOR' },
+      { code: 'FORBIDDEN', reason: 'LAYOUT_NOTICE_DENIED' },
+      { code: 'NOT_FOUND', reason: 'APARTMENT_NOT_FOUND' },
+      { code: 'CONFLICT', reason: 'LAYOUT_NOTICE_GONE' },
+      { code: 'CONFLICT', reason: 'REVISION_MISMATCH' },
+    ],
+    rules: [
+      'Доступно стороне интегратора (у учётной записи нет dev/manager) с доступом к объекту; застройщик пометок не видит и команду получает FORBIDDEN.',
+      'Меняется только layoutNote.seen = true; snapshot, пломба, документы и архив не меняются.',
+      'GET /registry: rows[].layoutNotices = [{ kind: updated|pending, title, at?, summary?, text, action?, rowId }] по proto layoutNoticeHTML – updated для неопечатанного и неотгруженного с layoutNote.seen=false, pending для опечатанного/отгруженного с layoutPending; стороне застройщика всегда [].',
+    ],
+  },
 ]);

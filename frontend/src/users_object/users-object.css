@@ -65,6 +65,17 @@
   display: grid;
   gap: 4px;
 }
+.uo-object-card {
+  background: var(--surface-solid-card);
+}
+.uo-object-card .uo-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .uo-object-card .uo-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .uo-field-label {
   font-size: 12px;
   color: var(--cab-readable-secondary, #575e65);
@@ -100,7 +111,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
   padding: 10px 12px;
   border-bottom: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
 }
@@ -141,7 +152,10 @@
 }
 .uo-danger,
 .uo-danger span {
-  color: var(--text-negative, #b63148) !important;
+  color: var(--uo-danger-ink, var(--text-negative, #b63148)) !important;
+}
+.uo-danger:not(:disabled) {
+  --uo-danger-ink: color-mix(in srgb, var(--text-negative-active) 78%, var(--text-primary));
 }
 .uo-empty-row {
   text-align: center;

@@ -5,6 +5,8 @@ import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
 import { TechnicianSession } from './TechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
+import { LayoutNotices } from './templates/LayoutNotices.jsx';
+import './templates/layout-notices.css';
 
 export function ApartmentPanel({ apartment, model, role, onClose }) {
   const heading = useRef(null);
@@ -85,6 +87,11 @@ export function ApartmentPanel({ apartment, model, role, onClose }) {
             {model.notice}
           </BodyS>
         )}
+        <LayoutNotices
+          notices={apartment.layoutNotices}
+          busy={model.busy}
+          onDismiss={model.dismissLayoutNote}
+        />
         <section className="facts" aria-label="Фактический комплект">
           <H5 role="heading" aria-level={3}>
             Фактический комплект

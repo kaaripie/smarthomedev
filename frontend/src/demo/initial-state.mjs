@@ -1,0 +1,39 @@
+// Demo-only composition: начальное состояние нового демо и демосброса. Синтетические шаблоны
+// t1/t2 подключаются только здесь; общий migrateRegistryState получает их параметром и сид
+// не импортирует, поэтому HTTP-сборка этот модуль и demo-templates не содержит.
+import { seed } from '../domain.mjs';
+import { shipmentRecord } from '../shipments_service/shipment-rules.mjs';
+import { migrateRegistryState, objectId } from '../api/registry-state.mjs';
+import { demoCodeLedger, demoTemplateContent } from '../api/demo-templates.mjs';
+
+const clone = (value) => structuredClone(value);
+
+export function initialRegistryState() {
+  // Новое демо и демосброс получают содержательные шаблоны эталона v8.12 (состав, настройки, план,
+  // сценарии, проверки); снимки назначенных квартир снимаются с них же. Сохранённые состояния
+  // migrateRegistryState не дополняет: начатые квартиры остаются со своим снимком.
+  const state = migrateRegistryState(
+    { schema: 1, revision: 0, rows: seed },
+    { templateContent: demoTemplateContent },
+  );
+  state.codeLedger = clone(demoCodeLedger);
+  // Only a new demo or explicit reset receives invented handover records. Existing stored
+  // workspaces keep their own history; a missing historical event is never backfilled as fact.
+  state.shipments = [
+    { apartmentIds: ['a6', 'a7'], date: '2026-11-16', basis: 'Учебный акт передачи №1' },
+    { apartmentIds: ['a9'], date: '2026-11-23', basis: 'Учебный акт передачи №2' },
+  ].map(({ apartmentIds, date, basis }, i) => {
+    const rows = state.rows.filter((row) => apartmentIds.includes(row.id));
+    rows.forEach((row) => Object.assign(row, { shipdate: date, basis }));
+    return shipmentRecord({
+      id: 'demo-handover-' + (i + 1),
+      objectId,
+      date,
+      basis,
+      rows,
+      actorId: 'rp',
+      at: date + 'T09:00:00Z',
+    });
+  });
+  return state;
+}

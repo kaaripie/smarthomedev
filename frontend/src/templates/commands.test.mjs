@@ -43,10 +43,18 @@ const fails = async (promise, code, reason, message) =>
     return true;
   });
 
-test('маршруты HTTP: один маршрут на операцию, команды – /commands/', () => {
+test('маршруты HTTP: один маршрут на операцию, чтения – /queries/, команды – /commands/', () => {
+  const queries = [
+    'listTemplateFamilies',
+    'previewTemplatePublish',
+    'getTemplateVersionReport',
+    'getTemplateVersionDecisions',
+  ];
   assert.equal(templateApplicationRoutes.listTemplateFamilies, '/queries/template-families');
+  const paths = Object.values(templateApplicationRoutes);
+  assert.equal(new Set(paths).size, paths.length);
   for (const [name, path] of Object.entries(templateApplicationRoutes)) {
-    if (name !== 'listTemplateFamilies') assert.match(path, /^\/commands\//);
+    assert.match(path, queries.includes(name) ? /^\/queries\// : /^\/commands\//);
   }
 });
 

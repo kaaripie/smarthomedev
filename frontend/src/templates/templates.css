@@ -47,7 +47,7 @@
 }
 
 .templates-family-attribution {
-  color: var(--text-secondary, #6b6b6b);
+  color: var(--cab-readable-secondary);
 }
 
 .templates-attribution {
@@ -74,6 +74,8 @@
 .templates-table {
   width: 100%;
   min-width: 0;
+  --surface-positive: var(--text-positive-active);
+  --surface-warning: var(--cab-readable-warning);
 }
 .templates-table .table-scrollable-container {
   width: 100%;
@@ -126,4 +128,37 @@
   font-family: 'SB Sans Text', Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+}
+
+.templates-modal-wide {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.templates-report {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.templates-report-scroll {
+  overflow-x: auto;
+}
+
+.templates-report table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.templates-report th,
+.templates-report td {
+  padding: 8px;
+  border-bottom: 1px solid var(--surface-transparent-tertiary, #e5e5e5);
+  text-align: left;
+  vertical-align: top;
+}
+
+.templates-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

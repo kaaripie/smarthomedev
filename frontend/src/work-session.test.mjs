@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from './api/registry-state.mjs';
+import { initialRegistryState } from './demo/initial-state.mjs';
 import { createDemoApi } from './api/demo.mjs';
 import { activeApartment } from './api/work-session.mjs';
 

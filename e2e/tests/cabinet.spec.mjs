@@ -90,6 +90,15 @@ test('templates change in a single object, persist and are read-only for the pro
   const modal = page.getByRole('dialog');
   await modal.getByRole('textbox').fill('Квартира студия');
   await modal.getByRole('button', { name: 'Создать', exact: true }).click();
+  // 8.12 newTemplate(): после создания сразу openEditor(id) – черновик v1 нового семейства.
+  await expect(page).toHaveURL(/#\/objects\/[^/]+\/templates\/[^/]+$/);
+  const objectPath = new URL(page.url()).hash.split('/templates/')[0];
+  await expect(page.getByRole('heading', { name: 'Структура квартиры' })).toBeVisible();
+  await expect(page.getByText('Квартира студия').first()).toBeVisible();
+  // Назад к списку того же объекта – через раздел «Шаблоны» (кнопки «← Реестр» в 8.12-редакторе ЛК нет).
+  await section(page, 'Шаблоны').click();
+  await expect(page).toHaveURL(new RegExp(`${objectPath.replace(/[/#]/g, '\\$&')}/templates$`));
+  await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue('Объект 2');
   const family = page.getByRole('region', { name: 'Шаблон Квартира студия', exact: true });
   await expect(family).toContainText('Черновик');
   await family.getByRole('button', { name: 'Переименовать' }).click();

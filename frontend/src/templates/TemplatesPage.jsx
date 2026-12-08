@@ -26,12 +26,13 @@ function Person({ attribution }) {
 }
 
 /** proto `modal`: заголовок, тело, подвал «Закрыть» + основная кнопка. */
-function TemplatesDialog({
+export function TemplatesDialog({
   id,
   title,
   children,
   confirmLabel,
   confirmView = 'default',
+  wide = false,
   busy,
   onConfirm,
   onClose,
@@ -39,7 +40,7 @@ function TemplatesDialog({
   return (
     <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
       <form
-        className="templates-modal"
+        className={wide ? 'templates-modal templates-modal-wide' : 'templates-modal'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
@@ -54,7 +55,9 @@ function TemplatesDialog({
         <div className="templates-modal-body">{children}</div>
         <div className="templates-modal-footer">
           <Button type="button" size="s" view="secondary" text="Закрыть" onClick={onClose} />
-          <Button type="submit" size="s" view={confirmView} text={confirmLabel} disabled={busy} />
+          {confirmLabel ? (
+            <Button type="submit" size="s" view={confirmView} text={confirmLabel} disabled={busy} />
+          ) : null}
         </div>
       </form>
     </Modal>

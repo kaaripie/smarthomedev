@@ -30,13 +30,6 @@ test('registry report downloads all accessible apartments regardless of filters'
     'Все доступные квартиры объекта, независимо от фильтров',
   );
 
-  const heading = await page.locator('.page-heading').boundingBox();
-  const role = await page.locator('.role').boundingBox();
-  const button = await save.boundingBox();
-  expect(button.x).toBeGreaterThan(heading.x + heading.width / 2);
-  expect(button.x + button.width).toBeLessThanOrEqual(heading.x + heading.width + 1);
-  expect(role.y + role.height).toBeLessThan(heading.y);
-
   const total = Number(
     (await page.getByRole('tab', { name: /^Все \(/ }).getAttribute('aria-label')).match(
       /\((\d+)\)$/,
@@ -99,6 +92,41 @@ test('registry report downloads all accessible apartments regardless of filters'
   const path = info.outputPath('registry-report.png');
   await page.screenshot({ path, fullPage: false });
   await info.attach('registry-report', { path, contentType: 'image/png' });
+});
+
+// Геометрия отделена от бизнес-проверки скачивания: сбой одной не скрывает другую.
+test('«Сохранить отчёт» is the first action of the right-aligned heading group (v8.12 head/.actions)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const save = page.getByRole('button', { name: 'Сохранить отчёт', exact: true });
+  await expect(save).toBeVisible();
+  // Геометрия — только на установившейся компоновке: до загрузки SB Sans запасной шрифт уже
+  // кнопок, и левый край первой кнопки «гуляет» (≈742 → 708 при 1440). Эталон v8.12
+  // head(title, sub, actions): группа действий прижата к правому краю заголовка в одну строку
+  // с названием, «Сохранить отчёт» — первое действие группы; число соседних кнопок зависит от роли.
+  await page.evaluate(() => document.fonts.ready);
+  const actions = page.locator('.page-heading .registry-heading-actions');
+  await expect(actions.locator(':scope > *').first()).toHaveAccessibleName('Сохранить отчёт');
+  const heading = await page.locator('.page-heading').boundingBox();
+  const title = await page.getByRole('heading', { name: 'Квартиры', level: 1 }).boundingBox();
+  const group = await actions.boundingBox();
+  const role = await page.locator('.role').boundingBox();
+  const button = await save.boundingBox();
+  const right = (box) => box.x + box.width;
+  expect(Math.abs(right(group) - right(heading))).toBeLessThanOrEqual(1);
+  expect(group.x + group.width / 2).toBeGreaterThan(heading.x + heading.width / 2);
+  expect(button.x).toBeGreaterThanOrEqual(group.x - 0.5);
+  expect(button.x).toBeGreaterThan(right(title));
+  expect(button.y).toBeLessThan(title.y + title.height);
+  expect(button.y + button.height).toBeGreaterThan(title.y);
+  for (const other of await actions.locator(':scope > *').all())
+    expect(Math.abs((await other.boundingBox()).y - button.y)).toBeLessThanOrEqual(1);
+  expect(role.y + role.height).toBeLessThan(heading.y);
+  // Без переполнения: группа целиком внутри заголовка, подписи кнопок не обрезаны.
+  expect(group.x).toBeGreaterThanOrEqual(heading.x);
+  for (const item of await actions.locator(':scope > *').all())
+    expect(await item.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
 test('tech can export its registry snapshot without assignment privileges or a persistent write', async ({

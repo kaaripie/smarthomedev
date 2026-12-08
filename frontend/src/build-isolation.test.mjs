@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, normalizePath } from 'vite';
@@ -6,7 +9,7 @@ import { build, normalizePath } from 'vite';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const src = normalizePath(fileURLToPath(new URL('./', import.meta.url)));
 const demoOnly =
-  /^(?:demo\/|api\/(?:demo|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/shipment-api\.mjs$|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
+  /^(?:demo\/|api\/(?:demo(?:-templates)?|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/shipment-api\.mjs$|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
 const markers = [
   'Демонстрационная сессия наладчика',
   'Сбросить демоданные',
@@ -17,18 +20,59 @@ const markers = [
   'Наладчик 1',
   'DEMO-SERVICE-HOME',
   'admin@demo.invalid',
+  'Подсветка ниши',
+  'Протечка под ванной',
+  'Вода у стиральной',
+  'встречаем гостей',
 ];
+
+// Inspect physical import edges as well as modules retained in emitted chunks. A shared
+// migration cannot hide a new demo dependency behind tree shaking or a dynamic import.
+function checkMigrationImports() {
+  return {
+    name: 'check-neutral-registry-migration',
+    generateBundle() {
+      const start = src + 'api/registry-state.mjs';
+      assert.ok(this.getModuleInfo(start), 'demo build must exercise registry migration');
+      const seen = new Set();
+      const visit = (id) => {
+        if (!id.startsWith(src) || seen.has(id)) return;
+        seen.add(id);
+        const path = id.slice(src.length);
+        assert.ok(!/^(?:demo\/|api\/demo(?:[-/.]|$))/.test(path), path);
+        const info = this.getModuleInfo(id);
+        for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) visit(dep);
+      };
+      visit(start);
+    },
+  };
+}
 
 test('Rollup output isolates HTTP from demo transports, fixture data and role controls', async (t) => {
   const original = process.env.VITE_API_MODE;
+  const tmp = await mkdtemp(join(tmpdir(), 'cabinet-build-isolation-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
   t.after(() => {
     if (original === undefined) delete process.env.VITE_API_MODE;
     else process.env.VITE_API_MODE = original;
   });
   for (const mode of ['http', 'demo']) {
     process.env.VITE_API_MODE = mode;
-    const { output } = await build({ root, logLevel: 'error', build: { write: false } });
+    const outDir = join(tmp, mode);
+    const { output } = await build({
+      root,
+      logLevel: 'error',
+      plugins: mode === 'demo' ? [checkMigrationImports()] : [],
+      build: { outDir },
+    });
     const chunks = output.filter((item) => item.type === 'chunk');
+    const emitted = await Promise.all(
+      chunks.map(async (chunk) => {
+        const bytes = await readFile(join(outDir, chunk.fileName));
+        assert.deepEqual(bytes, Buffer.from(chunk.code), chunk.fileName);
+        return { file: chunk.fileName, bytes };
+      }),
+    );
     const modules = new Map(
       chunks
         .flatMap((chunk) => Object.entries(chunk.modules))
@@ -65,11 +109,9 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
       }
     }
     for (const marker of markers) {
-      assert.equal(
-        chunks.some((chunk) => chunk.code.includes(marker)),
-        mode === 'demo',
-        marker,
-      );
+      const matches = emitted.filter(({ bytes }) => bytes.includes(marker)).map(({ file }) => file);
+      if (mode === 'http') assert.deepEqual(matches, [], marker);
+      else assert.ok(matches.length > 0, 'demo positive control: ' + marker);
     }
   }
 });

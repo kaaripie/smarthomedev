@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
-import { initialRegistryState } from './api/registry-state.mjs';
+import { initialRegistryState } from './demo/initial-state.mjs';
 import { headIdentityState } from './api/work-session.mjs';
 
 function setup(patch = {}) {

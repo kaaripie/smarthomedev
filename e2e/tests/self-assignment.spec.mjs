@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createDemoApi } from '../../frontend/src/api/demo.mjs';
-import { initialRegistryState } from '../../frontend/src/api/registry-state.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';

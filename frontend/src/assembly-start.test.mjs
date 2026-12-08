@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
-import { initialRegistryState } from './api/registry-state.mjs';
+import { initialRegistryState } from './demo/initial-state.mjs';
 import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
 
 function fixture() {
@@ -96,7 +96,7 @@ test('all preparation confirmations must be literal true', async () => {
 });
 
 test('stage, problem, unsafe operation and missing manifest block assembly', async () => {
-  for (const patch of [
+  for (let patch of [
     { shipped: true },
     { resident: true },
     { sealed: true },
@@ -107,9 +107,12 @@ test('stage, problem, unsafe operation and missing manifest block assembly', asy
     { service: true },
     { rework: true },
     { workCase: { id: 'legacy' } },
-    { snapshot: undefined },
+    // Нет состава: снимок без позиций (штатный сид шаблона содержательный, поэтому снимок
+    // не удаляется — без него configuration() берёт опубликованную версию с составом).
+    (row) => ({ snapshot: { ...row.snapshot, positions: [] } }),
   ]) {
     const state = fixture();
+    if (typeof patch === 'function') patch = patch(state.rows.find((row) => row.id === 'a2'));
     Object.assign(
       state.rows.find((row) => row.id === 'a2'),
       patch,

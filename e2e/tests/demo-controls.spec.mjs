@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { initialRegistryState } from '../../frontend/src/api/registry-state.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);

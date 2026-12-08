@@ -4,8 +4,10 @@ import { applicationApi } from './api/application.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
 import { cabinetHash, readCabinetRoute, validateWorkspace } from './cabinet-route.mjs';
+import { leaveConfirmed, releaseIfConfirmed, setLeaveGuard } from './leave-guard.mjs';
 import { ShipmentsPage } from './shipments_service/ShipmentsPage.jsx';
-import { TemplatesPage } from './templates/TemplatesPage.jsx';
+import { TemplatesSection } from './templates/TemplatesSection.jsx';
+import { parseTemplateEditorRoute } from './template_editor/TemplateEditorRoute.jsx';
 import { UsersPage } from './users_object/UsersPage.jsx';
 import { AddObjectDialog, ObjectInfoPage } from './users_object/ObjectInfoPage.jsx';
 import { ProfilePage } from './users_object/ProfilePage.jsx';
@@ -14,9 +16,14 @@ import './cabinet.css';
 const available = new Set(['apartments', 'templates', 'shipments', 'users', 'info']);
 const api = applicationApi;
 const isDemo = demoBuild && api.mode === 'demo';
+// Версия шаблона открывается внутри раздела «Шаблоны»; разбор адреса – один, из template_editor.
+function readRoute(hash) {
+  const editor = parseTemplateEditorRoute(hash);
+  return editor ? { ...editor, page: 'templates' } : readCabinetRoute(hash);
+}
 
 export function Cabinet({ RegistrySection }) {
-  const [route, setRoute] = useState(() => readCabinetRoute(location.hash));
+  const [route, setRoute] = useState(() => readRoute(location.hash));
   const [workspace, setWorkspace] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -29,14 +36,33 @@ export function Cabinet({ RegistrySection }) {
   const reconcile = useRef(false);
   const profile = useRef(null);
   const sectionNav = useRef(null);
+  const keyboardTarget = useRef('');
   useEffect(() => {
     const nav = sectionNav.current;
     const link = nav?.querySelector('[aria-current="page"]');
-    if (!link || nav.scrollWidth <= nav.clientWidth) return;
-    const box = nav.getBoundingClientRect();
-    const current = link.getBoundingClientRect();
-    if (current.right > box.right) nav.scrollLeft += Math.ceil(current.right - box.right);
-    else if (current.left < box.left) nav.scrollLeft -= Math.ceil(box.left - current.left);
+    // The header remounts while loading. Restore only the activated keyboard link,
+    // never a mouse visit, unrelated new focus, or a now-unavailable destination.
+    if (workspace && keyboardTarget.current) {
+      if (link?.hash === keyboardTarget.current && document.activeElement === document.body) {
+        link.focus({ preventScroll: true });
+      }
+      keyboardTarget.current = '';
+    }
+    if (!link) return;
+    const align = () => {
+      if (!link.isConnected || nav.scrollWidth <= nav.clientWidth) return;
+      const box = nav.getBoundingClientRect();
+      const current = link.getBoundingClientRect();
+      if (current.right > box.right) nav.scrollLeft += Math.ceil(current.right - box.right);
+      else if (current.left < box.left) nav.scrollLeft -= Math.ceil(box.left - current.left);
+    };
+    align();
+    // Both resizing the window and loading the webfont can shift the visible link.
+    const observer = new ResizeObserver(align);
+    observer.observe(nav);
+    observer.observe(link);
+    document.fonts.ready.then(align);
+    return () => observer.disconnect();
   }, [workspace, route.page]);
   const refresh = useCallback(() => {
     reconcile.current = true;
@@ -45,6 +71,8 @@ export function Cabinet({ RegistrySection }) {
     setTick((v) => v + 1);
   }, []);
   function navigate(objectId, page, { keepSelection = false } = {}) {
+    // Переходы внутри кабинета спрашивают до смены адреса: при отказе история не меняется.
+    if (!releaseIfConfirmed()) return;
     if (!keepSelection) setShipmentSelection([]);
     if (profile.current) profile.current.open = false;
     setNotice('');
@@ -53,16 +81,37 @@ export function Cabinet({ RegistrySection }) {
     else refresh();
   }
   useEffect(() => {
-    const change = () => {
+    const change = (event) => {
+      // Вопрос задаётся до перемонтирования раздела: иначе экран с черновиком исчезнет раньше.
+      // Сюда доходят «назад»/«вперёд» браузера и ручная правка адреса (ссылки кабинета спрашивают
+      // раньше). При отказе возвращаем адрес новой записью: «назад» снова задаст вопрос.
+      if (!leaveConfirmed()) {
+        history.pushState(null, '', event.oldURL);
+        return;
+      }
       epoch.current++;
       setWorkspace(null);
       setNewObjectRevision(null);
       setError('');
       setNotice('');
-      setRoute(readCabinetRoute(location.hash));
+      setRoute(readRoute(location.hash));
+    };
+    const click = (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+      if (!link || event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.getAttribute('href') === location.hash) return;
+      if (releaseIfConfirmed()) return;
+      // Отказ: ни перехода, ни побочных действий обработчиков ссылки.
+      event.preventDefault();
+      event.stopPropagation();
     };
     window.addEventListener('hashchange', change);
-    return () => window.removeEventListener('hashchange', change);
+    document.addEventListener('click', click, true);
+    return () => {
+      window.removeEventListener('hashchange', change);
+      document.removeEventListener('click', click, true);
+    };
   }, []);
   useEffect(() => {
     const ticket = ++epoch.current;
@@ -95,6 +144,8 @@ export function Cabinet({ RegistrySection }) {
   }, [route, tick]);
   async function switchActor(actorId) {
     if (!isDemo || busy) return;
+    // Сначала вопрос о черновике: при отказе аккаунт не меняется и черновик остаётся на экране.
+    if (!releaseIfConfirmed()) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -124,6 +175,7 @@ export function Cabinet({ RegistrySection }) {
   }
   async function reset() {
     if (!isDemo || busy) return;
+    if (!releaseIfConfirmed()) return;
     setBusy(true);
     try {
       await api.resetDemo();
@@ -220,7 +272,17 @@ export function Cabinet({ RegistrySection }) {
                   key={item.id}
                   href={cabinetHash(objectId, item.id)}
                   aria-current={page === item.id ? 'page' : undefined}
-                  onClick={() => {
+                  onClick={(event) => {
+                    if (
+                      event.detail === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey &&
+                      event.currentTarget.hash !== location.hash
+                    ) {
+                      keyboardTarget.current = event.currentTarget.hash;
+                    }
                     setShipmentSelection([]);
                     if (profile.current) profile.current.open = false;
                   }}
@@ -323,7 +385,12 @@ export function Cabinet({ RegistrySection }) {
           ) : page === 'info' ? (
             <ObjectInfoPage {...pageProps} />
           ) : page === 'templates' ? (
-            <TemplatesPage {...ctx} />
+            <TemplatesSection
+              {...ctx}
+              templateId={route.objectId === objectId ? route.templateId : undefined}
+              listHash={cabinetHash(objectId, 'templates')}
+              registerLeaveGuard={setLeaveGuard}
+            />
           ) : (
             <ShipmentsPage
               {...ctx}

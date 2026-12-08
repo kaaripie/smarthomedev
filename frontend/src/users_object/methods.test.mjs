@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError } from '../api/demo.mjs';
-import { initialRegistryState } from '../api/registry-state.mjs';
+import { initialRegistryState } from '../demo/initial-state.mjs';
 import { createUsersObjectMethods, ensureUsersObjectState } from './methods.mjs';
 import { usersObjectRoutes, usersObjectRequestFields } from './routes.mjs';
 import { messages } from './texts.mjs';

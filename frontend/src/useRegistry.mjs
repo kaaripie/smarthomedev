@@ -123,6 +123,17 @@ export function useRegistry(api = applicationApi) {
         await reload();
         return result;
       }),
+    dismissLayoutNote: (rowId) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.dismissLayoutNote({
+          rowId,
+          expectedRevision: registry?.revision,
+        });
+        await reload();
+        return result;
+      }),
     takeApartment: (request) =>
       run(async () => {
         invalidate();

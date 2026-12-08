@@ -1,6 +1,7 @@
 import { usersObjectRoutes } from '../users_object/routes.mjs';
 import { shipmentRoutes } from '../shipments_service/shipment-routes.mjs';
 import { templateApplicationRoutes } from '../templates/routes.mjs';
+import { templateEditorApplicationRoutes } from '../template_editor/routes.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -10,6 +11,7 @@ export const applicationRoutes = Object.freeze({
   ...usersObjectRoutes,
   ...shipmentRoutes,
   ...templateApplicationRoutes,
+  ...templateEditorApplicationRoutes,
   previewAssignment: '/previews/assignment',
   previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',
@@ -51,6 +53,31 @@ function entities(value) {
   );
 }
 
+// rows[].layoutNotices (proto layoutNoticeHTML): необязательно; застройщику – всегда пусто.
+function validLayoutNotices(row, role) {
+  const list = row.layoutNotices;
+  if (list === undefined) return true;
+  if (!Array.isArray(list)) return false;
+  if (['dev', 'manager'].includes(role) && list.length) return false;
+  return list.every(
+    (item) =>
+      record(item) &&
+      item.rowId === row.id &&
+      text(item.title) &&
+      typeof item.text === 'string' &&
+      (item.kind === 'pending'
+        ? item.action === undefined && Boolean(row.sealed || row.shipped)
+        : item.kind === 'updated' &&
+          text(item.action) &&
+          text(item.at) &&
+          !Number.isNaN(Date.parse(item.at)) &&
+          Array.isArray(item.summary) &&
+          item.summary.every((line) => typeof line === 'string') &&
+          !row.sealed &&
+          !row.shipped),
+  );
+}
+
 export function validateRegistry(body, session) {
   if (
     !record(body) ||
@@ -80,6 +107,7 @@ export function validateRegistry(body, session) {
     throw contractError();
   }
   for (const row of body.rows) {
+    if (!validLayoutNotices(row, session.role)) throw contractError();
     const snapshot = row.snapshot || body.templates.find((item) => item.id === row.tpl);
     if (!Array.isArray(snapshot?.positions) || !snapshot.positions.length) continue;
     const tokens = row.uiTokens;

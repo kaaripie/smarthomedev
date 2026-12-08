@@ -117,7 +117,13 @@ export function versionDecisionRequired(state, apartment, template) {
   }
   if (activeChange(apartment) && apartment.changeWork.kind === 'replace') return false;
   if (
-    (apartment.versionDecisions || []).some((item) => item.target === template.id && !item.canceled)
+    // Форма 8.12 ({ target }) и общей модели версий ({ family, version }, decideTemplateVersion).
+    (apartment.versionDecisions || []).some(
+      (item) =>
+        !item.canceled &&
+        (item.target === template.id ||
+          (item.family === template.family && item.version === template.version)),
+    )
   ) {
     return false;
   }

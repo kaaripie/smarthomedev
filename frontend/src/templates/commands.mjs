@@ -61,7 +61,7 @@ function familyVersions(view, objectId, familyId) {
 }
 
 /** proto `audit`: запись в начало журнала. */
-function audit(view, ctx, text) {
+export function audit(view, ctx, text) {
   view.audit ||= [];
   view.audit.unshift({ who: ctx.person.name || 'Платформа', at: ctx.now(), text });
 }
@@ -96,7 +96,7 @@ function stampCreated(view, template, ctx) {
 }
 
 /** proto `stampTemplateModified` */
-function stampModified(view, template, ctx, at = ctx.now()) {
+export function stampModified(view, template, ctx, at = ctx.now()) {
   Object.assign(template, {
     updatedAt: at,
     updatedBy: ctx.person.id,
@@ -142,8 +142,12 @@ export function createTemplate(view, ctx, { objectId, name }) {
  * proto `newFamilyVersion` → `explicitNewVersion(последняя опубликованная)`.
  * Если в семействе уже есть черновик – ничего не создаётся, возвращается он (existingDraft).
  */
-export function createTemplateVersion(view, ctx, { objectId, familyId }) {
+export function createTemplateVersion(view, ctx, { objectId, familyId, templateId }) {
   resolveTemplatesWriteScope(view, ctx.person, objectId);
+  // Из редактора («Новая версия шаблона») приходит открытая версия: семейство берём по ней.
+  if (familyId === undefined && templateId !== undefined) {
+    familyId = findTemplate(view, objectId, templateId).family;
+  }
   const versions = familyVersions(view, objectId, familyId);
   const source = versions.filter((item) => item.published).sort((a, b) => b.version - a.version)[0];
   if (!source) {

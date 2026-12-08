@@ -55,7 +55,7 @@ small,
 dt,
 .table-footer,
 .panel-note {
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
 }
 summary {
   cursor: pointer;
@@ -101,6 +101,21 @@ summary {
 .registry-content {
   min-width: 0;
 }
+/* Keep SDDS states and controls, changing only the ink used on these light surfaces. */
+.registry-fieldset:not(:disabled) [role='tab']:not(:disabled) {
+  --text-secondary: var(--cab-readable-secondary);
+  --text-tertiary: var(--cab-readable-secondary);
+}
+.filters,
+.templates-toolbar,
+.uo-toolbar {
+  --text-secondary: var(--cab-readable-secondary);
+  --text-tertiary: var(--cab-readable-secondary);
+}
+.table-wrap tbody {
+  --text-positive: var(--text-positive-active);
+  --text-warning: var(--cab-readable-warning);
+}
 .field-label {
   display: block;
   margin-bottom: 8px;
@@ -145,7 +160,7 @@ summary {
   min-width: 900px;
 }
 .table-wrap th {
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
 }
 .table-wrap th:first-child,
 .table-wrap th:last-child,
@@ -254,7 +269,7 @@ small {
   margin-top: 4px;
 }
 .problem {
-  color: var(--text-negative);
+  color: var(--text-negative-active);
 }
 .empty {
   padding: 40px;
@@ -264,6 +279,11 @@ summary:focus-visible,
 #apartment-heading:focus-visible {
   outline: 2px solid var(--text-info);
   outline-offset: 3px;
+}
+@media (min-width: 701px) and (max-width: 850px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+  }
 }
 @media (max-width: 700px) {
   main {

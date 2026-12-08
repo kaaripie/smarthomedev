@@ -72,30 +72,91 @@ export function projectTemplateState(row, templates) {
   };
 }
 
-function mayAutoUpdate(row) {
-  return !(
+/** proto `hasBegun(a)` дословно. */
+export function hasBegun(row) {
+  return Boolean(
     row.started ||
-    row.paused ||
-    row.sealed ||
-    row.shipped ||
-    row.resident ||
-    row.pending ||
-    row.service ||
-    row.rework ||
-    activeChange(row)
+      row.sealed ||
+      row.shipped ||
+      Object.keys(row.bound || {}).length ||
+      Object.keys(row.workflow?.steps || {}).length,
   );
 }
 
-export function synchronizeUnstarted(state) {
+const closedService = ['Закрыто', 'Отозвано', 'Завершена', 'Отклонена', 'Отозвана', 'Отменена'];
+
+/**
+ * proto `serviceFor(a)`: открытая заявка этой квартиры в журнале state.services. В модели
+ * кабинета то же представлено флагом/объектом row.service (создаётся вместе с changeWork).
+ */
+export function serviceOpenFor(row, services = []) {
+  // Журнал читается всегда (как serviceFor); проекция строки – дополнительный признак.
+  const ledger = (Array.isArray(services) ? services : []).some(
+    (item) => item?.apt === row.id && !closedService.includes(item.status),
+  );
+  if (ledger) return true;
+  if (row.service && typeof row.service === 'object')
+    return !closedService.includes(row.service.status);
+  return Boolean(row.service);
+}
+
+/** proto `activeChange(a)`; row.rework и открытый row.workCase – её представление в кабинете. */
+function changeOpen(row) {
+  return (
+    activeChange(row) ||
+    Boolean(row.rework) ||
+    Boolean(row.workCase && !closedService.includes(row.workCase.status))
+  );
+}
+
+/**
+ * Единое правило автообновления 8.12 (commitPublish, syncUnstartedConfigurations):
+ * не у жителя, !hasBegun, !serviceFor, !activeChange. paused/pending в 8.12 всегда идут
+ * со started и отдельно не проверяются.
+ */
+export function mayAutoUpdate(row, services = []) {
+  return !row.resident && !hasBegun(row) && !serviceOpenFor(row, services) && !changeOpen(row);
+}
+
+/** proto `assignConfig(a, t, false)`. */
+export function assignUnstarted(row, t) {
+  row.tpl = t.id;
+  row.version = t.version;
+  row.snapshot = clone(t);
+  delete row.snapshot.revision;
+  delete row.snapshot.layoutBehind;
+  for (const key of [
+    'layoutNote',
+    'layoutPending',
+    'templateDecision',
+    'templateReason',
+    'targetTpl',
+    'workflow',
+  ])
+    delete row[key];
+  row.bound = {};
+  row.checks = {};
+  row.physicalIdentities = {};
+  row.started = false;
+  row.paused = false;
+  row.sealed = false;
+}
+
+/**
+ * proto `syncUnstartedConfigurations`, ограниченный объектом и семейством выпуска:
+ * чужие объекты и семейства не трогаются.
+ */
+export function synchronizeUnstarted(state, { objectId, family }) {
+  if (typeof objectId !== 'string' || typeof family !== 'string')
+    throw new Error('Не указан объект или семейство');
   const next = clone(state);
   for (const row of next.rows) {
+    if (row.obj !== objectId) continue;
     const current = configuration(row, next.templates);
-    if (!current || !mayAutoUpdate(row)) continue;
+    if (!current || current.family !== family || !mayAutoUpdate(row, next.services)) continue;
     const latest = latestPublishedVersion(next.templates, row.obj, current.family);
     if (!latest || latest.version <= current.version) continue;
-    row.tpl = latest.id;
-    row.version = latest.version;
-    row.snapshot = clone(latest);
+    assignUnstarted(row, latest);
   }
   return next;
 }
@@ -114,7 +175,7 @@ export function publishVersion(state, { role, templateId }) {
   const latest = latestPublishedVersion(next.templates, draft.obj, draft.family);
   if (latest && draft.version <= latest.version) throw new Error('Версия должна возрастать');
   draft.published = true;
-  return synchronizeUnstarted(next);
+  return synchronizeUnstarted(next, { objectId: draft.obj, family: draft.family });
 }
 
 export function decideVersion(state, { role, rowId, choice, reason = '' }) {

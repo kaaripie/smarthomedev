@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { selfAssignmentReason } from './self-assignment.mjs';
 import { assemblyStartReason, assemblyManifest } from './assembly-start.mjs';
 import { headIdentityState, workSessionReason } from './work-session.mjs';
-import { headStageState, headStageDemoState } from './head-stage.mjs';
+import { headStageState } from './head-stage.mjs';
+import { headStageDemoState } from '../demo/head-stage-api.mjs';
 
 function fixture() {
   const actorId = 'server-user-42';

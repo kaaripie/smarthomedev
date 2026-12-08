@@ -1,5 +1,8 @@
 :root {
   --cab-gutter: clamp(16px, 2.4vw, 40px);
+  --cab-readable-secondary: var(--text-paragraph);
+  --cab-readable-info: var(--text-info-active);
+  --cab-readable-warning: color-mix(in srgb, var(--text-warning-active) 82%, var(--text-primary));
 }
 .cab-limit {
   max-width: 1800px;
@@ -93,8 +96,12 @@
   background: var(--surface-transparent-primary);
 }
 .cab-nav a[aria-current] {
-  color: var(--text-info);
+  color: var(--cab-readable-info);
   background: var(--surface-transparent-info, #e8f1ff);
+}
+.cab-nav a:focus-visible {
+  outline: 2px solid var(--cab-readable-info);
+  outline-offset: -2px;
 }
 .cab-profile {
   margin-left: auto;
@@ -108,7 +115,7 @@
   border-radius: 50%;
   font-weight: 600;
   background: var(--surface-transparent-info, #e8f1ff);
-  color: var(--text-info);
+  color: var(--cab-readable-info);
   list-style: none;
 }
 .cab-profile summary::-webkit-details-marker {
@@ -131,7 +138,7 @@
   display: block;
   margin-top: 12px;
   padding: 7px 0;
-  color: var(--text-info);
+  color: var(--cab-readable-info);
 }
 .cab-crumb {
   margin: 2px 0 18px;

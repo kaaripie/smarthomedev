@@ -89,7 +89,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
   return (
     <div className="uo-page" aria-busy={info.loading || busy}>
       <Heading title={object.name} subtitle={subtitleOf(object.type)} />
-      <section className="uo-card">
+      <section className="uo-card uo-object-card">
         <div className="uo-fields">
           <Input
             label={ui.fieldName}

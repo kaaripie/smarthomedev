@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { headStageDemoState } from '../../frontend/src/api/head-stage.mjs';
+import { headStageDemoState } from '../../frontend/src/demo/head-stage-api.mjs';
 import { headIdentityState } from '../../frontend/src/api/work-session.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 

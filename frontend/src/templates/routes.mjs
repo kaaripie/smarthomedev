@@ -7,4 +7,9 @@ export const templateApplicationRoutes = Object.freeze({
   renameTemplateFamily: '/commands/rename-template-family',
   deleteTemplateFamily: '/commands/delete-template-family',
   deleteTemplateVersion: '/commands/delete-template-version',
+  previewTemplatePublish: '/queries/template-publish-preview',
+  publishTemplate: '/commands/publish-template',
+  getTemplateVersionReport: '/queries/template-version-report',
+  getTemplateVersionDecisions: '/queries/template-version-decisions',
+  dismissLayoutNote: '/commands/dismiss-layout-note',
 });

@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  createHeadStageApi,
-  createHeadStageMethods,
-  headStageDemoState,
-  headStageState,
-} from './head-stage.mjs';
+import { createHeadStageMethods, headStageState } from './head-stage.mjs';
+import { createHeadStageApi, headStageDemoState } from '../demo/head-stage-api.mjs';
 import { createHeadMarkingMethods } from './head-marking.mjs';
 import { createWorkSessionMethods, headIdentityState } from './work-session.mjs';
 

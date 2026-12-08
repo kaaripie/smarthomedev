@@ -46,7 +46,7 @@ test('versions: started work waits for the latest release decision', () => {
   assert.equal(pendingVersionDecision(s.rows[0], s.templates).version, 3);
   assert.equal(project(s).key, 'decision');
   assert.equal(project(s).blocksFinalization, true);
-  assert.equal(synchronizeUnstarted(s).rows[0].version, 1);
+  assert.equal(synchronizeUnstarted(s, { objectId: 'o1', family: 'f1' }).rows[0].version, 1);
 });
 
 test('versions: keep requires reason and only resolves that release', () => {
@@ -108,12 +108,77 @@ test('versions: publication updates only unstarted apartments with a valid assig
   assert.equal(next.rows[0].version, 2);
   assert.equal(project(next).key, 'applied');
   assert.equal(s.templates[1].published, false);
-  const blockedFlags = [{ sealed: true }, { resident: true }, { pending: true }, { service: true }];
+  const blockedFlags = [
+    { sealed: true },
+    { resident: true },
+    { service: true },
+    { bound: { H1: 'd' } },
+    { workflow: { steps: { power: true } } },
+    { changeWork: { id: 'w', status: 'Назначена' } },
+  ];
   for (const extra of blockedFlags) {
     const blocked = { ...s, rows: [apartment({ started: false, ...extra })] };
     const result = publishVersion(blocked, { role: 'engineer', templateId: 't2' });
-    assert.equal(result.rows[0].version, 1);
+    assert.deepEqual(result.rows[0], blocked.rows[0], JSON.stringify(extra));
   }
+  // 8.12 commitPublish: paused/pending отдельно не проверяются (всегда идут вместе со started).
+  for (const extra of [{ pending: true }, { paused: true }]) {
+    const free = { ...s, rows: [apartment({ started: false, ...extra })] };
+    assert.equal(publishVersion(free, { role: 'engineer', templateId: 't2' }).rows[0].version, 2);
+  }
+  // serviceFor: открытая заявка журнала без флага на строке блокирует, закрытая – нет.
+  const journal = (status) => ({
+    ...s,
+    rows: [apartment({ started: false })],
+    services: [{ id: 'S1', apt: 'a1', status }],
+  });
+  assert.equal(
+    publishVersion(journal('На подтверждении'), { role: 'engineer', templateId: 't2' }).rows[0]
+      .version,
+    1,
+  );
+  assert.equal(
+    publishVersion(journal('Закрыто'), { role: 'engineer', templateId: 't2' }).rows[0].version,
+    2,
+  );
+  // Закрытая прежняя проекция на строке не скрывает новую открытую заявку журнала.
+  const mixed = journal('Работы начаты');
+  mixed.rows = [apartment({ started: false, service: { status: 'Закрыто' } })];
+  const kept = publishVersion(mixed, { role: 'engineer', templateId: 't2' });
+  assert.deepEqual(kept.rows[0], mixed.rows[0]);
+  const legacyClosed = journal('Закрыто');
+  legacyClosed.rows = [apartment({ started: false, service: { status: 'Закрыто' } })];
+  assert.equal(
+    publishVersion(legacyClosed, { role: 'engineer', templateId: 't2' }).rows[0].version,
+    2,
+  );
+});
+
+test('versions: synchronizeUnstarted is scoped to the published object and family', () => {
+  const other = (id, obj, family) => ({
+    ...v(1, { id: `${id}-1`, obj, family }),
+  });
+  const s = state(apartment({ started: false }), [v(1), v(2, { published: false })]);
+  const foreign = [other('x', 'o2', 'f1'), v(2, { id: 'x-2', obj: 'o2', family: 'f1' })];
+  const sibling = [other('y', 'o1', 'f2'), v(2, { id: 'y-2', obj: 'o1', family: 'f2' })];
+  s.templates.push(...foreign, ...sibling);
+  const stale = (id, tpl) => {
+    const t = s.templates.find((item) => item.id === tpl);
+    return apartment({
+      id,
+      obj: t.obj,
+      tpl,
+      version: 1,
+      snapshot: structuredClone(t),
+      started: false,
+    });
+  };
+  s.rows.push(stale('a-foreign', 'x-1'), stale('a-sibling', 'y-1'));
+  const next = publishVersion(s, { role: 'engineer', templateId: 't2' });
+  assert.equal(next.rows[0].version, 2);
+  assert.deepEqual(next.rows[1], s.rows[1]);
+  assert.deepEqual(next.rows[2], s.rows[2]);
+  assert.throws(() => synchronizeUnstarted(s, {}), /Не указан объект или семейство/);
 });
 
 test('versions: engineering rights and resident freeze are enforced by domain operations', () => {

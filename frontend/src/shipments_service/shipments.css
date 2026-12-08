@@ -14,7 +14,7 @@
   gap: 4px;
 }
 .shipments-muted {
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
 }
 .shipments-error {
   color: var(--text-negative);
@@ -47,6 +47,7 @@
   width: 100%;
   border-collapse: collapse;
   font: inherit;
+  --text-positive: var(--text-positive-active);
 }
 .shipments-table th {
   text-align: left;
@@ -54,7 +55,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
   padding: 10px 12px;
   border-bottom: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
 }
@@ -76,7 +77,7 @@
   font-family: 'SB Sans Text Mono', ui-monospace, monospace;
 }
 .shipments-reason {
-  color: var(--text-secondary);
+  color: var(--cab-readable-secondary);
   margin-top: 4px;
 }
 .shipments-table-foot {

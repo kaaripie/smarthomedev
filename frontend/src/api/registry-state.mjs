@@ -1,10 +1,9 @@
 import { seed, templates } from '../domain.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
-import { shipmentRecord } from '../shipments_service/shipment-rules.mjs';
 import { isCreatedApartment } from '../registry/apartment-rules.mjs';
 
 const clone = (value) => structuredClone(value);
-const objectId = 'o1';
+export const objectId = 'o1';
 const fail = () => {
   throw new Error('Некорректная схема демоданных');
 };
@@ -92,7 +91,12 @@ function checkRow(row, catalog, apartmentObjects) {
   projectTemplateState(row, catalog);
 }
 
-export function migrateRegistryState(input) {
+/**
+ * @param {object} input сохранённое или исходное состояние
+ * @param {{templateContent?: object}} [options] состав опубликованных шаблонов для перехода
+ *   schema 1 → 2; передаёт только initialRegistryState (новое демо / демосброс).
+ */
+export function migrateRegistryState(input, { templateContent } = {}) {
   const state = clone(input);
   if (
     !record(state) ||
@@ -118,6 +122,7 @@ export function migrateRegistryState(input) {
       state.revision = 0;
     }
     state.templates = templates.map((item) => ({
+      ...clone(templateContent?.[item.id] || {}),
       ...clone(item),
       obj: objectId,
       family: item.id,
@@ -179,28 +184,5 @@ export function migrateRegistryState(input) {
   if (new Set(jobs).size !== jobs.length) {
     fail();
   }
-  return state;
-}
-
-export function initialRegistryState() {
-  const state = migrateRegistryState({ schema: 1, revision: 0, rows: seed });
-  // Only a new demo or explicit reset receives invented handover records. Existing stored
-  // workspaces keep their own history; a missing historical event is never backfilled as fact.
-  state.shipments = [
-    { apartmentIds: ['a6', 'a7'], date: '2026-11-16', basis: 'Учебный акт передачи №1' },
-    { apartmentIds: ['a9'], date: '2026-11-23', basis: 'Учебный акт передачи №2' },
-  ].map(({ apartmentIds, date, basis }, i) => {
-    const rows = state.rows.filter((row) => apartmentIds.includes(row.id));
-    rows.forEach((row) => Object.assign(row, { shipdate: date, basis }));
-    return shipmentRecord({
-      id: 'demo-handover-' + (i + 1),
-      objectId,
-      date,
-      basis,
-      rows,
-      actorId: 'rp',
-      at: date + 'T09:00:00Z',
-    });
-  });
   return state;
 }

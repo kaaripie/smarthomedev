@@ -7,6 +7,7 @@
  * Вход каждой операции: { role, actorId, objectId, ... }; команды – с expectedRevision.
  * Актор: resolveActor(input, view) от оболочки (авторитетная сессия) или state.people; без fallback.
  */
+import { dismissLayoutNote, layoutNoticeScope } from './layout-notices.mjs';
 import { roles as roleLabels } from '../domain.mjs';
 import {
   createTemplate,
@@ -21,6 +22,8 @@ import {
   resolveTemplatesWriteScope,
   TemplatesError,
 } from './read-model.mjs';
+import { templateVersionDecisions } from './decisions.mjs';
+import { previewTemplatePublish, publishTemplate, templateVersionReport } from './publish.mjs';
 
 export { templateApplicationRoutes } from './routes.mjs';
 
@@ -41,7 +44,9 @@ export function templatesView(state) {
     templateFamilies: state.templateFamilies,
     versionCounters: state.versionCounters,
     audit: state.audit,
+    codeLedger: (state.codeLedger ||= {}),
     apartments: state.rows,
+    services: state.services || [],
   };
 }
 
@@ -106,13 +111,13 @@ export function createTemplateMethods({
     }
   }
 
-  function command(input, operation) {
+  function command(input, operation, scope = resolveTemplatesWriteScope) {
     const state = read();
     const view = templatesView(state);
     const actor = actorOf(view, input);
     try {
       // Права и объект проверяются раньше ревизии: чужой роли не сообщаем о состоянии данных.
-      resolveTemplatesWriteScope(view, actor, input?.objectId);
+      scope(view, actor, input?.objectId);
       if (input.expectedRevision !== state.revision) {
         throw new TemplatesError('CONFLICT', 'REVISION_MISMATCH', REVISION_CONFLICT_TEXT);
       }
@@ -143,5 +148,17 @@ export function createTemplateMethods({
     renameTemplateFamily: async (input) => command(input, renameTemplateFamily),
     deleteTemplateFamily: async (input) => command(input, deleteTemplateFamily),
     deleteTemplateVersion: async (input) => command(input, deleteTemplateVersion),
+    // Проверка выпуска – чтение под правом записи (allow('engineer')), состояние не меняется.
+    async previewTemplatePublish(input) {
+      return query(input, (view, person) => previewTemplatePublish(view, { person }, input));
+    },
+    publishTemplate: async (input) => command(input, publishTemplate),
+    async getTemplateVersionDecisions(input) {
+      return query(input, (view, person) => templateVersionDecisions(view, person, input));
+    },
+    async getTemplateVersionReport(input) {
+      return query(input, (view, person) => templateVersionReport(view, person, input));
+    },
+    dismissLayoutNote: async (input) => command(input, dismissLayoutNote, layoutNoticeScope),
   };
 }

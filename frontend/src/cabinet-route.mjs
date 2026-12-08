@@ -52,6 +52,7 @@ export function registryForWorkspace(api, workspace) {
     'createApartment',
     'previewApartmentImport',
     'commitApartmentImport',
+    'dismissLayoutNote',
   ]) {
     bound[method] = (input) => api[method]({ ...input, objectId });
   }
