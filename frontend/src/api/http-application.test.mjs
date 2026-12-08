@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { applicationRoutes, createHttpApplicationApi } from './http-application.mjs';
+import { createApplicationApi, createLazyApplicationApi } from './application.mjs';
+
+const session = {
+  actorId: 'server-user', role: 'tech', displayName: 'Technician', csrfToken: 'csrf',
+};
+const bootstrap = () => ({
+  revision: 7, rows: [], templates: [],
+  workers: [{ id: session.actorId, name: session.displayName }],
+  roles: { tech: 'Technician' }, stages: {},
+  capabilities: { tech: { template: false, worker: false } }, session: { ...session },
+});
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+
+function fixture(reply = () => json({ revision: 8 })) {
+  const calls = [];
+  const api = createHttpApplicationApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/registry')) return json(bootstrap());
+    if (url.endsWith('/session')) return json(session);
+    return reply(url, options);
+  } });
+  return { api, calls };
+}
+
+test('HTTP factory does not read storage and sanitizes the public session', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, get() { throw Error('Storage must not be used'); },
+  });
+  try {
+    const api = await createApplicationApi({ mode: 'http', fetchImpl: async () => json(bootstrap()) });
+    const model = await api.getRegistry();
+    assert.equal(model.session.actorId, 'server-user');
+    assert.equal(Object.hasOwn(model.session, 'csrfToken'), false);
+    assert.equal(model.apiMode, 'http');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('all routes use cookies and CSRF without trusting client identity', async () => {
+  for (const [name, path] of Object.entries(applicationRoutes)) {
+    const { api, calls } = fixture();
+    await api.getRegistry();
+    await api[name]({ actorId: 'forged', role: 'admin', expectedRevision: 7 });
+    const { url, options } = calls.at(-1);
+    assert.equal(url, `/api/cabinet/v1${path}`);
+    assert.equal(options.credentials, 'include');
+    assert.equal(options.headers['X-CSRF-Token'], 'csrf');
+    assert.deepEqual(JSON.parse(options.body), { expectedRevision: 7 });
+  }
+});
+
+for (const [status, code] of [[401, 'AUTH_REQUIRED'], [403, 'FORBIDDEN'], [409, 'CONFLICT'], [422, 'VALIDATION']]) {
+  test(`HTTP ${status} is not retried`, async () => {
+    const { api, calls } = fixture(() => json({}, status));
+    await api.getRegistry();
+    await assert.rejects(api.assign({}), { code });
+    assert.equal(calls.length, 2);
+  });
+}
+
+for (const reply of [
+  () => { throw Error('offline'); },
+  () => json({}, 503),
+  () => new Response('not json'),
+  () => json({}),
+]) {
+  test('uncertain mutations block further commands until refresh', async () => {
+    const { api, calls } = fixture(reply);
+    await api.getRegistry();
+    await assert.rejects(api.assign({}), { outcomeUnknown: true });
+    const count = calls.length;
+    await assert.rejects(api.startAssembly({}), { code: 'REFRESH_REQUIRED' });
+    assert.equal(calls.length, count);
+    await api.getRegistry();
+    await assert.rejects(api.assign({}), { outcomeUnknown: true });
+  });
+}
+
+test('malformed data and missing physical-context tokens fail closed', async () => {
+  const body = bootstrap();
+  body.rows = [{ id: 'real', number: 42, snapshot: { positions: [{ code: 'H1', type: 'head-hub' }] } }];
+  const api = createHttpApplicationApi({ fetchImpl: async () => json(body) });
+  await assert.rejects(api.getRegistry(), { code: 'CONTRACT' });
+  body.rows[0].uiTokens = { manifest: 'm', heads: { H1: 'h' }, checks: {} };
+  assert.equal((await api.getRegistry()).rows[0].id, 'real');
+  body.workers = [];
+  await assert.rejects(api.getRegistry(), { code: 'CONTRACT' });
+});
+
+test('invalid config and demo-only commands never fall back to local behavior', async () => {
+  await assert.rejects(createLazyApplicationApi({ mode: 'invalid' }).getRegistry(), { code: 'CONFIG' });
+  const { api, calls } = fixture();
+  await assert.rejects(api.loadDemo(7), { code: 'DEMO_DISABLED' });
+  await assert.rejects(api.resetDemo(), { code: 'DEMO_DISABLED' });
+  assert.equal(calls.length, 0);
+  for (const baseUrl of ['//host/api', '/\\host/api', '/api?secret=x', 'javascript:alert(1)']) {
+    assert.throws(() => createHttpApplicationApi({ baseUrl }), { code: 'CONFIG' });
+  }
+});
+
+test('loopback HTTP server detects revision conflicts between two clients', async () => {
+  let revision = 7;
+  const accepted = [];
+  const server = createServer(async (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.headers.cookie !== 'sid=test') return res.writeHead(401).end('{}');
+    if (req.url === '/api/registry') {
+      return res.end(JSON.stringify({ ...bootstrap(), revision }));
+    }
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    if (req.headers['x-csrf-token'] !== 'csrf') return res.writeHead(403).end('{}');
+    if (body.expectedRevision !== revision) return res.writeHead(409).end('{}');
+    accepted.push(body);
+    res.end(JSON.stringify({ revision: ++revision }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+    const fetchImpl = (url, options) => fetch(url, {
+      ...options, headers: { ...options.headers, Cookie: 'sid=test' },
+    });
+    const first = createHttpApplicationApi({ baseUrl, fetchImpl });
+    const second = createHttpApplicationApi({ baseUrl, fetchImpl });
+    await first.getRegistry();
+    await second.getRegistry();
+    await first.recordHeadCheck({ actorId: 'forged', expectedRevision: 7 });
+    await assert.rejects(second.recordHeadCheck({ expectedRevision: 7 }), { code: 'CONFLICT' });
+    assert.deepEqual(accepted, [{ expectedRevision: 7 }]);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

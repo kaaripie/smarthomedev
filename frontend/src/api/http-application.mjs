@@ -1,0 +1,230 @@
+const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const text = (value) => typeof value === 'string' && Boolean(value.trim());
+const revision = (value) => Number.isSafeInteger(value) && value >= 0;
+
+export const applicationRoutes = Object.freeze({
+  previewAssignment: '/previews/assignment',
+  previewTemplateVersionDecision: '/previews/template-version',
+  assign: '/commands/assign',
+  decideTemplateVersion: '/commands/decide-template-version',
+  takeAvailableApartment: '/commands/take-apartment',
+  startAssembly: '/commands/start-assembly',
+  changeWorkSession: '/commands/change-work-session',
+  confirmHeadIdentity: '/commands/confirm-head-identity',
+  confirmHeadMarking: '/commands/confirm-head-marking',
+  recordHeadCheck: '/commands/record-head-check',
+});
+
+export class ApplicationApiError extends Error {
+  constructor(code, message, { status = 0, outcomeUnknown = false } = {}) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.outcomeUnknown = outcomeUnknown;
+  }
+}
+
+const contractError = () =>
+  new ApplicationApiError('CONTRACT', 'Некорректный ответ API кабинета');
+const unknownOutcome = (status = 0) =>
+  new ApplicationApiError(
+    'OUTCOME_UNKNOWN',
+    'Результат операции неизвестен. Обновите данные перед следующим действием.',
+    { status, outcomeUnknown: true },
+  );
+
+function entities(value) {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => record(item) && text(item.id)) &&
+    new Set(value.map((item) => item.id)).size === value.length
+  );
+}
+
+export function validateRegistry(body, session) {
+  if (
+    !record(body) ||
+    !revision(body.revision) ||
+    !entities(body.rows) ||
+    !entities(body.templates) ||
+    !entities(body.workers) ||
+    !record(body.roles) ||
+    !record(body.stages) ||
+    !record(body.capabilities) ||
+    !text(body.roles[session.role]) ||
+    !record(body.capabilities[session.role])
+  ) {
+    throw contractError();
+  }
+  const rights = body.capabilities[session.role];
+  if (
+    typeof rights.template !== 'boolean' ||
+    typeof rights.worker !== 'boolean' ||
+    body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
+    body.workers.some((worker) => !text(worker.name)) ||
+    (session.role === 'tech' && !body.workers.some((worker) => worker.id === session.actorId))
+  ) {
+    throw contractError();
+  }
+  for (const row of body.rows) {
+    const snapshot = row.snapshot || body.templates.find((item) => item.id === row.tpl);
+    if (!Array.isArray(snapshot?.positions) || !snapshot.positions.length) continue;
+    const tokens = row.uiTokens;
+    const heads = snapshot.positions.filter((item) => item?.type?.startsWith('head-'));
+    const checks = snapshot.headCheckPlan?.checks || [];
+    if (
+      !record(tokens) ||
+      !text(tokens.manifest) ||
+      !record(tokens.heads) ||
+      !record(tokens.checks) ||
+      heads.some((item) => !text(tokens.heads[item.code])) ||
+      !Array.isArray(checks) ||
+      checks.some((item) => !record(item) || !text(tokens.checks[item.id]))
+    ) {
+      throw contractError();
+    }
+  }
+  return body;
+}
+
+function apiBase(value) {
+  if (!text(value)) throw new ApplicationApiError('CONFIG', 'Не задан адрес API кабинета');
+  const relative = value.startsWith('/') && !value.startsWith('//');
+  let parsed;
+  try {
+    parsed = new URL(value, 'http://localhost');
+  } catch {
+    throw new ApplicationApiError('CONFIG', 'Некорректный адрес API кабинета');
+  }
+  if (
+    (!relative && !/^https?:\/\//.test(value)) ||
+    value.includes('\\') ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    !['http:', 'https:'].includes(parsed.protocol)
+  ) {
+    throw new ApplicationApiError('CONFIG', 'Используйте HTTP(S) URL или путь без query и секретов');
+  }
+  return value.replace(/\/+$/, '');
+}
+
+export function createHttpApplicationApi({
+  baseUrl = '/api/cabinet/v1',
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 15000,
+} = {}) {
+  const base = apiBase(baseUrl);
+  if (typeof fetchImpl !== 'function' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new ApplicationApiError('CONFIG', 'Некорректная конфигурация HTTP-клиента');
+  }
+  let session = null;
+  let uncertain = false;
+
+  async function request(path, { payload, mutation = false } = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const headers = { Accept: 'application/json' };
+      if (payload !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        headers['X-CSRF-Token'] = session.csrfToken;
+      }
+      const response = await fetchImpl(`${base}${path}`, {
+        method: payload === undefined ? 'GET' : 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        redirect: 'error',
+        headers,
+        signal: controller.signal,
+        ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+      });
+      if (response.status === 401) {
+        session = null;
+        throw new ApplicationApiError('AUTH_REQUIRED', 'Требуется вход в систему', { status: 401 });
+      }
+      if (!response.ok) {
+        if (mutation && (response.status >= 500 || response.status === 408)) {
+          throw unknownOutcome(response.status);
+        }
+        const codes = { 403: 'FORBIDDEN', 409: 'CONFLICT', 422: 'VALIDATION' };
+        let error;
+        try {
+          error = (await response.json()).error;
+        } catch {
+          error = null;
+        }
+        throw new ApplicationApiError(
+          codes[response.status] || 'HTTP',
+          text(error?.message) ? error.message : `Ошибка API кабинета: ${response.status}`,
+          { status: response.status },
+        );
+      }
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        throw mutation ? unknownOutcome(response.status) : contractError();
+      }
+      if (!record(body)) throw mutation ? unknownOutcome(response.status) : contractError();
+      return body;
+    } catch (error) {
+      if (error instanceof ApplicationApiError) throw error;
+      throw mutation
+        ? unknownOutcome()
+        : new ApplicationApiError('NETWORK', 'API кабинета недоступен');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function adoptSession(next) {
+    if (
+      !record(next) ||
+      !text(next.actorId) ||
+      !text(next.role) ||
+      !text(next.displayName) ||
+      !text(next.csrfToken)
+    ) {
+      session = null;
+      throw contractError();
+    }
+    session = next;
+    return { actorId: next.actorId, role: next.role, displayName: next.displayName };
+  }
+
+  const api = {
+    mode: 'http',
+    async getRegistry() {
+      const body = await request('/registry');
+      const identity = adoptSession(body.session);
+      const registry = validateRegistry(body, identity);
+      uncertain = false;
+      return { ...registry, session: identity, apiMode: 'http' };
+    },
+  };
+  for (const [name, path] of Object.entries(applicationRoutes)) {
+    api[name] = async (input = {}) => {
+      if (uncertain) throw new ApplicationApiError('REFRESH_REQUIRED', 'Сначала обновите данные');
+      if (!record(input)) throw new ApplicationApiError('VALIDATION', 'Некорректная команда');
+      if (!session) adoptSession(await request('/session'));
+      const { role, actorId, ...payload } = input;
+      const mutation = path.startsWith('/commands/');
+      try {
+        const result = await request(path, { payload, mutation });
+        if (mutation && !revision(result.revision)) throw unknownOutcome();
+        return result;
+      } catch (error) {
+        if (error.outcomeUnknown) uncertain = true;
+        throw error;
+      }
+    };
+  }
+  for (const name of ['resetDemo', 'loadDemo']) {
+    api[name] = async () => {
+      throw new ApplicationApiError('DEMO_DISABLED', 'Демооперации недоступны в HTTP-режиме');
+    };
+  }
+  return Object.freeze(api);
+}
