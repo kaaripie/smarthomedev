@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initialRegistryState, migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
+import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
@@ -22,6 +23,7 @@ for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
     }, { key: KEY, value: valid });
     const button = (name) => page.getByRole('button', { name, exact: true });
     const capture = async (name) => {
+      await settledDrawer(page);
       const path = info.outputPath(`${kind}-${name}.png`);
       await page.screenshot({ path, fullPage: true });
       await info.attach(`${kind}-${name}`, { path, contentType: 'image/png' });

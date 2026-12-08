@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { settledDrawer, expectDrawerBounds } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {
   test(`registry keeps its width with apartment drawer at ${width}px`, async ({ page }, info) => {
@@ -12,7 +13,8 @@ for (const width of [768, 1280, 1440]) {
     const opener = page.getByRole('button', { name: 'Сведения', exact: true });
     await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Квартира 301', exact: true });
-    await expect(dialog).toBeVisible();
+    await settledDrawer(page);
+    await expectDrawerBounds(dialog);
     await expect(dialog.getByRole('heading', { name: 'Квартира 301', exact: true })).toBeFocused();
     const after = await registry.boundingBox();
     expect(Math.abs(after.width - before.width)).toBeLessThan(1);
@@ -32,7 +34,8 @@ for (const width of [768, 1280, 1440]) {
     await expect(opener).toBeFocused();
     await expect(page.getByRole('textbox', { name: 'Поиск квартир', exact: true })).toHaveValue('301');
     await opener.click();
-    await expect(dialog).toBeVisible();
+    await settledDrawer(page);
+    await expectDrawerBounds(dialog);
     await dialog.getByRole('button', { name: 'Закрыть сведения', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();

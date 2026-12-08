@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initialRegistryState, migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
+import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function fixture() {
@@ -26,6 +27,7 @@ async function openApartment(page, number) {
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
   await expect(page.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(1);
   await button(page, 'Сведения').click();
+  await settledDrawer(page);
   await expect(page.getByRole('heading', { name: `Квартира ${number}`, exact: true })).toBeVisible();
 }
 async function preview(page) {
@@ -49,6 +51,9 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }, info) => {
   if (!page.isClosed()) {
+    if (await page.getByRole('dialog', { name: /^Квартира / }).count()) {
+      await settledDrawer(page);
+    }
     const path = info.outputPath('screen.png');
     await page.screenshot({ path, fullPage: true });
     await info.attach('screen', { path, contentType: 'image/png' });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { settledDrawer, expectDrawerBounds } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {
   test(`unfiltered registry and drawer at ${width}px`, async ({ page }, info) => {
@@ -18,8 +19,8 @@ for (const width of [768, 1280, 1440]) {
     };
     await capture('closed');
     await openers.first().click();
-    const dialog = page.getByRole('dialog', { name: /^Квартира / });
-    await expect(dialog).toBeVisible();
+    const dialog = await settledDrawer(page);
+    await expectDrawerBounds(dialog);
     await expect(dialog).toHaveAttribute('aria-modal', 'false');
     await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
     const after = await registry.boundingBox();
