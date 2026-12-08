@@ -1,5 +1,6 @@
 import { workers } from '../domain.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { activeApartment, createWorkSessionMethods } from './work-session.mjs';
 
 export const preparationChecks = [
   { key: 'devices', label: 'Весь состав приборов подготовлен' },
@@ -77,22 +78,14 @@ export function assemblyStartReason(state, row, actorId) {
   if (projectTemplateState(row, state.templates).blocksFinalization) {
     return 'Сначала решение инженера по версии шаблона';
   }
-  const occupied = state.rows.find((item) => {
-    if (item.id === row.id) return false;
-    const ordinary =
-      item.worker === actorId &&
-      (item.pending ||
-        (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
-    const service =
-      (item.workCase?.workerId || item.worker) === actorId && item.workCase?.status === 'В работе';
-    return ordinary || service;
-  });
+  const occupied = activeApartment(state, actorId, row.id);
   if (occupied) return `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`;
   return assemblyManifest(row, state.templates).reason;
 }
 
 export function createAssemblyStartMethods({ read, save, ApiError }) {
   return {
+    ...createWorkSessionMethods({ read, save, ApiError }),
     async startAssembly({ role, actorId, rowId, expectedRevision, token, confirmations } = {}) {
       if (role !== 'tech') {
         throw new ApiError('FORBIDDEN', 'Начало обычной сборки доступно только наладчику');
