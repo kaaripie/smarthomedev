@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
 import { headIdentityState, workSessionReason } from './api/work-session.mjs';
+import { HeadMarking } from './HeadMarking.jsx';
 
 export function WorkControls({ apartment, model, actorId, role }) {
   const [preview, setPreview] = useState(null);
@@ -67,7 +68,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
               </>
             )}
             {view.reason && <BodyS>{view.reason}</BodyS>}
-            {view.verified && <BodyS>Сверка сохранена. Маркировка ещё не подтверждена.</BodyS>}
+            {view.verified && <BodyS>Сверка текущего экземпляра сохранена.</BodyS>}
             <Button
               text="Совпадают"
               disabled={model.busy || Boolean(view.reason) || view.verified}
@@ -82,6 +83,14 @@ export function WorkControls({ apartment, model, actorId, role }) {
                   `${position.code}: ${view.binding.model}, S/N ${view.binding.sn}`,
                 )
               }
+            />
+            <HeadMarking
+              key={`${actorId}:${model.registry.revision}:${view.token}`}
+              apartment={apartment}
+              model={model}
+              actorId={actorId}
+              role={role}
+              code={position.code}
             />
           </section>
         );

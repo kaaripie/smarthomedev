@@ -124,6 +124,15 @@ export function useRegistry() {
         }
         return result;
       }),
+    confirmHeadMarking: (request) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.confirmHeadMarking(request);
+        await reload();
+        if (active.current) setNotice('Маркировка головного устройства сохранена.');
+        return result;
+      }),
     confirmHeadIdentity: (request) =>
       run(async () => {
         invalidate();
