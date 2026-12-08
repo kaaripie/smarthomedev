@@ -18,6 +18,8 @@ import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
+import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
+import { reportAccess } from './registry/report.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { DemoResetMenu, DemoRolePicker, useDemoRole } from './demo/DemoControls.jsx';
 import { templateStateLabel } from './presentation.mjs';
@@ -78,7 +80,9 @@ function RegistryScreen({ model }) {
   const [selected, setSelected] = useState([]),
     [target, setTarget] = useState(''),
     [detail, setDetail] = useState(null);
+  const [report, setReport] = useState(null);
   function clear() {
+    setReport(null);
     setSelected([]);
     setDetail(null);
     model.invalidate();
@@ -234,6 +238,13 @@ function RegistryScreen({ model }) {
     },
   ];
   const apartment = rows.find((a) => a.id === detail);
+  const reporting = reportAccess(model.registry, role);
+  const reportContext = JSON.stringify([
+    model.registry.objectId,
+    model.registry.session?.actorId,
+    role,
+    model.registry.revision,
+  ]);
   return (
     <main aria-busy={model.busy}>
       <div className="page-toolbar">
@@ -244,6 +255,16 @@ function RegistryScreen({ model }) {
       {!apartment && model.error && (
         <div className="feedback">
           <Note role="alert" text={model.error} view="negative" size="s" />
+        </div>
+      )}
+      {reporting.visible && report?.context === reportContext && (
+        <div className="feedback">
+          <Note
+            role={report.error ? 'alert' : 'status'}
+            text={report.text}
+            view={report.error ? 'negative' : 'positive'}
+            size="s"
+          />
         </div>
       )}
       {!apartment && model.notice && (
@@ -264,18 +285,33 @@ function RegistryScreen({ model }) {
               · {rows.length} квартир
             </BodyS>
           </div>
-          {isDemo ? (
-            <DemoRolePicker
-              value={role}
-              roles={roles}
-              disabled={model.busy}
-              onChange={(v) => change(setRole, v)}
-            />
-          ) : (
-            <BodyS>
-              {model.registry.session.displayName} · {roles[role]}
-            </BodyS>
-          )}
+          <div className="registry-heading-actions">
+            {reporting.visible && (
+              <ApartmentReportButton
+                rows={rows}
+                object={reporting.object}
+                userName={model.registry.session?.displayName || roles[role]}
+                stages={stages}
+                templates={templates}
+                workers={workers}
+                disabled={model.busy || Boolean(model.error)}
+                onSaved={(text) => setReport({ text, context: reportContext })}
+                onError={(text) => setReport({ text, context: reportContext, error: true })}
+              />
+            )}
+            {isDemo ? (
+              <DemoRolePicker
+                value={role}
+                roles={roles}
+                disabled={model.busy}
+                onChange={(v) => change(setRole, v)}
+              />
+            ) : (
+              <BodyS>
+                {model.registry.session.displayName} · {roles[role]}
+              </BodyS>
+            )}
+          </div>
         </header>
         <RegistryTabs
           value={tab}

@@ -109,6 +109,8 @@ export function createDemoApi(storage) {
       );
       return clone({
         revision: state.revision,
+        objectId: 'o1',
+        objectLabel: 'Объект 1 · Демонстрационный объект',
         rows,
         templates: templateOptions(state),
         workers,
