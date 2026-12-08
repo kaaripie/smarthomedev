@@ -1,72 +1,14 @@
-name: SDDS E2E lock preparation
+name: SDDS E2E lock preparation (retired)
 
 on:
-  push:
-    branches: [feat/sdds-prototype]
-    paths:
-      - e2e/package.json
-      - .github/workflows/sdds-e2e-lock.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  prepare-lock:
-    if: github.ref == 'refs/heads/feat/sdds-prototype'
+  retired:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: e2e
-        shell: bash
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          registry-url: https://registry.npmjs.org
-      - name: Record source and tool versions
-        run: |
-          git rev-parse HEAD > source-revision.txt
-          node --version > tool-versions.txt
-          npm --version >> tool-versions.txt
-      - name: Generate candidate lock without lifecycle scripts
-        run: |
-          test ! -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Validate clean installation from candidate lock
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm ls --all > dependency-tree.txt
-          sha256sum package-lock.json > package-lock.sha256
-          git diff --exit-code -- ../frontend ../tooling
-      - name: Record preparation status
-        if: always()
-        env:
-          PREPARATION_STATUS: ${{ job.status }}
-        run: |
-          {
-            printf 'Preparation status: %s\n' "$PREPARATION_STATUS"
-            printf 'Source SHA: '
-            cat source-revision.txt
-            printf '\nLock preparation only. Browser tests were NOT run.\n'
-          } > summary.txt
-          cat summary.txt >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload candidate lock and diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sdds-e2e-lock-review
-          path: |
-            e2e/package.json
-            e2e/package-lock.json
-            e2e/package-lock.sha256
-            e2e/source-revision.txt
-            e2e/tool-versions.txt
-            e2e/dependency-tree.txt
-            e2e/summary.txt
-          if-no-files-found: warn
-          retention-days: 7
+      - run: echo 'Lock committed; use SDDS browser checks.'

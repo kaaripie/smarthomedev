@@ -1,0 +1,76 @@
+name: SDDS browser checks
+
+on:
+  push:
+    branches: [feat/sdds-prototype]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    if: github.ref == 'refs/heads/feat/sdds-prototype'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record identity
+        run: |
+          mkdir -p e2e/reports
+          git rev-parse HEAD > e2e/reports/source-revision.txt
+          sha256sum frontend/package-lock.json e2e/package-lock.json > e2e/reports/locks.sha256
+          node --version > e2e/reports/tool-versions.txt
+          npm --version >> e2e/reports/tool-versions.txt
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix e2e --ignore-scripts --no-audit --no-fund
+      - name: Check test syntax and all domain tests
+        run: |
+          node --check e2e/playwright.config.mjs
+          node --check e2e/summary-reporter.mjs
+          node --check e2e/tests/decisions.spec.mjs
+          node --test frontend/src/*.test.mjs
+      - name: Build application
+        run: npm --prefix frontend run build
+      - name: Install Chromium
+        working-directory: e2e
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Execute browser assertions
+        working-directory: e2e
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee reports/browser.log
+      - name: Check tracked dependencies unchanged
+        if: always()
+        run: git diff --exit-code -- frontend tooling e2e/package.json e2e/package-lock.json
+      - name: Publish run status
+        if: always()
+        env:
+          RUN_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p e2e/reports
+          if [ ! -f e2e/reports/summary.txt ]; then
+            printf 'Source SHA: %s\nBrowser assertions did not produce a report; inspect infrastructure steps.\n' "$GITHUB_SHA" > e2e/reports/summary.txt
+          fi
+          printf '\nWorkflow job status: %s\n' "$RUN_STATUS" >> e2e/reports/summary.txt
+          cat e2e/reports/summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-e2e-results
+          path: |
+            e2e/reports/
+            e2e/test-results/
+          if-no-files-found: warn
+          retention-days: 7

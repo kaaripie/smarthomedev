@@ -1,43 +1,49 @@
-# Isolated browser verification
+# Isolated Chromium verification
 
-This directory is reserved for browser tests of the SDDS prototype.
-It does not change application dependencies, the default seed, main, or Pages.
+The reviewed npm lock is committed here. Existing frontend and tooling locks
+are unchanged. The one-time lock preparation workflow is retired.
 
-## Stage 1: generate a reviewable lock
+SDDS browser checks runs automatically on pushes to feat/sdds-prototype.
+It installs locked dependencies, runs all frontend Node test files, builds
+the application, installs Chromium and tests the built Vite preview.
+No Pages deployment or main modification is involved.
 
-The SDDS E2E lock preparation workflow runs on a matching push to
-feat/sdds-prototype. It creates a candidate package-lock.json using npm,
-validates npm ci without lifecycle scripts, and uploads sdds-e2e-lock-review.
-This preparation does not install a browser or execute UI tests.
+## Local execution
 
-Download and extract the artifact locally. Share package-lock.json,
-dependency-tree.txt, summary.txt, and source-revision.txt as separate files.
-Do not rename the candidate lock or copy it over an existing frontend or
-tooling lock. Review and commit it under e2e before enabling browser tests.
-After that commit, disable or remove this one-time preparation workflow.
+From the repository root, with Node 22:
 
-## Stage 2: browser suite to implement after lock review
+```sh
+npm ci --prefix frontend
+npm ci --prefix e2e --ignore-scripts
+npm --prefix frontend run build
+cd e2e
+./node_modules/.bin/playwright install --with-deps chromium
+npm test
+```
 
-Use Chromium against the built application, isolated browser contexts,
-and synthetic localStorage fixtures. Build fixtures from
-initialRegistryState(), preserving all seed row IDs required by migration.
-Add a published successor of t1; do not modify the production seed.
-Do not reseed localStorage on reload, because persistence must be tested.
+## Evidence
 
-Acceptance scenarios:
+Download sdds-e2e-results from the run for the tested commit. Extract locally
+and share reports/summary.txt, reports/results.json, and
+reports/source-revision.txt as separate attachments. Include screen.png from
+each failed test directory and reports/browser.log when needed. Traces are
+retained for failures. The workflow summary distinguishes missing browser
+reports from a completed test run. A local run has an unrecorded source SHA.
 
-- Engineer decision form renders for a pending published version.
-- Keeping the old version requires a nonblank reason and persists on reload.
-- Preview does not persist; confirmation is a separate action.
-- Applying a version creates assembly, rework, or service as appropriate.
-- Actual snapshot, template ID, version, sealed and shipped flags stay unchanged.
-- Service remains pending developer confirmation, not executed or approved.
-- Editing, cancellation and context changes invalidate the old preview.
-- Revision conflict and storage write failure do not report success or persist.
-- Other roles have no engineer decision controls.
-- Main decision path works by keyboard; retain screenshots for visual review.
+## Scope
 
-Reports must identify the exact tested commit and distinguish infrastructure
-failure from an assertion failure. Export summary.txt, results.json and PNG
-screenshots separately; retain traces on failure. A passing run is not a full
-manual accessibility audit or a cross-browser certification.
+Ten tests cover keep validation and persistence; apply for assembly, rework
+and service; unchanged actual configuration; editing, cancellation, closing
+details and choice-switch invalidation; stale revision; storage failure;
+and no engineer decision actions for a resident apartment.
+
+Fixtures clone initialRegistryState and preserve the complete seed ID set.
+They add a published successor of t1 and align a5 to that template family.
+Each test gets its own browser context. Reload does not reseed storage.
+The production seed and application source are not modified.
+
+Not yet covered by this suite: switching among non-engineer roles, full
+keyboard navigation and focus visibility, interleaving mass assignment with
+decisions, visual acceptance, or other browsers. Do not mark the entire UI
+acceptance matrix complete from this first run. Screenshots are captured
+after every test for review; they are not automatic visual assertions.
