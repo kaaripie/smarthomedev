@@ -39,7 +39,8 @@ export function createHorecaClient(request) {
           pagination.offset !== offset ||
           pagination.limit !== '100' ||
           body.project_links.length > 100
-        ) fail();
+        )
+          fail();
         if (total !== undefined && total !== pagination.total) fail();
         total = pagination.total;
         for (const home of body.project_links) {
