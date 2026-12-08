@@ -25,7 +25,15 @@ test('legacy progress is not silently assigned a new stage', () => {
 
 test('finished and separate work contexts do not get an ordinary assembly stage', () => {
   assert.equal(assemblyStage(null), null);
-  for (const flag of ['sealed', 'shipped', 'resident', 'service', 'rework', 'workCase', 'changeWork']) {
+  for (const flag of [
+    'sealed',
+    'shipped',
+    'resident',
+    'service',
+    'rework',
+    'workCase',
+    'changeWork',
+  ]) {
     assert.equal(assemblyStage({ started: true, phase: 'heads', [flag]: true }), null);
   }
 });
