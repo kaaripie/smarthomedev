@@ -51,17 +51,20 @@ export function assemblyManifest(row, templates) {
   return {
     items: [...groups.values()],
     total: snapshot.positions.length,
-    token: JSON.stringify({
-      id: snapshot.id,
-      version: snapshot.version,
-      positions: snapshot.positions.map(({ code, type, model }) => [code, type, model]),
-    }),
+    token:
+      row.uiTokens?.manifest ??
+      JSON.stringify({
+        id: snapshot.id,
+        version: snapshot.version,
+        positions: snapshot.positions.map(({ code, type, model }) => [code, type, model]),
+      }),
     reason: '',
   };
 }
 
 export function assemblyStartReason(state, row, actorId) {
-  if (!workers.some((worker) => worker.id === actorId)) return 'Неизвестный демоаккаунт наладчика';
+  if (!(state.workers || workers).some((worker) => worker.id === actorId))
+    return 'Неизвестный демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Начать работу может только назначенный наладчик';
   if (row.resident || row.shipped) return 'Обычная сборка после отгрузки недоступна';

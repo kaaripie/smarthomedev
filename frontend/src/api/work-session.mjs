@@ -15,7 +15,8 @@ export function activeApartment(state, actorId, exceptId) {
 }
 
 export function workSessionReason(state, row, actorId, action) {
-  if (!workers.some((worker) => worker.id === actorId)) return 'Неизвестный демоаккаунт наладчика';
+  if (!(state.workers || workers).some((worker) => worker.id === actorId))
+    return 'Неизвестный демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (!['pause', 'resume'].includes(action)) return 'Неизвестное действие';
@@ -44,7 +45,11 @@ const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ reason, binding: null, token: null, verified: false });
 
 export function headIdentityState(state, row, actorId, code) {
-  if (!row || row.worker !== actorId || !workers.some((worker) => worker.id === actorId)) {
+  if (
+    !row ||
+    row.worker !== actorId ||
+    !(state.workers || workers).some((worker) => worker.id === actorId)
+  ) {
     return unavailable('Сверка доступна только назначенному наладчику');
   }
   const snapshot = configuration(row, state.templates);
@@ -65,14 +70,9 @@ export function headIdentityState(state, row, actorId, code) {
   ) {
     return unavailable('Ожидается подтверждённая привязка с моделью, S/N и Device ID');
   }
-  const token = JSON.stringify([
-    row.tpl,
-    row.version,
-    code,
-    binding.deviceId,
-    binding.sn,
-    binding.model,
-  ]);
+  const token =
+    row.uiTokens?.heads?.[code] ??
+    JSON.stringify([row.tpl, row.version, code, binding.deviceId, binding.sn, binding.model]);
   const verified = row.headIdentityChecks?.[code]?.token === token;
   let reason = workSessionReason(state, row, actorId, 'pause');
   if (!reason && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {

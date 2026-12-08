@@ -43,7 +43,7 @@ export function headStageState(state, row, actorId) {
   const plan = snapshot.headCheckPlan;
   if (
     plan?.schema !== 1 ||
-    plan.scope !== 'demo-v1' ||
+    plan.scope !== (state.apiMode === 'http' ? 'server-v1' : 'demo-v1') ||
     !Array.isArray(plan.checks) ||
     !plan.checks.length
   ) {
@@ -80,7 +80,7 @@ export function headStageState(state, row, actorId) {
   });
   const checks = plan.checks.map((check) => {
     const head = heads.find((item) => item.code === check.code);
-    const token = JSON.stringify([snapshot, check, head.token]);
+    const token = row.uiTokens?.checks?.[check.id] ?? JSON.stringify([snapshot, check, head.token]);
     const saved = row.headCheckResults?.[check.id];
     const result = record(saved) && saved.contextToken === token ? saved : null;
     const passed =

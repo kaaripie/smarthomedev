@@ -1,8 +1,8 @@
 import { workers } from '../domain.mjs';
 import { activeChange, configuration, projectTemplateState } from '../template-versions.mjs';
 
-export function selfAssignmentReason(row, catalog, actorId) {
-  if (!workers.some((worker) => worker.id === actorId)) return 'Выберите демоаккаунт наладчика';
+export function selfAssignmentReason(row, catalog, actorId, staff = workers) {
+  if (!staff.some((worker) => worker.id === actorId)) return 'Выберите демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
   if (row.resident) return 'Комплект у жителя';
   if (row.shipped) return 'После отгрузки назначение выполняется через сервис';
