@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createDemoApi } from './api/demo.mjs';
 const api = createDemoApi({
   getItem: (key) => window.localStorage.getItem(key),
@@ -13,39 +13,41 @@ export function useRegistry() {
   const active = useRef(true),
     gate = useRef(false),
     generation = useRef(0);
-  function invalidate() {
+  const invalidate = useCallback(() => {
     generation.current++;
     setPreview(null);
-  }
-  async function run(operation) {
-    if (gate.current) return;
-    gate.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      return await operation();
-    } catch (e) {
-      if (active.current) {
-        setError(e.message || 'Ошибка операции');
-        invalidate();
+  }, []);
+  const run = useCallback(
+    async (operation) => {
+      if (gate.current) return;
+      gate.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        return await operation();
+      } catch (e) {
+        if (active.current) {
+          setError(e.message || 'Ошибка операции');
+          invalidate();
+        }
+      } finally {
+        gate.current = false;
+        if (active.current) setBusy(false);
       }
-    } finally {
-      gate.current = false;
-      if (active.current) setBusy(false);
-    }
-  }
-  async function reload() {
+    },
+    [invalidate],
+  );
+  const reload = useCallback(async () => {
     const next = await api.getRegistry();
     if (active.current) setRegistry(next);
-  }
+  }, []);
   useEffect(() => {
     active.current = true;
     run(reload);
     return () => {
       active.current = false;
-      generation.current++;
     };
-  }, []);
+  }, [reload, run]);
   return {
     registry,
     busy,

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
+import { seed } from './domain.mjs';
 function memory() {
   let raw = null;
   return {
@@ -54,18 +55,18 @@ test('demo API: failed storage does not report a successful mutation', async () 
 });
 test('demo API: migrates old data and requires explicit reset for corruption', async () => {
   const store = memory(),
-    api = createDemoApi(store),
-    state = await api.getRegistry();
+    api = createDemoApi(store);
+  const legacyRows = structuredClone(seed);
+  legacyRows[0].number = '101-legacy';
   store.setItem(
     '',
     JSON.stringify({
       schema: 1,
-      rows: state.rows.map(
-        ({ templateLabel, kitKey, kitLabel, deliveryLabel, workerLabel, ...a }) => a,
-      ),
+      rows: legacyRows,
     }),
   );
   assert.equal((await api.getRegistry()).revision, 0);
+  assert.equal((await api.getRegistry()).rows[0].number, '101-legacy');
   store.setItem('', '{broken');
   await assert.rejects(api.getRegistry(), { code: 'CORRUPT' });
   await api.resetDemo();
