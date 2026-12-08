@@ -4,6 +4,7 @@ import { configuration } from './template-versions.mjs';
 import { headIdentityState, workSessionReason } from './api/work-session.mjs';
 import { headMarkingState } from './api/head-marking.mjs';
 import { HeadMarking } from './HeadMarking.jsx';
+import { headProgress } from './head-progress.mjs';
 
 export function WorkControls({ apartment, model, actorId, role }) {
   const [preview, setPreview] = useState(null);
@@ -17,6 +18,12 @@ export function WorkControls({ apartment, model, actorId, role }) {
         (position) => typeof position?.type === 'string' && position.type.startsWith('head-'),
       )
     : [];
+  const progress = headProgress(
+    heads.map((position) => ({
+      code: position.code,
+      ...headMarkingState(model.registry, apartment, actorId, position.code),
+    })),
+  );
   function offer(kind, details, description) {
     model.invalidate();
     setPreview({
@@ -49,7 +56,30 @@ export function WorkControls({ apartment, model, actorId, role }) {
         Головные устройства
       </H5>
       <BodyS>Перенос устройств и печать здесь не выполняются. Сверка не завершает этап.</BodyS>
-      {!heads.length && <BodyS>В снимке пока нет состава головных устройств.</BodyS>}
+      <section aria-label="Прогресс головных устройств">
+        {!progress.valid ? (
+          <BodyS>Невозможно рассчитать прогресс: проверьте состав и уникальность кодов Hn.</BodyS>
+        ) : progress.total > 0 ? (
+          <>
+            <BodyS>
+              Привязано: {progress.bound} из {progress.total}. Сверено: {progress.verified} из{' '}
+              {progress.total}. Маркировано: {progress.marked} из {progress.total}.
+            </BodyS>
+            <ul>
+              {progress.remaining.map((item) => (
+                <li key={item.code}>
+                  {item.code}: {item.action}
+                </li>
+              ))}
+            </ul>
+            <BodyS>
+              Сводка не подтверждает обязательные проверки и не завершает этап наладки.
+            </BodyS>
+          </>
+        ) : (
+          <BodyS>В снимке пока нет состава головных устройств.</BodyS>
+        )}
+      </section>
       {heads.map((position, index) => {
         const view = headIdentityState(model.registry, apartment, actorId, position.code);
         const marking = headMarkingState(model.registry, apartment, actorId, position.code);

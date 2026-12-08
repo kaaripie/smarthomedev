@@ -30,16 +30,26 @@ test('changing demo role is read-only and clears pending assignment', async ({ p
   await open(page);
   const before = await raw(page);
   const selected = page.getByRole('checkbox', { name: 'Выбрать квартиру 102', exact: true });
-  await expect(selected).toBeVisible();
-  await selected.click();
-  await expect(selected).toBeChecked();
-  await page.getByRole('button', { name: 'Назначить наладчика', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Подтверждение назначения', exact: true })).toBeVisible();
+  await test.step('Select an apartment using the supported keyboard interaction', async () => {
+    await selected.focus();
+    await expect(selected).toBeFocused();
+    await selected.press('Space');
+    await expect(selected).toBeChecked();
+  });
+  const confirmation = page.getByRole('region', {
+    name: 'Подтверждение назначения',
+    exact: true,
+  });
+  await test.step('Open the assignment preview without writes', async () => {
+    await page.getByRole('button', { name: 'Назначить наладчика', exact: true }).click();
+    await expect(confirmation).toBeVisible();
+    expect(await raw(page)).toBe(before);
+  });
   const role = page.locator('.role').getByRole('combobox');
   await role.click();
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await expect(role).toHaveValue('Наладчик');
-  await expect(page.getByRole('region', { name: 'Подтверждение назначения', exact: true })).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0);
   expect(await raw(page)).toBe(before);
 });
 
@@ -72,4 +82,26 @@ test('confirmed demo reset uses the registry API and survives reload', async ({ 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Обновить данные', exact: true })).toBeEnabled();
   expect(await raw(page)).toBe(after);
+});
+
+test('visible select-all label toggles selection without writing demo data', async ({ page }) => {
+  await open(page);
+  const before = await raw(page);
+  const all = page.getByRole('checkbox', { name: 'Выбрать все показанные', exact: true });
+  const apartment = page.getByRole('checkbox', { name: 'Выбрать квартиру 102', exact: true });
+  const label = page.getByText('Выбрать все показанные', { exact: true });
+  await test.step('Select the visible rows using the label', async () => {
+    await label.click();
+    await expect(all).toBeChecked();
+    await expect(apartment).toBeChecked();
+  });
+  await test.step('Clear the visible selection using the same label', async () => {
+    await label.click();
+    await expect(all).not.toBeChecked();
+    await expect(apartment).not.toBeChecked();
+    await expect(
+      page.getByRole('button', { name: 'Назначить наладчика', exact: true }),
+    ).toHaveCount(0);
+  });
+  expect(await raw(page)).toBe(before);
 });
