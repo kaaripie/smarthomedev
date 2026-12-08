@@ -16,9 +16,9 @@ const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, l
 function Pick({ label, value, options, onChange }) {
   return (
     <div>
-      <span className="field-label">{label}</span>
       <Select
-        aria-label={label}
+        label={label}
+        labelPlacement="outer"
         items={options}
         value={value}
         onChange={(...args) => {
