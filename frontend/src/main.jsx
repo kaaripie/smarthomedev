@@ -18,6 +18,7 @@ import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
+import { DemoResetMenu, DemoRolePicker, useDemoRole } from './demo/DemoControls.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { filterRegistryRows, templateStates } from './registry-view.mjs';
 import './styles.css';
@@ -57,8 +58,8 @@ const matches = (a, t) =>
 function App() {
   const model = useRegistry();
   const opener = useRef(null);
-  const [role, setRole] = useState('engineer'),
-    [tab, setTab] = useState('work');
+  const [role, setRole] = useDemoRole();
+  const [tab, setTab] = useState('work');
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
     [tpl, setTpl] = useState('all'),
@@ -81,12 +82,6 @@ function App() {
     setDetail(null);
     opener.current?.focus();
   }
-  function reset() {
-    if (window.confirm('Сбросить изменения демонстрационных данных?')) {
-      clear();
-      model.reset();
-    }
-  }
   const controls = (
     <div className="actions">
       <Button
@@ -98,20 +93,13 @@ function App() {
           model.refresh();
         }}
       />
-      <details className="demo-menu">
-        <summary>Деморежим</summary>
-        <div className="demo-popover">
-          <BodyS>
-            Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.
-          </BodyS>
-          <Button
-            view="secondary"
-            text="Сбросить демоданные"
-            disabled={model.busy}
-            onClick={reset}
-          />
-        </div>
-      </details>
+      <DemoResetMenu
+        disabled={model.busy}
+        onReset={() => {
+          clear();
+          model.reset();
+        }}
+      />
     </div>
   );
   if (!model.registry)
@@ -261,14 +249,12 @@ function App() {
               Объект 1 · Демонстрационный объект · {rows.length} квартир
             </BodyS>
           </div>
-          <div className="role">
-            <Pick
-              label="Роль"
-              value={role}
-              options={items(roles)}
-              onChange={(v) => change(setRole, v)}
-            />
-          </div>
+          <DemoRolePicker
+            value={role}
+            roles={roles}
+            disabled={model.busy}
+            onChange={(v) => change(setRole, v)}
+          />
         </header>
         <RegistryTabs
           value={tab}
