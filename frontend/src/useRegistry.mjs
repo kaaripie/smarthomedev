@@ -104,6 +104,15 @@ export function useRegistry() {
         await reload();
         return result;
       }),
+    startAssembly: (request) =>
+      run(async () => {
+        invalidate();
+        setNotice('');
+        const result = await api.startAssembly(request);
+        await reload();
+        if (active.current) setNotice('Сборка начата. Фактический шаблон не изменён.');
+        return result;
+      }),
     assign: (targetId) =>
       run(async () => {
         if (!preview) return;

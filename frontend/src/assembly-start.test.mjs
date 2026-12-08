@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDemoApi } from './api/demo.mjs';
+import { initialRegistryState } from './api/registry-state.mjs';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
+
+function fixture() {
+  const state = initialRegistryState();
+  state.rows.find((row) => row.id === 'a3').paused = true;
+  const row = state.rows.find((item) => item.id === 'a2');
+  row.snapshot.positions = [
+    { code: 'H1', type: 'head-hub', model: 'hub' },
+    { code: 'S1', type: 'S', model: 'SBDV-00200-white', channels: [{ index: 1 }, { index: 2 }] },
+  ];
+  return state;
+}
+function setup(state = fixture()) {
+  const store = {
+    value: JSON.stringify(state),
+    fail: false,
+    getItem() {
+      return this.value;
+    },
+    setItem(key, value) {
+      if (this.fail) throw new Error('Unavailable');
+      this.value = value;
+    },
+  };
+  const row = state.rows.find((item) => item.id === 'a2');
+  const request = {
+    role: 'tech',
+    actorId: 'w1',
+    rowId: 'a2',
+    expectedRevision: state.revision,
+    token: assemblyManifest(row, state.templates).token,
+    confirmations: Object.fromEntries(preparationChecks.map(({ key }) => [key, true])),
+  };
+  return { api: createDemoApi(store), store, request };
+}
+
+test('preparation counts physical positions, not channels; missing data is not zero', () => {
+  const state = fixture();
+  const row = state.rows.find((item) => item.id === 'a2');
+  assert.equal(assemblyManifest(row, state.templates).total, 2);
+  row.snapshot.positions.push({ code: 'S2', type: 'S', model: 'SBDV-00200-white' });
+  const grouped = assemblyManifest(row, state.templates);
+  assert.equal(grouped.total, 3);
+  assert.equal(grouped.items.find((item) => item.type === 'S').quantity, 2);
+  row.snapshot.positions.push({ ...row.snapshot.positions[0] });
+  assert.equal(assemblyManifest(row, state.templates).total, null);
+  delete row.snapshot.positions;
+  assert.equal(assemblyManifest(row, state.templates).total, null);
+});
+
+test('start records preparation and author without changing the actual template', async () => {
+  const state = fixture();
+  const before = structuredClone(state.rows.find((row) => row.id === 'a2'));
+  const { api, store, request } = setup(state);
+  await api.startAssembly(request);
+  const after = JSON.parse(store.value);
+  const row = after.rows.find((item) => item.id === 'a2');
+  assert.equal(row.started, true);
+  assert.equal(row.paused, false);
+  assert.equal(row.tpl, before.tpl);
+  assert.equal(row.version, before.version);
+  assert.equal(row.worker, before.worker);
+  assert.deepEqual(row.snapshot, before.snapshot);
+  assert.equal(row.assemblyStart.actorId, 'w1');
+  assert.equal(row.assemblyStart.total, 2);
+  assert.deepEqual(row.assemblyStart.confirmations, request.confirmations);
+  assert.equal(after.revision, state.revision + 1);
+  assert.deepEqual(after.rows.filter((item) => item.id !== 'a2'),
+    state.rows.filter((item) => item.id !== 'a2'));
+});
+
+test('admin, engineer and RP cannot start ordinary assembly; another technician cannot either', async () => {
+  const { api, store, request } = setup();
+  const before = store.value;
+  for (const role of ['admin', 'rp', 'engineer']) {
+    await assert.rejects(api.startAssembly({ ...request, role }), { code: 'FORBIDDEN' });
+  }
+  await assert.rejects(api.startAssembly({ ...request, actorId: 'w2' }), { code: 'BLOCKED' });
+  assert.equal(store.value, before);
+});
+
+test('all preparation confirmations must be literal true', async () => {
+  for (const { key } of preparationChecks) {
+    const { api, store, request } = setup();
+    const before = store.value;
+    request.confirmations[key] = 'true';
+    await assert.rejects(api.startAssembly(request), { code: 'VALIDATION' });
+    assert.equal(store.value, before);
+  }
+});
+
+test('stage, problem, unsafe operation and missing manifest block assembly', async () => {
+  for (const patch of [
+    { shipped: true },
+    { resident: true },
+    { sealed: true },
+    { started: true },
+    { paused: true },
+    { pending: true },
+    { problem: 'Не пройден тест' },
+    { service: true },
+    { rework: true },
+    { workCase: { id: 'legacy' } },
+    { snapshot: undefined },
+  ]) {
+    const state = fixture();
+    Object.assign(state.rows.find((row) => row.id === 'a2'), patch);
+    const { api, store, request } = setup(state);
+    const before = store.value;
+    await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
+    assert.equal(store.value, before);
+  }
+});
+
+test('a newer undecided version blocks assembly', async () => {
+  const state = fixture();
+  const current = state.templates.find((item) => item.id === 't1');
+  state.templates.push({ ...current, id: 't1-start-v3', version: 3 });
+  const { api, request } = setup(state);
+  await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
+});
+
+test('active work, pending operations and active service block a second apartment', async () => {
+  for (const patch of [
+    { paused: false },
+    { paused: true, pending: true },
+    { paused: true, workCase: { workerId: 'w1', status: 'В работе' } },
+  ]) {
+    const state = fixture();
+    Object.assign(state.rows.find((row) => row.id === 'a3'), patch);
+    const { api, store, request } = setup(state);
+    const before = store.value;
+    await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
+    assert.equal(store.value, before);
+  }
+});
+
+test('stale revision, changed manifest and repeat start do not overwrite state', async () => {
+  const { api, store, request } = setup();
+  const before = store.value;
+  await assert.rejects(api.startAssembly({ ...request, expectedRevision: 9 }), {
+    code: 'CONFLICT',
+  });
+  await assert.rejects(api.startAssembly({ ...request, token: 'stale' }), { code: 'CONFLICT' });
+  assert.equal(store.value, before);
+  const results = await Promise.allSettled([api.startAssembly(request), api.startAssembly(request)]);
+  assert.equal(results.filter((item) => item.status === 'fulfilled').length, 1);
+  assert.equal(results.filter((item) => item.status === 'rejected').length, 1);
+  const saved = store.value;
+  await assert.rejects(api.startAssembly({ ...request, expectedRevision: 1 }), { code: 'BLOCKED' });
+  assert.equal(store.value, saved);
+});
+
+test('storage failure preserves the unstarted apartment', async () => {
+  const { api, store, request } = setup();
+  const before = store.value;
+  store.fail = true;
+  await assert.rejects(api.startAssembly(request), { code: 'STORAGE' });
+  assert.equal(store.value, before);
+});

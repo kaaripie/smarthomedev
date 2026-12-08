@@ -8,6 +8,7 @@ import {
 import { initialRegistryState, migrateRegistryState } from './registry-state.mjs';
 import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
+import { createAssemblyStartMethods } from './assembly-start.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -86,6 +87,7 @@ export function createDemoApi(storage) {
   return {
     ...createVersionDecisionMethods({ read, save, ApiError }),
     ...createSelfAssignmentMethods({ read, save, ApiError }),
+    ...createAssemblyStartMethods({ read, save, ApiError }),
     async getRegistry() {
       const state = read();
       const rows = state.rows.map((row) => ({

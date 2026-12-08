@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BodyS, Button, H5, Select } from '@salutejs/sdds-serv';
 import { selfAssignmentReason } from './api/self-assignment.mjs';
+import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 
 export function SelfAssignment({ apartment, model, role }) {
   const [actorId, setActorId] = useState(model.registry.workers[0]?.id || '');
@@ -78,6 +79,13 @@ export function SelfAssignment({ apartment, model, role }) {
           </div>
         </section>
       )}
+      <AssemblyPreparation
+        key={actorId}
+        apartment={apartment}
+        model={model}
+        actorId={actorId}
+        role={role}
+      />
     </section>
   );
 }
