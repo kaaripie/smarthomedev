@@ -126,8 +126,7 @@ export function decideVersion(state, { role, rowId, choice, reason = '' }) {
   if (!target) throw new Error('Нет актуального решения по версии');
   if (!['apply', 'keep'].includes(choice)) throw new Error('Неизвестное решение');
   if (typeof reason !== 'string') throw new Error('Обоснование должно быть строкой');
-  if (choice === 'keep' && !reason.trim())
-    throw new Error('Укажите обоснование сохранения версии');
+  if (choice === 'keep' && !reason.trim()) throw new Error('Укажите обоснование сохранения версии');
   row.versionDecisions = [
     ...(row.versionDecisions || []),
     { family: target.family, version: target.version, choice, reason: reason.trim() },
