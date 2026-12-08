@@ -22,7 +22,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const confirmation = (page) => page.getByRole('region', { name: 'Подтверждение решения инженера', exact: true });
 
 async function openApartment(page, number) {
-  await button(page, /^Все \(/).click();
+  await page.getByRole('tab', { name: /^Все \(/ }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
   await expect(page.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(1);
   await button(page, 'Сведения').click();

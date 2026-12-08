@@ -17,6 +17,7 @@ import {
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.mjs';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
+import { RegistryTabs } from './RegistryTabs.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { filterRegistryRows, templateStates } from './registry-view.mjs';
 import './styles.css';
@@ -269,17 +270,16 @@ function App() {
             />
           </div>
         </header>
-        <nav aria-label="Разделы квартир" className="tabs">
-          {Object.entries(tabs).map(([key, title]) => (
-            <Button
-              key={key}
-              view={tab === key ? 'accent' : 'secondary'}
-              text={`${title} (${rows.filter((a) => matches(a, key)).length})`}
-              aria-pressed={tab === key}
-              onClick={() => change(setTab, key)}
-            />
-          ))}
-        </nav>
+        <RegistryTabs
+          value={tab}
+          disabled={model.busy}
+          onChange={(value) => change(setTab, value)}
+          items={Object.entries(tabs).map(([value, label]) => ({
+            value,
+            label,
+            count: rows.filter((a) => matches(a, value)).length,
+          }))}
+        />
         <section aria-label="Фильтры" className="filter-card">
           <div className="filters">
             <div>
@@ -420,7 +420,13 @@ function App() {
             </div>
           </section>
         )}
-        <div className={`workspace${apartment ? ' has-panel' : ''}`}>
+        <div
+          id="registry-panel"
+          role="tabpanel"
+          aria-labelledby={`registry-tab-${tab}`}
+          tabIndex={0}
+          className={`workspace${apartment ? ' has-panel' : ''}`}
+        >
           <div className="registry-content">
             <section aria-label="Реестр квартир" className="table-wrap">
               {filtered.length ? (

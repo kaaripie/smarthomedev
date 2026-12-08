@@ -27,7 +27,7 @@ for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
       await info.attach(`${kind}-${name}`, { path, contentType: 'image/png' });
     };
     await page.goto('/');
-    await button(/^Все \(/).click();
+    await page.getByRole('tab', { name: /^Все \(/ }).click();
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
     await button('Сведения').click();
     await expect(page.getByRole('heading', { name: `Квартира ${number}`, exact: true })).toBeVisible();

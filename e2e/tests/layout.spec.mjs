@@ -4,7 +4,7 @@ for (const width of [768, 1280, 1440]) {
   test(`registry keeps its width with apartment drawer at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
-    await page.getByRole('button', { name: /^Все \(/ }).click();
+    await page.getByRole('tab', { name: /^Все \(/ }).click();
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('301');
     const registry = page.getByRole('region', { name: 'Реестр квартир', exact: true });
     await expect(registry).toBeVisible();
