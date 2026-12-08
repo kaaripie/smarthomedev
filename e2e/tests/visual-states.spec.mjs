@@ -41,7 +41,7 @@ for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
     await capture('preview');
     await button('Подтвердить решение').click();
     await expect(page.getByRole('status').filter({ hasText: 'Решение сохранено.' })).toBeVisible();
-    const panel = page.getByRole('complementary', { name: `Квартира ${number}`, exact: true });
+    const panel = page.getByRole('dialog', { name: `Квартира ${number}`, exact: true });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('region', { name: 'Фактический комплект', exact: true })).toContainText('v2');
     await expect(panel).toContainText(kind === 'service' ? 'Назначен сервис' : 'Назначена доработка');

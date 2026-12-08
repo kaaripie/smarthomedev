@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      E2E_FULL: ${{ inputs.mode == 'full' && '1' || '0' }}
+      E2E_FULL: ${{ (github.event_name == 'push' || inputs.mode == 'full') && '1' || '0' }}
       E2E_VISUAL: ${{ inputs.mode == 'visual' && '1' || '0' }}
     defaults:
       run:
@@ -48,7 +48,7 @@ jobs:
           node --check e2e/playwright.config.mjs
           node --check e2e/summary-reporter.mjs
           for file in e2e/tests/*.mjs e2e/helpers/*.mjs; do node --check "$file"; done
-          node --test frontend/src/*.test.mjs
+          node --test frontend/src/*.test.mjs frontend/src/api/*.test.mjs
       - name: Build application
         run: npm --prefix frontend run build
       - name: Install Chromium
@@ -83,3 +83,29 @@ jobs:
             e2e/test-results/
           if-no-files-found: warn
           retention-days: 7
+      - name: Package tested demo for Pages
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  quality_for_pages:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/sdds-quality.yml
+
+  pages:
+    if: github.event_name == 'push'
+    needs: [chromium, quality_for_pages]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy

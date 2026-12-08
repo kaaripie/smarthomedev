@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { settledDrawer, expectDrawerBounds } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {
-  test(`registry keeps its width with apartment drawer at ${width}px`, async ({ page }) => {
+  test(`filtered registry keeps its width and is inert behind the fullscreen apartment at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     await page.getByRole('tab', { name: /^Все \(/ }).click();
@@ -16,7 +16,14 @@ for (const width of [768, 1280, 1440]) {
     await settledDrawer(page);
     await expectDrawerBounds(dialog);
     await expect(dialog.getByRole('heading', { name: 'Квартира 301', exact: true })).toBeFocused();
-    const after = await registry.boundingBox();
+    await expect(registry).toHaveCount(0);
+    await expect(opener).toHaveCount(0);
+    // Measure the actual background DOM without exposing it in the accessibility tree.
+    const background = page.locator('section[aria-label="Реестр квартир"]');
+    expect(await background.evaluate(node => Boolean(node.closest('[inert]')))).toBe(true);
+    await background.locator('button').filter({ hasText: /^Сведения$/ }).evaluate(node => node.focus());
+    await expect(dialog.getByRole('heading', { name: 'Квартира 301', exact: true })).toBeFocused();
+    const after = await background.boundingBox();
     expect(Math.abs(after.width - before.width)).toBeLessThan(1);
     expect(Math.abs(after.x - before.x)).toBeLessThan(1);
     const drawer = await dialog.boundingBox();
@@ -33,7 +40,7 @@ for (const width of [768, 1280, 1440]) {
     await opener.click();
     await settledDrawer(page);
     await expectDrawerBounds(dialog);
-    await dialog.getByRole('button', { name: 'Закрыть сведения', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Вернуться в реестр', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
   });

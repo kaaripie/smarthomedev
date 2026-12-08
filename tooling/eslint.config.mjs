@@ -28,4 +28,31 @@ export default [
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+  {
+    files: ['frontend/src/**/*.jsx', 'frontend/src/**/use*.mjs'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/horeca-client*',
+                '**/horeca-transport*',
+                '**/api/registry.mjs',
+                '**/api/demo.mjs',
+              ],
+              message:
+                'Экраны вызывают API ЛК, а не платформу УД или внутренние обработчики эмулятора.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Сетевые запросы проходят через транспорт API ЛК.' },
+        { name: 'XMLHttpRequest', message: 'Используйте транспорт API ЛК.' },
+      ],
+    },
+  },
 ];

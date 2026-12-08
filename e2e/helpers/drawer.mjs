@@ -27,7 +27,7 @@ export async function expectDrawerBounds(dialog) {
     const rect = node.getBoundingClientRect();
     return rect.width > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1;
   }), { message: 'Both horizontal drawer edges must fit inside the viewport' }).toBe(true);
-  const close = dialog.getByRole('button', { name: 'Закрыть сведения', exact: true });
+  const close = dialog.getByRole('button', { name: 'Вернуться в реестр', exact: true });
   await expect(close).toBeVisible();
   await expect(close).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => close.evaluate((node) => {
