@@ -37,7 +37,7 @@ export function useReplacementPreview(model, base, targetId) {
   }, [key, targetId]);
 
   return {
-    preview: entry?.key === key ? entry.result ?? null : null,
+    preview: entry?.key === key ? (entry.result ?? null) : null,
     failed: entry?.key === key && entry.failed === true,
     retry: () => setAttempt((value) => value + 1),
   };
