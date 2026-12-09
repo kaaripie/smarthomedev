@@ -5,6 +5,7 @@ import './invitation.css';
 import { createLatestLoader } from './latest-loader.mjs';
 
 const SKIP = Symbol('resident-overview-disabled');
+import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { INVITATION_FILTERS, invitationMatches, residentSearchText } from './registry-search.mjs';
 
 // Приглашения жителя в списке квартир застройщика (apartmentTable, invitationCell,
@@ -379,39 +380,25 @@ export function useResidentRegistry({ api, workspace }) {
   const managers = overview?.managers || [];
   const filterControls = (
     <div className="invite-resp-filter">
-      <label className="invite-select">
-        <span className="field-label">Статус приглашения</span>
-        <select
-          aria-label="Статус приглашения"
-          value={inviteFilter}
-          onChange={(e) => setInviteFilter(e.target.value)}
-        >
-          {INVITATION_FILTERS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="invite-select">
-        <span className="field-label">Ответственный менеджер</span>
-        <select
-          aria-label="Ответственный менеджер"
-          value={resp}
-          onChange={(e) => setResp(e.target.value)}
-        >
-          <option value={ALL}>Все ответственные</option>
-          <option value={NONE}>Не назначен</option>
-          {role === 'manager' && <option value={MINE}>Мои квартиры</option>}
-          {[...managers]
-            .sort((x, y) => x.name.localeCompare(y.name, 'ru'))
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-        </select>
-      </label>
+      <RegistrySelect
+        label="Статус приглашения"
+        value={inviteFilter}
+        onChange={setInviteFilter}
+        options={INVITATION_FILTERS.map(([value, label]) => ({ value, label }))}
+      />
+      <RegistrySelect
+        label="Ответственный менеджер"
+        value={resp}
+        onChange={setResp}
+        options={[
+          { value: ALL, label: 'Все ответственные' },
+          { value: NONE, label: 'Не назначен' },
+          ...(role === 'manager' ? [{ value: MINE, label: 'Мои квартиры' }] : []),
+          ...[...managers]
+            .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+            .map((m) => ({ value: m.id, label: m.name })),
+        ]}
+      />
     </div>
   );
 

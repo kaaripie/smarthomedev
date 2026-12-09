@@ -28,6 +28,7 @@ import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/proj
 import { defaultResetDependent } from '../api/head-binding.mjs';
 import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
 import { standEvents } from './stand-events.mjs';
+import { OWNER_REQUIRED, ownerRequiredText } from '../api/assembly-owner.mjs';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
 import { createManualReturns } from '../returns/manual-return.mjs';
 import { packingProof } from '../returns/packing-proof.mjs';
@@ -43,6 +44,8 @@ const serviceAssemblyBlocker = (row, state, { request } = {}) =>
 // v8.12, которые контракт RESIDENT_ROW_FIELDS оставляет (реквизиты передачи, причины внимания,
 // контекст сервиса). Остальное отсекает allowlist registry-row-contract.
 const RESIDENT_REPORT_KEYS = [
+  'templateFamily',
+  'templateLayoutRevision',
   'shipdate',
   'basis',
   'problem',
@@ -57,7 +60,7 @@ function listRow(row) {
   const report = Object.fromEntries(
     RESIDENT_REPORT_KEYS.filter((key) => key in row).map((key) => [key, row[key]]),
   );
-  return { ...report, ...archived };
+  return { ...report, ...archived, workerLabel: row.workerLabel };
 }
 
 // Подпись объекта в реестре (для демо-объекта o1 — как в v8.12).
@@ -231,7 +234,10 @@ export function createDemoApplicationApi(storage, options = {}) {
           projectRegistryRow(
             listRow({
               ...row,
-              workerLabel: state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
+              workerLabel:
+                row.kitKey === 'packed'
+                  ? row.workerLabel
+                  : state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
               layoutNotices: apartmentLayoutNotices(row, state.templates, person),
               // «Параметры квартиры» (proto canEditApartmentParams): кнопку показывает только
               // сервер. Внешний и архивный allowlist (registry-row-contract) поле отсекает.
@@ -397,6 +403,21 @@ export function createDemoApplicationApi(storage, options = {}) {
       )
         throw denied();
       if (workCommands.has(name)) {
+        if (
+          name === 'startAssembly' &&
+          Object.hasOwn(input, 'assigneeId') &&
+          person.roles.some((r) => ['rp', 'admin'].includes(r))
+        ) {
+          if (!input.assigneeId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
+          if (
+            !state.people.some(
+              (p) => p.id === input.assigneeId && canWork(p) && p.objects.includes(objectId),
+            )
+          )
+            throw new ApiError(OWNER_REQUIRED, 'Нужен действующий наладчик этого объекта');
+          // Первая подготовка от имени РП не создаёт события стенда от имени другого аккаунта.
+          return method({ ...request, role: person.roles.includes('admin') ? 'admin' : 'rp' });
+        }
         if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
         const result = await method({ ...request, role: 'tech', roles: [...person.roles] });
         if (name === 'startAssembly') await stand.stock(request);
@@ -409,6 +430,10 @@ export function createDemoApplicationApi(storage, options = {}) {
           await stand.activeSensors(request);
         stand.after(name, request, result);
         return result;
+      }
+      if (name === 'assign' && input.kind === 'worker' && !input.targetId) {
+        if (!workerAssignCapable({ roles: person.roles })) throw denied();
+        throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       }
       if (
         name === 'assign' &&

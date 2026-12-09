@@ -32,6 +32,7 @@ import {
   testsBlockers,
 } from './projection.mjs';
 import { kitDocumentModel, personName, sealModel } from './kit-document.mjs';
+import { recordOwner } from '../api/assembly-owner.mjs';
 import { captureReadyRecord } from '../archive/ready-record.mjs';
 import { finalizeChangeWork } from '../change_work/engine.mjs';
 import { reconcileUpdateTechnical } from '../change_work/auto-technical.mjs';
@@ -204,6 +205,18 @@ export function createAssemblyFinishMethods({
         row.paused = false;
         row.phase = null;
         history(row, 'packing', 'sealed', actorId, at, state.revision);
+        recordOwner(
+          row,
+          {
+            action: 'assembled',
+            actorId,
+            workerId: row.worker,
+            workerName: personName(state, row.worker),
+            revision: state.revision,
+            at,
+          },
+          ApiError,
+        );
         journal(row, out.record, state.revision);
         // UC-12 (proto finalizeVersionWorks/finalizeReturnWorks): закрыть применённую работу
         // по изменению и связанную заявку в той же транзакции, что и пломба,

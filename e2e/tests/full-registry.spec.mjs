@@ -10,7 +10,7 @@ for (const width of [768, 1280, 1440]) {
     const search = page.getByRole('textbox', { name: 'Поиск квартир', exact: true });
     await expect(search).toHaveValue('');
     const registry = page.getByRole('region', { name: 'Реестр квартир', exact: true });
-    const openers = registry.getByRole('button', { name: 'Сведения', exact: true });
+    const openers = registry.getByRole('button', { name: 'Открыть', exact: true });
     await expect(openers.first()).toBeVisible();
     expect(await openers.count()).toBeGreaterThan(1);
     const before = await registry.boundingBox();

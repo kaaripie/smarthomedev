@@ -89,7 +89,7 @@ test('visible select-all label toggles selection without writing demo data', asy
   const before = await raw(page);
   const all = page.getByRole('checkbox', { name: 'Выбрать все показанные', exact: true });
   const apartment = page.getByRole('checkbox', { name: 'Выбрать квартиру 102', exact: true });
-  const label = page.getByText('Выбрать все показанные', { exact: true });
+  const label = page.getByRole('columnheader').filter({ has: all }).locator('label[for]');
   await test.step('Select the visible rows using the label', async () => {
     await label.click();
     await expect(all).toBeChecked();

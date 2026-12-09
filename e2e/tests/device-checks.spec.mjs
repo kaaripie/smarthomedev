@@ -21,7 +21,7 @@ async function open(page) {
   await page.locator('.role').getByRole('combobox').click();
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   return settledDrawer(page);
 }
 

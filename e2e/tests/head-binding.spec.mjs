@@ -60,7 +60,7 @@ async function startNewApartment(page, number, template) {
   await assign(page, number, 'наладчика', 'Наладчик 2');
   await actor(page, 'Наладчик 2 · Наладчик');
   await find(page, number);
-  await button(row(page, number), 'Сведения').click();
+  await button(row(page, number), 'Открыть').click();
   const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep
@@ -226,7 +226,7 @@ test('RP+tech: one combined login assigns itself and binds H1 via the technician
     .click();
   await button(preview, 'Подтвердить назначение').click();
   await expect(preview).toHaveCount(0);
-  await button(row(page, number), 'Сведения').click();
+  await button(row(page, number), 'Открыть').click();
   const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep

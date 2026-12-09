@@ -12,7 +12,7 @@ async function actor(page, name) {
 async function open(page, number) {
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
-  await button(page, 'Сведения').click();
+  await button(page, 'Открыть').click();
   return settledDrawer(page);
 }
 async function picture(page, file) {

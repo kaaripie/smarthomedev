@@ -27,7 +27,7 @@ for (const status of ['confirmed', 'unknown']) {
     await page.locator('.role').getByRole('combobox').click();
     await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-    await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+    await page.getByRole('button', { name: 'Открыть', exact: true }).click();
     const dialog = await settledDrawer(page);
     const head = dialog.getByRole('region', { name: 'Головная позиция H1' });
     await expect(dialog.getByText('Прогресс головных устройств', { exact: true })).toHaveCount(0);

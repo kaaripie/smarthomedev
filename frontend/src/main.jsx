@@ -12,7 +12,6 @@ import {
   H4,
   Note,
   TextField,
-  Select,
   PopupProvider,
 } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
@@ -27,10 +26,15 @@ import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs'
 import { RegistryToast, useToast } from './registry/RegistryToast.jsx';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
-import { templateStateLabel } from './presentation.mjs';
+import { RegistrySelect as Pick } from './registry/RegistrySelect.jsx';
 import {
   filterRegistryRows,
-  pickedOption,
+  familyOptions,
+  registryOrder,
+  registryService,
+  templateCell,
+  kitViews,
+  templateViews,
   projectionLag,
   templateStates,
 } from './registry-view.mjs';
@@ -63,29 +67,7 @@ const tabs = {
   service: 'Сервис и доработки',
   archive: 'Архив',
 };
-const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
-function Pick({ label, value, options, onChange, compact = false }) {
-  return (
-    <div>
-      <Select
-        label={compact ? undefined : label}
-        aria-label={label}
-        placeholder={compact ? label : undefined}
-        size={compact ? 's' : undefined}
-        labelPlacement="outer"
-        items={options}
-        value={value}
-        // radio: повторный клик по выбранному пункту не снимает выбор (как <select> v8.12).
-        mode="radio"
-        onChange={(...args) => {
-          const v = pickedOption(args, options);
-          if (v !== undefined) onChange(v);
-        }}
-      />
-    </div>
-  );
-}
 const matches = (a, t) =>
   t === 'all' ||
   (t === 'work' && !a.shipped && !a.resident) ||
@@ -175,21 +157,21 @@ function RegistryScreen({
     [tpl, setTpl] = useState('all'),
     [worker, setWorker] = useState('all'),
     [templateState, setTemplateState] = useState('all');
-  const [selected, setSelected] = useState([]),
+  const [storedSelection, setSelected] = useState([]),
     [target, setTarget] = useState('');
   const [report, setReport] = useState(null);
   const [transfer, setTransfer] = useState(null);
   const [toastText, toast] = useToast();
   const [dialog, setDialog] = useState(null);
-  function clear() {
+  function clear(dropSelection = true) {
     setTransfer(null);
     setReport(null);
-    setSelected([]);
+    if (dropSelection) setSelected([]);
     model.invalidate();
   }
   function change(setter, value) {
     setter(value);
-    clear();
+    clear(false);
   }
   function closeDetails() {
     model.invalidate();
@@ -209,6 +191,42 @@ function RegistryScreen({
       }}
     />
   );
+  const {
+    rows = [],
+    templates = [],
+    workers = [],
+    roles,
+    stages,
+    capabilities,
+  } = model.registry || {};
+  const filteredRows = filterRegistryRows(
+    rows.filter((a) => tabMatches(a, tab)),
+    {
+      query,
+      templates,
+      serviceTab: tab === 'service',
+      status,
+      tpl,
+      worker,
+      templateState,
+      searchExtra: resident?.searchText,
+    },
+  );
+  const filtered = (resident ? resident.filterRows(filteredRows) : filteredRows).sort(
+    registryOrder,
+  );
+  const selectable = developer ? Boolean(resident) : role !== 'tech' && tab !== 'archive';
+  const visibility = JSON.stringify(selectable ? filtered.map((row) => row.id) : []);
+  useEffect(() => {
+    const visible = new Set(JSON.parse(visibility));
+    setSelected((current) =>
+      current.every((id) => visible.has(id)) ? current : current.filter((id) => visible.has(id)),
+    );
+  }, [visibility]);
+  const selected = storedSelection.filter(
+      (id) => selectable && filtered.some((row) => row.id === id),
+    ),
+    checked = new Set(selected);
   if (!model.registry)
     return (
       <main>
@@ -220,24 +238,7 @@ function RegistryScreen({
         {controls}
       </main>
     );
-  const { rows, templates, workers, roles, stages, capabilities } = model.registry;
-  const filteredRows = filterRegistryRows(
-    rows.filter((a) => tabMatches(a, tab)),
-    {
-      query,
-      status,
-      tpl,
-      worker,
-      templateState,
-      searchExtra: resident?.searchText,
-    },
-  );
-  const filtered = (resident ? resident.filterRows(filteredRows) : filteredRows).sort((a, b) =>
-    String(a.number).localeCompare(String(b.number), 'ru', { numeric: true }),
-  );
-  const checked = new Set(selected),
-    selectable = (!developer || Boolean(resident)) && role !== 'tech' && tab !== 'archive',
-    permissions = capabilities[role];
+  const permissions = capabilities[role];
   const preview = model.preview,
     allowed = preview?.items.filter((a) => a.eligible).length || 0;
   const extraCount = [tpl, worker, templateState].filter((value) => value !== 'all').length;
@@ -264,8 +265,25 @@ function RegistryScreen({
       ? [
           {
             id: 'pick',
-            label: 'Выбор',
-            width: 64,
+            label: () => (
+              <Checkbox
+                aria-label="Выбрать все показанные"
+                checked={!!filtered.length && filtered.every((a) => checked.has(a.id))}
+                indeterminate={
+                  filtered.some((a) => checked.has(a.id)) &&
+                  !filtered.every((a) => checked.has(a.id))
+                }
+                disabled={!filtered.length}
+                onChange={() => {
+                  setTransfer(null);
+                  model.invalidate();
+                  setSelected(
+                    filtered.every((a) => checked.has(a.id)) ? [] : filtered.map((a) => a.id),
+                  );
+                }}
+              />
+            ),
+            width: 48,
             renderCell: (_, a) => (
               <Checkbox
                 aria-label={`Выбрать квартиру ${a.number}`}
@@ -288,43 +306,61 @@ function RegistryScreen({
     },
     {
       id: 'templateLabel',
-      label: 'Фактический шаблон',
-      renderCell: (_, a) => (
-        <div>
-          {a.templateLabel}
-          <small>{a.tpl ? `v${a.version}` : 'Наладка недоступна'}</small>
-        </div>
-      ),
+      label: 'Шаблон',
+      renderCell: (_, a) => {
+        const { state, name, version, note } = templateCell(a);
+        const badge = (
+          <Badge
+            size="s"
+            view={templateViews[state.key]}
+            appearance="transparent"
+            text={templateStates[state.key]}
+          />
+        );
+        return state.key === 'none' ? (
+          badge
+        ) : (
+          <div>
+            {name}
+            <div className="registry-badges">
+              <small>{version}</small>
+              {badge}
+            </div>
+            {note && <small>{note}</small>}
+          </div>
+        );
+      },
     },
     {
       id: 'kitLabel',
-      label: 'Комплект',
-      width: 232,
-      renderCell: (_, a) => (
-        <div>
-          <Badge
-            text={a.kitLabel}
-            view={kitViews[a.kitKey] || 'default'}
-            appearance="transparent"
-            size="s"
-          />
-          {a.problem && <small className="problem">{a.problem}</small>}
-        </div>
-      ),
+      label: 'Статус комплекта',
+      renderCell: (_, a) => {
+        const { type } = registryService(a);
+        return (
+          <div className="registry-badges" title={a.problem || undefined}>
+            <Badge
+              size="s"
+              view={kitViews[a.kitKey] || 'default'}
+              appearance="transparent"
+              text={a.kitLabel}
+            />
+            {type && <Badge size="s" view="negative" appearance="transparent" text={type} />}
+          </div>
+        );
+      },
     },
     {
-      id: 'changes',
-      label: 'Изменения',
+      id: 'deliveryLabel',
+      label: 'Статус отгрузки',
       renderCell: (_, a) => (
-        <div>
-          {templateStateLabel(a)}
-          {a.workCase?.workId && <small>{a.workCase.status}</small>}
-          {!a.workCase?.workId && a.service && <small>Сервис</small>}
-          {!a.workCase && (a.rework || a.manualReturnActive) && <small>Доработка</small>}
-        </div>
+        <Badge
+          size="s"
+          view={a.resident ? 'positive' : a.shipped ? 'accent' : 'default'}
+          appearance="transparent"
+          text={a.deliveryLabel}
+        />
       ),
     },
-    { id: 'deliveryLabel', label: 'Отгрузка' },
     // apartmentTable прототипа: у застройщика вместо «Исполнитель» — «Приглашение» и
     // «Ответственный», во вкладке «Сервис» — ещё «Обращение».
     ...(developerTabs
@@ -348,8 +384,8 @@ function RegistryScreen({
                 label: 'Обращение / исполнитель',
                 renderCell: (_, a) => (
                   <div>
-                    {a.serviceLabel || '—'}
-                    <small>{a.workerLabel}</small>
+                    {registryService(a, workers).label || '—'}
+                    <small>{registryService(a, workers).workerLabel}</small>
                   </div>
                 ),
               }
@@ -358,15 +394,14 @@ function RegistryScreen({
         ]),
     {
       id: 'actions',
-      label: 'Сведения',
+      label: () => <span className="registry-sr-only">Действия</span>,
       width: resident ? undefined : 132,
       renderCell: (_, a) => (
-        <span className={resident ? 'row-actions row-actions-stack' : 'row-actions'}>
+        <span className="registry-row-actions">
           <Button
             view="secondary"
             size="s"
-            stretching={resident ? 'filled' : undefined}
-            text="Сведения"
+            text="Открыть"
             onClick={(event) => {
               opener.current = event.currentTarget;
               model.invalidate();
@@ -511,7 +546,7 @@ function RegistryScreen({
                         service: 'Сервис и доработки',
                       }
                     : {
-                        all: 'Все статусы',
+                        all: 'Все статусы комплекта',
                         ...stages,
                         service: 'Сервис и доработки',
                         attention: 'Требует внимания',
@@ -547,7 +582,7 @@ function RegistryScreen({
                   setWorker('all');
                   setTemplateState('all');
                   resident?.resetFilters();
-                  clear();
+                  clear(false);
                 }}
               />
             </div>
@@ -561,7 +596,7 @@ function RegistryScreen({
                   options={[
                     { value: 'all', label: 'Все шаблоны' },
                     { value: 'none', label: 'Не назначен' },
-                    ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
+                    ...familyOptions(rows, templates),
                   ]}
                   onChange={(v) => change(setTpl, v)}
                 />
@@ -571,7 +606,6 @@ function RegistryScreen({
                   options={items({
                     all: 'Все состояния шаблона',
                     ...templateStates,
-                    rework: 'Назначены работы по обновлению',
                   })}
                   onChange={(v) => change(setTemplateState, v)}
                 />
@@ -591,27 +625,9 @@ function RegistryScreen({
               </div>
             </details>
           </section>
-          {selectable && (
-            <div className="selection-line">
-              <Checkbox
-                label="Выбрать все показанные"
-                checked={!!filtered.length && filtered.every((a) => checked.has(a.id))}
-                indeterminate={
-                  filtered.some((a) => checked.has(a.id)) &&
-                  !filtered.every((a) => checked.has(a.id))
-                }
-                disabled={!filtered.length}
-                onChange={() => {
-                  setTransfer(null);
-                  model.invalidate();
-                  setSelected(
-                    filtered.every((a) => checked.has(a.id)) ? [] : filtered.map((a) => a.id),
-                  );
-                }}
-              />
-              <span className="muted">Найдено: {filtered.length}</span>
-            </div>
-          )}
+          <div className="selection-line">
+            <span className="muted">Найдено: {filtered.length}</span>
+          </div>
           {selectable && selected.length > 0 && (
             <div className="batchbar">
               <strong>Выбрано: {selected.length}</strong>
@@ -629,7 +645,7 @@ function RegistryScreen({
                   onClick={() => prepare('worker')}
                 />
               )}
-              {resident?.batchButtons(selected, () => setSelected([]))}
+              {tab !== 'archive' && resident?.batchButtons(selected, () => setSelected([]))}
               {onTransfer && (
                 <Button
                   view="secondary"
@@ -717,10 +733,18 @@ function RegistryScreen({
           >
             <div className="registry-content">
               <section aria-label="Реестр квартир" className="table-wrap">
-                {filtered.length ? (
-                  <Table data={filtered} columns={columns} />
-                ) : (
-                  <p className="empty">Квартиры не найдены. Измените фильтры.</p>
+                <Table
+                  data={filtered}
+                  columns={columns}
+                  stickyHeader
+                  setRowProps={(a) => ({
+                    'aria-selected': selectable ? checked.has(a.id) : undefined,
+                  })}
+                />
+                {!filtered.length && (
+                  <p role="status" className="empty">
+                    Квартиры не найдены. Измените фильтры.
+                  </p>
                 )}
               </section>
               <BodyXS className="table-footer">

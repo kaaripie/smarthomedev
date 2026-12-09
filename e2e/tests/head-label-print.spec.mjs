@@ -32,7 +32,7 @@ async function open(page, verified) {
   await page.locator('.role').getByRole('combobox').click();
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   return settledDrawer(page);
 }
 
@@ -46,7 +46,9 @@ test('labels cannot be prepared before the current head identity is verified', a
   expect(await raw(page)).toBe(before);
 });
 
-test('preview, repeated print dialog and close never confirm physical marking', async ({ page }) => {
+test('preview, repeated print dialog and close never confirm physical marking', async ({
+  page,
+}) => {
   const dialog = await open(page, true);
   const before = await raw(page);
   await dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }).click();
@@ -54,11 +56,14 @@ test('preview, repeated print dialog and close never confirm physical marking', 
   await expect(print).toBeEnabled();
   const labels = page.frameLocator('iframe[title="Пара этикеток H1"]').locator('.label');
   await expect(labels).toHaveText(['H1', 'H1']);
-  const dimensions = await labels.first().locator('svg').evaluate((svg) => ({
-    width: svg.getAttribute('width'),
-    height: svg.getAttribute('height'),
-    weight: svg.querySelector('text').getAttribute('font-weight'),
-  }));
+  const dimensions = await labels
+    .first()
+    .locator('svg')
+    .evaluate((svg) => ({
+      width: svg.getAttribute('width'),
+      height: svg.getAttribute('height'),
+      weight: svg.querySelector('text').getAttribute('font-weight'),
+    }));
   expect(dimensions).toEqual({ width: '8mm', height: '6mm', weight: '700' });
   await page.evaluate(() => {
     window.labelPrintCalls = 0;

@@ -28,9 +28,11 @@ for (const width of [768, 1280, 1440]) {
     } else {
       expect(sizes.table).toBeGreaterThan(sizes.available);
     }
-    expect(await page.evaluate(() => (
-      document.documentElement.scrollWidth - document.documentElement.clientWidth
-    ))).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
   });
 }
 
@@ -55,7 +57,7 @@ test('decision choices, reason, preview and cancel have separate spacing', async
   await page.goto('/');
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   const dialog = await settledDrawer(page);
   const decision = dialog.getByRole('region', { name: 'Решение по версии шаблона', exact: true });
   const button = (name) => decision.getByRole('button', { name, exact: true });
@@ -73,7 +75,10 @@ test('decision choices, reason, preview and cancel have separate spacing', async
   await expect(reason).toHaveCount(0);
   await expectGap(actions, prepare);
   await prepare.click();
-  const preview = decision.getByRole('region', { name: 'Подтверждение решения инженера', exact: true });
+  const preview = decision.getByRole('region', {
+    name: 'Подтверждение решения инженера',
+    exact: true,
+  });
   await expect(preview).toBeVisible();
   await expectGap(prepare, preview);
   await expectGap(preview, cancel);

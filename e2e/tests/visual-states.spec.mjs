@@ -42,7 +42,7 @@ for (const [number, kind] of [
     await page.goto('/');
     await page.getByRole('tab', { name: /^Все \(/ }).click();
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
-    await button('Сведения').click();
+    await button('Открыть').click();
     await expect(
       page.getByRole('heading', { name: `Квартира ${number}`, exact: true }),
     ).toBeVisible();

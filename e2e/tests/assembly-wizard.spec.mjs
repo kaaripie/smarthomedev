@@ -75,7 +75,7 @@ async function startNewApartment(page, number, template) {
     await actor(page, 'Наладчик 2 · Наладчик');
   }
   await find(page, number);
-  await button(row(page, number), 'Сведения').click();
+  await button(row(page, number), 'Открыть').click();
   const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   if (number === '102') {
     await button(drawer, 'Взять квартиру себе').click();

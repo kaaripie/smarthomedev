@@ -73,6 +73,7 @@ export const seed = [
   {
     id: 'a7',
     number: '401',
+    worker: 'w2',
     floor: 4,
     section: 1,
     tpl: 't1',
@@ -84,6 +85,7 @@ export const seed = [
   {
     id: 'a8',
     number: '402',
+    worker: 'w1',
     floor: 4,
     section: 1,
     tpl: 't2',
@@ -107,6 +109,7 @@ export const seed = [
   {
     id: 'a10',
     number: '502',
+    worker: 'w2',
     floor: 5,
     section: 1,
     tpl: 't2',

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  familyOptions,
+  registryOrder,
+  templateCell,
   pickedOption,
   attentionReasons,
   filterRegistryRows,
@@ -68,6 +71,40 @@ test('registry attention: safe pause and failed checks without problem text', ()
   assert.equal(
     attentionReasons({ workflow: { failures: { wifi: { detail: 'Нет сети' } } } }).length,
     1,
+  );
+});
+
+test('family includes old versions and scoped rows; search indexes visible location and service', () => {
+  const templates = [{ id: 'current', name: 'Альфа', family: 'f', version: 2 }];
+  const data = [
+    {
+      id: 'old',
+      number: ' 02 ',
+      floor: 1,
+      extra: 'Угловая',
+      tpl: 'old',
+      version: 1,
+      templateFamily: 'f',
+      templateLabel: 'Альфа',
+      serviceLabel: 'SRV-42 · В работе',
+    },
+    { id: 'new', number: '10', tpl: 'current', version: 2, templateLabel: 'Альфа' },
+  ];
+  assert.deepEqual(familyOptions(data, templates), [{ value: 'f', label: 'Альфа' }]);
+  assert.deepEqual(filterRegistryRows(data, { tpl: 'f', templates }), data);
+  for (const query of ['этаж 1', 'Угловая', 'srv-42'])
+    assert.deepEqual(
+      filterRegistryRows(data, { query, serviceTab: true }).map((r) => r.id),
+      ['old'],
+    );
+  assert.ok(registryOrder(data[0], data[1]) < 0);
+  assert.equal(
+    templateCell({
+      ...data[0],
+      templateState: { key: 'replacement' },
+      changeWork: { target: { name: 'Бета', version: 2 } },
+    }).version,
+    'v1 → v2',
   );
 });
 

@@ -165,10 +165,13 @@ async function scenario(browser, info) {
   await expect(found(manager)).toHaveText('Найдено: 1');
   await expect(row(manager, '302')).toBeVisible();
   await search(manager).fill('');
-  await manager.getByRole('combobox', { name: 'Статус приглашения' }).selectOption('active');
+  await manager.getByRole('combobox', { name: 'Статус приглашения' }).click();
+  await manager.getByRole('tree').getByText('Сформировано', { exact: true }).click();
   await expect(found(manager)).toHaveText('Найдено: 1');
   await button(manager, 'Сбросить фильтры').click();
-  await expect(manager.getByRole('combobox', { name: 'Статус приглашения' })).toHaveValue('all');
+  await expect(manager.getByRole('combobox', { name: 'Статус приглашения' })).toHaveValue(
+    'Все статусы приглашения',
+  );
   // Сброс фильтров не меняет вкладку (clearFilters v8.12). Вкладка по умолчанию у застройщика —
   // «В работе»: отгруженные, ещё не у жителя (302, 501). 401 у жителя видна только во «Все».
   await expect(tab(manager, 'В работе')).toHaveAttribute('aria-selected', 'true');
@@ -180,7 +183,7 @@ async function scenario(browser, info) {
   await expect(found(manager)).toHaveText('Найдено: 2');
 
   // Полоса ответственного в карточке: у свободной квартиры — «Взять себе».
-  await row(manager, '501').getByRole('button', { name: 'Сведения', exact: true }).click();
+  await row(manager, '501').getByRole('button', { name: 'Открыть', exact: true }).click();
   const strip501 = manager.getByRole('group', { name: 'Ответственный менеджер' });
   await expect(strip501).toContainText('Ответственный менеджер: Не назначен');
   await expect(strip501.getByRole('button', { name: 'Взять себе' })).toBeVisible();
@@ -235,7 +238,7 @@ async function scenario(browser, info) {
   await search(dev).fill('Менеджер Демо 2');
   await expect(found(dev)).toHaveText('Найдено: 1');
   await search(dev).fill('');
-  await row(dev, '302').getByRole('button', { name: 'Сведения', exact: true }).click();
+  await row(dev, '302').getByRole('button', { name: 'Открыть', exact: true }).click();
   const strip = dev.getByRole('group', { name: 'Ответственный менеджер' });
   await expect(strip).toContainText('Ответственный менеджер: Менеджер Демо 2');
   await expect(strip).toContainText('нет контактов');
@@ -273,7 +276,7 @@ async function scenario(browser, info) {
   await expect(button(receive, 'Авторизоваться в PWA (эмуляция)')).toBeVisible();
 
   // UC-18: открытый сервис блокирует выдачу и получение по уже открытым ссылкам.
-  await row(dev, '302').getByRole('button', { name: 'Сведения', exact: true }).click();
+  await row(dev, '302').getByRole('button', { name: 'Открыть', exact: true }).click();
   const devCard = dev
     .getByRole('region', { name: 'Квартира 302' })
     .filter({ has: dev.getByRole('heading', { name: 'Квартира 302' }) });
@@ -329,7 +332,7 @@ async function scenario(browser, info) {
 
   // Из полученной квартиры открывается замороженный архив без рабочих команд.
   await tab(manager2, 'У жителя').click();
-  // Во вкладке «У жителя» выбора строк нет: строку ищем по номеру.
+  // Архивная строка выбирается, но не допускает рабочих команд.
   await manager2
     .getByRole('row')
     .filter({ hasText: 'Этаж 3, секция 1' })

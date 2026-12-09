@@ -1,6 +1,95 @@
 import { templateStates } from './template-versions.mjs';
+import { apartmentMeta } from './registry/apartment-params.mjs';
 
 export { templateStates };
+export const kitViews = {
+  packed: 'positive',
+  assembly: 'accent',
+  pause: 'warning',
+  design: 'warning',
+  ready: 'default',
+};
+export const templateViews = {
+  none: 'warning',
+  applied: 'positive',
+  decision: 'warning',
+  rework: 'accent',
+  replacement: 'accent',
+  keep: 'default',
+  frozen: 'default',
+};
+const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+export const registryOrder = (a, b) =>
+  collator.compare(String(a.number ?? '').trim(), String(b.number ?? '').trim());
+export const familyOf = (row, catalog = []) =>
+  row.templateFamily ||
+  row.snapshot?.family ||
+  catalog.find((t) => t.id === row.tpl)?.family ||
+  row.tpl;
+export function familyOptions(rows, templates) {
+  const found = new Map();
+  for (const t of templates.filter((t) => t.published !== false))
+    if (t.name) found.set(t.family || t.id, t.name);
+  for (const row of rows)
+    if (row.tpl && !found.has(familyOf(row, templates)))
+      found.set(familyOf(row, templates), row.templateLabel);
+  return [...found]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => collator.compare(a.label, b.label));
+}
+export function templateCell(row) {
+  const state = templateStateOf(row),
+    target = row.changeWork?.target;
+  const version = row.version
+    ? 'v' + row.version + (row.templateLayoutRevision ? '.' + row.templateLayoutRevision : '')
+    : '';
+  return {
+    state,
+    name:
+      target?.name && row.templateLabel && target.name !== row.templateLabel
+        ? row.templateLabel + ' → ' + target.name
+        : row.templateLabel,
+    version:
+      target?.version &&
+      target.version !== row.version &&
+      ['replacement', 'rework'].includes(state.key)
+        ? [version, 'v' + target.version].filter(Boolean).join(' → ')
+        : version,
+    note: [
+      state.pendingVersion && 'Решение по v' + state.pendingVersion,
+      state.continuation && 'Согласовано продолжение: v' + state.continuation,
+      state.reason,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+export function registryService(row, workers = []) {
+  const service = row.service || row.workCase?.kind === 'service';
+  const rework =
+    !service &&
+    (row.rework || row.manualReturnActive || ['return', 'rework'].includes(row.workCase?.kind));
+  const worker = service
+    ? 'serviceWorkerId' in row
+      ? row.serviceWorkerId
+      : (row.service?.worker ?? row.workCase?.workerId ?? row.workCase?.worker)
+    : row.worker;
+  return {
+    type: service ? 'Сервис' : rework ? 'Доработка' : '',
+    worker,
+    label:
+      row.serviceLabel ||
+      (rework
+        ? [row.workCase?.workId, 'Доработка', row.workCase?.status].filter(Boolean).join(' · ')
+        : ''),
+    workerLabel: service
+      ? row.serviceWorkerLabel ||
+        row.service?.workerLabel ||
+        workers.find((p) => p.id === worker)?.name ||
+        'Не назначен'
+      : row.workerLabel,
+  };
+}
 
 export function templateStateOf(row) {
   if (row.templateState && Object.hasOwn(templateStates, row.templateState.key)) {
@@ -42,6 +131,8 @@ export function filterRegistryRows(
     tpl = 'all',
     worker = 'all',
     templateState = 'all',
+    templates = [],
+    serviceTab = false,
     searchExtra = () => '',
   } = {},
 ) {
@@ -52,16 +143,21 @@ export function filterRegistryRows(
       [
         row.number,
         row.floor,
+        apartmentMeta(row),
         row.section,
         row.additional,
         row.externalId,
         row.templateLabel,
+        templateCell(row).version,
+        templateCell(row).note,
         row.version && `v${row.version}`,
         state.label,
         row.workerLabel,
         row.kitLabel,
         row.deliveryLabel,
         row.service ? 'Сервис' : '',
+        serviceTab ? registryService(row).label : '',
+        serviceTab ? registryService(row).workerLabel : '',
         row.rework || row.manualReturnActive ? 'Доработка' : '',
         ...attentionReasons(row),
         searchExtra(row),
@@ -84,8 +180,12 @@ export function filterRegistryRows(
     return (
       text.includes(needle) &&
       statusMatches &&
-      (tpl === 'all' || (tpl === 'none' ? state.key === 'none' : tpl === row.tpl)) &&
-      (worker === 'all' || (worker === 'none' ? !assignedWorker : worker === assignedWorker)) &&
+      (tpl === 'all' ||
+        (tpl === 'none' ? state.key === 'none' : tpl === familyOf(row, templates))) &&
+      (worker === 'all' ||
+        (worker === 'none'
+          ? !('serviceWorkerId' in row ? row.serviceWorkerId : assignedWorker)
+          : worker === ('serviceWorkerId' in row ? row.serviceWorkerId : assignedWorker))) &&
       (templateState === 'all' || templateState === state.key)
     );
   });

@@ -29,7 +29,7 @@ async function open(page, pending = seed()) {
   await page.locator('.role').getByRole('combobox').click();
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   return settledDrawer(page);
 }
 
@@ -254,7 +254,7 @@ test('совмещённый аккаунт РП + наладчик работа
     .getByText(/РП и наладчик Демо/)
     .click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   const dialog = await settledDrawer(page);
   const count = item(dialog, 'final_count');
   await count.getByRole('spinbutton', { name: 'Физических на стенде' }).fill('3');

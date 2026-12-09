@@ -31,7 +31,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await expect(role).toHaveValue('Наладчик');
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('102');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   const dialog = await settledDrawer(page);
   const preparation = dialog.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   const start = preparation.getByRole('button', { name: 'Начать работу', exact: true });

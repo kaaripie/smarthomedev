@@ -41,7 +41,7 @@ test('one combined account: filter, ordinary assignment to self, confirmed start
   await expect(confirmation).toHaveCount(0);
   await mine.click();
   await expect(select).toBeVisible();
-  await button(page, 'Сведения').click();
+  await button(page, 'Открыть').click();
   const drawer = await settledDrawer(page);
   await expect(button(drawer, 'Взять квартиру себе')).toHaveCount(0);
   await expect(drawer.getByRole('combobox')).toHaveCount(0);

@@ -1,5 +1,13 @@
 import { roles, workers, can, stages, delivery } from '../domain.mjs';
 import {
+  assembledWorker,
+  OWNER_REQUIRED,
+  OWNER_LOCKED,
+  ownerRequiredText,
+  ownerLockedText,
+  recordOwner,
+} from './assembly-owner.mjs';
+import {
   activeChange,
   configuration,
   latestPublishedVersion,
@@ -81,7 +89,18 @@ function serviceRowLabel(row, services = []) {
   const open = openRequestFor(row, services);
   if (open) return `${open.id} · ${serviceStatusLabel(open.status)}`;
   if (row.service) return 'Сервис';
-  return row.rework ? 'Доработка' : '';
+  if (row.rework || row.workCase?.kind === 'rework' || row.returnToWork?.status === 'Активен') {
+    const work = row.workCase,
+      stage = work?.status
+        ? row.paused
+          ? 'Приостановлена'
+          : row.started
+            ? 'В работе'
+            : 'Ожидает начала'
+        : '';
+    return [work?.workId, 'Доработка', stage].filter(Boolean).join(' · ');
+  }
+  return '';
 }
 
 export function createDemoStore(storage) {
@@ -100,6 +119,13 @@ export function createDemoStore(storage) {
     }
   }
   function save(state) {
+    if (
+      state.rows.some(
+        (row) =>
+          (row.started || row.paused || row.sealed || row.shipped || row.resident) && !row.worker,
+      )
+    )
+      throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
     try {
       storage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -145,9 +171,13 @@ export function createDemoApi(storage) {
         const { returnToWork, ...row } = stored;
         delete row.returnHistory;
         const kit = kitKey(stored, state.templates);
+        const config = configuration(row, state.templates),
+          request = openRequestFor(row, state.services);
         return {
           ...row,
           templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
+          ...(config?.family ? { templateFamily: config.family } : {}),
+          ...(config?.rev ? { templateLayoutRevision: config.rev } : {}),
           templateState: projectTemplateState(row, state.templates),
           manualReturnActive: returnToWork?.kind === 'manual' && returnToWork.status === 'Активен',
           ...(returnToWork?.status === 'Активен'
@@ -156,8 +186,18 @@ export function createDemoApi(storage) {
           kitKey: kit,
           kitLabel: stages[kit],
           deliveryLabel: delivery(row),
-          workerLabel: workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
+          workerLabel:
+            kit === 'packed'
+              ? assembledWorker(stored, state.people || workers)
+              : workers.find((worker) => worker.id === row.worker)?.name || 'Не назначен',
           serviceLabel: serviceRowLabel(row, state.services),
+          ...(request
+            ? {
+                serviceWorkerId: request.worker || null,
+                serviceWorkerLabel:
+                  state.people?.find((p) => p.id === request.worker)?.name || 'Не назначен',
+              }
+            : {}),
         };
       });
       const capabilities = Object.fromEntries(
@@ -192,6 +232,7 @@ export function createDemoApi(storage) {
     },
     async assign({
       role,
+      actorId,
       roles: accountRoles,
       kind,
       ids,
@@ -208,10 +249,21 @@ export function createDemoApi(storage) {
         );
       const list =
         kind === 'template' ? templateOptions(state) : objectTechnicians(state, objectId);
+      if (kind === 'worker' && !targetId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       const target = list.find((item) => item.id === targetId);
       if (!target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
       const items = preview(state, ids, kind);
       const changedIds = items.filter((item) => item.eligible).map((item) => item.id);
+      if (
+        kind === 'worker' &&
+        !changedIds.length &&
+        items.some((item) =>
+          state.rows.some(
+            (row) => row.id === item.id && (row.sealed || row.shipped || row.resident),
+          ),
+        )
+      )
+        throw new ApiError(OWNER_LOCKED, ownerLockedText);
       if (changedIds.length) {
         if (!Number.isSafeInteger(state.revision + 1)) {
           throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
@@ -220,6 +272,19 @@ export function createDemoApi(storage) {
           if (!changedIds.includes(row.id)) return row;
           if (kind === 'worker') {
             const next = { ...row, worker: target.id };
+            if (!openRequestFor(row, state.services))
+              recordOwner(
+                next,
+                {
+                  action: row.worker ? 'reassign' : 'assign',
+                  actorId,
+                  workerId: target.id,
+                  previousWorkerId: row.worker || null,
+                  revision: state.revision + 1,
+                  at: new Date().toISOString(),
+                },
+                ApiError,
+              );
             if (next.workCase?.kind === 'service' && next.workCase.serviceId) {
               next.workCase = { ...next.workCase, workerId: target.id };
             }

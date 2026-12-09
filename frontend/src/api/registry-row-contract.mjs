@@ -121,6 +121,8 @@ const IDENTITY = {
   tpl: keep,
   version: keep,
   templateLabel: label,
+  templateFamily: label,
+  templateLayoutRevision: count,
   templateState,
   kitKey: label,
   kitLabel: label,

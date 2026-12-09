@@ -43,6 +43,22 @@ function fixture(reply = () => json({ revision: 8 })) {
   return { api, calls };
 }
 
+test('HTTP ownership errors retain the contracted reason and matching status', async () => {
+  for (const [status, reason] of [
+    [422, 'INSTALLER_REQUIRED'],
+    [409, 'INSTALLER_LOCKED'],
+  ]) {
+    const { api } = fixture(() =>
+      json({ error: { reason, message: 'Назначение недоступно' } }, status),
+    );
+    await api.getRegistry();
+    await assert.rejects(api.startAssembly({ rowId: 'r', expectedRevision: 7 }), {
+      code: reason,
+      reason,
+    });
+  }
+});
+
 test('HTTP factory does not read storage and sanitizes the public session', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {

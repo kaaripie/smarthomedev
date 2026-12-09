@@ -12,7 +12,7 @@ for (const width of [768, 1280, 1440]) {
     const registry = page.getByRole('region', { name: 'Реестр квартир', exact: true });
     await expect(registry).toBeVisible();
     const before = await registry.boundingBox();
-    const opener = page.getByRole('button', { name: 'Сведения', exact: true });
+    const opener = page.getByRole('button', { name: 'Открыть', exact: true });
     await opener.click();
     const dialog = page.getByRole('region', { name: 'Квартира 301', exact: true });
     await settledDrawer(page);

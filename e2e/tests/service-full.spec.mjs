@@ -65,7 +65,7 @@ async function startNewApartment(page, number, template, editParams = false) {
   await expect(add).toHaveCount(0);
   if (editParams) {
     await find(page, number);
-    await button(row(page, number), 'Сведения').click();
+    await button(row(page, number), 'Открыть').click();
     const card = await settledDrawer(page);
     await button(card, 'Параметры квартиры').click();
     const form = page.getByRole('dialog', { name: 'Параметры квартиры ' + number, exact: true });
@@ -86,7 +86,7 @@ async function startNewApartment(page, number, template, editParams = false) {
   await assign(page, number, 'наладчика', 'Наладчик 2');
   await actor(page, 'Наладчик 2 · Наладчик');
   await find(page, number);
-  await button(row(page, number), 'Сведения').click();
+  await button(row(page, number), 'Открыть').click();
   const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep
@@ -106,7 +106,7 @@ async function openCard(page) {
   await expect(button(page, 'Обновить данные')).toBeEnabled();
   await actor(page, 'Наладчик 2 · Наладчик');
   await find(page, NUMBER);
-  await button(row(page, NUMBER), 'Сведения').click();
+  await button(row(page, NUMBER), 'Открыть').click();
   return settledDrawer(page);
 }
 
@@ -279,7 +279,7 @@ async function openApartment(page, label) {
   await actor(page, label);
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   await find(page, NUMBER);
-  await button(row(page, NUMBER), 'Сведения').click();
+  await button(row(page, NUMBER), 'Открыть').click();
   const card = await settledDrawer(page);
   await expect(
     card.getByRole('heading', { name: `Квартира ${NUMBER}`, exact: true }),

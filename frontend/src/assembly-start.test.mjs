@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
-import { initialRegistryState } from './demo/initial-state.mjs';
+import { createDemoApplicationApi } from './demo/application-api.mjs';
+import { freshCabinetState, initialRegistryState } from './demo/initial-state.mjs';
 import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
 
 function fixture() {
@@ -83,6 +84,98 @@ test('admin, engineer and RP cannot start ordinary assembly; another technician 
   }
   await assert.rejects(api.startAssembly({ ...request, actorId: 'w2' }), { code: 'BLOCKED' });
   assert.equal(store.value, before);
+});
+
+test('all fresh seed rows that are in work, paused or ready have an owner and history', () => {
+  for (const state of [initialRegistryState(), freshCabinetState()])
+    for (const row of state.rows) {
+      if (!(row.started || row.paused || row.sealed || row.shipped || row.resident)) continue;
+      assert.ok(['w1', 'w2'].includes(row.worker), row.number);
+      assert.ok(
+        row.assignmentHistory.some((e) => e.workerId === row.worker),
+        row.number,
+      );
+      if (row.sealed)
+        assert.ok(
+          row.assignmentHistory.some(
+            (e) => e.action === 'assembled' && e.workerName && e.workerId === row.worker,
+          ),
+          row.number,
+        );
+    }
+});
+
+test('atomic start on a free apartment: self, project lead and administrator', async () => {
+  for (const [role, actorId] of [
+    ['tech', 'w1'],
+    ['rp', 'rp'],
+    ['admin', 'admin'],
+  ]) {
+    const state = fixture();
+    delete state.rows.find((r) => r.id === 'a2').worker;
+    const { api, store, request } = setup(state);
+    const before = store.value;
+    for (const assigned of ['', 'unknown']) {
+      await assert.rejects(api.startAssembly({ ...request, role, actorId, assigneeId: assigned }), {
+        code: role === 'tech' && assigned ? 'FORBIDDEN' : 'INSTALLER_REQUIRED',
+      });
+      assert.equal(store.value, before);
+    }
+    await api.startAssembly({ ...request, role, actorId, assigneeId: 'w1' });
+    const data = JSON.parse(store.value),
+      row = data.rows.find((r) => r.id === 'a2');
+    assert.equal(data.revision, state.revision + 1);
+    assert.equal(row.worker, 'w1');
+    assert.equal(row.started, true);
+    assert.equal(row.assignmentHistory.at(-1).actorId, actorId);
+    assert.equal(row.assignmentHistory.at(-1).workerId, 'w1');
+  }
+});
+
+test('no removal or reassignment of a ready kit; service assignee does not rewrite assembly history', async () => {
+  const { api, store } = setup(),
+    before = store.value;
+  const req = { role: 'rp', actorId: 'rp', kind: 'worker', expectedRevision: 0 };
+  await assert.rejects(api.assign({ ...req, ids: ['a4'], targetId: '' }), {
+    code: 'INSTALLER_REQUIRED',
+  });
+  await assert.rejects(api.assign({ ...req, ids: ['a5'], targetId: 'w2' }), {
+    code: 'INSTALLER_LOCKED',
+  });
+  assert.equal(store.value, before);
+  const old = JSON.parse(before).rows.find((r) => r.id === 'a9').assignmentHistory;
+  await api.assign({ ...req, ids: ['a9'], targetId: 'w2' });
+  const row = (await api.getRegistry()).rows.find((r) => r.id === 'a9');
+  assert.equal(row.workerLabel, old.at(-1).workerName);
+  assert.equal(row.serviceWorkerId, 'w2');
+  assert.deepEqual(row.assignmentHistory, old);
+});
+
+test('delegated start is scoped to the signed-in project lead or administrator', async () => {
+  for (const actorId of ['engineer', 'rp', 'admin']) {
+    const state = fixture();
+    delete state.rows.find((r) => r.id === 'a2').worker;
+    const { store, request } = setup(state),
+      app = createDemoApplicationApi(store);
+    await app.switchDemoAccount({ actorId });
+    const command = { ...request, objectId: 'o1', assigneeId: 'w1' };
+    delete command.role;
+    delete command.actorId;
+    const before = store.value;
+    if (actorId === 'engineer') {
+      await assert.rejects(app.startAssembly(command), { code: 'FORBIDDEN' });
+      assert.equal(store.value, before);
+    } else {
+      await assert.rejects(app.startAssembly({ ...command, assigneeId: 'unknown' }), {
+        code: 'INSTALLER_REQUIRED',
+      });
+      assert.equal(store.value, before);
+      await app.startAssembly(command);
+      const row = JSON.parse(store.value).rows.find((r) => r.id === 'a2');
+      assert.equal(row.worker, 'w1');
+      assert.equal(row.assemblyStart.actorId, actorId);
+    }
+  }
 });
 
 test('all preparation confirmations must be literal true', async () => {

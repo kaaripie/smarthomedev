@@ -36,8 +36,8 @@ const confirmation = (page) =>
 async function openApartment(page, number) {
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
-  await expect(page.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(1);
-  await button(page, 'Сведения').click();
+  await expect(page.getByRole('button', { name: 'Открыть', exact: true })).toHaveCount(1);
+  await button(page, 'Открыть').click();
   await settledDrawer(page);
   await expect(
     page.getByRole('heading', { name: `Квартира ${number}`, exact: true }),
@@ -183,7 +183,7 @@ test('cancellation and context switch discard confirmation without writes', asyn
   await preview(page);
   await button(page, 'Вернуться в реестр').click();
   await expect(confirmation(page)).toHaveCount(0);
-  await button(page, 'Сведения').click();
+  await button(page, 'Открыть').click();
   await expect(confirmation(page)).toHaveCount(0);
   expect(await raw(page)).toBe(before);
 });

@@ -18,7 +18,7 @@ for (const width of [768, 1280, 1440]) {
     const name = await all.getAttribute('aria-label');
     const count = Number(name.match(/\((\d+)\)$/)[1]);
     const registry = page.getByRole('region', { name: 'Реестр квартир', exact: true });
-    await expect(registry.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(count);
+    await expect(registry.getByRole('button', { name: 'Открыть', exact: true })).toHaveCount(count);
     await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
     await page.keyboard.press('End');
     await expect(archive).toBeFocused();
@@ -37,11 +37,15 @@ for (const width of [768, 1280, 1440]) {
     await expect(all).toHaveAttribute('aria-selected', 'true');
     const search = page.getByRole('textbox', { name: 'Поиск квартир', exact: true });
     await search.fill('301');
-    await expect(registry.getByRole('button', { name: 'Сведения', exact: true })).toHaveCount(1);
+    await expect(registry.getByRole('button', { name: 'Открыть', exact: true })).toHaveCount(1);
     await expect(all).toHaveAttribute('aria-label', name);
-    expect(await page.evaluate(() => (
-      document.documentElement.scrollWidth - document.documentElement.clientWidth
-    ))).toBeLessThanOrEqual(1);
-    expect(await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'))).toBe(before);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'))).toBe(
+      before,
+    );
   });
 }

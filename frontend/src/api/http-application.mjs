@@ -359,7 +359,10 @@ export function createHttpApplicationApi({
         }
         throw Object.assign(
           new ApplicationApiError(
-            codes[response.status] || 'HTTP',
+            (response.status === 422 && error?.reason === 'INSTALLER_REQUIRED') ||
+            (response.status === 409 && error?.reason === 'INSTALLER_LOCKED')
+              ? error.reason
+              : codes[response.status] || 'HTTP',
             text(error?.message) ? error.message : `Ошибка API кабинета: ${response.status}`,
             { status: response.status },
           ),

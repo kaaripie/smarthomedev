@@ -192,6 +192,49 @@ summary {
 .table-footer {
   margin: 10px 0;
 }
+.registry-badges,
+.registry-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+.registry-row-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+.registry-row-actions .invite-row-actions {
+  flex-wrap: nowrap;
+}
+.registry-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.table-wrap th:has(input[type='checkbox']),
+.table-wrap td:has(input[type='checkbox']) {
+  width: 3rem;
+  max-width: 3rem;
+}
+.table-wrap tr[aria-selected='true'] {
+  background: var(--surface-transparent-accent);
+}
+.invite-resp-filter > div {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .table-wrap th:has(input[type='checkbox']) + th,
+  .table-wrap th:first-child:not(:has(input[type='checkbox'])) {
+    width: 23%;
+  }
+  .table-wrap th:has(input[type='checkbox']) + th + th {
+    width: 17%;
+  }
+}
 .apartment-drawer {
   border-left: 1px solid var(--surface-transparent-tertiary);
 }

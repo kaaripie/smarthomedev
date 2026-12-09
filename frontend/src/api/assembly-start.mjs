@@ -1,4 +1,5 @@
 import { configuration } from '../template-versions.mjs';
+import { OWNER_REQUIRED, ownerRequiredText, recordOwner } from './assembly-owner.mjs';
 import { activeApartment, createWorkSessionMethods, knownWorker } from './work-session.mjs';
 import {
   changeContextBlocksAssembly,
@@ -113,8 +114,22 @@ export function assemblyStartReason(state, row, actorId) {
 export function createAssemblyStartMethods({ read, save, ApiError }) {
   return {
     ...createWorkSessionMethods({ read, save, ApiError }),
-    async startAssembly({ role, actorId, rowId, expectedRevision, token, confirmations } = {}) {
-      if (role !== 'tech') {
+    async startAssembly({
+      role,
+      actorId,
+      rowId,
+      expectedRevision,
+      token,
+      confirmations,
+      assigneeId,
+    } = {}) {
+      const delegated = Boolean(assigneeId && ['admin', 'rp'].includes(role));
+      if (assigneeId !== undefined && !assigneeId && ['tech', 'rp', 'admin'].includes(role))
+        throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
+      if (
+        (role !== 'tech' && !delegated) ||
+        (role === 'tech' && assigneeId && assigneeId !== actorId)
+      ) {
         throw new ApiError('FORBIDDEN', 'Начало обычной сборки доступно только наладчику');
       }
       const state = read();
@@ -122,7 +137,12 @@ export function createAssemblyStartMethods({ read, save, ApiError }) {
         throw new ApiError('CONFLICT', 'Данные изменились. Повторите подготовку к сборке.');
       }
       const row = state.rows.find((item) => item.id === rowId);
-      const reason = assemblyStartReason(state, row, actorId);
+      if (!row) throw new ApiError('NOT_FOUND', 'Квартира не найдена');
+      const worker = delegated ? assigneeId : actorId;
+      if (!row.worker && !assigneeId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
+      if (!knownWorker(state, row, worker))
+        throw new ApiError(OWNER_REQUIRED, 'Нужен действующий наладчик этого объекта');
+      const reason = assemblyStartReason(state, row.worker ? row : { ...row, worker }, worker);
       if (reason) throw new ApiError('BLOCKED', reason);
       const manifest = assemblyManifest(row, state.templates);
       if (token !== manifest.token) {
@@ -141,10 +161,25 @@ export function createAssemblyStartMethods({ read, save, ApiError }) {
       }
       const snapshot = configuration(row, state.templates);
       state.revision++;
+      if (!row.worker) {
+        recordOwner(
+          row,
+          {
+            action: delegated ? 'assign' : 'self-assign',
+            actorId,
+            workerId: worker,
+            at: new Date().toISOString(),
+            revision: state.revision,
+          },
+          ApiError,
+        );
+        row.worker = worker;
+      }
       row.started = true;
       row.paused = false;
       row.assemblyStart = {
         actorId,
+        workerId: worker,
         at: new Date().toISOString(),
         revision: state.revision,
         templateId: snapshot.id,

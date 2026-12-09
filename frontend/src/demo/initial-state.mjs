@@ -24,6 +24,27 @@ export function initialRegistryState() {
     { templateContent: demoTemplateContent },
   );
   state.codeLedger = clone(demoCodeLedger);
+  for (const row of state.rows) {
+    if (!row.worker || !(row.started || row.paused || row.sealed)) continue;
+    row.assignmentHistory = [
+      {
+        action: 'assign',
+        actorId: 'rp',
+        workerId: row.worker,
+        revision: 0,
+        at: '2026-11-12T09:00:00Z',
+      },
+    ];
+    if (row.sealed)
+      row.assignmentHistory.push({
+        action: 'assembled',
+        actorId: row.worker,
+        workerId: row.worker,
+        workerName: row.worker === 'w1' ? 'Наладчик 1' : 'Наладчик 2',
+        revision: 0,
+        at: '2026-11-15T12:00:00Z',
+      });
+  }
   // Only a new demo or explicit reset receives invented handover records. Existing stored
   // workspaces keep their own history; a missing historical event is never backfilled as fact.
   state.shipments = [

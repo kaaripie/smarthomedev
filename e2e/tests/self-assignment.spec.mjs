@@ -175,7 +175,7 @@ async function openFreeApartment(page) {
   await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
   await expect(role).toHaveValue('Наладчик');
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('102');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   return settledDrawer(page);
 }
 

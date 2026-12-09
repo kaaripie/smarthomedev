@@ -244,7 +244,7 @@ test('layout revision: notices on real apartment cards, «Понятно» only 
       .getByRole('row')
       .filter({ has: page.getByText(number, { exact: true }) })
       .first()
-      .getByRole('button', { name: 'Сведения' })
+      .getByRole('button', { name: 'Открыть' })
       .click();
     return page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   };
