@@ -6,20 +6,6 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-.registry-toast {
-  position: fixed;
-  bottom: 22px;
-  right: 22px;
-  background: #25374b;
-  color: #fff;
-  padding: 14px 20px;
-  border-radius: 10px;
-  z-index: 10000;
-  max-width: 85vw;
-}
-.registry-toast[hidden] {
-  display: none;
-}
 .registry-modal {
   width: min(560px, 90vw);
   display: flex;

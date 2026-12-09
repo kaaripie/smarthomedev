@@ -56,8 +56,9 @@ export function ApartmentImportDialog({
     if (!file) return;
     // Как в v8.12: не-.xlsx и файл больше 10 МБ отклоняются тостом, а ранее проверенный
     // предпросмотр (с именем своего файла) остаётся без изменений.
-    if (!file.name.toLowerCase().endsWith('.xlsx')) return toast(texts.notXlsx);
-    if (file.size > IMPORT_MAX_FILE_BYTES) return toast(texts.tooBig);
+    if (!file.name.toLowerCase().endsWith('.xlsx'))
+      return toast(texts.notXlsx, { view: 'negative' });
+    if (file.size > IMPORT_MAX_FILE_BYTES) return toast(texts.tooBig, { view: 'negative' });
     const ticket = ++session.current;
     setState({ phase: 'reading' });
     try {
@@ -87,7 +88,7 @@ export function ApartmentImportDialog({
   }
   async function confirm() {
     const selected = state.items.filter((item) => item.selected && item.status === 'new');
-    if (!selected.length) return toast(texts.selectNew);
+    if (!selected.length) return toast(texts.selectNew, { view: 'negative' });
     const ticket = session.current;
     const result = await run(async (api) => {
       try {

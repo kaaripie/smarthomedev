@@ -145,9 +145,6 @@
   font-size: var(--cab-type-body);
   color: var(--cab-readable-secondary);
 }
-.cab-notice {
-  margin-top: 12px;
-}
 @media (max-width: 1000px) {
   .cab-bar {
     gap: 12px;

@@ -2,17 +2,8 @@
 // Эталон – прототип v8.12: info(), saveObjectInfo(), hotel(), newObject().
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
-import {
-  Dialog,
-  EmptyState,
-  ErrorNote,
-  Field,
-  Heading,
-  Loading,
-  StatusNote,
-  useApiQuery,
-} from './common.jsx';
-import { messages, ui } from './texts.mjs';
+import { Dialog, EmptyState, ErrorNote, Field, Heading, Loading, useApiQuery } from './common.jsx';
+import { ui } from './texts.mjs';
 import './users-object.css';
 
 const subtitleOf = (type) => (type === 'hotel' ? ui.hotelSubtitle : ui.aptSubtitle);
@@ -47,7 +38,6 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
   );
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (info.data) setDraft({ ...info.data.object });
@@ -66,7 +56,6 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
   async function save() {
     setBusy(true);
     setError(null);
-    setNotice('');
     try {
       const result = await api.updateObjectInfo({
         ...identity,
@@ -76,7 +65,6 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
         customer: draft.customer,
         expectedRevision: info.data.revision,
       });
-      setNotice(messages.objectSaved);
       info.reload();
       onChanged?.(result);
     } catch (e) {
@@ -121,7 +109,6 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
           </div>
         )}
         <ErrorNote error={error} />
-        <StatusNote text={notice} />
       </section>
     </div>
   );

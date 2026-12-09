@@ -17,6 +17,35 @@ async function check(scope, name) {
   await field.press('Space');
   await expect(field).toBeChecked();
 }
+test('сохранение объекта: уведомление в правом нижнем углу закрывается кнопкой или через пять секунд', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await actor(page, 'Администратор');
+  await section(page, 'Об объекте').click();
+  const save = button(page, 'Сохранить');
+  await expect(save).toBeVisible();
+  const top = (await save.boundingBox()).y;
+  await save.click();
+  const note = page
+    .getByRole('status', { name: 'Уведомление' })
+    .filter({ hasText: 'Данные объекта сохранены' });
+  await expect(note).toBeVisible();
+  await expect
+    .poll(async () => {
+      const r = await note.boundingBox();
+      return !!r && r.x > 720 && r.y > 500 && r.x + r.width <= 1440 && r.y + r.height <= 1000;
+    })
+    .toBe(true);
+  expect((await save.boundingBox()).y).toBe(top);
+  await page.screenshot({ path: 'test-results/s1-notification-1440.png', animations: 'disabled' });
+  await button(note, 'Закрыть уведомление').click();
+  await expect(note).toHaveCount(0);
+  await save.click();
+  await expect(note).toBeVisible();
+  await expect(note).toHaveCount(0, { timeout: 7500 });
+});
 test('из главной: администратор создаёт сотрудника без объектов и подтверждает его включение в команду', async ({
   page,
 }, info) => {

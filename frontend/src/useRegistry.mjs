@@ -1,13 +1,14 @@
+import { useCabinetNotify } from './notify.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applicationApi } from './api/application.mjs';
 import { createRegistryReader } from './registry-reader.mjs';
 
 export function useRegistry(api = applicationApi) {
+  const notify = useCabinetNotify();
   const [registry, setRegistry] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState('');
   const [preview, setPreview] = useState(null),
-    [notice, setNotice] = useState(''),
     [decision, setDecision] = useState(null);
   const active = useRef(true),
     gate = useRef(false),
@@ -62,7 +63,6 @@ export function useRegistry(api = applicationApi) {
         apply: (next, mode) => {
           if (mode === 'identity') {
             invalidate();
-            setNotice('');
           }
           if (mode !== 'passive') uncertain.current = false;
           setRegistry(next);
@@ -128,7 +128,6 @@ export function useRegistry(api = applicationApi) {
     error,
     preview,
     decision,
-    notice,
     invalidate,
     // Пассивное чтение без блокировки экрана, без сброса неопределённости и без замены
     // снимка реестра: бинарь фото, опрос долгой операции УД.
@@ -143,7 +142,6 @@ export function useRegistry(api = applicationApi) {
     runApi: (operation) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await operation(api);
         await reload();
         return result;
@@ -155,7 +153,6 @@ export function useRegistry(api = applicationApi) {
         const result = await api.previewAssignment(request);
         if (active.current && ticket === generation.current) {
           setPreview(result);
-          setNotice('');
         }
       }),
     prepareDecision: (request) =>
@@ -166,7 +163,6 @@ export function useRegistry(api = applicationApi) {
         const result = await api.previewTemplateVersionDecision(command);
         if (active.current && ticket === generation.current) {
           setDecision({ request: command, result });
-          setNotice('');
         }
       }),
     confirmDecision: () =>
@@ -175,7 +171,7 @@ export function useRegistry(api = applicationApi) {
         const result = await api.decideTemplateVersion(decision.request);
         if (active.current) {
           invalidate();
-          setNotice('Решение сохранено. Фактическая конфигурация не изменена.');
+          notify('Решение сохранено. Фактическая конфигурация не изменена.');
         }
         await reload();
         return result;
@@ -183,7 +179,6 @@ export function useRegistry(api = applicationApi) {
     dismissLayoutNote: (rowId) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.dismissLayoutNote({
           rowId,
           expectedRevision: registry?.revision,
@@ -194,48 +189,43 @@ export function useRegistry(api = applicationApi) {
     takeApartment: (request) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.takeAvailableApartment(request);
-        if (active.current) setNotice('Квартира назначена вам. Работа не начата.');
+        if (active.current) notify('Квартира назначена вам. Работа не начата.');
         await reload();
         return result;
       }),
     startAssembly: (request) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.startAssembly(request);
         await reload();
-        if (active.current) setNotice('Сборка начата. Фактический шаблон не изменён.');
+        if (active.current) notify('Сборка начата. Фактический шаблон не изменён.');
         return result;
       }),
     changeWorkSession: (request) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.changeWorkSession(request);
         await reload();
         if (active.current) {
-          setNotice(result.action === 'pause' ? 'Работа приостановлена.' : 'Работа продолжена.');
+          notify(result.action === 'pause' ? 'Работа приостановлена.' : 'Работа продолжена.');
         }
         return result;
       }),
     confirmHeadMarking: (request) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.confirmHeadMarking(request);
         await reload();
-        if (active.current) setNotice('Маркировка головного устройства сохранена.');
+        if (active.current) notify('Маркировка головного устройства сохранена.');
         return result;
       }),
     confirmHeadIdentity: (request) =>
       run(async () => {
         invalidate();
-        setNotice('');
         const result = await api.confirmHeadIdentity(request);
         await reload();
-        if (active.current) setNotice('Сверка головного устройства сохранена.');
+        if (active.current) notify('Сверка головного устройства сохранена.');
         return result;
       }),
     assign: (targetId) =>
@@ -250,7 +240,7 @@ export function useRegistry(api = applicationApi) {
         });
         if (active.current) {
           invalidate();
-          setNotice(`Изменено: ${result.changedIds.length}. Пропущено: ${result.skipped.length}.`);
+          notify(`Изменено: ${result.changedIds.length}. Пропущено: ${result.skipped.length}.`);
         }
         await reload();
         return result;
@@ -260,7 +250,7 @@ export function useRegistry(api = applicationApi) {
         await api.resetDemo();
         invalidate();
         await reload();
-        if (active.current) setNotice('Демоданные сброшены');
+        if (active.current) notify('Демоданные сброшены');
       }),
   };
 }

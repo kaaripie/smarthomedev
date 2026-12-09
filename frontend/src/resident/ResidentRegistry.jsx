@@ -1,3 +1,4 @@
+import { useCabinetNotify } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, H4, Modal, Note } from '@salutejs/sdds-serv';
 import { BADGE_VIEWS, InvitationDialog } from './InvitationDialog.jsx';
@@ -175,7 +176,7 @@ export function useResidentRegistry({ api, workspace }) {
   const scoped = useMemo(() => bindResidentApi(api, objectId), [api, objectId]);
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const notify = useCabinetNotify();
   const [open, setOpen] = useState(null);
   const [batch, setBatch] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -224,11 +225,11 @@ export function useResidentRegistry({ api, workspace }) {
     setBusy(true);
     try {
       const result = await fn(overview.revision);
-      setNotice(done(result));
+      notify(done(result));
       batch?.onDone?.();
       setBatch(null);
     } catch (e) {
-      setNotice(e?.message || 'Команда не выполнена');
+      notify(e?.message || 'Команда не выполнена', { view: 'negative' });
     } finally {
       lock.current = false;
       setBusy(false);
@@ -409,11 +410,6 @@ export function useResidentRegistry({ api, workspace }) {
           <Note role="alert" text={error} view="negative" size="s" />
         </div>
       )}
-      {notice && (
-        <div className="feedback">
-          <Note role="status" text={notice} view="positive" size="s" />
-        </div>
-      )}
       {open && (
         <InvitationDialog
           // Новый экземпляр на каждую пару сотрудник × квартира: состояние прежней карточки
@@ -426,7 +422,7 @@ export function useResidentRegistry({ api, workspace }) {
               ? { revision: overview?.revision, responsible: byRow.get(open).responsible }
               : null
           }
-          notify={setNotice}
+          notify={notify}
           onChanged={load}
           onClose={() => {
             setOpen(null);

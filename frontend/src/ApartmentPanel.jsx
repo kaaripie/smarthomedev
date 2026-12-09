@@ -190,11 +190,6 @@ export function ApartmentPanel({
             {model.error}
           </BodyS>
         )}
-        {model.notice && (
-          <BodyS role="status" className="feedback">
-            {model.notice}
-          </BodyS>
-        )}
         {!apartment.resident &&
           !apartment.shipped &&
           !['dev', 'manager'].includes(role) &&

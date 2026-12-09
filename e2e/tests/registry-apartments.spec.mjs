@@ -16,7 +16,7 @@ const chooseRole = (page, label) => pick(page, '.role', label);
 const chooseObject = (page, label) => pick(page, '.cab-objects', label);
 const search = (page) => page.getByRole('textbox', { name: 'Поиск квартир', exact: true });
 const registry = (page) => page.getByRole('region', { name: 'Реестр квартир', exact: true });
-const toast = (page) => page.locator('.registry-toast');
+const toast = (page, role = 'status') => page.getByRole(role, { name: 'Уведомление' }).last();
 
 test('only the engineer can add or import apartments', async ({ page }) => {
   await page.goto('/');
@@ -57,9 +57,7 @@ test('add apartment validates like v8.12 and creates a «Не готов к сб
   await page.screenshot({ path: info.outputPath('add-apartment.png') });
   await button(dialog, 'Добавить квартиру').click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('.registry-toast')).toHaveText(
-    `Квартира 0601 добавлена · внешний ID ${id}`,
-  );
+  await expect(toast(page)).toHaveText(`Квартира 0601 добавлена · внешний ID ${id}`);
   await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
   await expect(page.getByRole('tab', { name: /^В работе \(/ })).toHaveAttribute(
     'aria-selected',
@@ -106,17 +104,17 @@ test('import previews rows on the server and creates only selected new apartment
   expect((await xlsxRows(new Uint8Array(await readFile(await template.path()))))[0].values).toEqual(
     ['Квартира', 'Этаж', 'Секция', 'Дополнительно'],
   );
-  await expect(page.locator('.registry-toast')).toHaveText('Шаблон импорта сохранён');
+  await expect(toast(page)).toHaveText('Шаблон импорта сохранён');
 
   const file = dialog.getByLabel('Список квартир');
   await file.setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
-  await expect(toast(page)).toHaveText('Выберите книгу .xlsx');
+  await expect(toast(page, 'alert')).toHaveText('Выберите книгу .xlsx');
   await file.setInputFiles({
     name: 'big.xlsx',
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
   });
-  await expect(toast(page)).toHaveText('Размер файла должен быть не больше 10 МБ');
+  await expect(toast(page, 'alert')).toHaveText('Размер файла должен быть не больше 10 МБ');
   await file.setInputFiles({
     name: 'broken.xlsx',
     mimeType: 'application/octet-stream',
@@ -159,7 +157,7 @@ test('import previews rows on the server and creates only selected new apartment
   });
   await button(dialog, 'Импортировать выбранные').click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('.registry-toast')).toHaveText('Импортировано квартир: 1');
+  await expect(toast(page)).toHaveText('Импортировано квартир: 1');
   await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
   await expect(
     registry(page)
@@ -185,7 +183,7 @@ test('v8.12: a rejected replacement file keeps the earlier preview of its own fi
   });
   await expect(dialog).toContainText('A.xlsx · новых: 1');
   await file.setInputFiles({ name: 'B.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
-  await expect(toast(page)).toHaveText('Выберите книгу .xlsx');
+  await expect(toast(page, 'alert')).toHaveText('Выберите книгу .xlsx');
   // Поле сброшено (тот же файл можно выбрать снова), предпросмотр подписан своим файлом.
   await expect(file).toHaveValue('');
   await expect(dialog).toContainText('A.xlsx · новых: 1');

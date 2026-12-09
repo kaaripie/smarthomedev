@@ -1,3 +1,4 @@
+import { useCabinetNotify } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BodyS, Button, H3, Note, Select } from '@salutejs/sdds-serv';
 import { applicationApi } from './api/application.mjs';
@@ -29,7 +30,7 @@ export function Cabinet({ RegistrySection }) {
   const identityChanged = useRef(false);
   const [workspace, setWorkspace] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const notify = useCabinetNotify();
   const [tick, setTick] = useState(0);
   const [accounts, setAccounts] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -78,7 +79,6 @@ export function Cabinet({ RegistrySection }) {
     if (!releaseIfConfirmed()) return;
     if (!keepSelection) setShipmentSelection([]);
     if (profile.current) profile.current.open = false;
-    setNotice('');
     const hash = cabinetHash(objectId, page);
     if (location.hash !== hash) location.hash = hash;
     else {
@@ -112,7 +112,6 @@ export function Cabinet({ RegistrySection }) {
       setWorkspace(null);
       setNewObjectRevision(null);
       setError('');
-      setNotice('');
       setRoute(next);
     };
     const click = (event) => {
@@ -167,7 +166,6 @@ export function Cabinet({ RegistrySection }) {
     if (!releaseIfConfirmed()) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await api.switchDemoAccount({ actorId });
       const next = validateWorkspace(await api.getWorkspace({ page: 'apartments' }));
@@ -200,7 +198,7 @@ export function Cabinet({ RegistrySection }) {
     try {
       await api.resetDemo();
       setShipmentSelection([]);
-      setNotice('Демоданные сброшены');
+      notify('Демоданные сброшены', { view: 'positive' });
       refresh();
     } catch (e) {
       setError(e.message);
@@ -233,7 +231,9 @@ export function Cabinet({ RegistrySection }) {
     identity,
     objectId,
     onChanged: (result) => {
-      setNotice(result.changedIds ? 'Состав команды обновлён' : 'Данные объекта сохранены');
+      notify(result.changedIds ? 'Состав команды обновлён' : 'Данные объекта сохранены', {
+        view: 'positive',
+      });
       refresh();
     },
   };
@@ -338,13 +338,8 @@ export function Cabinet({ RegistrySection }) {
           </div>
         </header>
       )}
-      {notice && (
-        <div className="cab-limit cab-notice">
-          <Note role="status" text={notice} view="positive" size="s" />
-        </div>
-      )}
       {workspace && error && (
-        <div className="cab-limit cab-notice">
+        <div className="cab-limit">
           <Note role="alert" text={error} view="negative" />
         </div>
       )}

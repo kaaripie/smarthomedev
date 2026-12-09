@@ -23,7 +23,8 @@ import { reportAccess } from './registry/report.mjs';
 import { AddApartmentDialog } from './registry/AddApartmentDialog.jsx';
 import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
 import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
-import { RegistryToast, useToast } from './registry/RegistryToast.jsx';
+import { NotificationsProvider } from '@salutejs/sdds-serv';
+import { CabinetNotifyScope, useCabinetNotify } from './notify.jsx';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
 import { RegistrySelect as Pick } from './registry/RegistrySelect.jsx';
@@ -161,7 +162,7 @@ function RegistryScreen({
     [target, setTarget] = useState('');
   const [report, setReport] = useState(null);
   const [transfer, setTransfer] = useState(null);
-  const [toastText, toast] = useToast();
+  const notify = useCabinetNotify();
   const [dialog, setDialog] = useState(null);
   function clear(dropSelection = true) {
     setTransfer(null);
@@ -453,11 +454,6 @@ function RegistryScreen({
           </div>
         )}
         {resident?.elements}
-        {!apartment && model.notice && (
-          <div className="feedback">
-            <Note role="status" text={model.notice} view="positive" size="s" />
-          </div>
-        )}
         <fieldset disabled={model.busy} className="registry-fieldset">
           <header className="page-heading">
             <div>
@@ -769,7 +765,7 @@ function RegistryScreen({
           service={service}
           responsibleStrip={resident?.strip(apartment)}
           onServiceChanged={resident?.reload}
-          toast={toast}
+          toast={notify}
           onClose={closeDetails}
         />
       )}
@@ -781,7 +777,7 @@ function RegistryScreen({
           objectLabel={model.registry.objectLabel || ''}
           rows={rows}
           model={model}
-          toast={toast}
+          toast={notify}
           onClose={() => setDialog(null)}
           onDone={(message) => {
             // v8.12 resetList(): после успешного добавления/импорта сбрасываются выбор и фильтры,
@@ -794,11 +790,10 @@ function RegistryScreen({
             setTemplateState('all');
             setTab('work');
             clear();
-            toast(message);
+            notify(message);
           }}
         />
       )}
-      <RegistryToast text={toastText} />
     </main>
   );
 }
@@ -834,6 +829,10 @@ function Root() {
 
 createRoot(document.getElementById('root')).render(
   <PopupProvider>
-    <Root />
+    <NotificationsProvider placement="bottom-right">
+      <CabinetNotifyScope>
+        <Root />
+      </CabinetNotifyScope>
+    </NotificationsProvider>
   </PopupProvider>,
 );

@@ -1,5 +1,6 @@
 // «Мой профиль» (UC-01). Эталон – прототип v8.12: profile(), contactCard(), saveClientContact().
 // Контакт для жителей показывается, только если getProfile вернул clientContact (менеджер).
+import { useCabinetNotify } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, TextField } from '@salutejs/sdds-serv';
 import {
@@ -9,7 +10,6 @@ import {
   Heading,
   Loading,
   RoleBadges,
-  StatusNote,
   useApiQuery,
 } from './common.jsx';
 import { teamUi } from './team-texts.mjs';
@@ -100,11 +100,10 @@ function TextInput({ label, help, value, onChange, maxLength, placeholder, type 
 function ContactCard({ api, identity, account, contact, revision, onSaved }) {
   const [draft, setDraft] = useState(contact);
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState('');
+  const notify = useCabinetNotify();
   const [busy, setBusy] = useState(false);
   useEffect(() => setDraft(contact), [contact]);
   const set = (key) => (value) => {
-    setNotice('');
     setDraft((d) => ({ ...d, [key]: value }));
   };
   async function save() {
@@ -112,7 +111,7 @@ function ContactCard({ api, identity, account, contact, revision, onSaved }) {
     setError(null);
     try {
       await api.updateClientContact({ ...identity, ...draft, expectedRevision: revision });
-      setNotice(messages.contactSaved);
+      notify(messages.contactSaved);
       onSaved();
     } catch (e) {
       setError(e);
@@ -164,7 +163,6 @@ function ContactCard({ api, identity, account, contact, revision, onSaved }) {
         <Button view="accent" text={ui.contactSave} disabled={busy} onClick={save} />
       </div>
       <ErrorNote error={error} />
-      <StatusNote text={notice} />
       <h3 className="uo-subtitle">{ui.contactPreview}</h3>
       <div className="uo-resident-contact">
         {has ? (
