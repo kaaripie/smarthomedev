@@ -246,7 +246,7 @@ test('layout revision: notices on real apartment cards, «Понятно» only 
       .first()
       .getByRole('button', { name: 'Сведения' })
       .click();
-    return dialog(page);
+    return page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   };
   let panel = await card('201');
   await expect(panel.getByText('Размещение обновлено до v2.1', { exact: true })).toBeVisible();

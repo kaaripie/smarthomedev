@@ -360,6 +360,12 @@ summary:focus-visible,
   outline-offset: 3px;
 }
 @media (min-width: 701px) and (max-width: 1000px) {
+  .filters {
+    flex-wrap: nowrap;
+  }
+  .filters > button {
+    flex-shrink: 0;
+  }
   .filters .registry-query {
     flex-basis: clamp(11rem, 28vw, 19rem);
   }

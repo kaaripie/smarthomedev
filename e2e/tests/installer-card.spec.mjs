@@ -105,6 +105,7 @@ for (const width of [1440, 768, 390])
     await expect(filter.getByText('Поиск по реестру', { exact: true })).toHaveCount(0);
     await expect(filter.getByText('Статус комплекта', { exact: true })).toHaveCount(0);
     await actor(page, 'Наладчик');
+    await page.evaluate(() => document.fonts.ready);
     const boxes = await Promise.all(
       [
         filter.locator('.registry-query'),
@@ -119,6 +120,7 @@ for (const width of [1440, 768, 390])
           Math.min(...boxes.map((b) => b.y + b.height / 2)),
       ).toBeLessThan(3);
       expect(boxes[0].width).toBeLessThan(400);
+      expect(boxes.at(-1).x + boxes.at(-1).width).toBeLessThanOrEqual(width);
     }
     await picture(page, 'registry-tech-' + width);
     await actor(page, 'Инженер');

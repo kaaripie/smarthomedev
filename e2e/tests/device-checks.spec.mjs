@@ -113,10 +113,10 @@ test('UC-08: S1 по каналам, S2 и Ws1 — этап «Устройств
   // Каналы — отдельные узлы дерева «Комнаты и устройства» (flowTree прототипа).
   const tree = dialog.getByRole('complementary', { name: 'Комнаты и устройства' });
   await expect(tree.getByRole('button', { name: /^S1 · Основной свет/ })).toContainText(
-    'Левая клавиша',
+    '2-к выключатель (левая) · H1',
   );
   await expect(tree.getByRole('button', { name: /^S1 · Дополнительный свет/ })).toContainText(
-    'Правая клавиша',
+    '2-к выключатель (правая) · H1',
   );
   for (const [name, title] of [
     ['Основной свет', 'Проверка левая клавиша'],
@@ -175,7 +175,9 @@ test('UC-08: S1 по каналам, S2 и Ws1 — этап «Устройств
   // Последняя отметка завершает этап: карточка «Устройства» сменяется следующим этапом.
   await label(dialog, card, 'Ws1', { last: true });
 
-  await expect(dialog.getByRole('tab', {name:'Проверка комплекта',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(
+    dialog.getByRole('tab', { name: 'Проверка комплекта', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
   await page.screenshot({ path: 'test-results/device-checks-tests.png', fullPage: true });
   const row = await apartment(page);
   expect(row.phase).toBe('tests');
