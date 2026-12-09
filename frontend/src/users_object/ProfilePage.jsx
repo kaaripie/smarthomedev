@@ -12,6 +12,7 @@ import {
   StatusNote,
   useApiQuery,
 } from './common.jsx';
+import { teamUi } from './team-texts.mjs';
 import { messages, ui } from './texts.mjs';
 import './users-object.css';
 
@@ -21,10 +22,10 @@ import './users-object.css';
  *   identity: { role?: string, actorId?: string },
  * }} props
  */
-export function ProfilePage({ api, identity = {} }) {
+export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople }) {
   const profile = useApiQuery(
-    () => api.getProfile({ ...identity }),
-    [api, identity.role, identity.actorId],
+    () => api.getProfile({ ...identity, ...(objectId ? { objectId } : {}) }),
+    [api, identity.role, identity.actorId, objectId],
   );
   if (profile.error && !profile.data)
     return profile.error.code === 'FORBIDDEN' ? (
@@ -45,6 +46,11 @@ export function ProfilePage({ api, identity = {} }) {
           <div>
             <RoleBadges labels={account.roleLabels} />
           </div>
+          {profile.data.actions?.includes('openAllPeople') && onOpenAllPeople && (
+            <div>
+              <Button view="accent" text={teamUi.allPeople} onClick={onOpenAllPeople} />
+            </div>
+          )}
         </section>
         {integration && (
           <section className="uo-card">
@@ -155,7 +161,7 @@ function ContactCard({ api, identity, account, contact, revision, onSaved }) {
         />
       </div>
       <div className="uo-actions">
-        <Button view="default" text={ui.contactSave} disabled={busy} onClick={save} />
+        <Button view="accent" text={ui.contactSave} disabled={busy} onClick={save} />
       </div>
       <ErrorNote error={error} />
       <StatusNote text={notice} />

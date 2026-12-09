@@ -8,6 +8,7 @@ import { leaveConfirmed, releaseIfConfirmed, setLeaveGuard } from './leave-guard
 import { ShipmentsPage } from './shipments_service/ShipmentsPage.jsx';
 import { TemplatesSection } from './templates/TemplatesSection.jsx';
 import { parseTemplateEditorRoute } from './template_editor/TemplateEditorRoute.jsx';
+import { AllPeoplePage } from './users_object/AllPeoplePage.jsx';
 import { UsersPage } from './users_object/UsersPage.jsx';
 import { AddObjectDialog, ObjectInfoPage } from './users_object/ObjectInfoPage.jsx';
 import { ProfilePage } from './users_object/ProfilePage.jsx';
@@ -202,6 +203,7 @@ export function Cabinet({ RegistrySection }) {
   const object = workspace?.objects.find((o) => o.id === objectId);
   const sections = workspace?.sections.filter((item) => available.has(item.id)) || [];
   const profileAllowed = workspace?.profileMenu.some((item) => item.id === 'profile');
+  const allPeopleAllowed = workspace?.profileMenu.some((item) => item.id === 'allpeople');
   const sectionAllowed = sections.some((item) => item.id === route.page);
   const page = route.page;
   const identity = workspace ? { role: workspace.role, actorId: workspace.account.id } : {};
@@ -214,6 +216,7 @@ export function Cabinet({ RegistrySection }) {
       refresh();
     },
   };
+  const openAllPeople = () => navigate(objectId, 'allpeople');
   const ctx = { api, ...identity, objectId };
   const routeKey = JSON.stringify([workspace?.account.id, objectId, page]);
   return (
@@ -297,14 +300,17 @@ export function Cabinet({ RegistrySection }) {
                 <div>
                   <strong>{workspace.account.displayName}</strong>
                   <BodyS>{workspace.account.roleLabels?.join(' + ')}</BodyS>
-                  <a
-                    href={cabinetHash(objectId, 'profile')}
-                    onClick={() => {
-                      profile.current.open = false;
-                    }}
-                  >
-                    Мой профиль
-                  </a>
+                  {workspace.profileMenu.map((item) => (
+                    <a
+                      key={item.id}
+                      href={cabinetHash(objectId, item.id)}
+                      onClick={() => {
+                        profile.current.open = false;
+                      }}
+                    >
+                      {item.label}
+                    </a>
+                  ))}
                 </div>
               </details>
             )}
@@ -367,12 +373,15 @@ export function Cabinet({ RegistrySection }) {
             <BodyS className="cab-crumb">
               {object?.name || 'Кабинет'} /{' '}
               {sections.find((item) => item.id === page)?.label ||
-                (page === 'profile' ? 'Мой профиль' : 'Раздел')}
+                workspace.profileMenu.find((item) => item.id === page)?.label ||
+                'Раздел'}
             </BodyS>
             <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
           </div>
           {page === 'profile' && profileAllowed ? (
-            <ProfilePage {...pageProps} />
+            <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
+          ) : page === 'allpeople' && allPeopleAllowed ? (
+            <AllPeoplePage {...pageProps} />
           ) : !sectionAllowed ? (
             <>
               <H3 as="h1">Раздел недоступен</H3>
@@ -381,7 +390,7 @@ export function Cabinet({ RegistrySection }) {
               </BodyS>
             </>
           ) : page === 'users' ? (
-            <UsersPage {...pageProps} />
+            <UsersPage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
           ) : page === 'info' ? (
             <ObjectInfoPage {...pageProps} />
           ) : page === 'templates' ? (

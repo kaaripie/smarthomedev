@@ -145,6 +145,173 @@ const spec = {
       'После создания оболочка переходит на объект и страницу page.',
     ],
   },
+  listEmployees: {
+    tag: 'employees',
+    summary: '«Все сотрудники»: пул сотрудников стороны (Администратор – вся организация)',
+    roles: ['admin', 'rp', 'dev'],
+    response: {
+      title: 'string',
+      subtitle: '«Общий реестр организации» | «Пул сотрудников вашей стороны»',
+      actions: "['createEmployee']",
+      roleFilterOptions: 'Array<{ id, label }>',
+      stateOptions: "Array<{ id: 'active'|'inactive'|'all', label }>",
+      objectOptions: 'Array<{ id, name }> – объекты, доступные актору',
+      items:
+        "Array<{ id, name, email, roleLabels, allObjects, objects: string[], active, selectable, actions: Array<'editEmployee'|'editEmployeeAccess'|'deactivateEmployee'|'restoreEmployee'|'viewAccountRoles'> }>",
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
+    rules: [
+      'canUseRegistry: активный Администратор либо РП / РП застройщика с доступом к objectId; иначе FORBIDDEN «Реестр доступен администратору и РП в пределах своей стороны.».',
+      'Пул (canSeePool): Администратор – все; РП – сторона интегратора без Администраторов; РП застройщика – менеджеры.',
+      'state по умолчанию active; объекты сотрудника – только видимые актору (Администратор – все).',
+    ],
+  },
+  getEmployeeForm: {
+    tag: 'employees',
+    summary: 'Данные формы создания / редактирования сотрудника',
+    roles: ['admin', 'rp', 'dev'],
+    response: {
+      mode: "'create'|'edit'",
+      stamp: 'string|null – отпечаток карточки для updateEmployee',
+      givenName: 'string',
+      surname: 'string',
+      email: 'string',
+      roleOptions: 'Array<{ id, label, checked, enabled }>',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
+    rules: ['Редактирование – только Администратор и не для Администратора.'],
+  },
+  createEmployee: {
+    tag: 'employees',
+    summary: 'Создать сотрудника в реестре (без объектных доступов)',
+    roles: ['admin', 'rp', 'dev'],
+    response: {
+      employee: 'строка listEmployees',
+      signature: 'teamSignature для черновика команды',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      '«Заполните имя, фамилию, email и роли»; «Недоступная роль»; «Не смешивайте роли сторон».',
+      'Дубль e-mail в пуле актора – CONFLICT «Сотрудник уже существует», details { reason: employeeExists, name, email, active, hint }; вне пула – «Аккаунт с таким email уже существует; обратитесь к администратору».',
+      'Аудит: «Создан сотрудник в реестре <email>».',
+    ],
+  },
+  updateEmployee: {
+    tag: 'employees',
+    summary: 'Изменить ФИО, e-mail и роли сотрудника',
+    roles: ['admin'],
+    response: {
+      employee: 'строка listEmployees',
+      pendingApartmentIds: 'string[]',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      'stamp не совпал – CONFLICT «Данные изменились или редактирование недоступно».',
+      'Снятие роли Наладчик переводит начатые работы во всех объектах в pending.',
+    ],
+  },
+  getEmployeeAccess: {
+    tag: 'employees',
+    summary: '«Роли и доступы: ФИО» – роли аккаунта и объекты',
+    roles: ['admin'],
+    response: {
+      isAdmin: 'boolean – для Администратора только уведомление',
+      signature: 'string',
+      roleOptions: 'Array<{ id, label, checked, enabled, hint }>',
+      objectOptions: 'Array<{ id, name, checked }>',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
+    rules: ['Роли, которые назначает РП застройщика, показываются выключенными с пометкой.'],
+  },
+  updateEmployeeAccess: {
+    tag: 'employees',
+    summary: 'Сохранить роли и объектные доступы (saveUser)',
+    roles: ['admin'],
+    response: {
+      employee: 'строка listEmployees',
+      pendingApartmentIds: 'string[]',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      '«Проверьте роли»: пусто, смешение сторон или недоступная роль.',
+      'Отозванные объекты (и все, если снята роль Наладчик) – markPending.',
+    ],
+  },
+  deactivateEmployee: {
+    tag: 'employees',
+    summary: 'Деактивировать во всех объектах',
+    roles: ['admin'],
+    response: {
+      employee: 'строка listEmployees',
+      pendingApartmentIds: 'string[]',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT'],
+    rules: ['ID и авторство сохраняются; objects = []; начатые работы – pending.'],
+  },
+  restoreEmployee: {
+    tag: 'employees',
+    summary: 'Восстановить аккаунт с выбранными объектами',
+    roles: ['admin'],
+    response: { employee: 'строка listEmployees', revision: 'integer' },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      'Прежние объекты автоматически не возвращаются.',
+      'Объекты передаются в accessObjectIds: поле objectIds зарезервировано сессией и не принимается от клиента.',
+    ],
+  },
+  grantObjectAccess: {
+    tag: 'employees',
+    summary: 'Добавить выбранных сотрудников в объекты (имеющиеся доступы сохраняются)',
+    roles: ['admin', 'rp', 'dev'],
+    response: { changedIds: 'string[]', revision: 'integer' },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      '«Выберите доступные объекты»; выбранный сотрудник стал недоступен – CONFLICT «Состав выбранных сотрудников изменился», ничего не применяется.',
+    ],
+  },
+  getTeamDraft: {
+    tag: 'team',
+    summary: 'Черновик «Состав команды»: активный пул с исходным участием и отпечатками',
+    roles: ['admin', 'rp', 'dev'],
+    response: {
+      title: '«Состав команды · <объект>»',
+      items: 'Array<{ id, name, email, roles, roleLabels, initial, editable, signature }>',
+      roleFilterOptions: 'Array<{ id, label }>',
+      participationOptions: 'Array<{ id, label }>',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
+    rules: ['canUseRegistry и object_users = write; editable = teamCanEdit.'],
+  },
+  previewTeamChanges: {
+    tag: 'team',
+    summary: '«Подтвердить состав команды»: точный список изменений и активные работы',
+    roles: ['admin', 'rp', 'dev'],
+    response: {
+      rows: "Array<{ personId, name, change: 'Добавить в объект'|'Убрать из объекта' }>",
+      activeWork: 'Array<{ apartmentId, number, worker }>',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      'Пустой список – VALIDATION «Нет изменений».',
+      'Отпечаток или право изменились – CONFLICT, details { reason: teamChanged, title: «Состав команды изменился» }.',
+    ],
+  },
+  applyTeamChanges: {
+    tag: 'team',
+    summary: 'Применить состав команды – всё или ничего',
+    roles: ['admin', 'rp', 'dev'],
+    response: { changedIds: 'string[]', pendingApartmentIds: 'string[]', revision: 'integer' },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: [
+      'Конкурентность – по отпечаткам записей (teamSignature: active, roles, участие), а не по общей ревизии: несвязанные изменения не мешают.',
+      'Все отпечатки и права проверяются до первой записи; при расхождении ничего не применяется (CONFLICT teamChanged).',
+      'Убранные – markPending по объекту. Аудит: «Состав команды <объект>: добавлен …; убран …».',
+    ],
+  },
 };
 
 export const operations = Object.freeze(

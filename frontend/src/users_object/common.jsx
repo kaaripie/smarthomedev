@@ -1,6 +1,6 @@
 // Общие элементы предметных страниц UC-01. Данные – только из applicationApi (props.api).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BodyS, Button, H3, H4, Modal, Note } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
 import { ui } from './texts.mjs';
 
 // Чтение через API: устаревшие ответы отбрасываются, ошибки показываются, reload() – повтор.
@@ -67,19 +67,37 @@ export function Loading() {
   );
 }
 
-export function Dialog({ id, title, children, onClose, confirm }) {
+// Модальное окно прототипа modal(): заголовок, тело, «Закрыть» + основное действие.
+// extra – дополнительная кнопка слева в футере («Назад к команде», «К выбору»).
+export function Dialog({ id, title, children, onClose, confirm, extra, wide = false }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <section className="uo-modal" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+    // key={id}: SDDS регистрирует окно по id при монтировании; смена шага (форма → «уже существует»,
+    // выбор → подтверждение) без перемонтирования ломает закрытие по Esc.
+    <Modal
+      key={id}
+      id={id}
+      opened
+      withBlur
+      closeOnEsc
+      closeOnOverlayClick={false}
+      onClose={onClose}
+    >
+      <section
+        className={`uo-modal${wide ? ' uo-modal-wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+      >
         <H4 id={`${id}-title`} role="heading" aria-level={2}>
           {title}
         </H4>
         <div className="uo-modal-body">{children}</div>
         <div className="uo-modal-footer">
+          {extra}
           <Button view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
             <Button
-              view="default"
+              view="accent"
               text={confirm.label}
               disabled={confirm.disabled}
               onClick={confirm.onClick}
@@ -112,3 +130,44 @@ export function Field({ label, help, children }) {
     </label>
   );
 }
+
+// SDDS Select не показывает пустое значение: '' контракта ↔ служебное значение в UI.
+const EMPTY_VALUE = '__all__';
+export function FilterSelect({ label, options, value, onChange }) {
+  return (
+    <div className="uo-filter" role="group" aria-label={label}>
+      <Select
+        aria-label={label}
+        items={options.map((o) => ({ value: o.id || EMPTY_VALUE, label: o.label }))}
+        value={value || EMPTY_VALUE}
+        onChange={(...args) => {
+          const next = args.find((item) => typeof item === 'string');
+          if (next !== undefined) onChange(next === EMPTY_VALUE ? '' : next);
+        }}
+      />
+    </div>
+  );
+}
+
+// Набор флажков (роли, объекты): [{ id, label, checked?, enabled?, hint? }].
+export function CheckList({ legend, options, values, onToggle }) {
+  return (
+    <fieldset className="uo-checklist">
+      {legend && <legend className="uo-subtitle">{legend}</legend>}
+      {options.map((o) => (
+        <div key={o.id} className="uo-check">
+          <Checkbox
+            label={o.label}
+            checked={values.includes(o.id)}
+            disabled={o.enabled === false}
+            onChange={(e) => onToggle(o.id, e.target.checked)}
+          />
+          {o.hint && <small className="uo-muted">{o.hint}</small>}
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+export const toggleIn = (list, id, on) =>
+  on ? [...new Set([...list, id])] : list.filter((item) => item !== id);

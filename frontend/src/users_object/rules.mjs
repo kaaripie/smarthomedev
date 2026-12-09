@@ -102,6 +102,9 @@ export const canReadUsers = (ctx) => canRead(ctx, 'object_users');
 export const canViewTemplates = (ctx) => canRead(ctx, 'templates');
 
 export function canUseRegistry(ctx) {
+  // Смешанная запись старого хранилища не может совмещать пулы двух сторон.
+  const roles = ctx.me?.roles;
+  if (!Array.isArray(roles) || roles.length !== effectiveRoles(roles).length) return false;
   return Boolean(
     ctx.me?.active &&
       (isAdmin(ctx) ||

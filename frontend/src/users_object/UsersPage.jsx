@@ -11,6 +11,8 @@ import {
   RoleBadges,
   useApiQuery,
 } from './common.jsx';
+import { TeamEditorDialog } from './TeamEditorDialog.jsx';
+import { teamUi } from './team-texts.mjs';
 import { ui } from './texts.mjs';
 import './users-object.css';
 
@@ -23,9 +25,10 @@ const ALL_ROLES = '__all__';
  *   identity: { role?: string, actorId?: string }, // в демо – выбранный вход; в HTTP – {}
  *   objectId: string,
  *   onChanged?: (result) => void, // после успешной команды (оболочка обновляет getWorkspace)
+ *   onOpenAllPeople?: () => void, // переход оболочки на «Все сотрудники»
  * }} props
  */
-export function UsersPage({ api, identity = {}, objectId, onChanged }) {
+export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPeople }) {
   const [q, setQ] = useState('');
   const [filterRole, setFilterRole] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -86,7 +89,28 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
 
   return (
     <div className="uo-page" aria-busy={team.loading || busy}>
-      <Heading title={ui.usersTitle} subtitle={data.summary} />
+      <Heading
+        title={ui.usersTitle}
+        subtitle={data.summary}
+        actions={
+          <>
+            {data.actions.includes('openTeamEditor') && (
+              <Button
+                view="accent"
+                text={teamUi.teamEditor}
+                onClick={(e) => {
+                  opener.current = e.currentTarget;
+                  setError(null);
+                  setDialog({ kind: 'team' });
+                }}
+              />
+            )}
+            {data.actions.includes('openAllPeople') && onOpenAllPeople && (
+              <Button view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
+            )}
+          </>
+        }
+      />
       <div className="uo-toolbar">
         <TextField
           aria-label={ui.searchLabel}
@@ -164,6 +188,19 @@ export function UsersPage({ api, identity = {}, objectId, onChanged }) {
           </tbody>
         </table>
       </div>
+      {dialog?.kind === 'team' && (
+        <TeamEditorDialog
+          api={api}
+          identity={identity}
+          objectId={objectId}
+          onClose={close}
+          onApplied={(result) => {
+            setDialog(null);
+            team.reload();
+            onChanged?.(result);
+          }}
+        />
+      )}
       {dialog?.kind === 'roles' && <AccountRolesDialog roles={dialog.roles} onClose={close} />}
       {dialog?.kind === 'revoke' && (
         <Dialog

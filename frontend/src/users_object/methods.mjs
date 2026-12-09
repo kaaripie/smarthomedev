@@ -11,6 +11,7 @@ import {
   canManage,
   canReadAccount,
   canSee,
+  canUseRegistry,
   canWrite,
   context,
   hasObjectAccess,
@@ -24,6 +25,8 @@ import {
   texts,
 } from './rules.mjs';
 import { messages, validEmail, validPhone } from './texts.mjs';
+import { createTeamMethods } from './team-methods.mjs';
+import { teamUi } from './team-texts.mjs';
 
 const clone = (value) => structuredClone(value);
 const REGISTRY_ROLES = ['admin', 'rp', 'engineer', 'tech'];
@@ -98,6 +101,18 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
     return clone({ ...result, revision: state.revision });
   }
 
+  // Команда без общей ревизии: конкурентность проверяет authorize по отпечаткам записей
+  // (teamSignature прототипа). Всё проверяется до первой записи – частичного применения нет.
+  function mutate(input, authorize, apply) {
+    const state = read();
+    const ctx = scope(state, input);
+    const target = authorize(ctx);
+    const result = apply(ctx, target, state);
+    state.revision += 1;
+    save(state);
+    return clone({ ...result, revision: state.revision });
+  }
+
   function audit(state, ctx, textLine) {
     state.audit.unshift({
       who: ctx.me?.name || 'Платформа',
@@ -137,8 +152,11 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
       capabilities: Object.fromEntries(ACCESS_KEYS.map((key) => [key, levelName(level(ctx, key))])),
       screen: screenFor(ctx, page),
       crumb: GLOBAL_PAGES.includes(page) ? texts.profileCrumb : object?.name || 'Объекты',
-      // «Все сотрудники» – следующий срез; пункт не выдаётся, пока не реализован.
-      profileMenu: [{ id: 'profile', label: 'Мой профиль' }],
+      // Меню профиля прототипа: «Мой профиль», «Все сотрудники» (canUseRegistry).
+      profileMenu: [
+        { id: 'profile', label: 'Мой профиль' },
+        ...(canUseRegistry(ctx) ? [{ id: 'allpeople', label: teamUi.allPeople }] : []),
+      ],
     };
   }
 
@@ -162,7 +180,10 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
     return changed;
   }
 
+  const team = createTeamMethods({ fail, query, command, mutate, audit, markPending });
+
   return {
+    ...team,
     async listDemoAccounts() {
       const state = ensureUsersObjectState(read());
       return clone({
@@ -204,8 +225,8 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
             (side(ctx.me) === 'integrator'
               ? ` · РП ${count('rp')} · Инженеры ${count('engineer')} · Наладчики ${count('tech')}`
               : ''),
-          // «Состав команды» и «Все сотрудники» – следующий срез; до реализации не выдаются.
-          actions: [],
+          // Кнопки заголовка прототипа: при праве записи – «Состав команды» и «Все сотрудники».
+          actions: edit && canUseRegistry(ctx) ? ['openTeamEditor', 'openAllPeople'] : [],
           manageableRoles: manageableRoles(ctx),
           roleFilterOptions: [
             { id: '', label: 'Все роли' },
@@ -359,8 +380,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
         const manager = ctx.me.roles.includes('manager');
         return {
           account: account(ctx.me),
-          // «Все сотрудники» – следующий срез, кнопка не выдаётся до реализации.
-          actions: [],
+          actions: canUseRegistry(ctx) ? ['openAllPeople'] : [],
           clientContact: manager ? contactOf(ctx.me) : null,
           // Метаданные интеграции приходят от сервера; в демо – фиктивная запись эмулятора.
           integration: { ...DEMO_INTEGRATION },

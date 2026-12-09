@@ -13,6 +13,18 @@ export const usersObjectRoutes = Object.freeze({
   updateClientContact: '/commands/update-client-contact',
   reserveObjectId: '/commands/reserve-object-id',
   createObject: '/commands/create-object',
+  listEmployees: '/queries/employees',
+  getEmployeeForm: '/queries/employee-form',
+  getEmployeeAccess: '/queries/employee-access',
+  getTeamDraft: '/queries/team-draft',
+  previewTeamChanges: '/queries/team-changes-preview',
+  createEmployee: '/commands/create-employee',
+  updateEmployee: '/commands/update-employee',
+  updateEmployeeAccess: '/commands/update-employee-access',
+  deactivateEmployee: '/commands/deactivate-employee',
+  restoreEmployee: '/commands/restore-employee',
+  grantObjectAccess: '/commands/grant-object-access',
+  applyTeamChanges: '/commands/apply-team-changes',
 });
 
 // Только демо-режим: список демо-входов. В HTTP-режиме – DEMO_DISABLED, в боевую сессию не входит.
@@ -30,4 +42,34 @@ export const usersObjectRequestFields = Object.freeze({
   updateClientContact: ['name', 'phone', 'email', 'hours', 'expectedRevision'],
   reserveObjectId: ['expectedRevision'],
   createObject: ['objectId', 'type', 'name', 'address', 'customer', 'expectedRevision'],
+  // Роли сотрудника передаются как accountRoles: поле roles HTTP-клиент вырезает как identity.
+  listEmployees: ['objectId', 'q', 'filterRole', 'state'],
+  getEmployeeForm: ['objectId', 'personId'],
+  getEmployeeAccess: ['objectId', 'personId'],
+  getTeamDraft: ['objectId'],
+  previewTeamChanges: ['objectId', 'changes'],
+  createEmployee: ['objectId', 'givenName', 'surname', 'email', 'accountRoles', 'expectedRevision'],
+  updateEmployee: [
+    'objectId',
+    'personId',
+    'stamp',
+    'givenName',
+    'surname',
+    'email',
+    'accountRoles',
+    'expectedRevision',
+  ],
+  updateEmployeeAccess: [
+    'objectId',
+    'personId',
+    'signature',
+    'accountRoles',
+    'accessObjectIds',
+    'expectedRevision',
+  ],
+  deactivateEmployee: ['objectId', 'personId', 'expectedRevision'],
+  restoreEmployee: ['objectId', 'personId', 'accessObjectIds', 'expectedRevision'],
+  grantObjectAccess: ['objectId', 'personIds', 'accessObjectIds', 'expectedRevision'],
+  // Конкурентность – по отпечаткам: changes = [{ personId, include, signature }].
+  applyTeamChanges: ['objectId', 'changes'],
 });

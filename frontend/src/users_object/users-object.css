@@ -161,3 +161,69 @@
   text-align: center;
   padding: 16px;
 }
+.uo-modal-wide {
+  width: min(880px, calc(100vw - 48px));
+}
+.uo-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-transparent-info, rgba(36, 107, 253, 0.08));
+}
+.uo-notice-warn {
+  background: var(--surface-transparent-warning, rgba(250, 155, 10, 0.14));
+}
+.uo-role-chips,
+.uo-checklist,
+.uo-object-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.uo-object-chips {
+  gap: 4px;
+  flex-direction: column;
+}
+.uo-object-chips summary {
+  cursor: pointer;
+  color: var(--text-accent, #1a6ce8);
+  font-size: 12px;
+}
+.uo-check {
+  min-width: 0;
+}
+.uo-filter {
+  min-width: 220px;
+}
+.uo-check-col {
+  width: 40px;
+}
+.uo-badge-green {
+  background: var(--surface-transparent-positive, rgba(36, 179, 83, 0.14));
+}
+.uo-badge-blue {
+  background: var(--surface-transparent-accent, rgba(36, 107, 253, 0.12));
+}
+.uo-block {
+  display: block;
+  margin-top: 4px;
+}
+.uo-batchbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-transparent-secondary, rgba(8, 8, 8, 0.04));
+}
+.uo-team-summary {
+  font-weight: 600;
+}
+.uo-team-scroll {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.uo-link {
+  justify-self: start;
+}

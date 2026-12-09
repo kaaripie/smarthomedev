@@ -35,7 +35,13 @@ test('маршруты: методы есть у эмулятора, поля о
     assert.equal(typeof api[name], 'function', name);
     assert.ok(usersObjectRequestFields[name], name);
     const command = path.startsWith('/commands/');
-    assert.equal(command, usersObjectRequestFields[name].includes('expectedRevision'), name);
+    // Команды: общая ревизия либо (состав команды) отпечатки записей в changes.
+    const fields = usersObjectRequestFields[name];
+    assert.equal(command, fields.includes('expectedRevision') || name === 'applyTeamChanges', name);
+    if (name === 'applyTeamChanges') assert.ok(fields.includes('changes'));
+    // HTTP-клиент удаляет поля сессии; операция не может на них опираться.
+    for (const reserved of ['role', 'roles', 'actorId', 'objectIds', 'displayName'])
+      assert.ok(!fields.includes(reserved), `${name}: поле сессии ${reserved}`);
   }
   assert.equal(typeof api.listDemoAccounts, 'function');
 });
@@ -206,7 +212,7 @@ test('listObjectTeam: Администратор, РП, двойная роль,
   const admin = await api.listObjectTeam({ actorId: 'admin', objectId: 'o1' });
   assert.equal(admin.summary, 'Объект 1 · В команде 9 · РП 2 · Инженеры 1 · Наладчики 3');
   assert.ok(admin.items.every((p) => p.actions.join() === 'viewAccountRoles,revokeObjectAccess'));
-  assert.deepEqual(admin.actions, [], 'состав команды – следующий срез, кнопка не выдаётся');
+  assert.deepEqual(admin.actions, ['openTeamEditor', 'openAllPeople']);
   assert.equal(admin.roleFilterOptions[1].label, 'Администратор');
 
   const rp = await api.listObjectTeam({ actorId: 'rp', objectId: 'o1' });
@@ -462,7 +468,7 @@ test('getProfile/updateClientContact: контакт только у менед�
   const { api } = h;
   const admin = await api.getProfile({ actorId: 'admin' });
   assert.equal(admin.clientContact, null);
-  assert.deepEqual(admin.actions, []);
+  assert.deepEqual(admin.actions, ['openAllPeople']);
   assert.equal(admin.integration.serviceHome, 'DEMO-SERVICE-HOME');
   assert.ok(!JSON.stringify(admin).match(/token|secret/i), 'токены не отдаются');
   const profile = await api.getProfile({ actorId: 'manager' });
