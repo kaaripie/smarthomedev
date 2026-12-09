@@ -1,5 +1,6 @@
 import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
+import { pickSelect } from '../helpers/select.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 // UC-17/UC-18/UC-19 сквозной путь в основном приложении, без сида и без смены phase/фактов:
@@ -638,7 +639,7 @@ async function scenario(page, context, info, replace) {
   await button(card, 'Передать в сервис').click();
   let form = modal(page, `Передать в сервис · квартира ${NUMBER}`);
   await form.locator('#serviceReason').fill('Не срабатывает датчик протечки');
-  await form.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   const request = (await services(page)).at(-1);
@@ -658,7 +659,7 @@ async function scenario(page, context, info, replace) {
   await toast(page, 'Заявка подтверждена');
   await button(card, 'Сменить наладчика').click();
   form = modal(page, 'Сменить наладчика');
-  await form.locator('#serviceAssignWorker').selectOption('w1');
+  await pickSelect(form, 'Наладчик', 'Наладчик 1');
   await button(form, 'Применить (1)').click();
   await expect(form).toHaveCount(0);
   await closeCard(card);
@@ -673,7 +674,7 @@ async function scenario(page, context, info, replace) {
   card = await openApartment(page, 'РП интегратора');
   await button(card, 'Сменить наладчика').click();
   form = modal(page, 'Сменить наладчика');
-  await form.locator('#serviceAssignWorker').selectOption('w2');
+  await pickSelect(form, 'Наладчик', 'Наладчик 2');
   await button(form, 'Применить (1)').click();
   await expect(form).toHaveCount(0);
   await closeCard(card);

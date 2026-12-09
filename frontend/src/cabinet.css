@@ -94,6 +94,9 @@
   outline: 2px solid var(--cab-readable-info);
   outline-offset: -2px;
 }
+.cab-notification .notification-wrapper {
+  min-width: min(320px, calc(100vw - 32px));
+}
 .cab-profile {
   margin-left: auto;
 }

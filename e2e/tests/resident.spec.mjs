@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pickSelect } from '../helpers/select.mjs';
 
 // Приёмка UC-19/20/21 в главном приложении. Три демо-входа (вкладки одного браузера, общее
 // хранилище ЛК): менеджер, второй менеджер и РП застройщика. Публичное окно жителя открывается
@@ -215,9 +216,7 @@ async function scenario(browser, info) {
   await expect(assign).toContainText(
     'Выбрано квартир: 1 (у 1 уже есть ответственный — он будет заменён).',
   );
-  await assign
-    .getByRole('combobox')
-    .selectOption({ label: 'Менеджер Демо 2 — нет контактов для жителей' });
+  await pickSelect(assign, 'Ответственный менеджер', 'Менеджер Демо 2 — нет контактов для жителей');
   await shot(dev, info.outputPath('dev-assign.png'));
   await assign.getByRole('button', { name: 'Назначить', exact: true }).click();
   await expect(
@@ -286,7 +285,7 @@ async function scenario(browser, info) {
     exact: true,
   });
   await serviceForm.locator('#serviceReason').fill('Не работает выключатель в коридоре');
-  await serviceForm.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(serviceForm, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(serviceForm, 'Передать в сервис').click();
   const banner = devCard.getByRole('status', { name: 'Сервис' });
   await expect(banner).toContainText('Ожидает подтверждения');

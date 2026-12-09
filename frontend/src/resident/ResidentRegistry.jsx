@@ -147,18 +147,18 @@ function AssignDialog({ rows, managers, busy, onCommit, onClose }) {
         Выбрано квартир: <b>{rows.length}</b>
         {withResp > 0 && ` (у ${withResp} уже есть ответственный — он будет заменён)`}.
       </p>
-      <label className="invite-select">
-        Ответственный менеджер
-        <select value={value} onChange={(e) => setValue(e.target.value)}>
-          {managers.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {m.hasContacts ? '' : ' — нет контактов для жителей'}
-            </option>
-          ))}
-          <option value={NONE}>Снять ответственного</option>
-        </select>
-      </label>
+      <RegistrySelect
+        label="Ответственный менеджер"
+        value={value}
+        options={[
+          ...managers.map((m) => ({
+            value: m.id,
+            label: m.name + (m.hasContacts ? '' : ' — нет контактов для жителей'),
+          })),
+          { value: NONE, label: 'Снять ответственного' },
+        ]}
+        onChange={setValue}
+      />
       <p className="invite-muted">
         Приглашениями квартиры управляет только ответственный менеджер. Уже выданные ссылки
         продолжают действовать; жители увидят контакты нового ответственного. Менеджер без контактов

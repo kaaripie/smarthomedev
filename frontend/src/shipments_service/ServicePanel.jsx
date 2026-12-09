@@ -2,6 +2,7 @@
 // serviceHistory, requestService, decideService, withdrawServiceRequest, startServiceWork,
 // completeServicePrompt. Права, блокеры и доступные действия вычисляет сервер ЛК
 // (getApartmentService → allowedActions/blockers); компонент их только показывает.
+import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
@@ -416,20 +417,16 @@ export function ServicePanel({
               onChange={(event) => setDialog({ ...dialog, problem: event.target.value })}
             />
           </Field>
-          <Field label="Место выполнения работ (обязательно)">
-            <select
-              id="servicePlace"
-              value={dialog.place}
-              onChange={(event) => setDialog({ ...dialog, place: event.target.value })}
-            >
-              <option value="">Выберите место</option>
-              {servicePlaces.map((place) => (
-                <option key={place} value={place}>
-                  {place}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <RegistrySelect
+            label="Место выполнения работ (обязательно)"
+            placeholder="Выберите место"
+            value={dialog.place}
+            options={[
+              { value: '', label: 'Выберите место' },
+              ...servicePlaces.map((place) => ({ value: place, label: place })),
+            ]}
+            onChange={(place) => setDialog({ ...dialog, place })}
+          />
           <BodyS className="shipments-muted">
             До подтверждения заявки наладчик не сможет начать работу. Повторная упаковка не
             требуется.

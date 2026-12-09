@@ -135,14 +135,6 @@
   gap: 0.5rem;
   margin-inline-end: auto;
 }
-.invite-lifetime select {
-  min-block-size: 2.25rem;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--outline-solid-secondary);
-  border-radius: 0.5rem;
-  background: var(--surface-solid-card);
-  font: inherit;
-}
 .invite-toast {
   margin: 0;
   padding: 0.5rem 0.75rem;
@@ -153,34 +145,12 @@
 .invite-modal-small {
   width: min(560px, 96vw);
 }
-.invite-select {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-}
-.invite-select select {
-  min-block-size: 2.5rem;
-  padding-inline: 0.625rem;
-  border: 1px solid var(--outline-solid-secondary);
-  border-radius: 0.5rem;
-  background: var(--surface-solid-card);
-  font: inherit;
-  font-size: 0.875rem;
-}
 .invite-resp-filter {
   display: flex;
   flex-wrap: wrap;
   min-inline-size: 0;
   align-items: flex-end;
   gap: 0.5rem;
-}
-.invite-resp-filter .invite-select {
-  flex: 1 1 14rem;
-  min-inline-size: 0;
-}
-.invite-select select {
-  min-inline-size: 0;
-  max-inline-size: 100%;
 }
 .invite-responsible {
   display: grid;

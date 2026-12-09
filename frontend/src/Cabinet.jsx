@@ -1,6 +1,6 @@
 import { useCabinetNotify } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Dropdown, H3, Note, Select } from '@salutejs/sdds-serv';
+import { Avatar, BodyS, Button, Dropdown, H3, Note, Select } from '@salutejs/sdds-serv';
 import { applicationApi } from './api/application.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
@@ -332,11 +332,12 @@ export function Cabinet({ RegistrySection }) {
                   }
                   onItemSelect={(item) => navigate(objectId, item.value)}
                 >
-                  <Button
+                  <Avatar
                     size="s"
-                    view="secondary"
+                    shape="circled"
+                    tabIndex={0}
                     aria-label="Меню профиля"
-                    text={workspace.account.initials}
+                    customText={workspace.account.initials}
                   />
                 </Dropdown>
               </div>

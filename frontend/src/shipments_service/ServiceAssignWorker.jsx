@@ -1,6 +1,7 @@
 // «Назначить/Сменить наладчика» из баннера сервиса (эталон serviceBannerHTML →
 // prepareBatch('worker',[a.id])): предпросмотр и назначение – те же команды ЛК, что и
 // массовое назначение реестра (previewAssignment → assign), без отдельной логики.
+import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
 
@@ -54,21 +55,16 @@ export function ServiceAssignWorker({ model, role, apartment, workers }) {
                     .
                   </BodyS>
                   {!item.eligible && <BodyS className="shipments-error">{item.reason}</BodyS>}
-                  <label className="shipments-field">
-                    <BodyS as="span">Наладчик</BodyS>
-                    <select
-                      id="serviceAssignWorker"
-                      value={target}
-                      onChange={(event) => setTarget(event.target.value)}
-                    >
-                      <option value="">Выберите</option>
-                      {workers.map((worker) => (
-                        <option key={worker.id} value={worker.id}>
-                          {worker.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <RegistrySelect
+                    label="Наладчик"
+                    placeholder="Выберите"
+                    value={target}
+                    options={[
+                      { value: '', label: 'Выберите' },
+                      ...workers.map((worker) => ({ value: worker.id, label: worker.name })),
+                    ]}
+                    onChange={setTarget}
+                  />
                   <BodyS className="shipments-muted">Исключённые квартиры не изменятся.</BodyS>
                 </>
               )}

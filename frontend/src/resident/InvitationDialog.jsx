@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
+import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { INVITATION_LIFETIMES } from './invitation-rules.mjs';
 import {
   absoluteLink,
@@ -169,16 +170,17 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
       <>
         {view?.canIssue && (
           <>
-            <label className="invite-lifetime">
-              Срок навигационной ссылки
-              <select value={lifetime} onChange={(e) => setLifetime(e.target.value)}>
-                {Object.entries(INVITATION_LIFETIMES).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="invite-lifetime">
+              <RegistrySelect
+                label="Срок навигационной ссылки"
+                value={lifetime}
+                options={Object.entries(INVITATION_LIFETIMES).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={setLifetime}
+              />
+            </div>
             <Button
               view="accent"
               text={view.invitation ? 'Перевыпустить' : 'Сформировать'}

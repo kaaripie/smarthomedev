@@ -2,6 +2,7 @@
 // (демо-эмулятор с доверенной сессией демо-логина). Без стенда и без обращений к УД.
 import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
+import { pickSelect } from '../helpers/select.mjs';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { serviceInviteBlocker } from '../../frontend/src/shipments_service/service-rules.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
@@ -64,7 +65,7 @@ test('передать → решить → назначить → начать;
   let form = modal(page, 'Передать в сервис · квартира 302');
   await expect(form).toContainText('Автор: Застройщик Демо · Застройщик');
   await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
-  await form.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   const banner = card.getByRole('status', { name: 'Сервис' });
@@ -98,7 +99,7 @@ test('передать → решить → назначить → начать;
   await button(card, 'Сменить наладчика').click();
   form = modal(page, 'Сменить наладчика');
   await expect(form).toContainText('Доступно: 1. Исключено: 0.');
-  await form.locator('#serviceAssignWorker').selectOption('w1');
+  await pickSelect(form, 'Наладчик', 'Наладчик 1');
   await button(form, 'Применить (1)').click();
   await expect(form).toHaveCount(0);
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Наладчик: Наладчик 1');
@@ -165,7 +166,7 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   await button(card, 'Передать в сервис').click();
   const form = modal(page, 'Передать в сервис · квартира 302');
   await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
-  await form.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   // ACK команды → проекция приглашений того же объекта перечитана ещё до закрытия карточки.
@@ -207,7 +208,7 @@ test('решение второй стороны: отклонение с обо
   await form.locator('#serviceReason').fill('Проверить хаб');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Выберите место выполнения работ');
-  await form.locator('#servicePlace').selectOption('Стенд');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Стенд');
   await button(form, 'Передать в сервис').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText(
     'Ожидается решение: РП застройщика',
@@ -242,7 +243,7 @@ test('отзыв автором → история; приглашение жи�
   await button(card, 'Передать в сервис').click();
   const form = modal(page, 'Передать в сервис · квартира 302');
   await form.locator('#serviceReason').fill('Проверить хаб');
-  await form.locator('#servicePlace').selectOption('Стенд');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Стенд');
   await button(form, 'Передать в сервис').click();
   let saved = await stored(page);
   expect(

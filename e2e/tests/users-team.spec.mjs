@@ -83,8 +83,21 @@ test('из главной: администратор создаёт сотру�
     .filter({ hasText: 'Состав команды обновлён' });
   await expect(saved).toBeVisible();
   await expect
-    .poll(() => saved.evaluate((node) => getComputedStyle(node).boxShadow))
-    .not.toBe('none');
+    .poll(() =>
+      saved.evaluate((node) => {
+        const surface = node.firstElementChild;
+        const css = getComputedStyle(surface);
+        const box = surface.getBoundingClientRect();
+        return (
+          css.boxShadow !== 'none' &&
+          css.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          Number.parseFloat(css.borderLeftWidth) > 0 &&
+          box.width >= 320 &&
+          Math.abs(box.width - node.getBoundingClientRect().width) < 1
+        );
+      }),
+    )
+    .toBe(true);
   await page.screenshot({ path: 'test-results/s2-team-1440.png', animations: 'disabled' });
   const person = page
     .getByRole('row')
@@ -104,9 +117,26 @@ test('из главной: администратор создаёт сотру�
       return range.getClientRects().length;
     }),
   ).toBe(1);
-  await page.getByRole('combobox', { name: 'Меню профиля' }).click();
+  const profile = page.getByRole('combobox', { name: 'Меню профиля' });
+  await expect(profile).toHaveText('АД');
+  expect(
+    await profile.evaluate((node) => {
+      const surface = node.firstElementChild;
+      const box = surface.getBoundingClientRect();
+      const radius = getComputedStyle(surface).borderTopLeftRadius;
+      return (
+        Math.abs(box.width - box.height) < 1 &&
+        (radius === '50%' || Number.parseFloat(radius) >= box.width / 2)
+      );
+    }),
+  ).toBe(true);
+  await profile.focus();
+  await profile.press('Enter');
   await expect(page.getByRole('option', { name: 'Мой профиль' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/s3-menus-1440.png', animations: 'disabled' });
+  await page.screenshot({
+    path: 'test-results/s4-notification-avatar-1440.png',
+    animations: 'disabled',
+  });
   await page.reload();
   await actor(page, 'Администратор');
   await section(page, 'Пользователи').click();

@@ -2,6 +2,7 @@
 // контрактного стенда ЛК (stands/cabinet-http-stand.mjs). Без harness и без демо-логина:
 // личность – только сессия по куке стенда. Интеграция реального УД здесь не заявляется.
 import { test, expect } from '@playwright/test';
+import { pickSelect } from '../helpers/select.mjs';
 
 const API = '/api/cabinet/v1';
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
@@ -46,7 +47,7 @@ test('HTTP: передать → отозвать → история → пер�
   let form = modal(page, 'Передать в сервис · квартира 302');
   await expect(form).toContainText('Автор: Застройщик Демо · Застройщик');
   await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
-  await form.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-104');
@@ -61,7 +62,7 @@ test('HTTP: передать → отозвать → история → пер�
   await button(card, 'Передать в сервис').click();
   form = modal(page, 'Передать в сервис · квартира 302');
   await form.locator('#serviceReason').fill('Повторно: выключатель в коридоре');
-  await form.locator('#servicePlace').selectOption('Квартира');
+  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-105');
 
@@ -74,7 +75,7 @@ test('HTTP: передать → отозвать → история → пер�
   await toast(page, 'Заявка подтверждена');
   await button(card, 'Сменить наладчика').click();
   form = modal(page, 'Сменить наладчика');
-  await form.locator('#serviceAssignWorker').selectOption('w1');
+  await pickSelect(form, 'Наладчик', 'Наладчик 1');
   await button(form, 'Применить (1)').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Наладчик: Наладчик 1');
 
