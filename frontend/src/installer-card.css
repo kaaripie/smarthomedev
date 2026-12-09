@@ -274,6 +274,47 @@ main .apartment-panel:not(:has(.assembly-layout)) {
 .installer-position .stage-status {
   margin: 0 0 10px;
 }
+.installer-position .channel-reaction,
+.installer-position .device-marking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--cab-control-space);
+}
+.channel-reaction > small,
+.installer-position .device-settings-stamp,
+.installer-position .channel-event-line,
+.installer-position .device-stage-summary {
+  font-size: var(--cab-type-secondary);
+  color: var(--cab-readable-secondary);
+}
+.channel-control-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--cab-control-space);
+}
+.installer-position .channel-event-line {
+  margin-block: var(--cab-control-space);
+}
+.channel-event-line time {
+  font-variant-numeric: tabular-nums;
+}
+.device-stage-summary summary {
+  cursor: pointer;
+  padding-block: var(--cab-control-space);
+}
+@media (max-width: 1150px) {
+  .installer-position .channel-reaction,
+  .installer-position .device-marking {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .channel-control-row,
+  .device-marking .installer-mark-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
 .installer-node-text {
   display: grid;
   min-width: 0;

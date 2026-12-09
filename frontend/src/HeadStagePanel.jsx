@@ -246,9 +246,6 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
 }
 
 export function DeviceStagePanel({ apartment, model, actorId, role, code, channel }) {
-  const history = Array.isArray(apartment.headCheckHistory)
-    ? apartment.headCheckHistory.filter(Boolean)
-    : [];
   return (
     <section aria-label="Состав этапа устройств">
       <DevicePairingPanel
@@ -259,17 +256,6 @@ export function DeviceStagePanel({ apartment, model, actorId, role, code, channe
         code={code}
         channel={channel}
       />
-      <details>
-        <summary>История проверок Hn</summary>
-        <ul>
-          {history.map((item, index) => (
-            <li key={index}>
-              {item.code} · {item.passed ? 'Пройдено' : 'Не пройдено'} · {item.observed} ·{' '}
-              {item.actorId} · {item.at}
-            </li>
-          ))}
-        </ul>
-      </details>
     </section>
   );
 }

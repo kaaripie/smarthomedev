@@ -95,6 +95,42 @@ test('пять этапов новой демо-квартиры: осмотр �
   }
   expect(errors).toEqual([]);
 });
+test('проверка клавиши и общая маркировка: одна строка действий на 1440, перенос на 390', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await actor(page, 'Наладчик');
+  const drawer = await open(page, '201');
+  await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
+  const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
+  const panel = drawer.locator('.installer-position');
+  await expect(channel.getByRole('heading')).toHaveCount(1);
+  await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
+  await expect(panel.locator('.device-stage-summary')).not.toHaveAttribute('open', '');
+  const rows = [
+    channel.locator('.channel-control-row'),
+    panel.locator('.device-marking .installer-mark-actions'),
+  ];
+  for (const row of rows) {
+    const middles = await row.locator(':scope > *').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const r = node.getBoundingClientRect();
+        return r.top + r.height / 2;
+      }),
+    );
+    expect(middles).toHaveLength(4);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
+  }
+  await panel.screenshot({
+    path: 'test-results/channel-position-1440.png',
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(channel).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await channel.screenshot({ path: 'test-results/channel-check-390.png', animations: 'disabled' });
+});
+
 for (const width of [1440, 768, 390])
   test('оболочка, шаблоны и карточка менеджера: ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });

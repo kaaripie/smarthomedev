@@ -249,40 +249,60 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           />
         </div>
       )}
-      <section
-        className={`stage-status${view.stage.blockers.length ? '' : ' done'}`}
-        aria-label="Состояние этапа «Устройства»"
-      >
-        <strong>{view.stage.blockers.length ? CHECK_TEXT.stageAuto : CHECK_TEXT.stageDone}</strong>
-        <BodyS>
-          Физических приборов: {view.stage.counters.physicalBound} из{' '}
-          {view.stage.counters.physicalTotal} назначено
-        </BodyS>
-        <BodyS>
-          Логических устройств: {view.stage.counters.logicalDone} из{' '}
-          {view.stage.counters.logicalTotal} проверено
-        </BodyS>
-        {view.stage.blockers.length > 0 && (
-          <details>
-            <summary>Осталось выполнить: {view.stage.blockers.length}</summary>
+      <details className="device-stage-summary">
+        <summary>Состояние и история этапа</summary>
+        <section
+          className={`stage-status${view.stage.blockers.length ? '' : ' done'}`}
+          aria-label="Состояние этапа «Устройства»"
+        >
+          <strong>
+            {view.stage.blockers.length ? CHECK_TEXT.stageAuto : CHECK_TEXT.stageDone}
+          </strong>
+          <BodyS>
+            Физических приборов: {view.stage.counters.physicalBound} из{' '}
+            {view.stage.counters.physicalTotal} назначено
+          </BodyS>
+          <BodyS>
+            Логических устройств: {view.stage.counters.logicalDone} из{' '}
+            {view.stage.counters.logicalTotal} проверено
+          </BodyS>
+          {view.stage.blockers.length > 0 && (
+            <details>
+              <summary>Осталось выполнить: {view.stage.blockers.length}</summary>
+              <ul>
+                {view.stage.blockers.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+        {view.history.length > 0 && (
+          <>
+            <h5>Журнал подключения</h5>
             <ul>
-              {view.stage.blockers.map((item) => (
-                <li key={item}>{item}</li>
+              {view.history.map((item, index) => (
+                <li key={index}>
+                  {item.text}
+                  {item.detail ? ` · ${item.detail}` : ''} · {item.at}
+                </li>
               ))}
             </ul>
-          </details>
+          </>
         )}
-      </section>
-      <details>
-        <summary>Журнал подключения</summary>
-        <ul>
-          {view.history.map((item, index) => (
-            <li key={index}>
-              {item.text}
-              {item.detail ? ` · ${item.detail}` : ''} · {item.at}
-            </li>
-          ))}
-        </ul>
+        {Array.isArray(apartment.headCheckHistory) && apartment.headCheckHistory.some(Boolean) && (
+          <>
+            <h5>История проверок Hn</h5>
+            <ul>
+              {apartment.headCheckHistory.filter(Boolean).map((item, index) => (
+                <li key={index}>
+                  {item.code} · {item.passed ? 'Пройдено' : 'Не пройдено'} · {item.observed} ·{' '}
+                  {item.actorId} · {item.at}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </details>
     </section>
   );

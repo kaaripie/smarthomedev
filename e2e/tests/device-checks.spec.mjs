@@ -167,6 +167,7 @@ test('UC-08: S1 по каналам, S2 и Ws1 — этап «Устройств
   await expect(card).toContainText('Намочите контакты датчика');
   await expect(card).not.toContainText('Применение настроек');
   await expect(card).toContainText('Протечка обнаружена');
+  await dialog.getByText('Состояние и история этапа', { exact: true }).click();
   const stage = dialog.getByRole('region', { name: 'Состояние этапа «Устройства»' });
   await expect(stage).toContainText('Этап завершится автоматически');
   await expect(stage).toContainText('Логических устройств: 5 из 6 проверено');

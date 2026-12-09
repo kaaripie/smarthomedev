@@ -60,10 +60,10 @@ export function DeviceCheckSteps({
           </div>
         ))}
         {check.settings.done ? (
-          <p className="flow-success">
+          <small className="device-settings-stamp">
             Настройки применены ·{' '}
             {stamp({ actorId: check.settings.appliedBy, at: check.settings.appliedAt })}
-          </p>
+          </small>
         ) : check.operation?.status === 'running' ? (
           <div role="progressbar" aria-label="Применение настроек к устройству">
             <BodyS role="status">{check.operation.text}</BodyS>
@@ -116,49 +116,47 @@ export function DeviceCheckSteps({
   );
 
   const labels = (enabled) => (
-    <li>
-      <h5>Маркировка</h5>
+    <li className="installer-marking device-marking">
+      <div>
+        <h5>Маркировка</h5>
+        {!(check.multi && check.labels.ready) && <small>{CHECK_TEXT.stickHint}</small>}
+      </div>
       {check.multi && check.labels.ready ? (
         <p className="flow-success">{CHECK_TEXT.sharedLabelsDone}</p>
       ) : (
-        <>
-          <div className="flow-actions">
-            <Button
-              text={CHECK_TEXT.print}
-              size="s"
-              view="secondary"
-              disabled={busy || !enabled || !check.labels.canPrint}
-              onClick={() => {
-                model.invalidate();
-                setPrinting(true);
-              }}
-            />
-            <MarkBox
-              label={CHECK_TEXT.printed}
-              checked={check.labels.printok}
-              stamp={stamp(check.marks.printok)}
-              disabled={busy || !enabled || !check.labels.canPrinted}
-              onChange={(value) => setCheck('printok', value)}
-            />
-          </div>
-          <BodyS>{CHECK_TEXT.stickHint}</BodyS>
-          <div className="flow-actions">
-            <MarkBox
-              label={CHECK_TEXT.onDevice}
-              checked={check.labels.device}
-              stamp={stamp(check.marks.device)}
-              disabled={busy || !enabled || !check.labels.canStick}
-              onChange={(value) => setCheck('device', value)}
-            />
-            <MarkBox
-              label={CHECK_TEXT.onSlot}
-              checked={check.labels.slot}
-              stamp={stamp(check.marks.slot)}
-              disabled={busy || !enabled || !check.labels.canStick}
-              onChange={(value) => setCheck('slot', value)}
-            />
-          </div>
-        </>
+        <div className="installer-mark-actions">
+          <Button
+            text={CHECK_TEXT.print}
+            size="s"
+            view="secondary"
+            disabled={busy || !enabled || !check.labels.canPrint}
+            onClick={() => {
+              model.invalidate();
+              setPrinting(true);
+            }}
+          />
+          <MarkBox
+            label={CHECK_TEXT.printed}
+            checked={check.labels.printok}
+            stamp={stamp(check.marks.printok)}
+            disabled={busy || !enabled || !check.labels.canPrinted}
+            onChange={(value) => setCheck('printok', value)}
+          />
+          <MarkBox
+            label={CHECK_TEXT.onDevice}
+            checked={check.labels.device}
+            stamp={stamp(check.marks.device)}
+            disabled={busy || !enabled || !check.labels.canStick}
+            onChange={(value) => setCheck('device', value)}
+          />
+          <MarkBox
+            label={CHECK_TEXT.onSlot}
+            checked={check.labels.slot}
+            stamp={stamp(check.marks.slot)}
+            disabled={busy || !enabled || !check.labels.canStick}
+            onChange={(value) => setCheck('slot', value)}
+          />
+        </div>
       )}
     </li>
   );
@@ -292,10 +290,6 @@ export function DeviceCheckSteps({
         {settings}
         <li>
           <section className="channel-panel" aria-label={`Канал ${ch.name}`}>
-            <h5>
-              {ch.name} · {ch.label}
-            </h5>
-            <BodyS>{ch.description}</BodyS>
             <h5>Проверка {ch.label.toLowerCase()}</h5>
             {ch.failure && (
               <div className="notice-warn" role="note">
@@ -314,33 +308,31 @@ export function DeviceCheckSteps({
                 />
               </div>
             )}
-            <div className="reaction-layout">
-              <div>
-                <BodyS>{CHECK_TEXT.channelHint}</BodyS>
-                <div className="flow-actions">
-                  {[
-                    ['on', 'Включить'],
-                    ['off', 'Выключить'],
-                  ].map(([command, label]) => (
-                    <Button
-                      key={command}
-                      text={label}
-                      size="s"
-                      view="secondary"
-                      disabled={busy || !ch.canCommand}
-                      onClick={() =>
-                        run((api, expectedRevision) =>
-                          api.sendDeviceCommand({
-                            ...base,
-                            channel: ch.index,
-                            command,
-                            expectedRevision,
-                          }),
-                        )
-                      }
-                    />
-                  ))}
-                </div>
+            <div className="channel-reaction">
+              <small>{CHECK_TEXT.channelHint}</small>
+              <div className="channel-control-row">
+                {[
+                  ['on', 'Включить'],
+                  ['off', 'Выключить'],
+                ].map(([command, label]) => (
+                  <Button
+                    key={command}
+                    text={label}
+                    size="s"
+                    view="secondary"
+                    disabled={busy || !ch.canCommand}
+                    onClick={() =>
+                      run((api, expectedRevision) =>
+                        api.sendDeviceCommand({
+                          ...base,
+                          channel: ch.index,
+                          command,
+                          expectedRevision,
+                        }),
+                      )
+                    }
+                  />
+                ))}
                 <MarkBox
                   label={CHECK_TEXT.channelCommands}
                   checked={ch.checks.commands}
@@ -348,21 +340,6 @@ export function DeviceCheckSteps({
                   disabled={busy || !(ch.canCheckCommands || (ch.checks.commands && ch.canCommand))}
                   onChange={(value) => setCheck('commands', value, { channel: ch.index })}
                 />
-              </div>
-              <div>
-                <div className="flow-last-event" aria-live="polite">
-                  <small>Последнее событие этого канала</small>{' '}
-                  {ch.fresh ? (
-                    <>
-                      <strong>
-                        {ch.fresh.detail} · {ch.label}
-                      </strong>{' '}
-                      <time>{new Date(ch.fresh.at).toLocaleString('ru-RU')}</time>
-                    </>
-                  ) : (
-                    <span>{CHECK_TEXT.noChannelEvent}</span>
-                  )}
-                </div>
                 <MarkBox
                   label={CHECK_TEXT.channelEvent}
                   checked={ch.checks.event}
@@ -371,6 +348,19 @@ export function DeviceCheckSteps({
                   onChange={(value) => setCheck('event', value, { channel: ch.index })}
                 />
               </div>
+            </div>
+            <div className="channel-event-line" aria-live="polite">
+              <span>Последнее событие этого канала:</span>{' '}
+              {ch.fresh ? (
+                <>
+                  <span>
+                    {ch.fresh.detail} · {ch.label}
+                  </span>{' '}
+                  <time>{new Date(ch.fresh.at).toLocaleString('ru-RU')}</time>
+                </>
+              ) : (
+                <span>{CHECK_TEXT.noChannelEvent}</span>
+              )}
             </div>
             <Button
               text={CHECK_TEXT.mismatch}
