@@ -34,6 +34,18 @@ for (const width of [1440, 390])
       'Устройства',
       'Действия',
     ]);
+    const second = page
+      .getByRole('region', { name: 'Шаблон Двухкомнатная', exact: true })
+      .getByRole('table');
+    const columnGeometry = (t) =>
+      t.getByRole('columnheader').evaluateAll((headers) =>
+        headers.map((header) => {
+          const { x, width } = header.getBoundingClientRect();
+          return [x, width];
+        }),
+      );
+    await expect(second.getByRole('columnheader')).toHaveCount(6);
+    expect(await columnGeometry(table)).toEqual(await columnGeometry(second));
     const rows = table.locator('tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Черновик');

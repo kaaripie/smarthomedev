@@ -20,6 +20,7 @@ import {
   Tabs,
   TextField,
 } from '@salutejs/sdds-serv';
+import { CabinetDisclosure } from '../CabinetData.jsx';
 import { useTemplateEditor } from './useTemplateEditor.mjs';
 import {
   channelShort,
@@ -82,13 +83,20 @@ function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onA
       {(draft.rooms || []).map((room) => {
         const items = logical.filter((ep) => ep.room === room.id);
         return (
-          <details open key={room.id} className="te-room">
-            <summary>
-              <button type="button" className="te-link" onClick={() => onRoom(room.id)}>
-                {room.name}
-              </button>
-              <span className="te-count">{items.length}</span>
-            </summary>
+          <CabinetDisclosure
+            initiallyOpen
+            key={room.id}
+            className="te-room"
+            title={`${room.name} · ${items.length}`}
+          >
+            <Button
+              type="button"
+              size="s"
+              view="clear"
+              text={readOnly ? 'Сведения о комнате' : 'Настроить комнату'}
+              aria-label={room.name}
+              onClick={() => onRoom(room.id)}
+            />
             {items.length ? (
               <ul>
                 {items.map((ep) => (
@@ -115,7 +123,7 @@ function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onA
             ) : (
               <BodyXS className="te-muted te-empty-room">Нет устройств</BodyXS>
             )}
-          </details>
+          </CabinetDisclosure>
         );
       })}
       <BodyXS className="te-muted te-tree-footer">
@@ -658,11 +666,12 @@ export function TemplateEditorPage({
         </div>
       </header>
       {readOnly ? (
-        <details className="te-card te-readonly-info">
-          <summary>
-            {(draft.published ? 'Основание выпуска' : 'Основание будущего выпуска') +
-              (draft.version > 1 ? ' и отчёт об изменениях' : '')}
-          </summary>
+        <CabinetDisclosure
+          title={
+            (draft.published ? 'Основание выпуска' : 'Основание будущего выпуска') +
+            (draft.version > 1 ? ' и отчёт об изменениях' : '')
+          }
+        >
           <BodyS>
             {'Обоснование: ' +
               (draft.reason ||
@@ -672,7 +681,7 @@ export function TemplateEditorPage({
           </BodyS>
           {draft.version > 1 ? (renderTab?.('versionReport', { draft, readOnly }) ?? null) : null}
           <RevisionHistory template={view.template} />
-        </details>
+        </CabinetDisclosure>
       ) : null}
       <div className="te-split">
         <Tree

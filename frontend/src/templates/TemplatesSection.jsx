@@ -5,6 +5,7 @@ import {
   TemplateEditorRoute,
   templateEditorHref,
 } from '../template_editor/TemplateEditorRoute.jsx';
+import { CabinetTable } from '../CabinetData.jsx';
 import { catalogV812 } from '../template_editor/catalog.mjs';
 import { VersionReport } from './VersionReport.jsx';
 import { configDiff, reportRows } from './report.mjs';
@@ -400,40 +401,31 @@ export function TemplatesSection({
         >
           <BodyS as="p">{applied.intro}</BodyS>
           {applied.rows.length ? (
-            <div className="templates-report-scroll templates-report">
-              <table>
-                <thead>
-                  <tr>
-                    {applied.columns.map((name) => (
-                      <th key={name} scope="col">
-                        {name}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {applied.rows.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.number}</td>
-                      <td>
-                        <Badge
-                          size="s"
-                          view={kitViews[row.kitKey] || 'default'}
-                          text={row.kitLabel}
-                        />
-                      </td>
-                      <td>
-                        <Badge
-                          size="s"
-                          view={row.delivery === 'resident' ? 'positive' : 'default'}
-                          text={row.deliveryLabel}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <CabinetTable
+              label={applied.title}
+              data={applied.rows}
+              columns={[
+                { id: 'number', label: applied.columns[0] },
+                {
+                  id: 'kitLabel',
+                  label: applied.columns[1],
+                  renderCell: (label, row) => (
+                    <Badge size="s" view={kitViews[row.kitKey] || 'default'} text={label} />
+                  ),
+                },
+                {
+                  id: 'deliveryLabel',
+                  label: applied.columns[2],
+                  renderCell: (label, row) => (
+                    <Badge
+                      size="s"
+                      view={row.delivery === 'resident' ? 'positive' : 'default'}
+                      text={label}
+                    />
+                  ),
+                },
+              ]}
+            />
           ) : null}
         </TemplatesDialog>
       )}
@@ -516,46 +508,41 @@ export function TemplatesSection({
         >
           <BodyS as="p">{decisions.intro}</BodyS>
           {decisions.rows.length ? (
-            <div className="templates-report-scroll templates-report">
-              <table>
-                <thead>
-                  <tr>
-                    {DECISION_TEXTS.columns.map((name) => (
-                      <th key={name} scope="col">
-                        {name}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {decisions.rows.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.number}</td>
-                      <td>{'v' + row.version}</td>
-                      <td>{row.state}</td>
-                      <td>
-                        <div className="templates-decision-actions">
-                          <Button
-                            size="s"
-                            view="accent"
-                            text={DECISION_TEXTS.apply}
-                            disabled={busy}
-                            onClick={() => decide(row, 'apply')}
-                          />
-                          <Button
-                            size="s"
-                            view="secondary"
-                            text={DECISION_TEXTS.keep}
-                            disabled={busy}
-                            onClick={() => setKeep({ row, reason: '' })}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <CabinetTable
+              label={decisions.title}
+              data={decisions.rows}
+              columns={[
+                { id: 'number', label: DECISION_TEXTS.columns[0] },
+                {
+                  id: 'version',
+                  label: DECISION_TEXTS.columns[1],
+                  renderCell: (value) => 'v' + value,
+                },
+                { id: 'state', label: DECISION_TEXTS.columns[2] },
+                {
+                  id: 'actions',
+                  label: DECISION_TEXTS.columns[3],
+                  renderCell: (_, row) => (
+                    <div className="templates-decision-actions">
+                      <Button
+                        size="s"
+                        view="accent"
+                        text={DECISION_TEXTS.apply}
+                        disabled={busy}
+                        onClick={() => decide(row, 'apply')}
+                      />
+                      <Button
+                        size="s"
+                        view="secondary"
+                        text={DECISION_TEXTS.keep}
+                        disabled={busy}
+                        onClick={() => setKeep({ row, reason: '' })}
+                      />
+                    </div>
+                  ),
+                },
+              ]}
+            />
           ) : (
             <div>
               <H5 as="h3">{DECISION_TEXTS.emptyTitle}</H5>

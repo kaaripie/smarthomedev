@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H5 } from '@salutejs/sdds-serv';
+import { CabinetTable } from '../CabinetData.jsx';
 import { RegistryModal } from './RegistryModal.jsx';
 import {
   IMPORT_ACCEPT,
@@ -173,43 +174,39 @@ export function ApartmentImportDialog({
               {state.fileName} · новых: {counts.new} · существующих: {counts.exists} · с ошибками:{' '}
               {counts.error}
             </p>
-            <div className="registry-import-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th aria-label="Выбор" />
-                    <th>СТРОКА</th>
-                    <th>КВАРТИРА</th>
-                    <th>ЭТАЖ</th>
-                    <th>СЕКЦИЯ</th>
-                    <th>ДОПОЛНИТЕЛЬНО</th>
-                    <th>РЕЗУЛЬТАТ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {state.items.map((item, index) => (
-                    <tr key={`${item.line}-${index}`}>
-                      <td>
-                        <Checkbox
-                          aria-label={`Импортировать строку ${item.line}`}
-                          checked={item.selected}
-                          disabled={item.status !== 'new'}
-                          onChange={() => toggle(index)}
-                        />
-                      </td>
-                      <td>{item.line}</td>
-                      <td>{item.number}</td>
-                      <td>{item.floor}</td>
-                      <td>{item.section}</td>
-                      <td>{item.extra}</td>
-                      <td className="registry-import-result">
-                        <Result item={item} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <CabinetTable
+              label="Результаты проверки"
+              data={state.items}
+              columns={[
+                {
+                  id: 'selected',
+                  label: 'Выбор',
+                  width: 64,
+                  renderCell: (_, item, index) => (
+                    <Checkbox
+                      aria-label={`Импортировать строку ${item.line}`}
+                      checked={item.selected}
+                      disabled={item.status !== 'new'}
+                      onChange={() => toggle(index)}
+                    />
+                  ),
+                },
+                { id: 'line', label: 'СТРОКА' },
+                { id: 'number', label: 'КВАРТИРА' },
+                { id: 'floor', label: 'ЭТАЖ' },
+                { id: 'section', label: 'СЕКЦИЯ' },
+                { id: 'extra', label: 'ДОПОЛНИТЕЛЬНО' },
+                {
+                  id: 'status',
+                  label: 'РЕЗУЛЬТАТ',
+                  renderCell: (_, item) => (
+                    <div className="registry-import-result">
+                      <Result item={item} />
+                    </div>
+                  ),
+                },
+              ]}
+            />
             <p className="muted">
               Создаются только выбранные новые квартиры. Существующие статусы, шаблоны и исполнители
               не перезаписываются.

@@ -1,0 +1,12 @@
+.cabinet-data-table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.cabinet-data-table .table-scrollable-container {
+  width: 100%;
+  overflow: auto;
+}
+.cabinet-data-table table {
+  width: 100%;
+}

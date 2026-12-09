@@ -122,10 +122,11 @@ function FamilyBlock({ family, manage, act, external }) {
     row.allowedActions.some((action) => typeof actionHandlers[action] === 'function'),
   );
   const columns = [
-    { id: 'label', label: 'Версия', width: 80 },
+    { id: 'label', label: 'Версия', width: 64 },
     {
       id: 'status',
       label: 'Статус',
+      width: 128,
       renderCell: (_, row) => (
         <Badge
           size="s"
@@ -138,6 +139,7 @@ function FamilyBlock({ family, manage, act, external }) {
     {
       id: 'attribution',
       label: 'Последнее изменение',
+      width: 166,
       renderCell: (_, row) => (
         <div className="templates-attribution">
           <Person attribution={row.attribution} />
@@ -148,6 +150,7 @@ function FamilyBlock({ family, manage, act, external }) {
     {
       id: 'appliedCount',
       label: 'Квартиры',
+      width: 90,
       renderCell: (_, row) =>
         row.allowedActions.includes('showApplied') && external.onShowApplied ? (
           <Link
@@ -166,9 +169,10 @@ function FamilyBlock({ family, manage, act, external }) {
           String(row.appliedCount)
         ),
     },
-    { id: 'positionsCount', label: 'Устройства' },
+    { id: 'positionsCount', label: 'Устройства', width: 96 },
     {
       id: 'actions',
+      width: 348,
       label: () => (
         <span className="templates-actions-label">{manage ? 'Действия' : 'Просмотр'}</span>
       ),

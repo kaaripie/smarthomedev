@@ -90,7 +90,8 @@
 
 .templates-family table {
   width: 100%;
-  min-width: 49rem;
+  table-layout: fixed;
+  min-width: 62rem;
 }
 
 .templates-version-actions {
@@ -123,7 +124,6 @@
   }
 }
 .templates-family td:has(.templates-version-actions) {
-  width: 1%;
   white-space: nowrap;
 }
 @media (max-width: 48rem) {
@@ -207,23 +207,6 @@
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-
-.templates-report-scroll {
-  overflow-x: auto;
-}
-
-.templates-report table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.templates-report th,
-.templates-report td {
-  padding: 8px;
-  border-bottom: 1px solid var(--surface-transparent-tertiary, #e5e5e5);
-  text-align: left;
-  vertical-align: top;
 }
 
 .templates-decision-actions {

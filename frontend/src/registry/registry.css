@@ -59,24 +59,6 @@
   flex-direction: column;
   gap: 6px;
 }
-.registry-import-table {
-  overflow: auto;
-}
-.registry-import-table table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.registry-import-table th,
-.registry-import-table td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  vertical-align: top;
-}
-.registry-import-table th {
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.56);
-}
 .registry-import-result small {
   display: block;
 }

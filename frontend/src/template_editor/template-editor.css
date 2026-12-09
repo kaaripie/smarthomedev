@@ -43,13 +43,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.te-room summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 4px 0;
-}
 .te-room ul {
   list-style: none;
   margin: 4px 0 8px;
@@ -57,23 +50,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.te-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  cursor: pointer;
-}
-.te-link:hover {
-  text-decoration: underline;
-}
-.te-count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--cab-readable-secondary);
 }
 .te-node {
   display: flex;
@@ -274,12 +250,6 @@
   border-radius: 8px;
   padding: 8px 12px;
   background: #fff;
-}
-.te-room summary .te-count {
-  margin-left: 0;
-  background: var(--surface-transparent-secondary);
-  border-radius: 6px;
-  padding: 0 6px;
 }
 
 /* ---------- Индивидуальные настройки ---------- */
@@ -485,13 +455,6 @@
 .te-list {
   margin: 4px 0 8px;
   padding-left: 20px;
-}
-.te-readonly-info summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.te-readonly-info > * + * {
-  margin-top: 8px;
 }
 .te-change-report {
   background: #f8fafc;
