@@ -129,6 +129,9 @@ test('проверка клавиши и общая маркировка: одн
     animations: 'disabled',
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  const steps = drawer.getByRole('tablist', { name: 'Этапы наладки' });
+  await expect(steps).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(steps).toHaveCSS('flex-direction', 'column');
   await expect(channel).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await channel.screenshot({ path: 'test-results/channel-check-390.png', animations: 'disabled' });

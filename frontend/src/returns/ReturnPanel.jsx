@@ -77,10 +77,12 @@ export function ReturnPanel({ apartment, model }) {
         onChange={(e) => setBasis(e.target.value)}
       />
       <div>
-        <button type="submit" disabled={!basis.trim() || model.busy}>
+        <Button size="s" view="accent" type="submit" disabled={!basis.trim() || model.busy}>
           Подтвердить возврат
-        </button>{' '}
-        <button
+        </Button>{' '}
+        <Button
+          size="s"
+          view="secondary"
           type="button"
           disabled={model.busy}
           onClick={() => {
@@ -89,7 +91,7 @@ export function ReturnPanel({ apartment, model }) {
           }}
         >
           Отмена
-        </button>
+        </Button>
       </div>
     </form>
   ) : (

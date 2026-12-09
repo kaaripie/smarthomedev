@@ -51,37 +51,9 @@
   flex-direction: column;
   gap: 4px;
 }
-.te-node {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 6px 8px;
-  font: inherit;
-  cursor: pointer;
-  color: inherit;
-}
-.te-node:hover {
-  background: var(--surface-transparent-secondary, #f3f4f6);
-}
-.te-node.active {
-  border-color: var(--outline-accent, #21a038);
-  background: var(--surface-transparent-accent, #ecfdf3);
-}
-.te-node.headnode .te-code {
-  background: var(--surface-transparent-info);
-}
-.te-code {
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-  background: var(--surface-transparent-secondary);
-  border-radius: 6px;
-  padding: 1px 6px;
-  flex: none;
+.te-device-action {
+  justify-content: flex-start;
+  text-align: start;
 }
 .te-node-text {
   display: flex;
@@ -116,20 +88,6 @@
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
-}
-.te-subtabs {
-  display: flex;
-  gap: 16px;
-  border-bottom: 1px solid var(--outline-solid-secondary, #e5e7eb);
-}
-.te-subtabs [role='tab'] {
-  padding: 4px 0 8px;
-  font-size: 14px;
-  color: var(--cab-readable-secondary);
-}
-.te-subtabs [aria-selected='true'] {
-  color: inherit;
-  border-bottom: 2px solid var(--outline-accent, #21a038);
 }
 .te-grid2 {
   display: grid;
@@ -253,12 +211,6 @@
 }
 
 /* ---------- Индивидуальные настройки ---------- */
-.te-subtabs button[role='tab'] {
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
 .te-setting-intro {
   margin: 12px 0 0;
 }

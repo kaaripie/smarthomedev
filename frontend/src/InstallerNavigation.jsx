@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Accordion, AccordionItem, Card, Cell, Chip, Indicator, Steps } from '@salutejs/sdds-serv';
+import {
+  Accordion,
+  AccordionItem,
+  Button,
+  Card,
+  Cell,
+  Chip,
+  Indicator,
+  Steps,
+} from '@salutejs/sdds-serv';
 import { assemblyStages } from './assembly-route.mjs';
 import { channelShort, deviceModel } from './api/device-models.mjs';
 
@@ -13,7 +22,9 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
   }, []);
   const items = assemblyStages.map((stage, i) => ({
     title: (
-      <button
+      <Button
+        size="s"
+        view="clear"
         type="button"
         role="tab"
         id={'stage-' + stage.key}
@@ -40,7 +51,7 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
         }}
       >
         {stage.title}
-      </button>
+      </Button>
     ),
     indicator: i + 1,
     disabled: busy,
@@ -52,18 +63,19 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
     status: i === index ? 'active' : confirmed[i] ? 'completed' : 'inactive',
   }));
   return (
-    <Steps
-      className="installer-steps"
-      role="tablist"
-      aria-label="Этапы наладки"
-      aria-orientation={vertical ? 'vertical' : 'horizontal'}
-      orientation={vertical ? 'vertical' : 'horizontal'}
-      view="accent"
-      size="s"
-      hasContent="all"
-      items={items}
-      onChange={(_, i) => onSelect(i)}
-    />
+    <div className="installer-steps">
+      <Steps
+        role="tablist"
+        aria-label="Этапы наладки"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        orientation={vertical ? 'vertical' : 'horizontal'}
+        view="accent"
+        size="s"
+        hasContent="all"
+        items={items}
+        onChange={(_, i) => onSelect(i)}
+      />
+    </div>
   );
 }
 

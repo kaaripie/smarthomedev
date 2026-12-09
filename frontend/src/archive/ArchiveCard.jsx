@@ -135,7 +135,9 @@ export function ArchiveCard({ id, readArchive, revision }) {
               </div>
               <nav aria-label="Этапы завершённого комплекта">
                 {stages.map((s, i) => (
-                  <button
+                  <Button
+                    size="s"
+                    view={i === stage ? 'accent' : 'secondary'}
                     key={s}
                     type="button"
                     aria-pressed={i === stage}
@@ -146,7 +148,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
                     }}
                   >
                     {s}
-                  </button>
+                  </Button>
                 ))}
               </nav>
               <section aria-label="Сведения этапа">
@@ -157,7 +159,9 @@ export function ArchiveCard({ id, readArchive, revision }) {
                     <ul className="archive-device-list">
                       {ready.positions.map((p) => (
                         <li key={p.code}>
-                          <button
+                          <Button
+                            size="s"
+                            view="secondary"
                             type="button"
                             onClick={() => {
                               setStage(p.head ? 1 : 2);
@@ -166,7 +170,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
                             }}
                           >
                             {p.code} · {p.name}
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
@@ -180,7 +184,9 @@ export function ArchiveCard({ id, readArchive, revision }) {
                       <>
                         <div className="archive-actions">
                           {positions.map((p) => (
-                            <button
+                            <Button
+                              size="s"
+                              view={p.code === selected.code ? 'accent' : 'secondary'}
                               key={p.code}
                               type="button"
                               aria-pressed={p.code === selected.code}
@@ -190,7 +196,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
                               }}
                             >
                               {p.code} · {p.name}
-                            </button>
+                            </Button>
                           ))}
                         </div>
                         <p>
@@ -201,14 +207,16 @@ export function ArchiveCard({ id, readArchive, revision }) {
                           <>
                             <div className="archive-actions">
                               {selected.channels.map((c) => (
-                                <button
+                                <Button
+                                  size="s"
+                                  view={c.index === selectedChannel?.index ? 'accent' : 'secondary'}
                                   key={c.index}
                                   type="button"
                                   aria-pressed={c.index === selectedChannel?.index}
                                   onClick={() => setChannel(c.index)}
                                 >
                                   Канал {c.index}
-                                </button>
+                                </Button>
                               ))}
                             </div>
                             <p>

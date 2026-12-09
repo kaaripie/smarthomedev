@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { finishGate } from './assembly_finish/projection.mjs';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
-import { Card, Chip } from '@salutejs/sdds-serv';
+import { Button, Card, Chip } from '@salutejs/sdds-serv';
 
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
@@ -135,13 +135,14 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
         {readonly && openKey && selected !== openKey && (
           <p className="installer-hint">
             Можно просмотреть этап. Для выполнения вернитесь к первому неподтверждённому:{' '}
-            <button
+            <Button
+              size="s"
+              view="clear"
               type="button"
-              className="inline-link"
               onClick={() => select(assemblyStages.findIndex((s) => s.key === openKey))}
             >
               {assemblyStages.find((s) => s.key === openKey)?.title}
-            </button>
+            </Button>
           </p>
         )}
         <header className="installer-stage-title">

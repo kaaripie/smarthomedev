@@ -30,20 +30,6 @@
   flex-wrap: wrap;
   gap: 0.45rem;
 }
-.handoff-archive button[type='button']:not([class]) {
-  padding: 0.45rem 0.7rem;
-  border: 1px solid #aeb8b3;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-}
-.handoff-archive button[aria-pressed='true']:not([class]) {
-  color: var(--text-primary);
-  background: var(--surface-transparent-accent);
-  border-color: var(--outline-accent);
-}
 .archive-device-list {
   list-style: none;
   margin: 0;
@@ -61,6 +47,5 @@
 }
 .handoff-archive nav button {
   flex: none;
-  min-block-size: 44px;
   white-space: nowrap;
 }

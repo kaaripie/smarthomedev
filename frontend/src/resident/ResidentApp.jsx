@@ -112,9 +112,9 @@ export function ResidentScreen({ screen, onAction, busyAction, offline, onRetry 
         <div className="resident-offline" role="alert">
           Не удаётся загрузить страницу. Проверьте подключение к интернету и обновите страницу. Ваше
           приглашение при этом не пострадало.{' '}
-          <button type="button" className="resident-inline" onClick={onRetry}>
+          <Button size="s" view="clear" type="button" onClick={onRetry}>
             Обновить страницу
-          </button>
+          </Button>
         </div>
       )}
       <section className="resident-card" data-state={screen.state} {...live}>

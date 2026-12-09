@@ -124,14 +124,15 @@ export function ApartmentPanel({
                 <>
                   {' '}
                   · {apartment.templateLabel}{' '}
-                  <button
+                  <Button
+                    size="s"
+                    view="clear"
                     type="button"
-                    className="inline-link"
                     aria-expanded={about}
                     onClick={() => setAbout(!about)}
                   >
                     О шаблоне
-                  </button>
+                  </Button>
                 </>
               )}
               {showExternalId && apartment.externalId ? ' · ID ' + apartment.externalId : ''}

@@ -101,22 +101,27 @@ function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onA
               <ul>
                 {items.map((ep) => (
                   <li key={ep.key}>
-                    <button
+                    <Button
                       type="button"
-                      className={
-                        'te-node' +
-                        (ep.key === selected ? ' active' : '') +
-                        (isHead(cat, ep) ? ' headnode' : '')
+                      size="m"
+                      stretching="filled"
+                      view={ep.key === selected ? 'secondary' : 'clear'}
+                      className="te-device-action"
+                      contentLeft={
+                        <Badge
+                          size="s"
+                          view={isHead(cat, ep) ? 'accent' : 'default'}
+                          text={ep.code}
+                        />
                       }
                       aria-current={ep.key === selected ? 'true' : undefined}
                       onClick={() => onSelect(ep.key)}
                     >
-                      <span className="te-code">{ep.code}</span>
                       <span className="te-node-text">
                         <span>{ep.name}</span>
                         <small>{deviceDescriptor(cat, ep)}</small>
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -234,19 +239,13 @@ function SettingsPanel({ cat, session, ep, readOnly }) {
 
 function SubTabs({ items, value, onChange }) {
   return (
-    <div className="te-subtabs" role="tablist">
+    <Tabs view="divider" aria-label="Сведения об устройстве">
       {items.map(([key, label]) => (
-        <button
-          type="button"
-          key={key}
-          role="tab"
-          aria-selected={value === key}
-          onClick={() => onChange(key)}
-        >
+        <TabItem key={key} view="divider" selected={value === key} onClick={() => onChange?.(key)}>
           {label}
-        </button>
+        </TabItem>
       ))}
-    </div>
+    </Tabs>
   );
 }
 
@@ -289,11 +288,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
           </div>
           <Badge text="Целевая конфигурация" view="accent" size="s" />
         </div>
-        <div className="te-subtabs" role="tablist">
-          <span role="tab" aria-selected="true">
-            Основное
-          </span>
-        </div>
+        <SubTabs items={[['main', 'Основное']]} value="main" />
         <div className="te-grid2">
           <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
           <ReadonlyText label="Код позиции" value={p.code} />

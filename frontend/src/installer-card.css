@@ -53,17 +53,6 @@ main .apartment-panel:not(:has(.assembly-layout)) {
   font-size: var(--cab-type-secondary);
   line-height: 1.4;
 }
-.installer-dialog .inline-link {
-  border: 0;
-  background: none;
-  color: var(--cab-step-ink);
-  padding: 3px 4px;
-  cursor: pointer;
-  font: inherit;
-}
-.inline-link:hover {
-  text-decoration: underline;
-}
 .installer-template,
 .installer-card {
   background: var(--cab-work-paper);
@@ -108,15 +97,9 @@ main .apartment-panel:not(:has(.assembly-layout)) {
 }
 .installer-steps {
   margin: 16px 0;
-}
-.installer-steps [role='tab'] {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
 }
 .installer-tree h3 {
   white-space: normal;
@@ -384,15 +367,7 @@ main .apartment-panel:not(:has(.assembly-layout)) {
   outline: 2px solid var(--cab-step-ink);
   outline-offset: 2px;
 }
-@media (max-width: 850px) {
-  .installer-steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 620px) {
-  .installer-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .installer-columns {
     grid-template-columns: minmax(0, 1fr);
   }

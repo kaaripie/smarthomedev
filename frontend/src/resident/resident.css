@@ -120,8 +120,7 @@ body.resident-mode {
   text-align: center;
   text-decoration: none;
 }
-.resident-link-button:focus-visible,
-.resident-inline:focus-visible {
+.resident-link-button:focus-visible {
   outline: 2px solid var(--text-accent-active);
   outline-offset: 2px;
 }
@@ -148,20 +147,9 @@ body.resident-mode {
 .resident-contact p {
   margin: 0;
 }
-.resident-contact a,
-.resident-inline {
+.resident-contact a {
   color: var(--text-info-active);
   font-weight: 600;
-}
-.resident-inline {
-  min-block-size: 1.5rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
 }
 .resident-demo {
   margin-block-start: 1rem;
