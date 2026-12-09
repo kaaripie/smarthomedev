@@ -1,5 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, BodyXS, Button, H3, H4, Modal, Table, TextField } from '@salutejs/sdds-serv';
+import {
+  Badge,
+  BodyS,
+  BodyXS,
+  Button,
+  Card,
+  CardContent,
+  H3,
+  H4,
+  Link,
+  Modal,
+  Table,
+  TextField,
+} from '@salutejs/sdds-serv';
 import { useTemplateFamilies } from './useTemplateFamilies.mjs';
 import './templates.css';
 
@@ -107,12 +120,17 @@ function FamilyBlock({ family, manage, act, external }) {
     row.allowedActions.some((action) => typeof actionHandlers[action] === 'function'),
   );
   const columns = [
-    { id: 'label', label: 'Версия' },
+    { id: 'label', label: 'Версия', width: 80 },
     {
       id: 'status',
       label: 'Статус',
       renderCell: (_, row) => (
-        <Badge size="s" text={row.statusLabel} view={statusView[row.status]} />
+        <Badge
+          size="s"
+          appearance="transparent"
+          text={row.statusLabel}
+          view={statusView[row.status]}
+        />
       ),
     },
     {
@@ -130,13 +148,18 @@ function FamilyBlock({ family, manage, act, external }) {
       label: 'Квартиры',
       renderCell: (_, row) =>
         row.allowedActions.includes('showApplied') && external.onShowApplied ? (
-          <Button
-            size="s"
-            view="clear"
-            text={String(row.appliedCount)}
+          <Link
+            as="button"
+            type="button"
+            view="accent"
+            underline="always"
+            className="templates-count"
+            aria-haspopup="dialog"
             aria-label={`Квартиры с версией ${row.label}: ${row.appliedCount}`}
             onClick={() => external.onShowApplied(row.id)}
-          />
+          >
+            {row.appliedCount}
+          </Link>
         ) : (
           String(row.appliedCount)
         ),
@@ -144,9 +167,11 @@ function FamilyBlock({ family, manage, act, external }) {
     { id: 'positionsCount', label: 'Устройства' },
     {
       id: 'actions',
-      label: manage ? 'Действия' : 'Просмотр',
+      label: () => (
+        <span className="templates-actions-label">{manage ? 'Действия' : 'Просмотр'}</span>
+      ),
       renderCell: (_, row) => (
-        <div className="templates-actions">
+        <div className="templates-actions templates-version-actions">
           <ActionButton
             subject={row}
             action="open"
@@ -177,48 +202,63 @@ function FamilyBlock({ family, manage, act, external }) {
     },
   ].filter((column) => column.id !== 'actions' || showActions);
   return (
-    <section className="templates-family" aria-label={`Шаблон ${family.name}`}>
-      <div className="templates-family-header">
-        <div>
-          <H4 as="h2">{family.name}</H4>
-          <BodyS className="templates-family-attribution">
-            Последнее изменение: <Person attribution={family.attribution} /> ·{' '}
-            {family.attribution.dateLabel}
-          </BodyS>
-        </div>
-        {family.allowedActions.length > 0 && (
-          <div className="templates-actions">
-            <ActionButton
-              subject={family}
-              action="newVersion"
-              text="Новая версия"
-              view="secondary"
-              onClick={() => act.newVersion(family)}
-            />
-            <ActionButton
-              subject={family}
-              action="duplicate"
-              text="Дублировать шаблон"
-              onClick={family.duplicateSource ? () => act.duplicate(family) : null}
-            />
-            <ActionButton
-              subject={family}
-              action="rename"
-              text="Переименовать"
-              onClick={() => act.rename(family)}
-            />
-            <ActionButton
-              subject={family}
-              action="delete"
-              text="Удалить шаблон"
-              view="critical"
-              onClick={() => act.deleteFamily(family)}
-            />
+    <Card
+      role="region"
+      aria-label={`Шаблон ${family.name}`}
+      size="s"
+      orientation="vertical"
+      backgroundType="solid"
+      className="templates-family"
+    >
+      <CardContent orientation="vertical" className="templates-family-content">
+        <div className="templates-family-header">
+          <div>
+            <H4 as="h2">{family.name}</H4>
+            <BodyXS className="templates-family-attribution">
+              Последнее изменение: <Person attribution={family.attribution} /> ·{' '}
+              {family.attribution.dateLabel}
+            </BodyXS>
           </div>
-        )}
-      </div>
-      <Table className="templates-table" data={family.versions} columns={columns} />
-    </section>
+          {family.allowedActions.length > 0 && (
+            <div className="templates-actions">
+              <ActionButton
+                subject={family}
+                action="newVersion"
+                text="Новая версия"
+                view="secondary"
+                onClick={() => act.newVersion(family)}
+              />
+              <ActionButton
+                subject={family}
+                action="duplicate"
+                text="Дублировать шаблон"
+                onClick={family.duplicateSource ? () => act.duplicate(family) : null}
+              />
+              <ActionButton
+                subject={family}
+                action="rename"
+                text="Переименовать"
+                onClick={() => act.rename(family)}
+              />
+              <ActionButton
+                subject={family}
+                action="delete"
+                text="Удалить шаблон"
+                view="critical"
+                onClick={() => act.deleteFamily(family)}
+              />
+            </div>
+          )}
+        </div>
+        <Table
+          size="s"
+          borderVariant="rows"
+          className="templates-table"
+          data={family.versions}
+          columns={columns}
+        />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -314,7 +354,9 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
     <div className="templates-page">
       <header className="templates-head">
         <div>
-          <H3 as="h1">Шаблоны</H3>
+          <H3 role="heading" aria-level={1}>
+            Шаблоны
+          </H3>
           <BodyS>{data.subtitle}</BodyS>
         </div>
         <div className="templates-actions">
