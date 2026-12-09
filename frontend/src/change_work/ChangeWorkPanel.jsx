@@ -4,9 +4,10 @@
  * повторно на стороне ЛК (methods.mjs). Цели и отчёт configDiff — из previewTemplateReplacement
  * (в реестре только последние версии семейств, а диалогу нужны все опубликованные шаблоны).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
 import { TEXT, changeWorkView } from './rules.mjs';
+import { useReplacementPreview } from './useReplacementPreview.mjs';
 import { finishFlowAdapterFrom, finishGate } from '../assembly_finish/projection.mjs';
 import { finishFlowAdapter } from '../api/device-pairing.mjs';
 import './change-work.css';
@@ -68,29 +69,21 @@ function Action({ id, text, action, busy, onClick, view = 'secondary' }) {
 function ReplacementForm({ apartment, model, run, base, onDone }) {
   const [targetId, setTargetId] = useState('');
   const [reason, setReason] = useState('');
-  const [preview, setPreview] = useState(null);
-  const revision = base.expectedRevision;
-  // Предпросмотр перезапрашивается только при смене цели, ревизии или квартиры;
-  // актуальные model/base берутся из ref, чтобы не зацикливать эффект на новых объектах.
-  const latest = useRef({ model, base });
-  latest.current = { model, base };
-  useEffect(() => {
-    let alive = true;
-    const { model: current, base: request } = latest.current;
-    current
-      .runApi((api) =>
-        api.previewTemplateReplacement({ ...request, targetId: targetId || undefined }),
-      )
-      .then((result) => {
-        if (!alive || !result) return;
-        setPreview(result);
-        if (!targetId) setTargetId(result.target.id);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [targetId, revision, apartment.id]);
-  if (!preview) return <BodyS aria-live="polite">Загрузка вариантов замены…</BodyS>;
+  const { preview, failed, retry } = useReplacementPreview(model, base, targetId);
+  if (!preview) {
+    return (
+      <section className="cw-form" aria-label={TEXT.dialogTitle}>
+        <BodyS aria-live="polite">
+          {failed ? 'Не удалось загрузить отчёт об изменениях.' : 'Загружаем изменения…'}
+        </BodyS>
+        <div className="actions">
+          {failed && <Button text="Повторить загрузку" view="secondary" onClick={retry} />}
+          <Button text="Закрыть" view="secondary" onClick={onDone} />
+        </div>
+      </section>
+    );
+  }
+  const reviewedId = preview.target.id;
   return (
     <section className="cw-form" aria-label={TEXT.dialogTitle}>
       <H5 role="heading" aria-level={4}>
@@ -102,7 +95,7 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
           label={TEXT.targetLabel}
           labelPlacement="outer"
           items={preview.targets.map((t) => ({ value: t.id, label: t.label }))}
-          value={targetId}
+          value={reviewedId}
           onChange={(value) => typeof value === 'string' && setTargetId(value)}
         />
       </div>
@@ -124,10 +117,10 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
         <Button
           text={preview.submit}
           view="accent"
-          disabled={model.busy || !targetId || !reason.trim()}
+          disabled={model.busy || !reason.trim()}
           onClick={async () => {
             const ok = await run((api, b) =>
-              api.assignTemplateReplacement({ ...b, targetId, reason }),
+              api.assignTemplateReplacement({ ...b, targetId: reviewedId, reason }),
             );
             if (ok) onDone();
           }}
@@ -180,6 +173,7 @@ export function ChangeWorkPanel({ apartment, model, role }) {
           )}
           {open && view.assign.available && (
             <ReplacementForm
+              key={apartment.id}
               apartment={apartment}
               model={model}
               run={run}
