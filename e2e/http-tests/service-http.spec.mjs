@@ -46,7 +46,9 @@ test('HTTP: передать → отозвать → история → пер�
   await button(card, 'Передать в сервис').click();
   let form = modal(page, 'Передать в сервис · квартира 302');
   await expect(form).toContainText('Автор: Застройщик Демо · Застройщик');
-  await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Не работает выключатель в коридоре');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
@@ -61,7 +63,9 @@ test('HTTP: передать → отозвать → история → пер�
   );
   await button(card, 'Передать в сервис').click();
   form = modal(page, 'Передать в сервис · квартира 302');
-  await form.locator('#serviceReason').fill('Повторно: выключатель в коридоре');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Повторно: выключатель в коридоре');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-105');
@@ -70,7 +74,9 @@ test('HTTP: передать → отозвать → история → пер�
   card = await openApartment(page, '302');
   await button(card.getByRole('status', { name: 'Сервис' }), 'Подтвердить').click();
   form = modal(page, 'Подтвердить заявку SRV-105');
-  await form.locator('#serviceDecisionComment').fill('Наладчик согласует визит');
+  await form
+    .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
+    .fill('Наладчик согласует визит');
   await button(form, 'Подтвердить').click();
   await toast(page, 'Заявка подтверждена');
   await button(card, 'Сменить наладчика').click();

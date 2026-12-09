@@ -5,7 +5,17 @@
 import { CabinetTable } from '../CabinetData.jsx';
 import { formatCalendarDate } from '../cabinet-dates.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, BodyS, BodyXS, Button, Checkbox, H3, H4, Modal } from '@salutejs/sdds-serv';
+import {
+  Badge,
+  BodyS,
+  BodyXS,
+  Button,
+  Checkbox,
+  H3,
+  H4,
+  Modal,
+  TextArea,
+} from '@salutejs/sdds-serv';
 import {
   SHIPMENT_BASIS_MAX,
   canCreateShipment,
@@ -435,17 +445,17 @@ export function ShipmentsPage({
               onChange={(event) => setDraft({ ...draft, date: event.target.value })}
             />
           </label>
-          <label className="shipments-field">
-            <BodyS as="span">Основание передачи</BodyS>
-            <textarea
-              id="shipbasis"
-              rows={6}
-              maxLength={SHIPMENT_BASIS_MAX}
-              placeholder="Номер и название акта, комментарий и другие сведения"
-              value={draft.basis}
-              onChange={(event) => setDraft({ ...draft, basis: event.target.value })}
-            />
-          </label>
+          <TextArea
+            label="Основание передачи"
+            aria-label="Основание передачи"
+            labelPlacement="outer"
+            id="shipbasis"
+            rows={6}
+            maxLength={SHIPMENT_BASIS_MAX}
+            placeholder="Номер и название акта, комментарий и другие сведения"
+            value={draft.basis}
+            onChange={(event) => setDraft({ ...draft, basis: event.target.value })}
+          />
         </ShipmentModal>
       )}
 

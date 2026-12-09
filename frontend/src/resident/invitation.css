@@ -97,8 +97,7 @@
   margin-block: 0 0.5rem;
   font-size: 1rem;
 }
-.invite-columns input,
-.invite-columns textarea {
+.invite-columns input {
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.5rem 0.625rem;
@@ -106,16 +105,7 @@
   border-radius: 0.5rem;
   background: var(--surface-solid-card);
   color: var(--text-primary);
-}
-.invite-columns input {
   font-size: 0.75rem;
-}
-.invite-columns textarea {
-  block-size: clamp(18rem, 50vh, 27rem);
-  resize: vertical;
-  font: inherit;
-  font-size: 0.8125rem;
-  line-height: 1.45;
 }
 .invite-actions {
   display: flex;

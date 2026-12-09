@@ -64,7 +64,9 @@ test('передать → решить → назначить → начать;
   await button(card, 'Передать в сервис').click();
   let form = modal(page, 'Передать в сервис · квартира 302');
   await expect(form).toContainText('Автор: Застройщик Демо · Застройщик');
-  await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Не работает выключатель в коридоре');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
@@ -92,7 +94,9 @@ test('передать → решить → назначить → начать;
   card = await openApartment(page, '302');
   await button(card.getByRole('status', { name: 'Сервис' }), 'Подтвердить').click();
   form = modal(page, 'Подтвердить заявку SRV-104');
-  await form.locator('#serviceDecisionComment').fill('Наладчик согласует визит');
+  await form
+    .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
+    .fill('Наладчик согласует визит');
   await button(form, 'Подтвердить').click();
   await toast(page, 'Заявка подтверждена');
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Подтвердил: РП Демо');
@@ -165,7 +169,9 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   let card = await openApartment(page, '302');
   await button(card, 'Передать в сервис').click();
   const form = modal(page, 'Передать в сервис · квартира 302');
-  await form.locator('#serviceReason').fill('Не работает выключатель в коридоре');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Не работает выключатель в коридоре');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
@@ -205,7 +211,9 @@ test('решение второй стороны: отклонение с обо
   const form = modal(page, 'Передать в сервис · квартира 302');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Укажите, что нужно сделать');
-  await form.locator('#serviceReason').fill('Проверить хаб');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Проверить хаб');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Выберите место выполнения работ');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Стенд');
@@ -221,7 +229,9 @@ test('решение второй стороны: отклонение с обо
   const reject = modal(page, 'Отклонить заявку SRV-104');
   await button(reject, 'Отклонить').click();
   await toast(page, 'Укажите обоснование отклонения');
-  await reject.locator('#serviceDecisionComment').fill('Работы не требуются');
+  await reject
+    .getByRole('textbox', { name: 'Обоснование отклонения (обязательно)', exact: true })
+    .fill('Работы не требуются');
   await button(reject, 'Отклонить').click();
   await toast(page, 'Заявка отклонена');
   await expect(card.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
@@ -242,7 +252,9 @@ test('отзыв автором → история; приглашение жи�
   const card = await openApartment(page, '302');
   await button(card, 'Передать в сервис').click();
   const form = modal(page, 'Передать в сервис · квартира 302');
-  await form.locator('#serviceReason').fill('Проверить хаб');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Проверить хаб');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Стенд');
   await button(form, 'Передать в сервис').click();
   let saved = await stored(page);

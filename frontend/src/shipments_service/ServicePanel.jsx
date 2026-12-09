@@ -5,7 +5,7 @@
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, Modal, TextArea } from '@salutejs/sdds-serv';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.mjs';
 import './shipments.css';
 import './service.css';
@@ -63,13 +63,8 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
   );
 }
 
-function Field({ label, children }) {
-  return (
-    <label className="shipments-field">
-      <BodyS as="span">{label}</BodyS>
-      {children}
-    </label>
-  );
+function ServiceTextArea({ label, ...props }) {
+  return <TextArea label={label} aria-label={label} labelPlacement="outer" {...props} />;
 }
 
 function ServiceBanner({ request, view, actions, renderAssignWorker }) {
@@ -406,17 +401,16 @@ export function ServicePanel({
             Автор: {view.author.name || displayName || actorId} · {view.author.origin}. Заявку
             подтверждает или отклоняет {view.author.decidedBy}.
           </BodyS>
-          <Field label="Что нужно сделать (обязательно)">
-            <textarea
-              id="serviceReason"
-              autoFocus
-              rows={5}
-              maxLength={SERVICE_TEXT_MAX}
-              placeholder="Например: заменить выключатель S1 или перепроверить сценарии"
-              value={dialog.problem}
-              onChange={(event) => setDialog({ ...dialog, problem: event.target.value })}
-            />
-          </Field>
+          <ServiceTextArea
+            label="Что нужно сделать (обязательно)"
+            id="serviceReason"
+            autoFocus
+            rows={5}
+            maxLength={SERVICE_TEXT_MAX}
+            placeholder="Например: заменить выключатель S1 или перепроверить сценарии"
+            value={dialog.problem}
+            onChange={(event) => setDialog({ ...dialog, problem: event.target.value })}
+          />
           <RegistrySelect
             label="Место выполнения работ (обязательно)"
             placeholder="Выберите место"
@@ -447,21 +441,18 @@ export function ServicePanel({
             Квартира {view.apartmentNumber} · место: {open.place}
           </BodyS>
           <BodyS className="basis-text">{open.problem}</BodyS>
-          <Field
+          <ServiceTextArea
             label={
               dialog.kind === 'reject'
                 ? 'Обоснование отклонения (обязательно)'
                 : 'Комментарий (необязательно)'
             }
-          >
-            <textarea
-              id="serviceDecisionComment"
-              rows={4}
-              maxLength={SERVICE_TEXT_MAX}
-              value={dialog.comment}
-              onChange={(event) => setDialog({ ...dialog, comment: event.target.value })}
-            />
-          </Field>
+            id="serviceDecisionComment"
+            rows={4}
+            maxLength={SERVICE_TEXT_MAX}
+            value={dialog.comment}
+            onChange={(event) => setDialog({ ...dialog, comment: event.target.value })}
+          />
         </ServiceModal>
       )}
       {dialog?.kind === 'withdraw' && open && (
@@ -504,15 +495,14 @@ export function ServicePanel({
           <BodyS>
             Квартира {view.apartmentNumber} снова станет готовой. Повторная упаковка не требуется.
           </BodyS>
-          <Field label="Что выполнено (обязательно)">
-            <textarea
-              id="serviceCompletion"
-              rows={4}
-              maxLength={SERVICE_TEXT_MAX}
-              value={dialog.completion}
-              onChange={(event) => setDialog({ ...dialog, completion: event.target.value })}
-            />
-          </Field>
+          <ServiceTextArea
+            label="Что выполнено (обязательно)"
+            id="serviceCompletion"
+            rows={4}
+            maxLength={SERVICE_TEXT_MAX}
+            value={dialog.completion}
+            onChange={(event) => setDialog({ ...dialog, completion: event.target.value })}
+          />
         </ServiceModal>
       )}
       <div role="status" aria-live="polite" className={toast ? 'shipments-toast' : undefined}>

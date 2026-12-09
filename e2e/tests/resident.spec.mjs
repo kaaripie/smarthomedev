@@ -284,7 +284,9 @@ async function scenario(browser, info) {
     name: 'Передать в сервис · квартира 302',
     exact: true,
   });
-  await serviceForm.locator('#serviceReason').fill('Не работает выключатель в коридоре');
+  await serviceForm
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Не работает выключатель в коридоре');
   await pickSelect(serviceForm, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(serviceForm, 'Передать в сервис').click();
   const banner = devCard.getByRole('status', { name: 'Сервис' });

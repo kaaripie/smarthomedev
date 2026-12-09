@@ -431,7 +431,9 @@ async function ship(page) {
   await pick.press('Space');
   await expect(pick).toBeChecked();
   await button(section, 'Оформить отгрузку').click();
-  await page.locator('#shipbasis').fill(`Акт приёма-передачи ${NUMBER}`);
+  await page
+    .getByRole('textbox', { name: 'Основание передачи', exact: true })
+    .fill(`Акт приёма-передачи ${NUMBER}`);
   await button(page, 'Проверить список').click();
   // Шаг 2 мастера: модалка «Подтвердить список комплектов» (id есть только у заголовка).
   const confirm = page.getByRole('dialog', { name: 'Подтвердить список комплектов', exact: true });
@@ -638,7 +640,9 @@ async function scenario(page, context, info, replace) {
   let card = await openApartment(page, 'РП застройщика');
   await button(card, 'Передать в сервис').click();
   let form = modal(page, `Передать в сервис · квартира ${NUMBER}`);
-  await form.locator('#serviceReason').fill('Не срабатывает датчик протечки');
+  await form
+    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
+    .fill('Не срабатывает датчик протечки');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
@@ -654,7 +658,9 @@ async function scenario(page, context, info, replace) {
   card = await openApartment(page, 'РП интегратора');
   await button(banner(card), 'Подтвердить').click();
   form = modal(page, `Подтвердить заявку ${request.id}`);
-  await form.locator('#serviceDecisionComment').fill('Выезд наладчика');
+  await form
+    .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
+    .fill('Выезд наладчика');
   await button(form, 'Подтвердить').click();
   await toast(page, 'Заявка подтверждена');
   await button(card, 'Сменить наладчика').click();
@@ -736,7 +742,7 @@ async function scenario(page, context, info, replace) {
   await toast(page, 'Опишите выполненные работы');
   expect((await services(page)).find((s) => s.id === request.id).status).toBe('Работы начаты');
   await form
-    .locator('#serviceCompletion')
+    .getByRole('textbox', { name: 'Что выполнено (обязательно)', exact: true })
     .fill(
       replace
         ? 'Датчик протечки заменён, проверки пройдены'

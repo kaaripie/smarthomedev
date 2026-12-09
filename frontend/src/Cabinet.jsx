@@ -333,7 +333,7 @@ export function Cabinet({ RegistrySection }) {
                   onItemSelect={(item) => navigate(objectId, item.value)}
                 >
                   <Avatar
-                    size="s"
+                    size="m"
                     shape="circled"
                     tabIndex={0}
                     aria-label="Меню профиля"

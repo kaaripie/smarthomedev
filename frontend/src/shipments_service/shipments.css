@@ -99,17 +99,13 @@
   display: grid;
   gap: 6px;
 }
-.shipments-field input,
-.shipments-field textarea {
+.shipments-field input {
   font: inherit;
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.2));
   background: var(--surface-solid-primary, #fff);
   color: var(--text-primary);
-}
-.shipments-field textarea {
-  resize: vertical;
 }
 .shipments-subtitle {
   margin-top: 4px;

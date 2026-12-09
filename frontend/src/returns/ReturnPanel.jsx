@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button } from '@salutejs/sdds-serv';
+import { Button, TextArea } from '@salutejs/sdds-serv';
 
 export function ReturnPanel({ apartment, model }) {
   const [view, setView] = useState(null),
@@ -66,10 +66,16 @@ export function ReturnPanel({ apartment, model }) {
         Статус «Собран» сохранится. Отгрузка станет недоступна до повторной упаковки и
         пломбирования.
       </p>
-      <label>
-        Основание возврата
-        <textarea required autoFocus value={basis} onChange={(e) => setBasis(e.target.value)} />
-      </label>
+      <TextArea
+        label="Основание возврата"
+        aria-label="Основание возврата"
+        labelPlacement="outer"
+        rows={3}
+        required
+        autoFocus
+        value={basis}
+        onChange={(e) => setBasis(e.target.value)}
+      />
       <div>
         <button type="submit" disabled={!basis.trim() || model.busy}>
           Подтвердить возврат

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, Modal, TextArea } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { INVITATION_LIFETIMES } from './invitation-rules.mjs';
 import {
@@ -271,7 +271,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
                         onClick={() => saveInviteText(view)}
                       />
                     </div>
-                    <textarea
+                    <TextArea
                       ref={textRef}
                       readOnly
                       rows={9}

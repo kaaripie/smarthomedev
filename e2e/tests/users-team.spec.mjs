@@ -130,6 +130,11 @@ test('из главной: администратор создаёт сотру�
       );
     }),
   ).toBe(true);
+  const avatar = await profile.boundingBox();
+  expect(avatar.width).toBeGreaterThanOrEqual(34);
+  expect(avatar.width).toBeLessThanOrEqual(38);
+  await expect(profile).toHaveAttribute('aria-expanded', 'false');
+  await page.screenshot({ path: 'test-results/s5-avatar-1440.png', animations: 'disabled' });
   await profile.focus();
   await profile.press('Enter');
   await expect(page.getByRole('option', { name: 'Мой профиль' })).toBeVisible();
