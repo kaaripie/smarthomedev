@@ -118,7 +118,7 @@ export function ChecksTab({ draft: t, readOnly, onChange, nextId, toast: ctxToas
         {readOnly ? null : (
           <Button
             size="s"
-            view="accent"
+            view="secondary"
             text={CHECKS_TEXT.add}
             onClick={() => setDialog({ index: -1 })}
           />
@@ -150,8 +150,7 @@ export function ChecksTab({ draft: t, readOnly, onChange, nextId, toast: ctxToas
                   />
                   <Button
                     size="s"
-                    view="secondary"
-                    className="te-danger"
+                    view="critical"
                     text={CHECKS_TEXT.remove}
                     onClick={() => apply(removeEngineerCheck(t, i).patch)}
                   />

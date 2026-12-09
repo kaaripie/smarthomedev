@@ -97,7 +97,7 @@ export function Dialog({ id, title, children, onClose, confirm, extra, wide = fa
           <Button view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
             <Button
-              view="accent"
+              view={confirm.danger ? 'critical' : 'accent'}
               text={confirm.label}
               disabled={confirm.disabled}
               onClick={confirm.onClick}

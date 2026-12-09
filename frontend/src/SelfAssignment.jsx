@@ -15,6 +15,16 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
     model.registry.workers,
   );
   const actor = model.registry.workers.find((item) => item.id === actorId);
+  if (apartment.worker && apartment.worker !== actorId)
+    return (
+      <section aria-label="Доступ к наладке">
+        <BodyS>
+          Квартира назначена другому наладчику: {apartment.workerLabel || apartment.worker}. Начать
+          или продолжить наладку может только назначенный исполнитель.
+        </BodyS>
+      </section>
+    );
+  if (reason && !apartment.worker) return <BodyS>{reason}</BodyS>;
   if (reason)
     return <AssemblyWorkspace apartment={apartment} model={model} actorId={actorId} role={role} />;
   const currentPreview =
@@ -32,6 +42,7 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
           'Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.'}
       </BodyS>
       <Button
+        view={preview ? 'secondary' : 'accent'}
         text="Взять квартиру себе"
         disabled={model.busy || Boolean(reason)}
         onClick={() =>
@@ -51,6 +62,7 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
           </BodyS>
           <div className="actions">
             <Button
+              view="accent"
               text="Подтвердить самоназначение"
               disabled={model.busy || Boolean(reason)}
               onClick={() => {

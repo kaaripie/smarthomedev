@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
 import { deviceModel } from './api/device-models.mjs';
 import { headStageState } from './api/head-stage.mjs';
@@ -7,17 +7,22 @@ import { headIdentityState, workSessionReason } from './api/work-session.mjs';
 import { headMarkingState } from './api/head-marking.mjs';
 import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
-import { headProgress } from './head-progress.mjs';
-import { HeadBindingPanel } from './HeadBindingPanel.jsx';
+import { headBadge, HeadBindingPanel } from './HeadBindingPanel.jsx';
 
 export function useHeadStageCommands(model) {
   return { pending: false, error: '', run: model.runApi };
 }
 
-export function StageSessionControls({ apartment, model, actorId, role }) {
+export function StageSessionControls({
+  apartment,
+  model,
+  actorId,
+  role,
+  pauseLabel = 'Приостановить',
+}) {
   const [request, setRequest] = useState(null);
   const action = apartment.paused ? 'resume' : 'pause';
-  const label = apartment.paused ? 'Продолжить работу' : 'Приостановить';
+  const label = apartment.paused ? 'Продолжить работу' : pauseLabel;
   const reason = workSessionReason(model.registry, apartment, actorId, action);
   return (
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
@@ -44,6 +49,7 @@ export function StageSessionControls({ apartment, model, actorId, role }) {
             {label}: квартира {apartment.number}
           </BodyS>
           <Button
+            view="accent"
             text="Подтвердить действие"
             disabled={model.busy}
             onClick={() => {
@@ -72,18 +78,13 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
   const heads = positions.filter((p) => typeof p.type === 'string' && p.type.startsWith('head-'));
   const position = heads.find((p) => p.code === code) || heads[0];
   const state = headStageState(model.registry, apartment, actorId, { client: true });
-  const progress = headProgress(
-    heads.map((p) => ({
-      code: p.code,
-      ...headMarkingState(model.registry, apartment, actorId, p.code, { client: true }),
-    })),
-  );
   const identity =
     position &&
     headIdentityState(model.registry, apartment, actorId, position.code, { client: true });
   const marking =
     position &&
     headMarkingState(model.registry, apartment, actorId, position.code, { client: true });
+  const badge = headBadge(identity, marking?.verified && marking?.marked);
   const current = preview?.request.expectedRevision === model.registry.revision;
   function offer(kind, details) {
     model.invalidate();
@@ -102,9 +103,12 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
     <section aria-label="Головные устройства">
       {position && (
         <section className="confirmation" aria-label={`Головная позиция ${position.code}`}>
-          <h4>
-            {position.code} · {position.name || position.model}
-          </h4>
+          <header className="device-card-head">
+            <h4>
+              {position.code} · {position.name || position.model}
+            </h4>
+            <Badge size="s" text={badge.text} view={badge.view} />
+          </header>
           <HeadBindingPanel
             apartment={apartment}
             model={model}
@@ -112,34 +116,36 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
             role={role}
             code={position.code}
           />
-          <h4>2. Сверка с корпусом</h4>
-          {identity.binding && (
-            <>
-              <BodyS>Модель экземпляра: {deviceModel(identity.binding.model).name}</BodyS>
-              <BodyS>S/N: {identity.binding.sn}</BodyS>
-              <BodyS>Device ID: {identity.binding.deviceId}</BodyS>
-            </>
-          )}
-          {identity.reason && <BodyS>{identity.reason}</BodyS>}
-          {identity.verified && (
-            <BodyS>
-              {marking.marked
-                ? 'Сверка текущего экземпляра сохранена.'
-                : 'Сверка сохранена. Маркировка ещё не подтверждена.'}
-            </BodyS>
-          )}
-          <Checkbox
-            label="Совпадают"
-            checked={identity.verified}
-            disabled={model.busy || Boolean(identity.reason) || identity.verified}
-            onChange={() =>
-              offer('identity', {
-                code: position.code,
-                expectedBinding: identity.token,
-                confirmed: true,
-              })
-            }
-          />
+          <div className="installer-identity">
+            <div>
+              <h4>2. Сверка с корпусом</h4>
+              {identity.binding && (
+                <code>
+                  {deviceModel(identity.binding.model).name} · S/N: {identity.binding.sn}
+                </code>
+              )}
+              {identity.reason && <small>{identity.reason}</small>}
+              {identity.verified && (
+                <small>
+                  {marking.marked
+                    ? 'Сверка текущего экземпляра сохранена.'
+                    : 'Сверка сохранена. Маркировка ещё не подтверждена.'}
+                </small>
+              )}
+            </div>
+            <Checkbox
+              label="Совпадают"
+              checked={identity.verified}
+              disabled={model.busy || Boolean(identity.reason) || identity.verified}
+              onChange={() =>
+                offer('identity', {
+                  code: position.code,
+                  expectedBinding: identity.token,
+                  confirmed: true,
+                })
+              }
+            />
+          </div>
           <HeadMarking
             key={`${actorId}:${model.registry.revision}:${identity.token}`}
             apartment={apartment}
@@ -183,7 +189,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
                         <Button
                           key={String(passed)}
                           text={passed ? 'Проверка пройдена' : 'Проверка не пройдена'}
-                          view={passed ? 'primary' : 'secondary'}
+                          view="secondary"
                           disabled={
                             model.busy || Boolean(check.reason) || !observed[check.id]?.trim()
                           }
@@ -207,28 +213,6 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
       <p className="position-footer">
         Позиция завершится автоматически после всех проверок и маркировки.
       </p>
-      <details className="position-progress" aria-label="Прогресс головных устройств">
-        <summary>Прогресс головных устройств</summary>
-        {!progress.valid ? (
-          <BodyS>Невозможно рассчитать прогресс: проверьте состав и уникальность кодов Hn.</BodyS>
-        ) : progress.total > 0 ? (
-          <>
-            <BodyS>
-              Привязано: {progress.bound} из {progress.total}. Сверено: {progress.verified} из{' '}
-              {progress.total}. Маркировано: {progress.marked} из {progress.total}.
-            </BodyS>
-            <ul>
-              {progress.remaining.map((item) => (
-                <li key={item.code}>
-                  {item.code}: {item.action}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <BodyS>В снимке пока нет состава головных устройств.</BodyS>
-        )}
-      </details>
       {current && (
         <section className="confirmation" aria-label="Подтверждение рабочего действия">
           <BodyS>
@@ -237,6 +221,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
               : `${preview.request.passed ? 'Пройдено' : 'Не пройдено'}: ${preview.request.observed}`}
           </BodyS>
           <Button
+            view="accent"
             text={
               preview.kind === 'identity' ? 'Подтвердить действие' : 'Сохранить результат проверки'
             }

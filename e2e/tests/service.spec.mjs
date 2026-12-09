@@ -21,7 +21,9 @@ async function openApartment(page, number) {
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
   await button(page, 'Сведения').click();
   const dialog = await settledDrawer(page);
-  await expect(dialog.getByRole('heading', { name: `Квартира ${number}`, exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { name: `Квартира ${number}`, exact: true }),
+  ).toBeVisible();
   return dialog;
 }
 const closeApartment = (dialog) => button(dialog, 'Вернуться в реестр').click();
@@ -75,7 +77,9 @@ test('передать → решить → назначить → начать;
   await page.getByRole('tab', { name: /^Сервис \(/ }).click();
   const registry = page.getByRole('region', { name: 'Реестр квартир' });
   await expect(registry).toContainText('302');
-  await expect(registry.getByRole('columnheader', { name: 'Обращение', exact: true })).toBeVisible();
+  await expect(
+    registry.getByRole('columnheader', { name: 'Обращение', exact: true }),
+  ).toBeVisible();
   await expect(registry.getByRole('row').filter({ hasText: '302' })).toContainText(
     'SRV-104 · Ожидает подтверждения',
   );
@@ -87,9 +91,7 @@ test('передать → решить → назначить → начать;
   await form.locator('#serviceDecisionComment').fill('Наладчик согласует визит');
   await button(form, 'Подтвердить').click();
   await toast(page, 'Заявка подтверждена');
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText(
-    'Подтвердил: РП Демо',
-  );
+  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Подтвердил: РП Демо');
   await button(card, 'Сменить наладчика').click();
   form = modal(page, 'Сменить наладчика');
   await expect(form).toContainText('Доступно: 1. Исключено: 0.');
@@ -109,7 +111,9 @@ test('передать → решить → назначить → начать;
   card = await openApartment(page, '201');
   await button(card, 'Приостановить').click();
   await button(card, 'Подтвердить действие').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Работа приостановлена.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Работа приостановлена.' }),
+  ).toBeVisible();
   await closeApartment(card);
   card = await openApartment(page, '302');
   await button(card, 'Начать работу по сервису').click();
@@ -121,10 +125,9 @@ test('передать → решить → назначить → начать;
   await expect(card.getByText(/Статус работ:/)).toHaveCount(0);
   const finish = button(active, 'Завершить сервис');
   await expect(finish).toBeDisabled();
-  await expect(active.locator('span[title]').filter({ has: button(page, 'Завершить сервис') })).toHaveAttribute(
-    'title',
-    'Сначала повторно подтвердите затронутые шаги наладки',
-  );
+  await expect(
+    active.locator('span[title]').filter({ has: button(page, 'Завершить сервис') }),
+  ).toHaveAttribute('title', 'Сначала повторно подтвердите затронутые шаги наладки');
   const saved = await stored(page);
   const row = saved.rows.find((item) => item.id === 'a6');
   expect([row.worker, row.sealed, row.started, row.workCase.status]).toEqual([
@@ -143,14 +146,11 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   page,
 }) => {
   const errors = await start(page);
-  const navigations = [];
-  page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) navigations.push(frame.url());
-  });
+
   await actor(page, 'РП застройщика');
-  const before = navigations.length;
+  const before = await page.evaluate(() => performance.timeOrigin);
   // Вкладки застройщика (apartmentTabs v8.12): aria-label «<подпись> (<число>)». За открытой
-  // карточкой реестр aria-hidden/inert: там проверяем атрибут aria-label (accessible name
+  // карточкой реестр скрыт: там проверяем атрибут aria-label (accessible name
   // скрытого элемента пуст), после закрытия — обязательно toHaveAccessibleName.
   const tab = (label, options = {}) =>
     page.getByRole('tab', { name: new RegExp(`^${label} \\(\\d+\\)$`), ...options });
@@ -187,7 +187,7 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   await expect(registry).toContainText('Квартиры не найдены. Измените фильтры.');
   await tab('Передача заблокирована').click();
   await expect(registry).toContainText('302');
-  expect(navigations.length).toBe(before);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(before);
   expect(errors).toEqual([]);
 });
 
@@ -242,7 +242,12 @@ test('отзыв автором → история; приглашение жи�
   await form.locator('#servicePlace').selectOption('Стенд');
   await button(form, 'Передать в сервис').click();
   let saved = await stored(page);
-  expect(serviceInviteBlocker(saved.rows.find((row) => row.id === 'a6'), saved)).toEqual({
+  expect(
+    serviceInviteBlocker(
+      saved.rows.find((row) => row.id === 'a6'),
+      saved,
+    ),
+  ).toEqual({
     reason: 'SERVICE_OPEN',
     message: 'Сначала закройте или отзовите сервисное обращение',
   });

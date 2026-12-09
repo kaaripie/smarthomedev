@@ -1,101 +1,64 @@
-import React, { useState } from 'react';
-import { BodyS, Button, Checkbox } from '@salutejs/sdds-serv';
+import React, { useRef, useState } from 'react';
+import { BodyS, Checkbox } from '@salutejs/sdds-serv';
 import { headMarkingState } from './api/head-marking.mjs';
 import { HeadLabelPrint } from './HeadLabelPrint.jsx';
 
 export function HeadMarking({ apartment, model, actorId, role, code }) {
-  const [deviceLabel, setDeviceLabel] = useState(false);
-  const [printed, setPrinted] = useState(false);
-  const [slotLabel, setSlotLabel] = useState(false);
-  const [preview, setPreview] = useState(null);
+  const [marks, setMarks] = useState({ printed: false, deviceLabel: false, slotLabel: false });
+  const submitting = useRef(false);
   const view = headMarkingState(model.registry, apartment, actorId, code);
   const disabled = model.busy || Boolean(view.reason) || view.marked;
-  const current = preview && preview.expectedRevision === model.registry.revision;
-  function change(setter, value) {
-    setPreview(null);
-    setter(value);
+  async function toggle(kind) {
+    if (disabled || submitting.current || (kind !== 'printed' && !marks.printed)) return;
+    const next = { ...marks, [kind]: !marks[kind] };
+    if (!next.printed) {
+      next.deviceLabel = false;
+      next.slotLabel = false;
+    }
+    setMarks(next);
+    if (!next.printed || !next.deviceLabel || !next.slotLabel) return;
+    submitting.current = true;
+    try {
+      // Три явных физических подтверждения; печать сама по себе ничего не засчитывает.
+      const saved = await model.confirmHeadMarking({
+        role,
+        actorId,
+        rowId: apartment.id,
+        code,
+        expectedRevision: model.registry.revision,
+        expectedBinding: view.token,
+        ...next,
+      });
+      if (!saved) setMarks({ ...next, [kind]: false });
+    } finally {
+      submitting.current = false;
+    }
   }
   return (
-    <section aria-label={`Маркировка ${code}`}>
-      <h4>3. Маркировка</h4>
-      {view.reason && <BodyS>{view.reason}</BodyS>}
-      <HeadLabelPrint apartment={apartment} model={model} actorId={actorId} code={code} />
-      <Checkbox
-        label="Напечатаны"
-        checked={printed || view.marked}
-        disabled={disabled}
-        onChange={() => {
-          setPreview(null);
-          setPrinted(!printed);
-          if (printed) {
-            setDeviceLabel(false);
-            setSlotLabel(false);
-          }
-        }}
-      />
-      {view.marked ? (
-        <BodyS>Маркировка текущего экземпляра подтверждена.</BodyS>
-      ) : (
-        <>
+    <section className="installer-marking" aria-label={`Маркировка ${code}`}>
+      <div>
+        <h4>3. Маркировка</h4>
+        <small>
+          {view.reason || 'Напечатайте наклейки и наклейте их на устройство и слот коробки.'}
+        </small>
+      </div>
+      <div className="installer-mark-actions">
+        <HeadLabelPrint {...{ apartment, model, actorId, code }} />
+        {[
+          ['printed', 'Напечатаны'],
+          ['deviceLabel', 'Наклеена на устройство'],
+          ['slotLabel', 'Наклеена на слот'],
+        ].map(([key, label]) => (
           <Checkbox
-            label="Наклеена на устройство"
-            checked={deviceLabel}
-            disabled={disabled || !printed}
-            onChange={() => change(setDeviceLabel, !deviceLabel)}
+            key={key}
+            label={label}
+            checked={view.marked || marks[key]}
+            disabled={disabled || (key !== 'printed' && !marks.printed)}
+            onChange={() => toggle(key)}
           />
-          <Checkbox
-            label="Наклеена на слот"
-            checked={slotLabel}
-            disabled={disabled || !printed}
-            onChange={() => change(setSlotLabel, !slotLabel)}
-          />
-          <Button
-            text="Подтвердить маркировку"
-            disabled={disabled || !printed || !deviceLabel || !slotLabel}
-            onClick={() => {
-              model.invalidate();
-              setPreview({
-                role,
-                actorId,
-                rowId: apartment.id,
-                code,
-                expectedRevision: model.registry.revision,
-                expectedBinding: view.token,
-                printed,
-                deviceLabel,
-                slotLabel,
-              });
-            }}
-          />
-        </>
-      )}
-      {current && !disabled && (
-        <section className="confirmation" aria-label={`Подтверждение маркировки ${code}`}>
-          <BodyS>
-            {code} · {view.binding.model} · S/N {view.binding.sn}
-          </BodyS>
-          <BodyS>Будет сохранён факт наклеивания на этот экземпляр и его слот.</BodyS>
-          <div className="actions">
-            <Button
-              text="Сохранить маркировку"
-              disabled={model.busy}
-              onClick={async () => {
-                const request = preview;
-                setPreview(null);
-                setDeviceLabel(false);
-                setSlotLabel(false);
-                await model.confirmHeadMarking(request);
-              }}
-            />
-            <Button
-              text="Отменить маркировку"
-              view="secondary"
-              disabled={model.busy}
-              onClick={() => setPreview(null)}
-            />
-          </div>
-        </section>
-      )}
+        ))}
+      </div>
+      {view.marked && <BodyS>Маркировка текущего экземпляра подтверждена.</BodyS>}
     </section>
   );
 }

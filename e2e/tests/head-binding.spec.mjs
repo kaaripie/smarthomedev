@@ -61,7 +61,7 @@ async function startNewApartment(page, number, template) {
   await actor(page, 'Наладчик 2 · Наладчик');
   await find(page, number);
   await button(row(page, number), 'Сведения').click();
-  const drawer = page.getByRole('dialog', { name: `Квартира ${number}`, exact: true });
+  const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep
     .getByRole('checkbox')
@@ -84,7 +84,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   const head = drawer.getByRole('region', { name: 'Головная позиция H1', exact: true });
   const search = head.getByRole('region', { name: 'Поиск устройства H1', exact: true });
   await expect(drawer).not.toContainText('Нет поддерживаемого плана обязательных проверок Hn');
-  await expect(search).toContainText('Не назначен');
+  await expect(head.locator('.device-card-head')).toContainText('Не назначен');
   await expect(search).toContainText('Сверка с корпусом · Откроется после привязки');
   await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   const serial = search.getByRole('textbox', { name: 'Серийный номер колонки' });
@@ -112,9 +112,9 @@ test('speaker: create → template → technician → start → three-step Hn bi
   let apt = state.rows.find((r) => r.number === 'UC6-01');
   expect(apt.bound?.H1).toBeUndefined();
   await button(search, 'эмулировать успешную привязку').click();
-  await expect(search).toContainText('Назначен');
+  await expect(head.locator('.device-card-head')).toContainText('Назначен');
   await expect(search).toContainText('S/N: SN-BOX-0601');
-  await expect(head).toContainText('Модель экземпляра: Колонка SberBoom Home');
+  await expect(head).toContainText('Колонка SberBoom Home · S/N: SN-BOX-0601');
   state = await stored(page);
   apt = state.rows.find((r) => r.number === 'UC6-01');
   expect(apt.headBindings.H1).toMatchObject({
@@ -136,12 +136,11 @@ test('speaker: create → template → technician → start → three-step Hn bi
   const marking = head.getByRole('region', { name: 'Маркировка H1', exact: true });
   await tick(marking, 'Напечатаны');
   await tick(marking, 'Наклеена на устройство');
-  await tick(marking, 'Наклеена на слот');
-  await button(marking, 'Подтвердить маркировку').click();
-  await button(
-    drawer.getByRole('region', { name: 'Подтверждение маркировки H1' }),
-    'Сохранить маркировку',
-  ).click();
+  expect(
+    (await stored(page)).rows.find((r) => r.number === 'UC6-01').headMarkings?.H1,
+  ).toBeUndefined();
+  await expect(button(marking, 'Подтвердить маркировку')).toHaveCount(0);
+  await marking.getByRole('checkbox', { name: 'Наклеена на слот', exact: true }).press('Space');
   await expect(drawer.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -150,7 +149,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   apt = state.rows.find((r) => r.number === 'UC6-01');
   expect(apt.phase).toBe('devices');
   await page.reload();
-  await expect(button(page, 'Обновить данные')).toBeEnabled();
+  await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect((await stored(page)).rows.find((r) => r.number === 'UC6-01').bound.H1).toBe(apt.bound.H1);
 });
 
@@ -167,14 +166,14 @@ test('hub: service home card «Использовать», then «Не то ус
   await expect(search).toContainText(
     'Найдено хабов: 3. Выберите один и сверьте его S/N с корпусом.',
   );
-  await expect(search).toContainText('Тест прототипа');
+  await expect(search).not.toContainText('Тест прототипа');
   await expect(search).toContainText('Сверка с корпусом · Откроется после выбора хаба');
   await page.screenshot({ path: info.outputPath('hub-cards.png'), fullPage: false });
   const card = search
     .getByRole('status', { name: 'Найдено: Умный хаб Sber' })
     .filter({ hasText: 'SN-STHUB-202' });
   await button(card, 'Использовать').click();
-  await expect(search).toContainText('Назначен');
+  await expect(head.locator('.device-card-head')).toContainText('Назначен');
   await expect(search).toContainText('Device ID: HUB-STAND-202');
   await expect(head).toContainText('S/N: SN-STHUB-202');
   await button(search, 'Не то устройство').click();
@@ -182,7 +181,7 @@ test('hub: service home card «Использовать», then «Не то ус
   await expect(modal).toContainText('Хаб будет отвязан от B2B и возвращён в сервисный дом Салют.');
   await button(modal, 'Вернуть и начать заново').click();
   await expect(modal).toHaveCount(0);
-  await expect(search).toContainText('Не назначен');
+  await expect(head.locator('.device-card-head')).toContainText('Не назначен');
   await expect(search).toContainText('Найдено хабов: 3.');
   const apt = (await stored(page)).rows.find((r) => r.number === 'UC6-02');
   expect(apt.bound?.H2).toBeUndefined();
@@ -228,7 +227,7 @@ test('RP+tech: one combined login assigns itself and binds H1 via the technician
   await button(preview, 'Подтвердить назначение').click();
   await expect(preview).toHaveCount(0);
   await button(row(page, number), 'Сведения').click();
-  const drawer = page.getByRole('dialog', { name: `Квартира ${number}`, exact: true });
+  const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep
     .getByRole('checkbox')

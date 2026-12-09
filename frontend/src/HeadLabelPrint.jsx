@@ -23,6 +23,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code }) {
   return (
     <section aria-label={`Печать этикеток ${code}`}>
       <Button
+        view="secondary"
         size="s"
         text="Напечатать наклейки"
         disabled={blocked || current}
@@ -57,6 +58,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code }) {
           />
           <div className="actions">
             <Button
+              view="secondary"
               text="Печатать пару этикеток"
               disabled={blocked || !loaded}
               onClick={() => {

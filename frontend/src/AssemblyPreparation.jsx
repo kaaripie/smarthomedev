@@ -4,6 +4,8 @@ import { assemblyManifest, assemblyStartReason, preparationChecks } from './api/
 import { deviceModel } from './api/device-models.mjs';
 import { objectOf } from './assembly_finish/kit-document.mjs';
 import { apartmentMeta } from './registry/apartment-params.mjs';
+import { activeApartment } from './api/work-session.mjs';
+import { StageSessionControls } from './HeadStagePanel.jsx';
 
 const columns = [
   { id: 'type', label: 'Тип' },
@@ -17,6 +19,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
   if (!model.registry.technician?.work || apartment.worker !== actorId) return null;
   const manifest = assemblyManifest(apartment, model.registry.templates);
   const reason = assemblyStartReason(model.registry, apartment, actorId);
+  const occupied = !apartment.started && activeApartment(model.registry, actorId, apartment.id);
   const complete = preparationChecks.every(({ key }) => checks[key] === true);
   return (
     <>
@@ -70,6 +73,17 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
           </>
         )}
         {reason && !apartment.started && reason !== manifest.reason && <BodyS>{reason}</BodyS>}
+        {occupied &&
+          reason ===
+            `Сначала завершите или безопасно приостановите квартиру ${occupied.number}` && (
+            <StageSessionControls
+              model={model}
+              apartment={occupied}
+              actorId={actorId}
+              role={role}
+              pauseLabel={'Приостановить квартиру ' + occupied.number}
+            />
+          )}
         {preparationChecks.map(({ key, label }) => (
           <div key={key}>
             <Checkbox
@@ -90,6 +104,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
         ))}
         {!completed && (
           <Button
+            view={preview ? 'secondary' : 'accent'}
             text="Начать работу"
             disabled={model.busy || Boolean(reason) || !complete}
             onClick={() => setPreview(true)}
@@ -103,6 +118,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
             </BodyS>
             <div className="actions">
               <Button
+                view="accent"
                 text="Подтвердить начало сборки"
                 disabled={model.busy}
                 onClick={() => {

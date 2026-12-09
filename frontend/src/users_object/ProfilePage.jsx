@@ -48,7 +48,7 @@ export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople }) {
           </div>
           {profile.data.actions?.includes('openAllPeople') && onOpenAllPeople && (
             <div>
-              <Button view="accent" text={teamUi.allPeople} onClick={onOpenAllPeople} />
+              <Button view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
             </div>
           )}
         </section>

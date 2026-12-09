@@ -50,7 +50,7 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
         <div className="shipments-modal-footer">
           <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           <Button
-            view={danger ? 'critical' : 'default'}
+            view={danger ? 'critical' : 'accent'}
             text={submit}
             disabled={busy}
             onClick={onSubmit}
@@ -124,7 +124,7 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
         {allowed.has('approve') && (
           <Button
             size="s"
-            view="default"
+            view="accent"
             text="Подтвердить"
             onClick={() => actions.decide('approve')}
           />
@@ -138,14 +138,14 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           />
         )}
         {allowed.has('withdraw') && (
-          <Button size="s" view="secondary" text="Отозвать заявку" onClick={actions.withdraw} />
+          <Button size="s" view="critical" text="Отозвать заявку" onClick={actions.withdraw} />
         )}
         {allowed.has('assignWorker') &&
           renderAssignWorker?.({ apartmentId: view.apartmentId, worker: request.worker })}
         {approved && allowed.has('start') && (
           <Button
             size="s"
-            view="default"
+            view="accent"
             text="Начать работу по сервису"
             disabled={actions.busy}
             onClick={actions.start}
@@ -163,7 +163,7 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           <span title={complete?.message || undefined}>
             <Button
               size="s"
-              view="default"
+              view="accent"
               text="Завершить сервис"
               disabled={Boolean(complete)}
               onClick={actions.complete}
@@ -469,6 +469,7 @@ export function ServicePanel({
           id="service-withdraw"
           title={`Отозвать заявку ${open.id}`}
           submit="Отозвать"
+          danger
           busy={busy}
           onSubmit={() => run('withdrawServiceRequest', { requestId: open.id })}
           onClose={close}

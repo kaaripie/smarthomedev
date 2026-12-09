@@ -164,7 +164,7 @@ export function AllPeoplePage({ api, identity = {}, objectId }) {
             {selection.length}
           </span>
           <Button
-            view="accent"
+            view="secondary"
             size="s"
             text={teamUi.addToObjects}
             onClick={(e) => openRoster(e.currentTarget)}
@@ -270,8 +270,7 @@ export function AllPeoplePage({ api, identity = {}, objectId }) {
                     {p.actions.includes('deactivateEmployee') && (
                       <Button
                         size="s"
-                        view="secondary"
-                        className="uo-danger"
+                        view="critical"
                         text={teamUi.deactivate}
                         onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
                       />

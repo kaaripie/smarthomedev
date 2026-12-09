@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import SearchOutline from '@salutejs/sdds-icons/16/SearchOutline';
 import {
   Badge,
   BodyS,
@@ -64,11 +65,14 @@ const tabs = {
 };
 const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
-function Pick({ label, value, options, onChange }) {
+function Pick({ label, value, options, onChange, compact = false }) {
   return (
     <div>
       <Select
-        label={label}
+        label={compact ? undefined : label}
+        aria-label={label}
+        placeholder={compact ? label : undefined}
+        size={compact ? 's' : undefined}
         labelPlacement="outer"
         items={options}
         value={value}
@@ -89,7 +93,7 @@ const matches = (a, t) =>
   (t === 'service' && (a.service || a.rework || a.manualReturnActive)) ||
   (t === 'archive' && a.resident);
 
-function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh }) {
+function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh, ...detailRoute }) {
   const scoped = useMemo(() => registryForWorkspace(api, workspace), [api, workspace]);
   const model = useRegistry(scoped);
   const service = useMemo(
@@ -126,6 +130,7 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh 
   }, [registryRevision, overviewRevision, model.busy, model.isDemo]);
   return (
     <RegistryScreen
+      {...detailRoute}
       model={{
         ...model,
         api: scoped,
@@ -141,8 +146,21 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh 
   );
 }
 
-function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh }) {
+function RegistryScreen({
+  model,
+  resident,
+  role,
+  service,
+  onTransfer,
+  onRefresh,
+  detail,
+  onOpenApartment,
+  onCloseApartment,
+}) {
   const opener = useRef(null);
+  useEffect(() => {
+    if (!detail && opener.current?.isConnected) opener.current.focus();
+  }, [detail]);
   const developer = ['dev', 'manager'].includes(role);
   // Вкладки застройщика — apartmentTabs() прототипа (side developer), состояние передачи — из
   // проекции приглашений сервера; без неё (нет resident) — прежние вкладки.
@@ -158,8 +176,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     [worker, setWorker] = useState('all'),
     [templateState, setTemplateState] = useState('all');
   const [selected, setSelected] = useState([]),
-    [target, setTarget] = useState(''),
-    [detail, setDetail] = useState(null);
+    [target, setTarget] = useState('');
   const [report, setReport] = useState(null);
   const [transfer, setTransfer] = useState(null);
   const [toastText, toast] = useToast();
@@ -168,7 +185,6 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     setTransfer(null);
     setReport(null);
     setSelected([]);
-    setDetail(null);
     model.invalidate();
   }
   function change(setter, value) {
@@ -179,8 +195,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     model.invalidate();
     // Вкладки застройщика считаются по проекции приглашений: после сервиса в карточке — свежая.
     resident?.reload();
-    setDetail(null);
-    opener.current?.focus();
+    onCloseApartment();
   }
   const controls = (
     <Button
@@ -355,7 +370,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
             onClick={(event) => {
               opener.current = event.currentTarget;
               model.invalidate();
-              setDetail(a.id);
+              onOpenApartment(a.id);
             }}
           />
           {resident?.rowActions(a)}
@@ -382,334 +397,358 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
   ]);
   return (
     <main aria-busy={model.busy}>
-      <div className="page-toolbar">
-        <BodyXS className="muted">{model.registry.objectLabel} / Квартиры</BodyXS>
-      </div>
-      {model.busy && <p role="status">Выполняется операция…</p>}
-      {!apartment && model.error && (
-        <div className="feedback">
-          <Note role="alert" text={model.error} view="negative" size="s" />
+      <div hidden={Boolean(detail)}>
+        <div className="page-toolbar">
+          <BodyXS className="muted">{model.registry.objectLabel} / Квартиры</BodyXS>
         </div>
-      )}
-      {reporting.visible && report?.context === reportContext && (
-        <div className="feedback">
-          <Note
-            role={report.error ? 'alert' : 'status'}
-            text={report.text}
-            view={report.error ? 'negative' : 'positive'}
-            size="s"
-          />
-        </div>
-      )}
-      {resident?.elements}
-      {!apartment && model.notice && (
-        <div className="feedback">
-          <Note role="status" text={model.notice} view="positive" size="s" />
-        </div>
-      )}
-      <fieldset disabled={model.busy} className="registry-fieldset">
-        <header className="page-heading">
-          <div>
-            <H3 role="heading" aria-level={1}>
-              Квартиры
-            </H3>
-            <BodyS className="muted">
-              {model.registry.objectLabel || 'Объект'} · Квартир: {rows.length}
-            </BodyS>
+        {model.busy && <p role="status">Выполняется операция…</p>}
+        {!apartment && model.error && (
+          <div className="feedback">
+            <Note role="alert" text={model.error} view="negative" size="s" />
           </div>
-          <div className="registry-heading-actions">
-            {reporting.visible && (
-              <ApartmentReportButton
-                rows={rows}
-                object={reporting.object}
-                userName={model.registry.session?.displayName || roles[role]}
-                stages={stages}
-                templates={templates}
-                workers={workers}
-                disabled={model.busy || Boolean(model.error)}
-                onSaved={(text) => setReport({ text, context: reportContext })}
-                onError={(text) => setReport({ text, context: reportContext, error: true })}
+        )}
+        {reporting.visible && report?.context === reportContext && (
+          <div className="feedback">
+            <Note
+              role={report.error ? 'alert' : 'status'}
+              text={report.text}
+              view={report.error ? 'negative' : 'positive'}
+              size="s"
+            />
+          </div>
+        )}
+        {resident?.elements}
+        {!apartment && model.notice && (
+          <div className="feedback">
+            <Note role="status" text={model.notice} view="positive" size="s" />
+          </div>
+        )}
+        <fieldset disabled={model.busy} className="registry-fieldset">
+          <header className="page-heading">
+            <div>
+              <H3 role="heading" aria-level={1}>
+                Квартиры
+              </H3>
+              <BodyS className="muted">
+                {model.registry.objectLabel || 'Объект'} · Квартир: {rows.length}
+              </BodyS>
+            </div>
+            <div className="registry-heading-actions">
+              {reporting.visible && (
+                <ApartmentReportButton
+                  rows={rows}
+                  object={reporting.object}
+                  userName={model.registry.session?.displayName || roles[role]}
+                  stages={stages}
+                  templates={templates}
+                  workers={workers}
+                  disabled={model.busy || Boolean(model.error)}
+                  onSaved={(text) => setReport({ text, context: reportContext })}
+                  onError={(text) => setReport({ text, context: reportContext, error: true })}
+                />
+              )}
+              {controls}
+              {apartmentsAllowed && (
+                <>
+                  <Button
+                    view="secondary"
+                    text="Добавить квартиру"
+                    disabled={model.busy}
+                    onClick={() => setDialog({ kind: 'add', context: dialogContext })}
+                  />
+                  <Button
+                    view={selected.length || dialog ? 'secondary' : 'accent'}
+                    text="Импортировать список квартир"
+                    disabled={model.busy}
+                    onClick={() => setDialog({ kind: 'import', context: dialogContext })}
+                  />
+                </>
+              )}
+            </div>
+          </header>
+          <RegistryTabs
+            value={tab}
+            disabled={model.busy}
+            onChange={(value) => change(setTab, value)}
+            items={
+              developerTabs
+                ? Object.entries(DEVELOPER_TABS).map(([value, label]) => ({
+                    value,
+                    label,
+                    count: rows.filter((a) => tabMatches(a, value)).length,
+                  }))
+                : Object.entries(tabs)
+                    .filter(([id]) => !developer || id !== 'work')
+                    .map(([value, label]) => ({
+                      value,
+                      label: developer && value === 'archive' ? 'У жителя' : label,
+                      count: rows.filter((a) => matches(a, value)).length,
+                    }))
+            }
+          />
+          <section aria-label="Фильтры" className="filter-card">
+            <div className="filters">
+              <div className="registry-query">
+                <TextField
+                  aria-label="Поиск квартир"
+                  size="s"
+                  contentLeft={<SearchOutline aria-hidden="true" />}
+                  value={query}
+                  placeholder="Квартира, шаблон, исполнитель"
+                  onChange={(e) => change(setQuery, e.target.value)}
+                />
+              </div>
+              <Pick
+                label="Статус комплекта"
+                compact
+                value={status}
+                options={items(
+                  // v8.12: у застройщика/менеджера только «Собран» и «Сервис и доработки».
+                  developer
+                    ? {
+                        all: 'Все статусы комплекта',
+                        packed: 'Собран',
+                        service: 'Сервис и доработки',
+                      }
+                    : {
+                        all: 'Все статусы',
+                        ...stages,
+                        service: 'Сервис и доработки',
+                        attention: 'Требует внимания',
+                      },
+                )}
+                onChange={(v) => change(setStatus, v)}
               />
-            )}
-            {controls}
-            {apartmentsAllowed && (
-              <>
+              {resident?.mineFilter}
+              {model.registry.technician?.work && (
                 <Button
                   view="secondary"
-                  text="Добавить квартиру"
-                  disabled={model.busy}
-                  onClick={() => setDialog({ kind: 'add', context: dialogContext })}
-                />
-                <Button
-                  view="default"
-                  text="Импортировать список квартир"
-                  disabled={model.busy}
-                  onClick={() => setDialog({ kind: 'import', context: dialogContext })}
-                />
-              </>
-            )}
-          </div>
-        </header>
-        <RegistryTabs
-          value={tab}
-          disabled={model.busy}
-          onChange={(value) => change(setTab, value)}
-          items={
-            developerTabs
-              ? Object.entries(DEVELOPER_TABS).map(([value, label]) => ({
-                  value,
-                  label,
-                  count: rows.filter((a) => tabMatches(a, value)).length,
-                }))
-              : Object.entries(tabs)
-                  .filter(([id]) => !developer || id !== 'work')
-                  .map(([value, label]) => ({
-                    value,
-                    label: developer && value === 'archive' ? 'У жителя' : label,
-                    count: rows.filter((a) => matches(a, value)).length,
-                  }))
-          }
-        />
-        <section aria-label="Фильтры" className="filter-card">
-          <div className="filters">
-            <div>
-              <span className="field-label">Поиск по реестру</span>
-              <TextField
-                aria-label="Поиск квартир"
-                value={query}
-                placeholder="Квартира, шаблон, исполнитель"
-                onChange={(e) => change(setQuery, e.target.value)}
-              />
-            </div>
-            <Pick
-              label="Статус комплекта"
-              value={status}
-              options={items(
-                // v8.12: у застройщика/менеджера только «Собран» и «Сервис и доработки».
-                developer
-                  ? {
-                      all: 'Все статусы комплекта',
-                      packed: 'Собран',
-                      service: 'Сервис и доработки',
-                    }
-                  : {
-                      all: 'Все статусы',
-                      ...stages,
-                      service: 'Сервис и доработки',
-                      attention: 'Требует внимания',
-                    },
-              )}
-              onChange={(v) => change(setStatus, v)}
-            />
-            {resident?.filterControls}
-            <Button
-              view="secondary"
-              text="Сбросить фильтры"
-              onClick={() => {
-                setQuery('');
-                setStatus('all');
-                setTpl('all');
-                setWorker('all');
-                setTemplateState('all');
-                resident?.resetFilters();
-                clear();
-              }}
-            />
-            {model.registry.technician?.work && (
-              <Button
-                view="secondary"
-                text="Только мои"
-                aria-pressed={worker === model.registry.session.actorId}
-                onClick={() =>
-                  change(
-                    setWorker,
-                    worker === model.registry.session.actorId
-                      ? 'all'
-                      : model.registry.session.actorId,
-                  )
-                }
-              />
-            )}
-          </div>
-          <details className="extra-filters">
-            <summary>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</summary>
-            <div className="extra-filter-grid">
-              <Pick
-                label="Шаблон"
-                value={tpl}
-                options={[
-                  { value: 'all', label: 'Все шаблоны' },
-                  { value: 'none', label: 'Не назначен' },
-                  ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
-                ]}
-                onChange={(v) => change(setTpl, v)}
-              />
-              <Pick
-                label="Состояние шаблона в квартире"
-                value={templateState}
-                options={items({
-                  all: 'Все состояния шаблона',
-                  ...templateStates,
-                  rework: 'Назначены работы по обновлению',
-                })}
-                onChange={(v) => change(setTemplateState, v)}
-              />
-              {/* v8.12: селекта «Исполнитель» у застройщика/менеджера нет. */}
-              {!developer && (
-                <Pick
-                  label="Исполнитель"
-                  value={worker}
-                  options={[
-                    { value: 'all', label: 'Все исполнители' },
-                    { value: 'none', label: 'Не назначен' },
-                    ...workers.map((w) => ({ value: w.id, label: w.name })),
-                  ]}
-                  onChange={(v) => change(setWorker, v)}
-                />
-              )}
-            </div>
-          </details>
-        </section>
-        {selectable && (
-          <div className="selection-line">
-            <Checkbox
-              label="Выбрать все показанные"
-              checked={!!filtered.length && filtered.every((a) => checked.has(a.id))}
-              indeterminate={
-                filtered.some((a) => checked.has(a.id)) && !filtered.every((a) => checked.has(a.id))
-              }
-              disabled={!filtered.length}
-              onChange={() => {
-                setTransfer(null);
-                model.invalidate();
-                setSelected(
-                  filtered.every((a) => checked.has(a.id)) ? [] : filtered.map((a) => a.id),
-                );
-              }}
-            />
-            <span className="muted">Найдено: {filtered.length}</span>
-          </div>
-        )}
-        {selectable && selected.length > 0 && (
-          <div className="batchbar">
-            <strong>Выбрано: {selected.length}</strong>
-            {permissions.template && (
-              <Button text="Назначить шаблон" onClick={() => prepare('template')} />
-            )}
-            {permissions.worker && (
-              <Button text="Назначить наладчика" onClick={() => prepare('worker')} />
-            )}
-            {resident?.batchButtons(selected, () => setSelected([]))}
-            {onTransfer && (
-              <Button
-                view="secondary"
-                text="Подготовить передачу застройщику"
-                onClick={prepareTransfer}
-              />
-            )}
-            <Button view="secondary" text="Снять выбор" onClick={clear} />
-          </div>
-        )}
-        {transfer && (
-          <section className="confirmation" aria-label="Подготовить передачу">
-            <H4 as="h2">Подготовить передачу</H4>
-            <p>
-              Выбрано {transfer.length}. Доступно: {transfer.filter((item) => item.ok).length}.
-              Исключено: {transfer.filter((item) => !item.ok).length}.
-            </p>
-            <ul>
-              {transfer.map((item) => (
-                <li key={item.apartmentId}>
-                  {item.label}: {item.ok ? 'Доступна' : item.message}
-                </li>
-              ))}
-            </ul>
-            <p>Исключённые квартиры не изменятся.</p>
-            <div className="actions">
-              {transfer.some((item) => item.ok) && (
-                <Button
-                  text={`К отгрузке (${transfer.filter((item) => item.ok).length})`}
+                  size="s"
+                  text="Только мои"
+                  aria-pressed={worker === model.registry.session.actorId}
                   onClick={() =>
-                    onTransfer(transfer.filter((item) => item.ok).map((item) => item.apartmentId))
+                    change(
+                      setWorker,
+                      worker === model.registry.session.actorId
+                        ? 'all'
+                        : model.registry.session.actorId,
+                    )
                   }
                 />
               )}
-              <Button view="secondary" text="Отмена" onClick={() => setTransfer(null)} />
-            </div>
-          </section>
-        )}
-        {preview && (
-          <section className="confirmation" aria-label="Подтверждение назначения">
-            <H4 role="heading" aria-level={2}>
-              {preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}
-            </H4>
-            <p>
-              Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено:{' '}
-              {preview.items.length - allowed}.
-            </p>
-            <ul>
-              {preview.items.map((a) => (
-                <li key={a.id}>
-                  Квартира {a.number}: {a.reason || 'Доступна'}
-                </li>
-              ))}
-            </ul>
-            <Pick
-              label="Новое значение"
-              value={target}
-              options={(preview.kind === 'template' ? templates : workers).map((x) => ({
-                value: x.id,
-                label: x.name + (x.version ? ` · v${x.version}` : ''),
-              }))}
-              onChange={setTarget}
-            />
-            <p>
-              Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.
-            </p>
-            <div className="actions">
               <Button
-                text="Подтвердить назначение"
-                disabled={!target || !allowed}
-                onClick={commit}
+                view="secondary"
+                size="s"
+                text="Сбросить фильтры"
+                onClick={() => {
+                  setQuery('');
+                  setStatus('all');
+                  setTpl('all');
+                  setWorker('all');
+                  setTemplateState('all');
+                  resident?.resetFilters();
+                  clear();
+                }}
               />
-              <Button view="secondary" text="Отмена" onClick={model.invalidate} />
             </div>
+            {resident?.filterControls}
+            <details className="extra-filters">
+              <summary>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</summary>
+              <div className="extra-filter-grid">
+                <Pick
+                  label="Шаблон"
+                  value={tpl}
+                  options={[
+                    { value: 'all', label: 'Все шаблоны' },
+                    { value: 'none', label: 'Не назначен' },
+                    ...templates.map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` })),
+                  ]}
+                  onChange={(v) => change(setTpl, v)}
+                />
+                <Pick
+                  label="Состояние шаблона в квартире"
+                  value={templateState}
+                  options={items({
+                    all: 'Все состояния шаблона',
+                    ...templateStates,
+                    rework: 'Назначены работы по обновлению',
+                  })}
+                  onChange={(v) => change(setTemplateState, v)}
+                />
+                {/* v8.12: селекта «Исполнитель» у застройщика/менеджера нет. */}
+                {!developer && (
+                  <Pick
+                    label="Исполнитель"
+                    value={worker}
+                    options={[
+                      { value: 'all', label: 'Все исполнители' },
+                      { value: 'none', label: 'Не назначен' },
+                      ...workers.map((w) => ({ value: w.id, label: w.name })),
+                    ]}
+                    onChange={(v) => change(setWorker, v)}
+                  />
+                )}
+              </div>
+            </details>
           </section>
-        )}
-        <div
-          id="registry-panel"
-          role="tabpanel"
-          aria-labelledby={`registry-tab-${tab}`}
-          tabIndex={0}
-          className={`workspace${apartment ? ' has-panel' : ''}`}
-        >
-          <div className="registry-content">
-            <section aria-label="Реестр квартир" className="table-wrap">
-              {filtered.length ? (
-                <Table data={filtered} columns={columns} />
-              ) : (
-                <p className="empty">Квартиры не найдены. Измените фильтры.</p>
-              )}
-            </section>
-            <BodyXS className="table-footer">
-              Показано {filtered.length} из {rows.filter((a) => tabMatches(a, tab)).length} ·
-              Счётчики вкладок — до фильтрации
-            </BodyXS>
-          </div>
-          {apartment && (
-            <ApartmentPanel
-              apartment={apartment}
-              model={model}
-              role={role}
-              service={service}
-              responsibleStrip={resident?.strip(apartment)}
-              onServiceChanged={resident?.reload}
-              toast={toast}
-              onClose={closeDetails}
-            />
+          {selectable && (
+            <div className="selection-line">
+              <Checkbox
+                label="Выбрать все показанные"
+                checked={!!filtered.length && filtered.every((a) => checked.has(a.id))}
+                indeterminate={
+                  filtered.some((a) => checked.has(a.id)) &&
+                  !filtered.every((a) => checked.has(a.id))
+                }
+                disabled={!filtered.length}
+                onChange={() => {
+                  setTransfer(null);
+                  model.invalidate();
+                  setSelected(
+                    filtered.every((a) => checked.has(a.id)) ? [] : filtered.map((a) => a.id),
+                  );
+                }}
+              />
+              <span className="muted">Найдено: {filtered.length}</span>
+            </div>
           )}
-        </div>
-      </fieldset>
+          {selectable && selected.length > 0 && (
+            <div className="batchbar">
+              <strong>Выбрано: {selected.length}</strong>
+              {permissions.template && (
+                <Button
+                  view={!preview && !transfer ? 'accent' : 'secondary'}
+                  text="Назначить шаблон"
+                  onClick={() => prepare('template')}
+                />
+              )}
+              {permissions.worker && (
+                <Button
+                  view={!permissions.template && !preview && !transfer ? 'accent' : 'secondary'}
+                  text="Назначить наладчика"
+                  onClick={() => prepare('worker')}
+                />
+              )}
+              {resident?.batchButtons(selected, () => setSelected([]))}
+              {onTransfer && (
+                <Button
+                  view="secondary"
+                  text="Подготовить передачу застройщику"
+                  onClick={prepareTransfer}
+                />
+              )}
+              <Button view="secondary" text="Снять выбор" onClick={clear} />
+            </div>
+          )}
+          {transfer && (
+            <section className="confirmation" aria-label="Подготовить передачу">
+              <H4 as="h2">Подготовить передачу</H4>
+              <p>
+                Выбрано {transfer.length}. Доступно: {transfer.filter((item) => item.ok).length}.
+                Исключено: {transfer.filter((item) => !item.ok).length}.
+              </p>
+              <ul>
+                {transfer.map((item) => (
+                  <li key={item.apartmentId}>
+                    {item.label}: {item.ok ? 'Доступна' : item.message}
+                  </li>
+                ))}
+              </ul>
+              <p>Исключённые квартиры не изменятся.</p>
+              <div className="actions">
+                {transfer.some((item) => item.ok) && (
+                  <Button
+                    view="secondary"
+                    text={`К отгрузке (${transfer.filter((item) => item.ok).length})`}
+                    onClick={() =>
+                      onTransfer(transfer.filter((item) => item.ok).map((item) => item.apartmentId))
+                    }
+                  />
+                )}
+                <Button view="secondary" text="Отмена" onClick={() => setTransfer(null)} />
+              </div>
+            </section>
+          )}
+          {preview && (
+            <section className="confirmation" aria-label="Подтверждение назначения">
+              <H4 role="heading" aria-level={2}>
+                {preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}
+              </H4>
+              <p>
+                Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено:{' '}
+                {preview.items.length - allowed}.
+              </p>
+              <ul>
+                {preview.items.map((a) => (
+                  <li key={a.id}>
+                    Квартира {a.number}: {a.reason || 'Доступна'}
+                  </li>
+                ))}
+              </ul>
+              <Pick
+                label="Новое значение"
+                value={target}
+                options={(preview.kind === 'template' ? templates : workers).map((x) => ({
+                  value: x.id,
+                  label: x.name + (x.version ? ` · v${x.version}` : ''),
+                }))}
+                onChange={setTarget}
+              />
+              <p>
+                Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.
+              </p>
+              <div className="actions">
+                <Button
+                  view="accent"
+                  text="Подтвердить назначение"
+                  disabled={!target || !allowed}
+                  onClick={commit}
+                />
+                <Button view="secondary" text="Отмена" onClick={model.invalidate} />
+              </div>
+            </section>
+          )}
+          <div
+            id="registry-panel"
+            role="tabpanel"
+            aria-labelledby={`registry-tab-${tab}`}
+            tabIndex={0}
+            className={`workspace${apartment ? ' has-panel' : ''}`}
+          >
+            <div className="registry-content">
+              <section aria-label="Реестр квартир" className="table-wrap">
+                {filtered.length ? (
+                  <Table data={filtered} columns={columns} />
+                ) : (
+                  <p className="empty">Квартиры не найдены. Измените фильтры.</p>
+                )}
+              </section>
+              <BodyXS className="table-footer">
+                Показано {filtered.length} из {rows.filter((a) => tabMatches(a, tab)).length} ·
+                Счётчики вкладок — до фильтрации
+              </BodyXS>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      {detail && !apartment && (
+        <section aria-label="Карточка квартиры">
+          <p role="status">Квартира недоступна в этом объекте.</p>
+          <Button view="secondary" text="Вернуться в реестр" onClick={closeDetails} />
+        </section>
+      )}
+      {apartment && (
+        <ApartmentPanel
+          apartment={apartment}
+          model={model}
+          role={role}
+          service={service}
+          responsibleStrip={resident?.strip(apartment)}
+          onServiceChanged={resident?.reload}
+          toast={toast}
+          onClose={closeDetails}
+        />
+      )}
       {dialog?.context === dialogContext && apartmentsAllowed && (
         <ApartmentDialog
           key={dialog.context + dialog.kind}

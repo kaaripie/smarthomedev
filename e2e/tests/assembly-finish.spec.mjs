@@ -56,7 +56,7 @@ async function passFinalChecks(page, dialog) {
   const online = item(dialog, 'final_online_0');
   await expect(online.getByRole('checkbox', { name: 'Сценарий сработал' })).toBeDisabled();
   await online.getByRole('button', { name: 'Запустить', exact: true }).click();
-  await expect(online).toContainText('Демо: запуск эмулирован');
+  await expect(online).toContainText('Подтвердите результат на стенде');
   await tick(online, 'Сценарий сработал');
   await tick(item(dialog, 'final_router_off'), 'Интернет отключён');
   await tick(item(dialog, 'final_offline_1'), 'Сценарий сработал');
@@ -122,12 +122,9 @@ test('положительный путь: итоговые проверки →
   expect(JSON.stringify(row.snapshot)).not.toContain('photo-');
   // Перезагрузка: состояние и фото читаются через API, ничего не пересчитывается в браузере.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Обновить данные', exact: true })).toBeEnabled();
+  await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect(await raw(page)).toBe(stored);
-  await page.locator('.role').getByRole('combobox').click();
-  await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
-  await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
-  await page.getByRole('button', { name: 'Сведения', exact: true }).click();
+  await expect(page.locator('.role').getByRole('combobox')).toHaveValue('Наладчик');
   const again = await settledDrawer(page);
   await expect(tab(again, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
   const right2 = again.getByRole('region', { name: 'Пломба комплекта' });

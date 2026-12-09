@@ -40,7 +40,7 @@
   flex: none;
   color: var(--text-primary);
 }
-.cab-demo .role > div {
+.cab-demo :is(.role, .cab-tech-picker) > div {
   background: var(--surface-solid-card);
   border-radius: 9px;
 }

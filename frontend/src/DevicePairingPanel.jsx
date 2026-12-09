@@ -36,7 +36,9 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
   const current = confirm?.revision === revision ? confirm : null;
   return (
     <section aria-label="Подключение устройств" className="device-pairing">
-      {view.reason && <BodyS role="note">{view.reason}</BodyS>}
+      {view.reason && view.reason !== 'Подключение устройств доступно на этапе «Устройства»' && (
+        <BodyS role="note">{view.reason}</BodyS>
+      )}
       {position && (
         <section className="confirmation device-card" aria-label={`Позиция ${position.code}`}>
           <div className="device-card-head">
@@ -144,8 +146,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     {position.searchHere ? PAIRING_TEXT.hintActive : PAIRING_TEXT.hintIdle}
                   </BodyS>
                   {demoBuild && model.isDemo && position.searchHere && (
-                    <div className="proto-test" role="group" aria-label="Тест прототипа">
-                      <strong>Тест прототипа</strong>
+                    <div className="proto-test" role="group" aria-label="Поиск на стенде">
                       <Button
                         text="Эмулировать нахождение устройства"
                         size="s"
@@ -246,7 +247,6 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               )
             }
           />
-          <small>Проверка блокировки готовности состава</small>
         </div>
       )}
       <section

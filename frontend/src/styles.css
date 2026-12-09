@@ -103,10 +103,19 @@ summary {
   margin-bottom: 12px;
 }
 .filters {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(200px, 280px) auto;
-  gap: 12px;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cab-control-space);
+}
+.filters .registry-query {
+  flex: 0 1 22rem;
+}
+.filters > div:has([aria-label='Статус комплекта']) {
+  flex: 0 1 14rem;
+}
+.filters > button {
+  white-space: nowrap;
 }
 .filters > *,
 .extra-filter-grid > *,
@@ -350,9 +359,12 @@ summary:focus-visible,
   outline: 2px solid var(--text-info);
   outline-offset: 3px;
 }
-@media (min-width: 701px) and (max-width: 850px) {
-  .filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+@media (min-width: 701px) and (max-width: 1000px) {
+  .filters .registry-query {
+    flex-basis: clamp(11rem, 28vw, 19rem);
+  }
+  .filters > div:has([aria-label='Статус комплекта']) {
+    flex-basis: 11rem;
   }
 }
 @media (max-width: 700px) {
@@ -361,6 +373,7 @@ summary:focus-visible,
   }
   .filters,
   .extra-filter-grid {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
   .role {

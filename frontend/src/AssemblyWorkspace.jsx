@@ -112,7 +112,11 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
     positions.find((p) => Boolean(p.type?.startsWith('head-')) === (selected === 'heads'));
 
   const readonly = selected !== current && !(service && positionStep);
-  const locked = { ...viewModel, busy: viewModel.busy || readonly };
+  const locked = {
+    ...viewModel,
+    busy: viewModel.busy || readonly,
+    browsingStep: readonly && openKey && selected !== openKey,
+  };
   const shared = { apartment, actorId, role, model: locked };
   return (
     <section className="installer-workspace" aria-label="Карточка наладки">

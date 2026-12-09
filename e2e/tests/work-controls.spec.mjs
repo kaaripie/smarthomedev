@@ -16,12 +16,15 @@ async function open(page, patch = {}, otherActive = false) {
   };
   Object.assign(row, patch);
   if (otherActive) state.rows.find((item) => item.id === 'a2').started = true;
-  await page.addInitScript(({ key, value }) => {
-    if (location.origin === 'http://127.0.0.1:4173' && !sessionStorage.getItem('work-seeded')) {
-      localStorage.setItem(key, JSON.stringify(value));
-      sessionStorage.setItem('work-seeded', '1');
-    }
-  }, { key: KEY, value: state });
+  await page.addInitScript(
+    ({ key, value }) => {
+      if (location.origin === 'http://127.0.0.1:4173' && !sessionStorage.getItem('work-seeded')) {
+        localStorage.setItem(key, JSON.stringify(value));
+        sessionStorage.setItem('work-seeded', '1');
+      }
+    },
+    { key: KEY, value: state },
+  );
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Приостановить', exact: true })).toHaveCount(0);
   const role = page.locator('.role').getByRole('combobox');
@@ -33,11 +36,15 @@ async function open(page, patch = {}, otherActive = false) {
   return settledDrawer(page);
 }
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
-const confirmation = (scope) => scope.getByRole('region', {
-  name: 'Подтверждение рабочего действия', exact: true,
-});
+const confirmation = (scope) =>
+  scope.getByRole('region', {
+    name: 'Подтверждение рабочего действия',
+    exact: true,
+  });
 
-test('pause cancellation is read-only and pause/resume persist without losing bindings', async ({ page }) => {
+test('pause cancellation is read-only and pause/resume persist without losing bindings', async ({
+  page,
+}) => {
   const dialog = await open(page);
   const before = await raw(page);
   await button(dialog, 'Приостановить').click();
@@ -48,7 +55,9 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   expect(await raw(page)).toBe(before);
   await button(dialog, 'Приостановить').click();
   await button(dialog, 'Подтвердить действие').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Работа приостановлена.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Работа приостановлена.' }),
+  ).toBeVisible();
   await expect(button(dialog, 'Продолжить работу')).toBeEnabled();
   await expect(dialog.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   await button(dialog, 'Продолжить работу').click();
@@ -60,11 +69,13 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   expect(row.workSessionHistory.map((item) => item.action)).toEqual(['pause', 'resume']);
   expect(row.bound).toEqual({ H1: 'head-201' });
   await page.reload();
-  await expect(button(page, 'Обновить данные')).toBeEnabled();
+  await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect(await raw(page)).toBe(after);
 });
 
-test('head identity confirmation preserves the binding and does not finish the stage', async ({ page }) => {
+test('head identity confirmation preserves the binding and does not finish the stage', async ({
+  page,
+}) => {
   const dialog = await open(page);
   const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
   await expect(head).toContainText('SN-201');
@@ -73,7 +84,9 @@ test('head identity confirmation preserves the binding and does not finish the s
   await expect(confirmation(dialog)).toContainText('SN-201');
   expect(await raw(page)).toBe(before);
   await button(dialog, 'Подтвердить действие').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Сверка головного устройства сохранена.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Сверка головного устройства сохранена.' }),
+  ).toBeVisible();
   await expect(head).toContainText('Сверка сохранена. Маркировка ещё не подтверждена.');
   await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   const after = await raw(page);
@@ -83,7 +96,7 @@ test('head identity confirmation preserves the binding and does not finish the s
   expect(row.headIdentityHistory).toHaveLength(1);
   expect(row.sealed).not.toBe(true);
   await page.reload();
-  await expect(button(page, 'Обновить данные')).toBeEnabled();
+  await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect(await raw(page)).toBe(after);
 });
 
@@ -97,7 +110,9 @@ test('pending operations block pause and identity confirmation', async ({ page }
 
 test('unknown binding is not presented as a successful transfer', async ({ page }) => {
   const dialog = await open(page, {
-    headBindings: { H1: { status: 'unknown', deviceId: 'head-201', sn: 'SN-201', model: 'speaker' } },
+    headBindings: {
+      H1: { status: 'unknown', deviceId: 'head-201', sn: 'SN-201', model: 'speaker' },
+    },
   });
   const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
   await expect(head).toContainText('Ожидается подтверждённая привязка');
@@ -108,13 +123,17 @@ test('unknown binding is not presented as a successful transfer', async ({ page 
 test('another active apartment blocks resume', async ({ page }) => {
   const dialog = await open(page, { paused: true }, true);
   await expect(button(dialog, 'Продолжить работу')).toBeDisabled();
-  await expect(dialog.getByRole('group', { name: 'Управление сборкой', exact: true })).toContainText('102');
+  await expect(
+    dialog.getByRole('group', { name: 'Управление сборкой', exact: true }),
+  ).toContainText('102');
 });
 
 for (const kind of ['pause', 'identity']) {
   test(`stale ${kind} confirmation does not persist or announce success`, async ({ page }) => {
     const dialog = await open(page);
-    await (kind === 'pause' ? button(dialog, 'Приостановить').click() : dialog.getByRole('checkbox', {name:'Совпадают', exact:true}).press('Space'));
+    await (kind === 'pause'
+      ? button(dialog, 'Приостановить').click()
+      : dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space'));
     await page.evaluate((key) => {
       const state = JSON.parse(localStorage.getItem(key));
       state.revision++;
@@ -125,7 +144,9 @@ for (const kind of ['pause', 'identity']) {
     await button(dialog, 'Подтвердить действие').click();
     await expect(page.getByRole('alert')).toContainText('Данные изменились');
     await expect(confirmation(dialog)).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ })).toHaveCount(0);
+    await expect(
+      page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ }),
+    ).toHaveCount(0);
     expect(await raw(page)).toBe(before);
   });
 }

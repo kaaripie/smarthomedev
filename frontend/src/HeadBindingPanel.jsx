@@ -4,7 +4,7 @@ import { installerTools } from './installer-tools.mjs';
 // speakerBindingHTML, flowHubCards, flowHeadWrong). Только через API ЛК; действия УД в демо
 // явно эмулируются («Тест прототипа», «эмулировать успешную привязку»).
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, Spinner, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Button, Spinner, TextField } from '@salutejs/sdds-serv';
 import {
   HEAD_BINDING_TEXT as T,
   accountMissing,
@@ -12,7 +12,6 @@ import {
   hubHomeStep,
   hubsFound,
 } from './api/head-binding.mjs';
-import { headMarkingState } from './api/head-marking.mjs';
 import { RegistryModal } from './registry/RegistryModal.jsx';
 import './head-binding.css';
 
@@ -78,8 +77,6 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
 
   const base = { role, actorId, rowId, code };
   const enabled = !view.reason && !model.busy;
-  const marking = headMarkingState(model.registry, apartment, actorId, code);
-  const badge = headBadge(view, Boolean(view.binding && marking.verified && marking.marked));
   const run = (method, extra = {}) =>
     model.runApi((api) => api[method]({ ...base, ...extra, expectedRevision: revision }));
   function emulate(kind) {
@@ -100,7 +97,6 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
     <section className="head-binding" aria-label={`${T.search} ${code}`}>
       <div className="head-binding-title">
         <h4>1. {T.search}</h4>
-        <Badge text={badge.text} view={badge.view} size="s" />
       </div>
       {view.reason && <BodyS>{view.reason}</BodyS>}
       {view.binding ? (
@@ -190,7 +186,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
               <Button text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
               <Button
                 text={T.wrongConfirm}
-                view="default"
+                view="critical"
                 disabled={model.busy || wrong.expectedRevision !== revision}
                 onClick={() => {
                   const expectedRevision = wrong.expectedRevision;
@@ -238,7 +234,7 @@ function SpeakerSteps({
           {first ? (
             <span className="speaker-stage-done">{T.done}</span>
           ) : (
-            <Button text={T.done} size="s" disabled={!enabled} onClick={onApp} />
+            <Button view="secondary" text={T.done} size="s" disabled={!enabled} onClick={onApp} />
           )}
         </div>
       </li>
@@ -271,6 +267,7 @@ function SpeakerSteps({
             />
           ) : (
             <Button
+              view="secondary"
               text={T.done}
               size="s"
               disabled={!first || !enabled || !String(value).trim()}
@@ -330,7 +327,13 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             <small>{hub.registered ? hub.email : accountMissing(hub.actorName)}</small>
           </div>
           {!hub.registered && demoBuild && view.demo && (
-            <Button text={T.register} size="s" disabled={!enabled} onClick={onRegister} />
+            <Button
+              view="secondary"
+              text={T.register}
+              size="s"
+              disabled={!enabled}
+              onClick={onRegister}
+            />
           )}
         </div>
         <div className={`hub-status ${hub.home ? 'ok' : 'bad'}`}>
@@ -342,7 +345,13 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             </small>
           </div>
           {hub.registered && !hub.home && demoBuild && view.demo && (
-            <Button text={T.createHome} size="s" disabled={!enabled} onClick={onCreateHome} />
+            <Button
+              view="secondary"
+              text={T.createHome}
+              size="s"
+              disabled={!enabled}
+              onClick={onCreateHome}
+            />
           )}
         </div>
         {hub.home && (
@@ -371,6 +380,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
                     <span className="code">{item.deviceId}</span>
                   </div>
                   <Button
+                    view="secondary"
                     text={T.use}
                     size="s"
                     disabled={!enabled || busy || !item.compatible}
@@ -391,15 +401,14 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
       )}
       {demoBuild && view.demo && (
         <div className="proto-test">
-          <span className="proto-badge">{T.testBadge}</span>
           <Button
+            className="hub-emulation-action"
             text={busy ? T.hubEmulateBusy : T.hubEmulate}
             view="secondary"
             size="s"
             disabled={!enabled || busy || !ready}
             onClick={onEmulate}
           />
-          <small>{T.hubEmulateNote}</small>
         </div>
       )}
     </>

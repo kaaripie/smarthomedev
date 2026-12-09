@@ -96,7 +96,7 @@ function TakeDialog({ rows, contactsMissing, busy, onCommit, onClose }) {
         <>
           <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           {free > 0 && (
-            <Button view="accent" text="Взять себе" disabled={busy} onClick={onCommit} />
+            <Button view="secondary" text="Взять себе" disabled={busy} onClick={onCommit} />
           )}
         </>
       }
@@ -269,7 +269,7 @@ export function useResidentRegistry({ api, workspace }) {
           {view.canTake && (
             <Button
               size="s"
-              view="accent"
+              view="secondary"
               text="Взять себе"
               disabled={busy}
               onClick={() => takeOne(view.rowId)}
@@ -363,11 +363,16 @@ export function useResidentRegistry({ api, workspace }) {
     if (!rows.length) return null;
     return role === 'dev' ? (
       <Button
+        view="secondary"
         text="Назначить ответственного"
         onClick={() => setBatch({ kind: 'assign', rows, onDone })}
       />
     ) : (
-      <Button text="Взять себе" onClick={() => setBatch({ kind: 'take', rows, onDone })} />
+      <Button
+        view="secondary"
+        text="Взять себе"
+        onClick={() => setBatch({ kind: 'take', rows, onDone })}
+      />
     );
   }
 
@@ -407,14 +412,6 @@ export function useResidentRegistry({ api, workspace }) {
             ))}
         </select>
       </label>
-      {role === 'manager' && (
-        <Button
-          view={resp === MINE ? 'accent' : 'secondary'}
-          text="Только мои"
-          aria-pressed={resp === MINE}
-          onClick={() => setResp(resp === MINE ? ALL : MINE)}
-        />
-      )}
     </div>
   );
 
@@ -511,6 +508,15 @@ export function useResidentRegistry({ api, workspace }) {
       setResp(ALL);
       setInviteFilter(ALL);
     },
+    mineFilter: role === 'manager' && (
+      <Button
+        view="secondary"
+        size="s"
+        text="Только мои"
+        aria-pressed={resp === MINE}
+        onClick={() => setResp(resp === MINE ? ALL : MINE)}
+      />
+    ),
     filterControls,
     elements,
     reload: load,

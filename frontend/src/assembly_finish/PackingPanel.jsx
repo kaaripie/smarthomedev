@@ -226,7 +226,9 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
   const rb = p.returnBox;
   return (
     <>
-      <Reason text={view.reason} />
+      {!(model.browsingStep && view.reason?.startsWith('Сначала подтвердите шаг')) && (
+        <Reason text={view.reason} />
+      )}
       {message && (
         <BodyS role="alert" className="finish-reason">
           {message}
@@ -285,7 +287,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
             <div className="actions">
               <Button
                 text={docs ? 'Сформировать PDF повторно' : 'Сформировать PDF'}
-                view="accent"
+                view="secondary"
                 size="m"
                 disabled={model.busy || !active}
                 onClick={buildDocument}
@@ -335,7 +337,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
             <div className="actions">
               <Button
                 text={sealDone ? 'Скачать PDF повторно' : 'Скачать PDF'}
-                view="accent"
+                view="secondary"
                 size="m"
                 disabled={model.busy || !active}
                 onClick={downloadSeal}

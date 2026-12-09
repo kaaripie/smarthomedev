@@ -87,6 +87,11 @@ export function ReturnPanel({ apartment, model }) {
       </div>
     </form>
   ) : (
-    <Button text="Вернуть в работу" onClick={() => setOpen(true)} disabled={model.busy} />
+    <Button
+      view="secondary"
+      text="Вернуть в работу"
+      onClick={() => setOpen(true)}
+      disabled={model.busy}
+    />
   );
 }

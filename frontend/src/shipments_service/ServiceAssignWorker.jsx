@@ -76,7 +76,7 @@ export function ServiceAssignWorker({ model, role, apartment, workers }) {
             <div className="shipments-modal-footer">
               <Button view="secondary" text="Закрыть" disabled={model.busy} onClick={close} />
               <Button
-                view="default"
+                view="accent"
                 text={`Применить (${ready && item.eligible ? 1 : 0})`}
                 disabled={!ready || !item.eligible || !target || model.busy}
                 onClick={confirm}

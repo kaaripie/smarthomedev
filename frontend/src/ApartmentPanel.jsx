@@ -1,6 +1,5 @@
 import { Breadcrumbs } from '@salutejs/sdds-serv';
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
@@ -60,31 +59,16 @@ export function ApartmentPanel({
     !developer && !previous && engineer && !apartment.resident && apartment.paramsEditable === true;
   const showExternalId = !developer && (engineer || role === 'admin');
   useEffect(() => {
-    const trigger = document.activeElement;
-    const root = document.getElementById('root');
-    const wasInert = root?.inert;
-    const previousAriaHidden = root?.getAttribute('aria-hidden');
-    const overflow = document.body.style.overflow;
-    if (root) root.inert = true;
-    document.body.style.overflow = 'hidden';
-    heading.current?.focus();
-    if (root) root.setAttribute('aria-hidden', 'true');
-    return () => {
-      if (root) {
-        root.inert = wasInert;
-        if (previousAriaHidden === null) root.removeAttribute('aria-hidden');
-        else root.setAttribute('aria-hidden', previousAriaHidden);
-      }
-      document.body.style.overflow = overflow;
-      if (trigger?.isConnected) trigger.focus();
-    };
-  }, []);
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, [apartment.id]);
   useEffect(() => {
     function escape(event) {
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
-        !document.querySelector('[role="tree"]')
+        heading.current?.closest('section')?.contains(event.target) &&
+        !document.querySelector('[role="tree"], [aria-modal="true"]')
       ) {
         onClose();
       }
@@ -103,22 +87,10 @@ export function ApartmentPanel({
       />
     ) : null;
   const sharesServiceBar = service && apartment.shipped && !apartment.resident && !previous;
-  return createPortal(
+  return (
     <section
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="apartment-heading"
       className={technician ? 'installer-dialog' : undefined}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 30,
-        width: '100%',
-        height: '100dvh',
-        overflow: 'auto',
-        background: 'var(--background-primary)',
-        color: 'var(--text-primary)',
-      }}
     >
       <div
         key={apartment.id}
@@ -352,7 +324,6 @@ export function ApartmentPanel({
           }}
         />
       )}
-    </section>,
-    document.body,
+    </section>
   );
 }

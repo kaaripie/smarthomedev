@@ -71,7 +71,7 @@ export function AddApartmentDialog({
       footer={
         <>
           <Button view="secondary" text="Закрыть" onClick={onClose} />
-          <Button view="default" text="Добавить квартиру" onClick={submit} disabled={!externalId} />
+          <Button view="accent" text="Добавить квартиру" onClick={submit} disabled={!externalId} />
         </>
       }
     >

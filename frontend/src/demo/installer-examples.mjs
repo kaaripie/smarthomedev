@@ -11,6 +11,15 @@ import { kitDocumentModel, sealModel } from '../assembly_finish/kit-document.mjs
 
 // Синтетические экземпляры нового демо. Не миграция: существующий storage не дополняется.
 export function seedInstallerExamples(state) {
+  const available = state.rows.find((row) => row.number === '102');
+  if (
+    available &&
+    !available.started &&
+    !available.sealed &&
+    !available.shipped &&
+    !available.resident
+  )
+    delete available.worker;
   for (const id of ['a3', 'a4', 'a5']) {
     const row = state.rows.find((item) => item.id === id);
     if (!row?.snapshot?.positions?.length) continue;

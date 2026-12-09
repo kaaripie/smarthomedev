@@ -91,10 +91,15 @@ test('RP+tech hub: demo account/home/hub buttons, then the real useServiceHub co
   assert.equal(view.hub.registered, false);
   await bound.demoRegisterServiceAccount({ ...base, expectedRevision: await rev(bound) });
   await bound.demoCreateServiceHome({ ...base, expectedRevision: await rev(bound) });
-  await bound.demoAddServiceHub({ ...base, expectedRevision: await rev(bound) });
   ({ view } = await bound.getHeadBinding(base));
   assert.equal(view.hub.hubs.length, 1);
-  const hub = view.hub.hubs[0];
+  const discovered = view.hub.hubs[0];
+  const added = await bound.demoAddServiceHub({ ...base, expectedRevision: await rev(bound) });
+  ({ view } = await bound.getHeadBinding(base));
+  assert.equal(view.hub.hubs.length, 2);
+  assert.ok(view.hub.hubs.some((item) => item.deviceId === discovered.deviceId));
+  const hub = view.hub.hubs.find((item) => item.deviceId === added.deviceId);
+  assert.ok(hub && hub.deviceId !== discovered.deviceId);
   await bound.useServiceHub({
     ...base,
     deviceId: hub.deviceId,

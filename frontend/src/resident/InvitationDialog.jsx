@@ -156,7 +156,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
     footer = (
       <>
         <Button
-          view={ask === 'revoke' ? 'critical' : 'accent'}
+          view="critical"
           text={ask === 'revoke' ? 'Отозвать' : 'Перевыпустить'}
           disabled={busy}
           onClick={() => command(ask)}
@@ -255,7 +255,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
                     />
                     <div className="invite-actions">
                       <Button
-                        view="accent"
+                        view="secondary"
                         size="s"
                         text="Скопировать текст"
                         disabled={!view.usable}
@@ -297,7 +297,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
               {share && (
                 <div className="invite-preview">
                   <Button
-                    view="accent"
+                    view="secondary"
                     text="Посмотреть страницу жителя"
                     onClick={() =>
                       window.open(absoluteLink(share.url), '_blank', 'noopener,noreferrer')

@@ -30,7 +30,7 @@ test('developer registry → received apartment → frozen channels, PDF, histor
   expect((await file).suggestedFilename()).toBe('KIT-401-document.pdf');
   await expect(
     page
-      .getByRole('dialog')
+      .getByRole('region', { name: /^Квартира / })
       .getByRole('button', { name: /Вернуть в работу|Передать в сервис|Начать сборку/ }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('archive-handoff.png') });

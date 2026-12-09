@@ -111,7 +111,11 @@ export function useRegistry(api = applicationApi) {
     if (api.mode !== 'demo' || typeof window === 'undefined') return undefined;
     const onStorage = () => sync();
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('cabinet:registry-update', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('cabinet:registry-update', onStorage);
+    };
   }, [api, sync]);
   return {
     registry,

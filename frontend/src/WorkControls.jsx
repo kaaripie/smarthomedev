@@ -57,6 +57,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
       <BodyS>Прогресс сохраняется. Незавершённые операции нельзя остановить этой кнопкой.</BodyS>
       {reason && <BodyS>{reason}</BodyS>}
       <Button
+        view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
         onClick={() => offer('session', { action }, `${label}: квартира ${apartment.number}`)}
@@ -115,6 +116,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
               </BodyS>
             )}
             <Button
+              view="secondary"
               text="Совпадают"
               disabled={model.busy || Boolean(view.reason) || view.verified}
               onClick={() =>
@@ -146,6 +148,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
           <BodyS>Фактический шаблон и привязки не изменятся.</BodyS>
           <div className="actions">
             <Button
+              view="accent"
               text="Подтвердить действие"
               disabled={model.busy}
               onClick={() => {

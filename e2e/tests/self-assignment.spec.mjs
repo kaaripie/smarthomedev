@@ -14,7 +14,9 @@ function setup(state = fixture()) {
     value: JSON.stringify(state),
     writes: 0,
     fail: false,
-    getItem() { return this.value; },
+    getItem() {
+      return this.value;
+    },
     setItem(key, value) {
       if (this.fail) throw new Error('Storage unavailable');
       this.value = value;
@@ -23,7 +25,13 @@ function setup(state = fixture()) {
   };
   return { store, api: createDemoApi(store) };
 }
-const command = (extra = {}) => ({ role: 'tech', actorId: 'w1', rowId: 'a2', expectedRevision: 0, ...extra });
+const command = (extra = {}) => ({
+  role: 'tech',
+  actorId: 'w1',
+  rowId: 'a2',
+  expectedRevision: 0,
+  ...extra,
+});
 
 test('self-assignment records its actor without starting work or changing configuration', async () => {
   const state = fixture();
@@ -36,14 +44,23 @@ test('self-assignment records its actor without starting work or changing config
   expect(rest).toEqual(original);
   expect(worker).toBe('w1');
   expect(assignmentHistory).toHaveLength(1);
-  expect(assignmentHistory[0]).toMatchObject({ action: 'self-assign', actorId: 'w1', workerId: 'w1', revision: 1 });
+  expect(assignmentHistory[0]).toMatchObject({
+    action: 'self-assign',
+    actorId: 'w1',
+    workerId: 'w1',
+    revision: 1,
+  });
   expect(Number.isNaN(Date.parse(assignmentHistory[0].at))).toBe(false);
   expect(after.revision).toBe(1);
   expect(after.workSequence).toBe(state.workSequence);
-  expect(after.rows.filter((item) => item.id !== 'a2')).toEqual(state.rows.filter((item) => item.id !== 'a2'));
+  expect(after.rows.filter((item) => item.id !== 'a2')).toEqual(
+    state.rows.filter((item) => item.id !== 'a2'),
+  );
   const saved = store.value;
   await expect(api.takeAvailableApartment(command())).rejects.toMatchObject({ code: 'CONFLICT' });
-  await expect(api.takeAvailableApartment(command({ expectedRevision: 1 }))).rejects.toMatchObject({ code: 'BLOCKED' });
+  await expect(api.takeAvailableApartment(command({ expectedRevision: 1 }))).rejects.toMatchObject({
+    code: 'BLOCKED',
+  });
   expect(store.value).toBe(saved);
   expect(store.writes).toBe(1);
 });
@@ -52,22 +69,37 @@ test('other roles and unknown demo actors cannot self-assign', async () => {
   const { api, store } = setup();
   const before = store.value;
   for (const role of ['engineer', 'rp', 'admin', 'unknown']) {
-    await expect(api.takeAvailableApartment(command({ role }))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(api.takeAvailableApartment(command({ role }))).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
   }
-  await expect(api.takeAvailableApartment(command({ actorId: 'unknown' }))).rejects.toMatchObject({ code: 'VALIDATION' });
+  await expect(api.takeAvailableApartment(command({ actorId: 'unknown' }))).rejects.toMatchObject({
+    code: 'VALIDATION',
+  });
   expect(store.value).toBe(before);
   expect(store.writes).toBe(0);
 });
 
 test('unsafe, assigned, unready and version-blocked apartments cannot be claimed', async () => {
   for (const patch of [
-    { worker: 'w2' }, { tpl: undefined, version: undefined, snapshot: undefined },
-    { started: true }, { paused: true }, { pending: true }, { problem: 'Не пройден тест' },
-    { sealed: true }, { shipped: true }, { resident: true }, { service: true }, { rework: true },
+    { worker: 'w2' },
+    { tpl: undefined, version: undefined, snapshot: undefined },
+    { started: true },
+    { paused: true },
+    { pending: true },
+    { problem: 'Не пройден тест' },
+    { sealed: true },
+    { shipped: true },
+    { resident: true },
+    { service: true },
+    { rework: true },
     { workCase: { id: 'existing' } },
   ]) {
     const state = fixture();
-    Object.assign(state.rows.find((row) => row.id === 'a2'), patch);
+    Object.assign(
+      state.rows.find((row) => row.id === 'a2'),
+      patch,
+    );
     const { api, store } = setup(state);
     const before = store.value;
     await expect(api.takeAvailableApartment(command())).rejects.toMatchObject({ code: 'BLOCKED' });
@@ -75,7 +107,11 @@ test('unsafe, assigned, unready and version-blocked apartments cannot be claimed
     expect(store.writes).toBe(0);
   }
   const state = fixture();
-  state.templates.push({ ...state.templates.find((item) => item.id === 't1'), id: 't1-claim-v3', version: 3 });
+  state.templates.push({
+    ...state.templates.find((item) => item.id === 't1'),
+    id: 't1-claim-v3',
+    version: 3,
+  });
   const { api, store } = setup(state);
   await expect(api.takeAvailableApartment(command())).rejects.toMatchObject({ code: 'BLOCKED' });
   expect(store.writes).toBe(0);
@@ -84,7 +120,9 @@ test('unsafe, assigned, unready and version-blocked apartments cannot be claimed
 test('a stale revision cannot claim a free apartment', async () => {
   const { api, store } = setup();
   const before = store.value;
-  await expect(api.takeAvailableApartment(command({ expectedRevision: 1 }))).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(api.takeAvailableApartment(command({ expectedRevision: 1 }))).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
   expect(store.value).toBe(before);
 });
 
@@ -115,16 +153,21 @@ test('two demo actors cannot claim the same apartment with one revision', async 
   expect(results.filter((item) => item.status === 'fulfilled')).toHaveLength(1);
   expect(results.filter((item) => item.status === 'rejected')).toHaveLength(1);
   expect(store.writes).toBe(1);
-  expect(JSON.parse(store.value).rows.find((row) => row.id === 'a2').assignmentHistory).toHaveLength(1);
+  expect(
+    JSON.parse(store.value).rows.find((row) => row.id === 'a2').assignmentHistory,
+  ).toHaveLength(1);
 });
 
 async function openFreeApartment(page) {
-  await page.addInitScript(({ key, state }) => {
-    if (location.origin === 'http://127.0.0.1:4173' && !sessionStorage.getItem('claim-seeded')) {
-      localStorage.setItem(key, JSON.stringify(state));
-      sessionStorage.setItem('claim-seeded', '1');
-    }
-  }, { key: KEY, state: fixture() });
+  await page.addInitScript(
+    ({ key, state }) => {
+      if (location.origin === 'http://127.0.0.1:4173' && !sessionStorage.getItem('claim-seeded')) {
+        localStorage.setItem(key, JSON.stringify(state));
+        sessionStorage.setItem('claim-seeded', '1');
+      }
+    },
+    { key: KEY, state: fixture() },
+  );
   await page.goto('/');
   const role = page.locator('.role').getByRole('combobox');
   await expect(role).toHaveValue('Инженер');
@@ -136,7 +179,9 @@ async function openFreeApartment(page) {
   return settledDrawer(page);
 }
 
-test('UI preview and cancel are read-only; confirmed assignment survives reload', async ({ page }) => {
+test('UI preview and cancel are read-only; confirmed assignment survives reload', async ({
+  page,
+}) => {
   const dialog = await openFreeApartment(page);
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const take = dialog.getByRole('button', { name: 'Взять квартиру себе', exact: true });
@@ -149,7 +194,9 @@ test('UI preview and cancel are read-only; confirmed assignment survives reload'
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
   await take.click();
   await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам. Работа не начата.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Квартира назначена вам. Работа не начата.' }),
+  ).toBeVisible();
   await expect(dialog.locator('.installer-status')).toContainText('Наладчик 1');
   await expect(take).toHaveCount(0);
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -158,7 +205,7 @@ test('UI preview and cancel are read-only; confirmed assignment survives reload'
   expect(row.started).not.toBe(true);
   expect(row.version).toBe(2);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Обновить данные', exact: true })).toBeEnabled();
+  await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(after);
 });
 
@@ -173,7 +220,11 @@ test('UI stale confirmation does not persist or announce success', async ({ page
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
   await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Данные изменились');
-  await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам.' })).toHaveCount(0);
-  await expect(dialog.getByRole('region', { name: 'Подтверждение самоназначения', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам.' })).toHaveCount(
+    0,
+  );
+  await expect(
+    dialog.getByRole('region', { name: 'Подтверждение самоназначения', exact: true }),
+  ).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
 });

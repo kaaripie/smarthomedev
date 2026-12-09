@@ -293,7 +293,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
           <>
             <Button view="clear" text="Закрыть" onClick={onClose} />
             <Button
-              view="secondary"
+              view="critical"
               className="te-danger"
               text="Удалить комнату"
               onClick={() => onRemove(roomId)}
@@ -315,7 +315,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
       footer={
         <>
           <Button
-            view="secondary"
+            view="critical"
             className="te-danger"
             text="Удалить комнату"
             onClick={() => setConfirmRemove(true)}

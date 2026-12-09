@@ -1,6 +1,4 @@
-import { demoBuild } from './build-mode.mjs';
-import { installerTools } from './installer-tools.mjs';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
 import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.mjs';
 import { createDeviceLabelHtml } from './device-label-document.mjs';
@@ -42,24 +40,6 @@ export function DeviceCheckSteps({
     run((api, expectedRevision) =>
       api.setDeviceCheck({ ...base, ...extra, kind, value, expectedRevision }),
     );
-
-  // Демо: датчик без событий присылает событие сам (flowIncomingEvents прототипа).
-  const autoEvent =
-    demoBuild && model.isDemo && !check.multi && !check.commandable && check.bound && check.enabled;
-  const needsEvent = autoEvent && !check.fresh && !busy;
-  useEffect(() => {
-    if (!needsEvent) return undefined;
-    const timer = setTimeout(() => {
-      model.runApi((api) =>
-        installerTools('event', api, {
-          rowId: apartment.id,
-          code: position.code,
-          expectedRevision: model.registry.revision,
-        }),
-      );
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [needsEvent, apartment.id, position.code, model]);
 
   const settings = check.settings.required && (
     <li>
@@ -118,7 +98,7 @@ export function DeviceCheckSteps({
             {!check.settings.unresolved && (
               <Button
                 text={CHECK_TEXT.applySettings}
-                view="primary"
+                view="accent"
                 size="s"
                 disabled={busy || !check.settings.canApply}
                 title={check.bound ? '' : CHECK_TEXT.bindFirst}
@@ -213,7 +193,7 @@ export function DeviceCheckSteps({
       <div className="actions">
         <Button
           text={CHECK_TEXT.print}
-          view="primary"
+          view="secondary"
           disabled={busy}
           onClick={() => {
             // Диалог печати открывается в жесте пользователя; после ответа API карточка
@@ -248,7 +228,7 @@ export function DeviceCheckSteps({
   if (!check.multi) {
     return (
       <>
-        <ol>
+        <ol className="device-instructions">
           {children}
           {settings}
           <li>
@@ -307,7 +287,7 @@ export function DeviceCheckSteps({
   const chEnabled = !check.done && !ch.done && !ch.failure && check.enabled;
   return (
     <>
-      <ol>
+      <ol className="device-instructions">
         {children}
         {settings}
         <li>

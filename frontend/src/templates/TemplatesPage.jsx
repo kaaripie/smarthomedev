@@ -31,7 +31,7 @@ export function TemplatesDialog({
   title,
   children,
   confirmLabel,
-  confirmView = 'default',
+  confirmView = 'accent',
   wide = false,
   busy,
   onConfirm,
@@ -192,7 +192,7 @@ function FamilyBlock({ family, manage, act, external }) {
               subject={family}
               action="newVersion"
               text="Новая версия"
-              view="default"
+              view="secondary"
               onClick={() => act.newVersion(family)}
             />
             <ActionButton
@@ -329,7 +329,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           {data.capabilities.create && (
             <Button
               size="s"
-              view="default"
+              view={dialog ? 'secondary' : 'accent'}
               text="＋ Создать"
               onClick={() => {
                 setName('');
@@ -438,6 +438,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           id="templates-delete-family"
           title="Удалить шаблон"
           confirmLabel="Удалить шаблон"
+          confirmView="critical"
           busy={busy}
           onClose={close}
           onConfirm={() => run('deleteTemplateFamily', { familyId: dialog.family.familyId })}
@@ -452,6 +453,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           id="templates-delete-version"
           title="Удалить версию"
           confirmLabel="Удалить"
+          confirmView="critical"
           busy={busy}
           onClose={close}
           onConfirm={() =>

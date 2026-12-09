@@ -4,10 +4,15 @@ import { changeWorkMethodNames } from './change_work/routes.mjs';
 
 export function readCabinetRoute(hash) {
   if (!hash || hash === '#' || hash === '#/') return { page: 'apartments' };
-  const found = /^#\/objects\/([^/]+)\/([a-z]+)$/.exec(hash);
+  const found = /^#\/objects\/([^/]+)\/([a-z]+)(?:\/([^/]+))?$/.exec(hash);
   if (found) {
     try {
-      return { objectId: decodeURIComponent(found[1]), page: found[2] };
+      if (found[3] && found[2] !== 'apartments') return { page: 'unavailable' };
+      return {
+        objectId: decodeURIComponent(found[1]),
+        page: found[2],
+        ...(found[3] ? { apartmentId: decodeURIComponent(found[3]) } : {}),
+      };
     } catch {
       /* Invalid URL. */
     }

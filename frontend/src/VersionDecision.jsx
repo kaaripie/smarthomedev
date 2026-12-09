@@ -97,14 +97,14 @@ export function VersionDecision({ model, apartment, role }) {
           <div className="actions">
             <Button
               text="Оставить прежнюю"
-              view={choice === 'keep' ? 'accent' : 'secondary'}
+              view="secondary"
               aria-pressed={choice === 'keep'}
               disabled={model.busy}
               onClick={() => choose('keep')}
             />
             <Button
               text="Применить новую"
-              view={choice === 'apply' ? 'accent' : 'secondary'}
+              view="secondary"
               aria-pressed={choice === 'apply'}
               disabled={model.busy}
               onClick={() => choose('apply')}
@@ -126,6 +126,7 @@ export function VersionDecision({ model, apartment, role }) {
           )}
           {choice && (
             <Button
+              view={preview ? 'secondary' : 'accent'}
               text="Проверить последствия решения"
               disabled={model.busy || (choice === 'keep' && !reason.trim())}
               onClick={() =>
@@ -171,6 +172,7 @@ export function VersionDecision({ model, apartment, role }) {
                   : 'Фактическая конфигурация при сохранении решения не изменится.'}
               </p>
               <Button
+                view="accent"
                 text="Подтвердить решение"
                 disabled={model.busy}
                 onClick={model.confirmDecision}

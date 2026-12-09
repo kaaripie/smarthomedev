@@ -18,7 +18,7 @@ async function openApartment(page, number) {
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
   await button(page, 'Сведения').click();
-  const card = page.getByRole('dialog').filter({
+  const card = page.getByRole('region', { name: `Квартира ${number}`, exact: true }).filter({
     has: page.getByRole('heading', { name: `Квартира ${number}`, exact: true }),
   });
   await expect(card).toBeVisible();

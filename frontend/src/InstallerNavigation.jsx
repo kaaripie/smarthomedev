@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Accordion, AccordionItem, Card, Cell, Chip, Indicator, Steps } from '@salutejs/sdds-serv';
 import { assemblyStages } from './assembly-route.mjs';
-import { deviceModel } from './api/device-models.mjs';
+import { channelShort, deviceModel } from './api/device-models.mjs';
 
 export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
@@ -105,8 +105,11 @@ export function PositionTree({
                   apartment.headBindings?.[p.code]?.sn ||
                   apartment.deviceBindings?.[p.code]?.sn;
                 const title = node.name || p.name || p.model;
-                const type =
-                  node.label || (head ? 'Головное устройство' : deviceModel(p.model).typeName);
+                const type = head
+                  ? 'Головное устройство'
+                  : node.channel && deviceModel(p.model).channels > 1
+                    ? channelShort(p, node.channel)
+                    : deviceModel(p.model).typeName || node.label;
                 const detail = sn
                   ? 'S/N: ' + sn
                   : node.bound
@@ -162,10 +165,13 @@ export function PositionTree({
                         aria-hidden="true"
                       />
                     }
-                    title={title}
-                    subtitle={type + (p.parent ? ' · ' + p.parent : '')}
-                    label={detail}
-                  />
+                  >
+                    <div className="installer-node-text">
+                      <strong>{title}</strong>
+                      <small>{type + (p.parent ? ' · ' + p.parent : '')}</small>
+                      <small>{detail}</small>
+                    </div>
+                  </Cell>
                 );
               })}
             </AccordionItem>

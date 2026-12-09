@@ -25,6 +25,8 @@ function readRoute(hash) {
 
 export function Cabinet({ RegistrySection }) {
   const [route, setRoute] = useState(() => readRoute(location.hash));
+  const [detail, setDetail] = useState(() => readCabinetRoute(location.hash).apartmentId);
+  const identityChanged = useRef(false);
   const [workspace, setWorkspace] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -79,7 +81,10 @@ export function Cabinet({ RegistrySection }) {
     setNotice('');
     const hash = cabinetHash(objectId, page);
     if (location.hash !== hash) location.hash = hash;
-    else refresh();
+    else {
+      identityChanged.current = false;
+      refresh();
+    }
   }
   useEffect(() => {
     const change = (event) => {
@@ -90,12 +95,25 @@ export function Cabinet({ RegistrySection }) {
         history.pushState(null, '', event.oldURL);
         return;
       }
+      const next = readRoute(location.hash);
+      const prev = readCabinetRoute(new URL(event.oldURL).hash);
+      setDetail(next.apartmentId);
+      // Переход внутри квартир не должен сбрасывать выбор, фильтры и фокус реестра.
+      if (
+        !identityChanged.current &&
+        prev.page === 'apartments' &&
+        next.page === prev.page &&
+        prev.objectId === next.objectId &&
+        (prev.apartmentId || next.apartmentId)
+      )
+        return;
+      identityChanged.current = false;
       epoch.current++;
       setWorkspace(null);
       setNewObjectRevision(null);
       setError('');
       setNotice('');
-      setRoute(readRoute(location.hash));
+      setRoute(next);
     };
     const click = (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
@@ -166,6 +184,7 @@ export function Cabinet({ RegistrySection }) {
           ? route.page
           : nextContext.sections.find((item) => available.has(item.id))?.id || 'profile';
       setShipmentSelection([]);
+      identityChanged.current = true;
       navigate(objectId, page);
     } catch (e) {
       setWorkspace(null);
@@ -345,7 +364,7 @@ export function Cabinet({ RegistrySection }) {
           {error ? (
             <>
               <Note role="alert" text={error} view="negative" />
-              <Button text="Обновить данные" onClick={refresh} />
+              <Button view="secondary" text="Обновить данные" onClick={refresh} />
             </>
           ) : (
             <p role="status">Загрузка кабинета…</p>
@@ -356,6 +375,20 @@ export function Cabinet({ RegistrySection }) {
           key={routeKey}
           api={api}
           workspace={workspace}
+          detail={detail}
+          onOpenApartment={(id) => {
+            const list = cabinetHash(objectId, 'apartments');
+            if (location.hash !== list) history.replaceState(null, '', list);
+            history.pushState({ fromRegistry: true }, '', list + '/' + encodeURIComponent(id));
+            setDetail(id);
+          }}
+          onCloseApartment={() => {
+            if (history.state?.fromRegistry) history.back();
+            else {
+              history.replaceState(null, '', cabinetHash(objectId, 'apartments'));
+              setDetail(undefined);
+            }
+          }}
           onRefresh={refresh}
           onSwitchActor={switchActor}
           onTransfer={

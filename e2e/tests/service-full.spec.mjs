@@ -75,9 +75,6 @@ async function startNewApartment(page, number, template, editParams = false) {
     await expect(form).toHaveCount(0);
     await expect.poll(async () => (await apartment(page)).floor).toBe(8);
     await page.reload();
-    await actor(page, 'Инженер');
-    await find(page, number);
-    await button(row(page, number), 'Сведения').click();
     const reopened = await settledDrawer(page);
     await button(reopened, 'Параметры квартиры').click();
     await expect(form.getByRole('spinbutton', { name: 'Этаж', exact: true })).toHaveValue('8');
@@ -90,7 +87,7 @@ async function startNewApartment(page, number, template, editParams = false) {
   await actor(page, 'Наладчик 2 · Наладчик');
   await find(page, number);
   await button(row(page, number), 'Сведения').click();
-  const drawer = page.getByRole('dialog', { name: `Квартира ${number}`, exact: true });
+  const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   for (const name of await prep
     .getByRole('checkbox')
@@ -135,12 +132,8 @@ async function verifySpeaker(drawer, code, last) {
   const marking = head.getByRole('region', { name: `Маркировка ${code}`, exact: true });
   await tick(marking, 'Напечатаны');
   await tick(marking, 'Наклеена на устройство');
-  await tick(marking, 'Наклеена на слот');
-  await button(marking, 'Подтвердить маркировку').click();
-  await button(
-    drawer.getByRole('region', { name: `Подтверждение маркировки ${code}` }),
-    'Сохранить маркировку',
-  ).click();
+  await expect(button(marking, 'Подтвердить маркировку')).toHaveCount(0);
+  await marking.getByRole('checkbox', { name: 'Наклеена на слот', exact: true }).press('Space');
   if (!last) return;
   await expect(drawer.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute(
     'aria-selected',
@@ -244,7 +237,7 @@ async function passFinalChecks(dialog, physical) {
     } else if (key.startsWith('final_online_')) {
       await expect(row.getByRole('checkbox', { name: 'Сценарий сработал' })).toBeDisabled();
       await row.getByRole('button', { name: 'Запустить', exact: true }).click();
-      await expect(row).toContainText('Демо: запуск эмулирован');
+      await expect(row).toContainText('Подтвердите результат на стенде');
       await check('Сценарий сработал');
     } else if (key === 'final_router_off') await check('Интернет отключён');
     else if (key.startsWith('final_offline_')) await check('Сценарий сработал');
@@ -351,7 +344,9 @@ async function assembleAndSeal(page, editParams = false) {
   expect(await page.evaluate(() => window.__printed)).toBe(
     start.snapshot.positions.filter((p) => !p.type.startsWith('head-')).length,
   );
-  await expect(dialog.getByRole('tab', {name:'Проверка комплекта',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(
+    dialog.getByRole('tab', { name: 'Проверка комплекта', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
   await expect(stageTab(dialog, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
   let row = await apartment(page);
   expect(row.phase).toBe('tests');
@@ -704,7 +699,8 @@ async function scenario(page, context, info, replace) {
 
   // Другой наладчик (старая вкладка Наладчика 1) не получает действий сервиса и паузы.
   await oldTab.reload();
-  const otherCard = await openApartment(oldTab, 'Наладчик');
+  const otherCard = await settledDrawer(oldTab);
+  await expect(oldTab.locator('.role').getByRole('combobox')).toHaveValue('Наладчик');
   await expect(button(otherCard, 'Приостановить работу')).toHaveCount(0);
   await expect(button(otherCard, 'Завершить сервис')).toHaveCount(0);
 

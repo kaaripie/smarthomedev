@@ -263,7 +263,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
   const saveline = readOnly ? null : (
     <div className="te-saveline">
       <Button
-        view="secondary"
+        view="critical"
         className="te-danger"
         text="Удалить устройство"
         onClick={() => session.requestDelete(p.code)}
@@ -644,7 +644,7 @@ export function TemplateEditorPage({
               ) : null}
               {can('deleteDraft') ? (
                 <Button
-                  view="secondary"
+                  view="critical"
                   className="te-danger"
                   text="Удалить черновик"
                   onClick={() => action('deleteDraft')}

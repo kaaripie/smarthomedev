@@ -157,7 +157,7 @@ function ConditionFields({ t, c, i, ro, update }) {
                 <Button
                   key={d}
                   size="xs"
-                  view={on ? 'accent' : 'secondary'}
+                  view={on ? 'secondary' : 'clear'}
                   aria-pressed={on}
                   text={d}
                   onClick={() => update((b) => E.toggleDay(b, i, k + 1))}

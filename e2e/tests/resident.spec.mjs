@@ -275,7 +275,7 @@ async function scenario(browser, info) {
   // UC-18: открытый сервис блокирует выдачу и получение по уже открытым ссылкам.
   await row(dev, '302').getByRole('button', { name: 'Сведения', exact: true }).click();
   const devCard = dev
-    .getByRole('dialog')
+    .getByRole('region', { name: 'Квартира 302' })
     .filter({ has: dev.getByRole('heading', { name: 'Квартира 302' }) });
   await button(devCard, 'Передать в сервис').click();
   const serviceForm = dev.getByRole('dialog', {
@@ -350,7 +350,9 @@ async function scenario(browser, info) {
     'Передать в сервис',
   ]) {
     await expect(
-      manager2.getByRole('dialog').getByRole('button', { name, exact: true }),
+      manager2
+        .getByRole('region', { name: /^Квартира / })
+        .getByRole('button', { name, exact: true }),
     ).toHaveCount(0);
   }
   await shot(manager2, info.outputPath('manager2-archive.png'));

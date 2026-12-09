@@ -126,7 +126,7 @@ export function ApartmentImportDialog({
           <Button view="secondary" text="Закрыть" onClick={onClose} />
           {counts && (
             <Button
-              view="default"
+              view="accent"
               text="Импортировать выбранные"
               disabled={!counts.new}
               onClick={confirm}

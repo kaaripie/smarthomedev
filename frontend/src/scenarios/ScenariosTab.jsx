@@ -120,7 +120,7 @@ function RemovalDialog({ prompt, onConfirm, onClose }) {
         <>
           <Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
           {prompt.kind === 'confirm' ? (
-            <Button view="accent" text={prompt.confirmLabel} onClick={onConfirm} />
+            <Button view="critical" text={prompt.confirmLabel} onClick={onConfirm} />
           ) : null}
         </>
       }
@@ -230,8 +230,7 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxT
                       />
                       <Button
                         size="s"
-                        view="secondary"
-                        className="te-danger"
+                        view="critical"
                         text={LIST_TEXT.remove}
                         onClick={() => askRemove(i)}
                       />

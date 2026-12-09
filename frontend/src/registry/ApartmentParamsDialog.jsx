@@ -60,7 +60,7 @@ export function ApartmentParamsDialog({ apartment, revision, role, run, error, o
       footer={
         <>
           <Button view="secondary" text="Закрыть" onClick={onClose} />
-          <Button view="default" text="Сохранить" onClick={submit} disabled={snapshot == null} />
+          <Button view="accent" text="Сохранить" onClick={submit} disabled={snapshot == null} />
         </>
       }
     >

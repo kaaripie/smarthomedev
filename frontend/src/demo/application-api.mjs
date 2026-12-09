@@ -27,6 +27,7 @@ import { createAssemblyFinishApi } from '../assembly_finish/demo-api.mjs';
 import { invalidateFinish, finishFlowAdapterFrom } from '../assembly_finish/projection.mjs';
 import { defaultResetDependent } from '../api/head-binding.mjs';
 import { createHeadBindingDemoMethods } from './head-binding-demo.mjs';
+import { standEvents } from './stand-events.mjs';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.mjs';
 import { createManualReturns } from '../returns/manual-return.mjs';
 import { packingProof } from '../returns/packing-proof.mjs';
@@ -167,7 +168,16 @@ export function createDemoApplicationApi(storage, options = {}) {
     ...(options.random && { random: options.random }),
     ...(options.serviceOpenFor && { serviceOpenFor: options.serviceOpenFor }),
   });
-  let actorId = 'engineer';
+  let actorId = options.tabSession?.getItem('cabinet-demo-actor') || 'engineer';
+  const notify = () => globalThis.dispatchEvent?.(new Event('cabinet:registry-update'));
+  const stand = standEvents({
+    read,
+    resolve,
+    heads: headBinding,
+    devices: legacy,
+    notify,
+    delay: options.standDelay,
+  });
   function resolve(input = {}, { global = false, active = true } = {}) {
     const state = read();
     const ctx = context(state, actorId);
@@ -183,6 +193,7 @@ export function createDemoApplicationApi(storage, options = {}) {
     const request = { ...input, ...session, objectId };
     return { state, session, request, objectId, person: ctx.me };
   }
+  if (options.tabSession?.getItem('cabinet-demo-actor')) stand.resume(actorId);
   const api = {
     ...createManualReturns({
       resolve,
@@ -201,6 +212,9 @@ export function createDemoApplicationApi(storage, options = {}) {
     async switchDemoAccount({ actorId: next }) {
       if (!read().people.some((person) => person.id === next && person.active)) throw denied();
       actorId = next;
+      stand.clear();
+      options.tabSession?.setItem('cabinet-demo-actor', next);
+      if (options.tabSession) stand.resume(next);
       return { actorId };
     },
     async getRegistry(input = {}) {
@@ -336,7 +350,10 @@ export function createDemoApplicationApi(storage, options = {}) {
       if (!state.rows.some((row) => row.id === input.rowId && row.obj === objectId))
         throw missing();
       const trusted = { ...request, role: 'tech' };
-      return method(name === 'getHeadBinding' ? { ...trusted, demo: true } : trusted);
+      const result = await method(name === 'getHeadBinding' ? { ...trusted, demo: true } : trusted);
+      if (name === 'demoCreateServiceHome') await stand.stock(request);
+      stand.after(name, request, result);
+      return result;
     };
   }
   for (const [name, method] of Object.entries(resident)) {
@@ -381,7 +398,17 @@ export function createDemoApplicationApi(storage, options = {}) {
         throw denied();
       if (workCommands.has(name)) {
         if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
-        return method({ ...request, role: 'tech', roles: [...person.roles] });
+        const result = await method({ ...request, role: 'tech', roles: [...person.roles] });
+        if (name === 'startAssembly') await stand.stock(request);
+        const before = state.rows.find((row) => row.id === request.rowId);
+        if (
+          before?.phase !== 'devices' ||
+          (name === 'changeWorkSession' && input.action === 'resume') ||
+          name === 'applyDeviceSettings'
+        )
+          await stand.activeSensors(request);
+        stand.after(name, request, result);
+        return result;
       }
       if (
         name === 'assign' &&
@@ -396,7 +423,10 @@ export function createDemoApplicationApi(storage, options = {}) {
       )
         throw missing();
       // roles — из учётной записи сессии; присланные в теле roles затираются.
-      return method({ ...request, roles: [...person.roles] });
+      const result = await method({ ...request, roles: [...person.roles] });
+      if (name === 'demoEmitPairingDevice' && result.outcome === 'bound')
+        await stand.sensor(request, result.code);
+      return result;
     };
   }
   return Object.freeze(api);

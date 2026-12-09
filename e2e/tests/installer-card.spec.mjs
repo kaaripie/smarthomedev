@@ -19,6 +19,7 @@ async function picture(page, file) {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({
     path: 'test-results/installer-' + file + '.png',
+    fullPage: file.startsWith('step-'),
     animations: 'disabled',
   });
 }
@@ -45,6 +46,26 @@ test('пять этапов новой демо-квартиры: осмотр �
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(drawer.getByRole('tabpanel')).toBeVisible();
+    await expect(page.getByRole('banner', { name: 'Шапка кабинета' })).toBeVisible();
+    await expect(
+      drawer.locator('.finish-reason').filter({ hasText: /Сначала подтвердите шаг/ }),
+    ).toHaveCount(0);
+    await expect(
+      drawer.getByText(/Демо-режим: запуск|Демо: запуск|Подключение устройства доступно на этапе/),
+    ).toHaveCount(0);
+    if (i === 3) {
+      const item = drawer
+        .locator('.flow-quality-item')
+        .filter({ has: page.getByRole('spinbutton', { name: 'Физических на стенде' }) });
+      const title = await item.locator('h3').boundingBox();
+      const stats = await item.locator('.final-count-stats').boundingBox();
+      const field = await item.locator('.final-count-input').boundingBox();
+      const actions = await item.locator('.flow-quality-actions').boundingBox();
+      expect(stats.y).toBeGreaterThan(title.y);
+      expect(field.x).toBeGreaterThanOrEqual(stats.x);
+      expect(actions.x).toBeGreaterThan(field.x);
+      expect(await item.locator('h3').evaluate((n) => getComputedStyle(n).fontSize)).toBe('14px');
+    }
     if (i === 1)
       await expect(drawer.getByRole('region', { name: 'Головная позиция H1' })).toContainText(
         'LAB-201-',
@@ -52,6 +73,15 @@ test('пять этапов новой демо-квартиры: осмотр �
     else await expect(drawer.getByText('Можно просмотреть этап.', { exact: false })).toBeVisible();
     if (i === 0)
       await expect(drawer.getByRole('columnheader', { name: 'Количество' })).toBeVisible();
+    if (i === 1) {
+      const panel = drawer.locator('.installer-position');
+      await expect(panel.locator('.installer-identity code')).toHaveCSS('font-size', '14px');
+      await expect(panel.locator('.installer-marking small').first()).toHaveCSS(
+        'font-size',
+        '12px',
+      );
+      await expect(button(panel, 'Напечатать наклейки')).toHaveCSS('height', '32px');
+    }
     if (i === 2)
       await expect(
         drawer.getByRole('complementary', { name: 'Комнаты и устройства' }),
@@ -65,11 +95,44 @@ test('пять этапов новой демо-квартиры: осмотр �
   }
   expect(errors).toEqual([]);
 });
-for (const width of [1440, 390])
+for (const width of [1440, 768, 390])
   test('оболочка, шаблоны и карточка менеджера: ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'Реестр квартир' })).toBeVisible();
+    const filter = page.locator('.filters');
+    await expect(filter.locator('.registry-query svg')).toBeVisible();
+    await expect(filter.getByText('Поиск по реестру', { exact: true })).toHaveCount(0);
+    await expect(filter.getByText('Статус комплекта', { exact: true })).toHaveCount(0);
+    await actor(page, 'Наладчик');
+    const boxes = await Promise.all(
+      [
+        filter.locator('.registry-query'),
+        filter.getByRole('combobox'),
+        button(filter, 'Только мои'),
+        button(filter, 'Сбросить фильтры'),
+      ].map((n) => n.boundingBox()),
+    );
+    if (width >= 768) {
+      expect(
+        Math.max(...boxes.map((b) => b.y + b.height / 2)) -
+          Math.min(...boxes.map((b) => b.y + b.height / 2)),
+      ).toBeLessThan(3);
+      expect(boxes[0].width).toBeLessThan(400);
+    }
+    await picture(page, 'registry-tech-' + width);
+    await actor(page, 'Инженер');
+    await expect(button(page, 'Импортировать список квартир')).toBeVisible();
+    const black = await page.getByRole('button').evaluateAll((nodes) =>
+      nodes
+        .filter((n) => {
+          if (!n.getClientRects().length) return false;
+          const color = getComputedStyle(n).backgroundColor;
+          return /^rgb\(/.test(color) && color.match(/\d+/g).every((value) => Number(value) < 55);
+        })
+        .map((n) => n.textContent),
+    );
+    expect(black).toEqual([]);
     await picture(page, 'registry-' + width);
     await section(page, 'Шаблоны').click();
     await expect(page.getByRole('heading', { name: 'Шаблоны', exact: true }).first()).toBeVisible();
@@ -86,4 +149,66 @@ for (const width of [1440, 390])
     await expect(drawer.getByRole('heading', { name: 'Квартира 401', exact: true })).toBeVisible();
     await expect(drawer.getByRole('tablist', { name: 'Этапы наладки' })).toHaveCount(0);
     await picture(page, 'manager-' + width);
+  });
+
+for (const role of ['Наладчик', 'Администратор', 'РП интегратора'])
+  test(
+    'карточка внутри оболочки: прямая ссылка, обновление и история, ' + role,
+    async ({ page }) => {
+      await page.goto('/');
+      await actor(page, role);
+      const panel = await open(page, '201');
+      const url = page.url();
+      expect(new URL(url).hash).toMatch(/\/apartments\/[^/]+$/);
+      await expect(page.locator('.cab-brand')).toBeInViewport();
+      await expect(
+        page.getByRole('banner', { name: 'Шапка кабинета' }).getByRole('combobox'),
+      ).toBeVisible();
+      await expect(section(page, 'Квартиры')).toBeVisible();
+      await expect(panel).not.toHaveAttribute('aria-modal', 'true');
+      await page.goBack();
+      await expect(page.getByRole('textbox', { name: 'Поиск квартир' })).toHaveValue('201');
+      await page.goForward();
+      await expect(panel).toBeVisible();
+      await page.reload();
+      await expect(panel).toBeVisible();
+      await expect(page.locator('.role').getByRole('combobox')).toHaveValue(role);
+      await page.goto('about:blank');
+      await page.goto(url);
+      await expect(panel).toBeVisible();
+      await button(panel, 'Вернуться в реестр').click();
+      await expect(page.getByRole('region', { name: 'Реестр квартир' })).toBeVisible();
+    },
+  );
+
+for (const [worker, other] of [
+  ['Наладчик', 'Наладчик 2 · Наладчик'],
+  ['Наладчик 2 · Наладчик', 'Наладчик'],
+])
+  test('свободная, чужая и приостановленная квартиры: ' + worker, async ({ page }) => {
+    await page.goto('/');
+    await actor(page, worker);
+    let panel = await open(page, '102');
+    await button(panel, 'Взять квартиру себе').click();
+    await button(panel, 'Подтвердить самоназначение').click();
+    await expect(button(panel, 'Начать работу')).toBeVisible();
+    await button(panel, 'Вернуться в реестр').click();
+    await actor(page, other);
+    panel = await open(page, '102');
+    await expect(panel.getByRole('region', { name: 'Доступ к наладке' })).toContainText(
+      'назначена другому наладчику',
+    );
+    await expect(button(panel, 'Начать работу')).toHaveCount(0);
+    await expect(button(panel, 'Взять квартиру себе')).toHaveCount(0);
+    await button(panel, 'Вернуться в реестр').click();
+    await actor(page, worker);
+    panel = await open(page, '202');
+    if (worker === 'Наладчик') {
+      await expect(panel).toContainText('назначена другому наладчику');
+      await expect(button(panel, 'Продолжить работу')).toHaveCount(0);
+    } else {
+      await button(panel, 'Продолжить работу').click();
+      await button(panel, 'Подтвердить действие').click();
+      await expect(button(panel, 'Приостановить')).toBeVisible();
+    }
   });

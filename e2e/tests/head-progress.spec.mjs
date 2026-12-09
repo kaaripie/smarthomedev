@@ -29,26 +29,25 @@ for (const status of ['confirmed', 'unknown']) {
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
     await page.getByRole('button', { name: 'Сведения', exact: true }).click();
     const dialog = await settledDrawer(page);
-    await dialog.getByText('Прогресс головных устройств', {exact:true}).click();
-    const progress = dialog.getByRole('group', {
-      name: 'Прогресс головных устройств',
-      exact: true,
-    });
+    const head = dialog.getByRole('region', { name: 'Головная позиция H1' });
+    await expect(dialog.getByText('Прогресс головных устройств', { exact: true })).toHaveCount(0);
     const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
-    await expect(progress).toContainText(`Привязано: ${status === 'confirmed' ? 1 : 0} из 1.`);
-    await expect(progress).toContainText('Сверено: 0 из 1.');
-    await expect(progress).toContainText('Маркировано: 0 из 1.');
+    await expect(head.locator('.device-card-head')).toContainText(
+      status === 'confirmed' ? 'Назначен' : 'Не назначен',
+    );
+    await expect(head.getByRole('checkbox', { name: 'Совпадают' })).not.toBeChecked();
+    await expect(head.getByRole('checkbox', { name: 'Наклеена на слот' })).not.toBeChecked();
     expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
     if (status === 'confirmed') {
       const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
       await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
       await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
-      await expect(progress).toContainText('Сверено: 1 из 1.');
-      await expect(progress).toContainText('Маркировано: 0 из 1.');
+      await expect(head.getByRole('checkbox', { name: 'Совпадают' })).toBeChecked();
+      await expect(head.getByRole('checkbox', { name: 'Наклеена на слот' })).not.toBeChecked();
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
       expect(saved.rows.find((item) => item.id === 'a3').phase).toBe('heads');
     } else {
-      await expect(progress).toContainText('H1: Подтвердить привязку экземпляра');
+      await expect(head.getByRole('checkbox', { name: 'Совпадают' })).toBeDisabled();
     }
   });
 }

@@ -29,9 +29,10 @@ body {
 .installer-dialog {
   background: var(--background-primary) !important;
 }
-.installer-dialog .apartment-panel {
-  max-inline-size: 1480px;
-  padding: 20px clamp(16px, 5vw, 86px) 48px;
+main .apartment-panel,
+main .apartment-panel:not(:has(.assembly-layout)) {
+  max-inline-size: none;
+  padding: 0;
   gap: 12px;
 }
 .installer-dialog .panel-heading {
@@ -201,6 +202,62 @@ body {
   padding: 0;
   margin: 0;
 }
+.installer-dialog
+  .installer-position
+  :is(
+    .confirmation,
+    .device-card,
+    .device-settings,
+    .device-instructions,
+    .head-binding,
+    .channel-panel
+  ) {
+  background: transparent;
+}
+.installer-dialog .installer-position :is(p, label, code, .head-result),
+.installer-dialog .installer-position label span {
+  font-size: var(--cab-type-body);
+}
+.installer-dialog
+  .installer-position
+  :is(small, .device-card-head + p, .step-locked, .position-footer) {
+  font-size: var(--cab-type-secondary);
+}
+.installer-dialog .installer-position .device-card-head,
+.installer-identity,
+.installer-marking {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--cab-group-space);
+  flex-wrap: wrap;
+}
+.installer-identity code,
+.installer-identity small,
+.installer-marking small {
+  display: block;
+}
+.installer-mark-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--cab-control-space);
+}
+.installer-dialog .installer-position button:not([role='tab']) {
+  --plasma-button-height: var(--cab-control-s);
+  block-size: var(--cab-control-s);
+  min-block-size: var(--cab-control-s);
+  max-block-size: var(--cab-control-s);
+}
+.installer-position .pairing-head button {
+  inline-size: 19ch;
+  max-inline-size: 100%;
+}
+.installer-position .hub-emulation-action {
+  inline-size: 24ch;
+  max-inline-size: 100%;
+}
 .installer-position .confirmation .confirmation {
   border: 1px solid var(--cab-work-border);
   padding: 12px;
@@ -216,6 +273,47 @@ body {
 }
 .installer-position .stage-status {
   margin: 0 0 10px;
+}
+.installer-node-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.installer-position .device-instructions {
+  list-style: none;
+  padding-inline-start: 0;
+  margin-inline-start: 0;
+}
+.installer-dialog .installer-stage-title > h2 {
+  font-size: var(--plasma-typo-h3-font-size);
+  font-weight: var(--plasma-typo-h3-bold-font-weight);
+}
+.installer-dialog
+  .installer-workspace
+  :is(.finish-card h2, .installer-tree h3, .prep-address h3, .device-card-head h4) {
+  font-size: var(--plasma-typo-h5-font-size);
+  font-weight: var(--plasma-typo-h5-bold-font-weight);
+}
+.installer-dialog .installer-workspace .finish-card :is(h3, h4),
+.installer-dialog .installer-workspace .device-instructions h5 {
+  font-size: var(--plasma-typo-body-s-font-size);
+  font-weight: var(--plasma-typo-body-s-bold-font-weight);
+}
+.installer-workspace .flow-quality-item {
+  align-items: start;
+}
+.installer-workspace .final-count {
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--cab-group-space);
+}
+.installer-workspace .final-count-input {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+.installer-workspace .final-count-stats {
+  align-items: center;
 }
 .prep-tasks {
   margin-top: 12px;
@@ -256,9 +354,6 @@ body {
   }
 }
 @media (max-width: 620px) {
-  .installer-dialog .apartment-panel {
-    padding: 12px;
-  }
   .installer-steps {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -256,7 +256,7 @@ export function DeactivateDialog({ person, busy, error, onConfirm, onClose }) {
       id="uo-deactivate"
       title={teamUi.deactivateTitle}
       onClose={onClose}
-      confirm={{ label: teamUi.deactivate, disabled: busy, onClick: onConfirm }}
+      confirm={{ label: teamUi.deactivate, danger: true, disabled: busy, onClick: onConfirm }}
     >
       <p>
         {person.name} · {person.email}

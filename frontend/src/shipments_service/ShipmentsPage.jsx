@@ -276,7 +276,7 @@ export function ShipmentsPage({
                 Выбрано: {selectedCount}
               </BodyS>
               <Button
-                view="default"
+                view={dialog ? 'secondary' : 'accent'}
                 text="Оформить отгрузку"
                 disabled={!selectedCount || busy}
                 onClick={() => openForm(false)}
@@ -404,7 +404,7 @@ export function ShipmentsPage({
           footer={
             <>
               <Button view="secondary" text="Закрыть" disabled={busy} onClick={close} />
-              <Button view="default" text="Проверить список" disabled={busy} onClick={reviewList} />
+              <Button view="accent" text="Проверить список" disabled={busy} onClick={reviewList} />
             </>
           }
         >
@@ -448,12 +448,7 @@ export function ShipmentsPage({
                 onClick={() => openForm(true)}
               />
               <Button view="secondary" text="Закрыть" disabled={busy} onClick={close} />
-              <Button
-                view="default"
-                text="Подтвердить передачу"
-                disabled={busy}
-                onClick={confirm}
-              />
+              <Button view="accent" text="Подтвердить передачу" disabled={busy} onClick={confirm} />
             </>
           }
         >

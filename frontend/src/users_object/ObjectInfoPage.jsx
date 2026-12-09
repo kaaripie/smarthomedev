@@ -117,7 +117,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
         </div>
         {editable && (
           <div className="uo-saveline">
-            <Button view="default" text={ui.save} disabled={busy} onClick={save} />
+            <Button view="accent" text={ui.save} disabled={busy} onClick={save} />
           </div>
         )}
         <ErrorNote error={error} />

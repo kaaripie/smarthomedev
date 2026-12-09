@@ -6,8 +6,6 @@ import { scenarioModel } from './projection.mjs';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 
 const RUN_TEXT = {
-  emulated:
-    'Демо-режим: запуск эмулирован в ЛК. Доставка в умный дом, исполнение и ошибки устройств не проверялись — подтверждайте только то, что видите на стенде.',
   unavailable: 'Запуск сценария из кабинета пока недоступен: в API умного дома нет такой операции',
 };
 
@@ -135,6 +133,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
           </BodyS>
           <div className="actions">
             <Button
+              view="critical"
               text="Снять результаты и повторить"
               disabled={model.busy}
               onClick={() => {
@@ -147,7 +146,9 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
         </section>
       )}
       <p className="final-intro">Не снимайте комплект со стенда до завершения проверок.</p>
-      <Reason text={view.reason} />
+      {!(model.browsingStep && view.reason?.startsWith('Сначала подтвердите шаг')) && (
+        <Reason text={view.reason} />
+      )}
       {tests.noScenarios && <p className="muted">{FINAL_TEXT.noScenarios}</p>}
       {tests.rows.map((row, i) => {
         const f = row.failure;
@@ -174,39 +175,43 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                       <span>Назначено приборов: {tests.counts.assigned}</span>
                       <span>Логических в интерфейсе: {tests.counts.logical}</span>
                     </div>
-                    <TextField
-                      label="Физических на стенде"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={1}
-                      value={countValue}
-                      disabled={!tests.active || yes || model.busy}
-                      onChange={(e) => setCount(e.target.value)}
-                      onBlur={() => {
-                        if (count === null || count === String(tests.finalCount ?? '')) return;
-                        const value = count;
-                        setCount(null);
-                        run((api) => api.setFinalCount({ ...base(), value }));
-                      }}
-                    />
+                    <div className="final-count-input">
+                      <TextField
+                        size="s"
+                        labelPlacement="outer"
+                        label="Физических на стенде"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={1}
+                        value={countValue}
+                        disabled={!tests.active || yes || model.busy}
+                        onChange={(e) => setCount(e.target.value)}
+                        onBlur={() => {
+                          if (count === null || count === String(tests.finalCount ?? '')) return;
+                          const value = count;
+                          setCount(null);
+                          run((api) => api.setFinalCount({ ...base(), value }));
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
                 {row.scenario && t && <ScenarioRecipe snapshot={t} scenario={row.scenario} />}
                 {row.run && (
                   <small className="final-run">
-                    Запуск отправлен {new Date(row.run.at).toLocaleString('ru-RU')}. Подтвердите
-                    наблюдаемый результат.
-                    {row.run.emulated && ' Демо: запуск эмулирован, доставка не подтверждена.'}
+                    Запуск отмечен {new Date(row.run.at).toLocaleString('ru-RU')}. Подтвердите
+                    результат на стенде.
                   </small>
                 )}
-                {row.kind === 'scenario' && capability !== 'real' && !yes && !row.run && (
+                {row.kind === 'scenario' && capability === 'unavailable' && !yes && !row.run && (
                   <small className="finish-emulation">{RUN_TEXT[capability]}</small>
                 )}
               </div>
               <div className="flow-quality-actions">
                 {row.kind === 'scenario' && (
                   <Button
+                    view="secondary"
                     text={running === row.key ? 'Запускается…' : 'Запустить'}
                     disabled={
                       model.busy ||
@@ -247,7 +252,16 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                 ) : (
                   <Button
                     text={yes ? '✓ Подтверждено' : 'Подтвердить'}
-                    view={yes ? 'success' : 'accent'}
+                    view={
+                      row ===
+                        tests.rows.find(
+                          (r) => !r.checked && r.allowed && r.requirementMet && !r.failure,
+                        ) &&
+                      !negative &&
+                      !repeat
+                        ? 'accent'
+                        : 'secondary'
+                    }
                     aria-pressed={yes}
                     disabled={!canConfirm}
                     onClick={() =>
@@ -272,6 +286,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     <Stamp registry={model.registry} item={f} />
                     <div className="actions">
                       <Button
+                        view="secondary"
                         text="Причина устранена — повторить"
                         disabled={model.busy}
                         onClick={() => {
@@ -293,6 +308,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     />
                     <div className="actions">
                       <Button
+                        view="secondary"
                         text="Зафиксировать"
                         disabled={model.busy || !negative.text.trim()}
                         onClick={() => {
