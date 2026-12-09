@@ -78,7 +78,7 @@ function touchFamily(view, template, ctx, at) {
 }
 
 /** proto `stampTemplateCreated` */
-function stampCreated(view, template, ctx) {
+export function stampCreated(view, template, ctx) {
   const now = ctx.now();
   for (const key of ['publishedAt', 'publishedBy', 'publishedByName', 'publishedByEmail'])
     delete template[key];
@@ -104,6 +104,16 @@ export function stampModified(view, template, ctx, at = ctx.now()) {
     updatedByEmail: ctx.person.email || null,
   });
   touchFamily(view, template, ctx, at);
+}
+
+/**
+ * proto `registerCodes` (через ensureChangeModel при открытии редактора): коды позиций новой
+ * версии закрепляются в реестре семейства, иначе сохранение черновика отклоняется (CODE_NOT_RESERVED).
+ */
+export function registerCodes(view, template) {
+  view.codeLedger ||= {};
+  const ledger = (view.codeLedger[template.family] ||= {});
+  for (const p of template.positions || []) if (!ledger[p.code]) ledger[p.code] = p.positionId;
 }
 
 function removeTemplates(view, ids) {
@@ -225,6 +235,7 @@ export function duplicateTemplateFamily(view, ctx, { objectId, familyId, sourceT
   }
   next.duplicatedFrom = { id: source.id, family: source.family, version: source.version };
   for (const position of next.positions || []) position.positionId = `${id}:${position.code}`;
+  registerCodes(view, next);
   stampCreated(view, next, ctx);
   view.templates.push(next);
   audit(view, ctx, `Дублирован шаблон ${source.name} v${source.version} → ${title} v1 (черновик)`);

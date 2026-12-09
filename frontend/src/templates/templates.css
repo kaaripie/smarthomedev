@@ -162,3 +162,41 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.templates-import-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.templates-import-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--surface-transparent-tertiary, #e5e5e5);
+}
+
+.templates-import-file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.templates-import-name {
+  font-weight: 600;
+}
+
+.templates-import-file p {
+  margin: 4px 0 0;
+}
+
+.templates-import-error {
+  color: var(--text-negative, #c0262d);
+}
+
+.templates-muted {
+  color: var(--text-secondary, #5c5c5c);
+}

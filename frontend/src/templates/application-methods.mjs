@@ -23,6 +23,11 @@ import {
   TemplatesError,
 } from './read-model.mjs';
 import { templateVersionDecisions } from './decisions.mjs';
+import {
+  commitTemplateImport,
+  previewTemplateImport,
+  templateAppliedApartments,
+} from './import.mjs';
 import { previewTemplatePublish, publishTemplate, templateVersionReport } from './publish.mjs';
 
 export { templateApplicationRoutes } from './routes.mjs';
@@ -158,6 +163,14 @@ export function createTemplateMethods({
     },
     async getTemplateVersionReport(input) {
       return query(input, (view, person) => templateVersionReport(view, person, input));
+    },
+    // Импорт JSON: проверка файлов – чтение под правом записи, подтверждение – команда.
+    async previewTemplateImport(input) {
+      return query(input, (view, person) => previewTemplateImport(view, { person }, input));
+    },
+    commitTemplateImport: async (input) => command(input, commitTemplateImport),
+    async getTemplateAppliedApartments(input) {
+      return query(input, (view, person) => templateAppliedApartments(view, person, input));
     },
     dismissLayoutNote: async (input) => command(input, dismissLayoutNote, layoutNoticeScope),
   };

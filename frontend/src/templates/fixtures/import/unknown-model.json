@@ -1,0 +1,75 @@
+{
+  "format": "salut-template-ui-v8.0",
+  "template": {
+    "name": "Неизвестная модель",
+    "version": 1,
+    "rooms": [
+      {
+        "id": "r0",
+        "name": "Без комнаты"
+      },
+      {
+        "id": "r1",
+        "name": "Комната"
+      }
+    ],
+    "positions": [
+      {
+        "type": "head-speaker2",
+        "code": "H1",
+        "model": "speaker2",
+        "parent": "",
+        "room": "r1",
+        "name": "Колонка СберБум 2.0"
+      },
+      {
+        "type": "S",
+        "code": "S1",
+        "model": "NO-SUCH-MODEL",
+        "parent": "H1",
+        "room": "r1",
+        "name": "Свет"
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "sc1",
+        "name": "Свет",
+        "conditions": [
+          {
+            "kind": "phrase",
+            "text": "свет"
+          }
+        ],
+        "actions": [
+          {
+            "kind": "device",
+            "device": "S1",
+            "command": "on",
+            "channel": 1
+          }
+        ]
+      }
+    ],
+    "pins": [
+      {
+        "code": "H1",
+        "x": 40,
+        "y": 30
+      },
+      {
+        "code": "S1",
+        "x": 60,
+        "y": 30,
+        "note": "У входной двери, 90 см от пола."
+      }
+    ],
+    "image": "",
+    "extra": [],
+    "offlineChecks": [],
+    "codeSeq": {
+      "H": 1,
+      "S": 1
+    }
+  }
+}

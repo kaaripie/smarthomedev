@@ -49,6 +49,8 @@ test('маршруты HTTP: один маршрут на операцию, чт
     'previewTemplatePublish',
     'getTemplateVersionReport',
     'getTemplateVersionDecisions',
+    'previewTemplateImport',
+    'getTemplateAppliedApartments',
   ];
   assert.equal(templateApplicationRoutes.listTemplateFamilies, '/queries/template-families');
   const paths = Object.values(templateApplicationRoutes);

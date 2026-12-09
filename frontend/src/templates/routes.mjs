@@ -11,5 +11,8 @@ export const templateApplicationRoutes = Object.freeze({
   publishTemplate: '/commands/publish-template',
   getTemplateVersionReport: '/queries/template-version-report',
   getTemplateVersionDecisions: '/queries/template-version-decisions',
+  previewTemplateImport: '/queries/template-import-preview',
+  commitTemplateImport: '/commands/commit-template-import',
+  getTemplateAppliedApartments: '/queries/template-applied-apartments',
   dismissLayoutNote: '/commands/dismiss-layout-note',
 });

@@ -108,6 +108,14 @@
 
 Для стадии фото сначала загрузить файл, затем отдельной командой связать `uploadId` с квартирой; загрузка сама по себе не подтверждает упаковку или пломбу. Не выдавать произвольный файл по присланному пути. Методы сброса, смены демоаккаунта, генерации телеметрии и учебного получения не входят в контракт Go.
 
+## Импорт шаблонов и квартиры версии
+
+Все три операции выполняются через POST API кабинета. Они требуют инженерного доступа к выбранному объекту; роль в теле запроса не заменяет серверную сессию.
+
+- **Проверить файлы:** `/queries/template-import-preview` принимает `objectId` и массив `files` с именем, размером и содержимым JSON. Возвращает результат каждого файла без записи.
+- **Импортировать выбранные:** `/commands/commit-template-import` принимает файлы, индексы `selected` и `expectedRevision`. Сервер повторно проверяет вход и создаёт независимый черновик v1 для каждого выбранного файла. Физические экземпляры, назначения и история источника не переносятся.
+- **Квартиры версии:** `/queries/template-applied-apartments` принимает `objectId` и `templateId`. Включает только квартиры с фактическим назначением этой версии; показывает номер, этап комплекта и состояние отгрузки.
+
 ## Изоляция DTO и житель
 
 - **Внешняя строка реестра:** только отгруженные строки своего объекта. Разрешённые верхнеуровневые поля: `id`, `obj`, `number`, `floor`, `section`, `additional`, `extra`, `externalId`, `tpl`, `version`, `templateLabel`, `templateState`, `kitKey`, `kitLabel`, `deliveryLabel`, `worker`, `workerLabel`, `shipped`, `resident`, `service`, `serviceLabel`, `rework`, `changeWork`, `layoutNotices`, `physicalCount`, `logicalCount`, `hasReadySnapshot`, `shipdate`, `basis`, `problem`, `pending`, `workflow`, `attentionReasons`, `workCase`, `kitFilter`. Это имена полей проекции, а не разрешение сериализовать внутренние объекты: вложенные `templateState, changeWork, service, workflow, workCase` тоже фильтруются. У внешней стороны `layoutNotices` пуст; фильтр состояния принимает только `packed, service, none`. [Проектор и проверка полей](../frontend/src/api/registry-row-contract.mjs).

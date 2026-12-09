@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { BodyS, Button, H5, TextArea } from '@salutejs/sdds-serv';
+import React, { useEffect, useRef, useState } from 'react';
+import { Badge, BodyS, BodyXS, Button, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
 import {
   defaultRenderTab,
   TemplateEditorRoute,
@@ -12,6 +12,7 @@ import { PUBLISH_TEXTS } from './publish.mjs';
 import { DECISION_TEXTS } from './decisions.mjs';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.mjs';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.mjs';
 import './templates.css';
 
 /**
@@ -28,6 +29,16 @@ export const EDITOR_ACTIONS = Object.freeze([
   'decisions',
 ]);
 let reportCatalog = null;
+const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
+
+/** Файл → { name, size, text } для проверки сервером; файл больше лимита не читается. */
+async function fileForImport(file) {
+  return {
+    name: file.name,
+    size: file.size,
+    ...(file.size > IMPORT_MAX_BYTES ? {} : { text: await file.text() }),
+  };
+}
 
 /** Блок «Основание выпуска и отчёт об изменениях» в режиме просмотра (renderTab 'versionReport'). */
 function inlineReportRows(draft) {
@@ -73,6 +84,9 @@ export function TemplatesSection({
   const [decisions, setDecisions] = useState(null);
   const [keep, setKeep] = useState(null);
   const [listEpoch, setListEpoch] = useState(0);
+  const [importReview, setImportReview] = useState(null);
+  const [applied, setApplied] = useState(null);
+  const fileInput = useRef(null);
   const identity = { role, actorId, objectId };
 
   useEffect(() => {
@@ -136,6 +150,76 @@ export function TemplatesSection({
       setDecisions(await api.getTemplateVersionDecisions({ ...identity, templateId: id }));
     } catch (failure) {
       setDecisions(null);
+      setToast(failure.message || 'Операция не выполнена');
+    }
+  }
+
+  // proto importTemplates: выбор файлов; разбор и проверка – на сервере ЛК (previewTemplateImport).
+  function startImport() {
+    if (busy || !fileInput.current) return;
+    fileInput.current.value = '';
+    fileInput.current.click();
+  }
+
+  async function readImportFiles(event) {
+    const files = [...(event.target.files || [])];
+    if (!files.length) return;
+    if (files.length > IMPORT_MAX_FILES) return setToast(IMPORT_TEXTS.tooManyFiles);
+    setBusy(true);
+    try {
+      const payload = await Promise.all(files.map(fileForImport));
+      const preview = await api.previewTemplateImport({ ...identity, files: payload });
+      setImportReview({
+        ...preview,
+        files: payload,
+        selected: preview.items.filter((item) => item.ok).map((item) => item.index),
+      });
+    } catch (failure) {
+      setToast(failure.message || 'Операция не выполнена');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleImport(index, checked) {
+    setImportReview(
+      (current) =>
+        current && {
+          ...current,
+          selected: checked
+            ? [...new Set([...current.selected, index])]
+            : current.selected.filter((value) => value !== index),
+        },
+    );
+  }
+
+  async function confirmImport() {
+    if (busy || !importReview) return;
+    if (!importReview.selected.length) return setToast(IMPORT_TEXTS.selectRequired);
+    setBusy(true);
+    try {
+      const result = await api.commitTemplateImport({
+        ...identity,
+        files: importReview.files,
+        selected: importReview.selected,
+        expectedRevision: importReview.revision,
+      });
+      setImportReview(null);
+      // Как commitImport 8.12: список шаблонов заново, поиск сброшен.
+      setListEpoch((value) => value + 1);
+      setToast(result.message);
+    } catch (failure) {
+      setToast(failure.message || 'Операция не выполнена');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openApplied(id) {
+    try {
+      setApplied(await api.getTemplateAppliedApartments({ ...identity, templateId: id }));
+    } catch (failure) {
+      setApplied(null);
       setToast(failure.message || 'Операция не выполнена');
     }
   }
@@ -244,7 +328,112 @@ export function TemplatesSection({
           key={listEpoch}
           onReport={(id) => openReport(id)}
           onDecisions={openDecisions}
+          onShowApplied={openApplied}
+          onImport={startImport}
         />
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        multiple
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        data-testid="templates-import-input"
+        onChange={readImportFiles}
+      />
+      {importReview && (
+        <TemplatesDialog
+          id="templates-import"
+          title={importReview.title}
+          confirmLabel={importReview.submit}
+          confirmView="accent"
+          busy={busy}
+          onClose={() => setImportReview(null)}
+          onConfirm={confirmImport}
+        >
+          <BodyS as="p">{importReview.intro}</BodyS>
+          <ul className="templates-import-list" aria-label="Файлы">
+            {importReview.items.map((item) => (
+              <li key={item.index} className="templates-import-row">
+                <Checkbox
+                  aria-label={IMPORT_TEXTS.checkbox(item.file)}
+                  checked={importReview.selected.includes(item.index)}
+                  disabled={!item.ok || busy}
+                  onChange={(event) => toggleImport(item.index, event.target.checked)}
+                />
+                <div className="templates-import-file">
+                  <BodyS as="div" className="templates-import-name">
+                    {item.file}
+                  </BodyS>
+                  {item.ok ? (
+                    <BodyS as="p">
+                      {item.summary}
+                      <br />
+                      <BodyXS as="small">{item.counts}</BodyXS>
+                    </BodyS>
+                  ) : (
+                    <BodyS as="p" className="templates-import-error">
+                      {item.error}
+                    </BodyS>
+                  )}
+                </div>
+                <Badge size="s" view={item.ok ? 'positive' : 'negative'} text={item.badge} />
+              </li>
+            ))}
+          </ul>
+          <BodyS as="p" className="templates-muted">
+            {importReview.notice}
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {applied && (
+        <TemplatesDialog
+          id="templates-applied"
+          title={applied.title}
+          wide
+          onClose={() => setApplied(null)}
+          onConfirm={() => setApplied(null)}
+        >
+          <BodyS as="p">{applied.intro}</BodyS>
+          {applied.rows.length ? (
+            <div className="templates-report-scroll templates-report">
+              <table>
+                <thead>
+                  <tr>
+                    {applied.columns.map((name) => (
+                      <th key={name} scope="col">
+                        {name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {applied.rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.number}</td>
+                      <td>
+                        <Badge
+                          size="s"
+                          view={kitViews[row.kitKey] || 'default'}
+                          text={row.kitLabel}
+                        />
+                      </td>
+                      <td>
+                        <Badge
+                          size="s"
+                          view={row.delivery === 'resident' ? 'positive' : 'default'}
+                          text={row.deliveryLabel}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </TemplatesDialog>
       )}
       {dialog && (
         <TemplatesDialog

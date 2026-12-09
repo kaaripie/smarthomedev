@@ -403,6 +403,103 @@ export const templateOperations = Object.freeze([
     ],
   },
   {
+    operationId: 'previewTemplateImport',
+    method: 'POST',
+    path: routes.previewTemplateImport,
+    tag: 'templates',
+    summary: '«Импорт файлов»: проверка выбранных JSON-файлов шаблонов (proto showImportReview)',
+    roles: write,
+    request: {
+      body: {
+        objectId: 'string',
+        files: '[{ name: string, size: integer, text: string }] (1…30)',
+      },
+    },
+    response: {
+      200: {
+        revision: 'integer',
+        title: "'Импорт шаблонов'",
+        intro:
+          "'Выбрано файлов: N. Успешно прочитано: M. Каждый файл создаст независимый черновик в выбранном объекте.'",
+        notice: 'string',
+        submit: "'Импортировать выбранные' | null (нет корректных файлов)",
+        items:
+          '[{ index, file, ok, error, badge: Готов|Ошибка, name?, sourceVersion?, summary?, counts?, devices?, scenarios? }]',
+      },
+    },
+    errors: [
+      { code: 'UNAUTHENTICATED', reason: 'UNKNOWN_ACTOR' },
+      { code: 'FORBIDDEN', reason: 'TEMPLATES_WRITE_DENIED' },
+      { code: 'NOT_FOUND', reason: 'OBJECT_NOT_FOUND' },
+      { code: 'VALIDATION', reason: 'IMPORT_FILES_REQUIRED' },
+      {
+        code: 'VALIDATION',
+        reason: 'IMPORT_TOO_MANY_FILES',
+        message: 'Можно загрузить до 30 файлов за один раз',
+      },
+    ],
+    rules: [
+      'Query под правом записи (allow(engineer)): ничего не сохраняется, revision не меняется.',
+      'Один файл – один шаблон. Ошибка файла не прерывает проверку остальных: items[].error – «Размер больше 2,5 МБ» (заявленный size или UTF-8 длина text > 2 500 000 байт), «Файл не прочитан», «Файл не является корректным JSON», «Неизвестный формат (ожидается salut-template-ui-v8.0)», ошибки normalizeTemplate/validateTemplate 8.12 через «; ».',
+      'Формат файла: { format: salut-template-ui-v8.0, catalog?, sourceVersion?, template }. Совместимость со старыми форматами не поддерживается.',
+      'Тело запроса до 30 × 2,5 МБ текста: лимит тела HTTP на сервере должен это допускать.',
+    ],
+  },
+  command(
+    'commitTemplateImport',
+    '«Импортировать выбранные» (proto commitImport)',
+    {
+      files: 'те же [{ name, size, text }], что в previewTemplateImport',
+      selected: 'integer[] – индексы выбранных корректных файлов',
+    },
+    { created: '[{ templateId, name, file }]', message: "'Импортировано черновиков: N'" },
+    [
+      {
+        code: 'VALIDATION',
+        reason: 'IMPORT_NOTHING_SELECTED',
+        message: 'Выберите хотя бы один корректный файл',
+      },
+      { code: 'CONFLICT', reason: 'IMPORT_FILE_INVALID' },
+      { code: 'VALIDATION', reason: 'IMPORT_TOO_MANY_FILES' },
+    ],
+    [
+      'Сервер разбирает тексты заново; выбранный файл с ошибкой отклоняет команду целиком (CONFLICT), ничего не создаётся.',
+      'Каждый файл – независимое семейство: id = family = новый id, obj = objectId запроса, version 1, published false, sourceVersion = версия из файла; имя «<имя> • импорт» (затем « 2», « 3»… при совпадении в объекте), не длиннее 160 символов.',
+      'Из файла переносится только содержимое по белому списку: name, description, notes, rooms, positions (type, code, name, room, model, parent, params, apply, channels), scenarios (поля схемы сценария), pins, pinSize, image, extra, offlineChecks, engineerChecks (id, title, text, mode), codeSeq. Атрибуция, снимки, отчёты, ревизии и прочие поля файла (в т. ч. персональные) отбрасываются; created*/updated* – актор сессии.',
+      'positionId = <templateId>:<code>, коды закрепляются в codeLedger семейства (сохранение черновика редактором).',
+      'Существующие шаблоны не перезаписываются; назначения квартир и экземпляры не импортируются. Аудит «Импортировано независимых шаблонов: N».',
+    ],
+  ),
+  {
+    operationId: 'getTemplateAppliedApartments',
+    method: 'POST',
+    path: routes.getTemplateAppliedApartments,
+    tag: 'templates',
+    summary: 'Число в колонке «Квартиры» списка шаблонов (proto showApplied)',
+    roles: write,
+    request: { body: { objectId: 'string', templateId: 'string' } },
+    response: {
+      200: {
+        revision: 'integer',
+        templateId: 'string',
+        title: "'<имя> · v<N>'",
+        intro:
+          "'Применён к квартирам: N. Учтено фактическое назначение этой версии; публикация других версий не меняет число.'",
+        columns: "['Квартира', 'Комплект', 'Отгрузка']",
+        rows: '[{ id, number, kitKey: design|ready|assembly|pause|packed, kitLabel, delivery: resident|shipped|none, deliveryLabel }]',
+      },
+    },
+    errors: [
+      { code: 'FORBIDDEN', reason: 'TEMPLATES_WRITE_DENIED' },
+      { code: 'NOT_FOUND', reason: 'OBJECT_NOT_FOUND' },
+      { code: 'NOT_FOUND', reason: 'TEMPLATE_NOT_FOUND' },
+    ],
+    rules: [
+      'Только инженер (как allow(engineer) 8.12); остальным число квартир показывается текстом (allowedActions без showApplied).',
+      'Строки – квартиры объекта с tpl = templateId (фактическое назначение), число совпадает с appliedCount списка.',
+    ],
+  },
+  {
     operationId: 'dismissLayoutNote',
     method: 'POST',
     path: routes.dismissLayoutNote,
