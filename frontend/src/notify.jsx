@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { useNotifications } from '@salutejs/sdds-serv';
 import CloseOutline from '@salutejs/sdds-icons/16/CloseOutline';
+import DoneCircleFill from '@salutejs/sdds-icons/16/DoneCircleFill';
+import WarningTriangleFill from '@salutejs/sdds-icons/16/WarningTriangleFill';
+import {
+  outlineSolidSecondary,
+  shadowDownSoftS,
+  textPrimary,
+} from '@salutejs/sdds-themes/tokens/sdds_serv';
 
 const Notify = createContext(null);
 
@@ -18,6 +25,14 @@ export function CabinetNotifyScope({ children }) {
       const id = addNotification(
         {
           children: text,
+          icon: negative ? (
+            <WarningTriangleFill aria-hidden="true" />
+          ) : (
+            <DoneCircleFill aria-hidden="true" />
+          ),
+          iconPlacement: 'left',
+          textColor: textPrimary,
+          style: { boxShadow: shadowDownSoftS, border: `1px solid ${outlineSolidSecondary}` },
           view,
           size: 'xs',
           role: negative ? 'alert' : 'status',

@@ -1,6 +1,7 @@
 // «Состав команды» (прототип v8.12: openTeamEditor, renderTeamEditor, teamPick, teamPickShown,
 // reviewTeamChanges, commitTeamChanges). Черновик живёт только в окне; сервер выдаёт пул с
 // отпечатками и применяет изменения целиком либо отклоняет все (CONFLICT teamChanged).
+import { CabinetTable } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { Dialog, ErrorNote, FilterSelect, Loading, RoleBadges } from './common.jsx';
@@ -173,25 +174,14 @@ export function TeamEditorDialog({ api, identity = {}, objectId, onApplied, onCl
         confirm={{ label: teamUi.apply, disabled: busy, onClick: commit }}
       >
         <div className="uo-table-wrap">
-          <table className="uo-table">
-            <thead>
-              <tr>
-                {teamUi.confirmColumns.map((c) => (
-                  <th key={c} scope="col">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {preview.rows.map((r) => (
-                <tr key={r.personId}>
-                  <td>{r.name}</td>
-                  <td>{r.change}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CabinetTable
+            label={preview.title}
+            data={preview.rows}
+            columns={[
+              { id: 'name', label: teamUi.confirmColumns[0] },
+              { id: 'change', label: teamUi.confirmColumns[1] },
+            ]}
+          />
         </div>
         {preview.activeWork.length > 0 && (
           <p className="uo-notice uo-notice-warn">
@@ -237,62 +227,71 @@ export function TeamEditorDialog({ api, identity = {}, objectId, onApplied, onCl
         {teamSummary(add, entries.length - add, after)}
       </p>
       <div className="uo-table-wrap uo-team-scroll">
-        <table className="uo-table">
-          <thead>
-            <tr>
-              <th scope="col" className="uo-check-col">
-                <Checkbox
-                  aria-label={teamUi.teamPickShown}
-                  checked={editableShown.length > 0 && editableShown.every(chosen)}
-                  disabled={!editableShown.length}
-                  onChange={(e) => pickShown(e.target.checked)}
-                />
-              </th>
-              {teamUi.teamColumns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={4} className="uo-muted uo-empty-row">
-                  {ui.tableEmpty}
-                </td>
-              </tr>
-            )}
-            {rows.map((p) => (
-              <tr key={p.id}>
-                <td className="uo-check-col">
+        <>
+          <CabinetTable
+            label={base.title}
+            data={rows}
+            columns={[
+              {
+                id: 'pick',
+                label: () => (
                   <Checkbox
-                    aria-label={`${teamUi.teamPickOne}${p.name}`}
-                    checked={chosen(p)}
-                    disabled={!p.editable}
-                    onChange={(e) => pick(p, e.target.checked)}
+                    aria-label={teamUi.teamPickShown}
+                    checked={editableShown.length > 0 && editableShown.every(chosen)}
+                    disabled={!editableShown.length}
+                    onChange={(e) => pickShown(e.target.checked)}
                   />
-                </td>
-                <td>
-                  {p.name}
-                  <br />
-                  <small className="uo-muted">{p.email}</small>
-                </td>
-                <td>
-                  <RoleBadges labels={p.roleLabels} />
-                </td>
-                <td>
-                  <span className={`uo-badge ${chosen(p) ? 'uo-badge-blue' : ''}`}>
-                    {chosen(p) ? teamUi.inTeam : teamUi.outTeam}
-                  </span>
-                  {!chosen(p) && !p.editable && (
-                    <small className="uo-muted uo-block">{teamUi.adminChanges}</small>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                ),
+                width: 48,
+                renderCell: (_, p) => (
+                  <>
+                    <Checkbox
+                      aria-label={`${teamUi.teamPickOne}${p.name}`}
+                      checked={chosen(p)}
+                      disabled={!p.editable}
+                      onChange={(e) => pick(p, e.target.checked)}
+                    />
+                  </>
+                ),
+              },
+              {
+                id: 'name',
+                label: teamUi.teamColumns[0],
+                renderCell: (_, p) => (
+                  <>
+                    {p.name}
+                    <br />
+                    <small className="uo-muted">{p.email}</small>
+                  </>
+                ),
+              },
+              {
+                id: 'roleLabels',
+                label: teamUi.teamColumns[1],
+                renderCell: (_, p) => (
+                  <>
+                    <RoleBadges labels={p.roleLabels} />
+                  </>
+                ),
+              },
+              {
+                id: 'participation',
+                label: teamUi.teamColumns[2],
+                renderCell: (_, p) => (
+                  <>
+                    <span className={`uo-badge ${chosen(p) ? 'uo-badge-blue' : ''}`}>
+                      {chosen(p) ? teamUi.inTeam : teamUi.outTeam}
+                    </span>
+                    {!chosen(p) && !p.editable && (
+                      <small className="uo-muted uo-block">{teamUi.adminChanges}</small>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
+          {!rows.length && <p className="uo-muted">{ui.tableEmpty}</p>}
+        </>
       </div>
       <p className="uo-muted">{teamUi.teamNote}</p>
       {base.canCreateEmployee && (

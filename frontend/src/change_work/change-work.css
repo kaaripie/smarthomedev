@@ -69,22 +69,6 @@
   border-radius: 10px;
   background: var(--surface-transparent-secondary, rgba(8, 9, 11, 0.04));
 }
-.cw-report {
-  border-collapse: collapse;
-  max-width: 760px;
-}
-.cw-report caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: 4px;
-}
-.cw-report th,
-.cw-report td {
-  border: 1px solid var(--surface-transparent-tertiary, #d6d8dc);
-  padding: 6px 8px;
-  text-align: left;
-  vertical-align: top;
-}
 .cw-continue {
   display: flex;
   flex-direction: column;

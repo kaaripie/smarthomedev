@@ -24,17 +24,24 @@ export function useApiQuery(load, deps) {
   return { ...state, reload };
 }
 
-export function Heading({ title, subtitle, actions }) {
+export function Heading({ title, subtitle, actions, onRefresh }) {
   return (
-    <div className="uo-heading">
-      <div>
+    <header>
+      <div className="uo-heading">
         <H3 role="heading" aria-level={1}>
           {title}
         </H3>
-        {subtitle && <BodyS className="uo-muted">{subtitle}</BodyS>}
+        {(actions || onRefresh) && (
+          <div className="uo-actions">
+            {onRefresh && (
+              <Button view="secondary" size="s" text="Обновить данные" onClick={onRefresh} />
+            )}
+            {actions}
+          </div>
+        )}
       </div>
-      {actions && <div className="uo-actions">{actions}</div>}
-    </div>
+      {subtitle && <BodyS className="uo-muted">{subtitle}</BodyS>}
+    </header>
   );
 }
 

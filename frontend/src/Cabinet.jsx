@@ -227,6 +227,7 @@ export function Cabinet({ RegistrySection }) {
   const templateList = sectionAllowed && page === 'templates' && !templateDetailId;
   const identity = workspace ? { role: workspace.role, actorId: workspace.account.id } : {};
   const pageProps = {
+    onRefresh: refresh,
     api,
     identity,
     objectId,
@@ -406,9 +407,12 @@ export function Cabinet({ RegistrySection }) {
                 workspace.profileMenu.find((item) => item.id === page)?.label ||
                 'Раздел'}
             </BodyS>
-            {!templateList && !(sectionAllowed && page === 'shipments') && (
-              <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
-            )}
+            {!templateList &&
+              !(sectionAllowed && ['shipments', 'info', 'users'].includes(page)) &&
+              !(profileAllowed && page === 'profile') &&
+              !(allPeopleAllowed && page === 'allpeople') && (
+                <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
+              )}
           </div>
           {page === 'profile' && profileAllowed ? (
             <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />

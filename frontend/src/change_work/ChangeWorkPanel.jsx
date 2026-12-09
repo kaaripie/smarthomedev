@@ -4,6 +4,7 @@
  * повторно на стороне ЛК (methods.mjs). Цели и отчёт configDiff — из previewTemplateReplacement
  * (в реестре только последние версии семейств, а диалогу нужны все опубликованные шаблоны).
  */
+import { CabinetTable } from '../CabinetData.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
 import { TEXT, changeWorkView } from './rules.mjs';
@@ -18,27 +19,18 @@ const flow = finishFlowAdapterFrom(finishFlowAdapter);
 function DiffReport({ rows }) {
   if (!rows.length) return <BodyS className="cw-reason">{TEXT.reportEmpty}</BodyS>;
   return (
-    <table className="cw-report" aria-label={TEXT.reportTitle}>
-      <caption>{TEXT.reportTitle}</caption>
-      <thead>
-        <tr>
-          {TEXT.reportColumns.map((c) => (
-            <th key={c} scope="col">
-              {c}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={r.label + i}>
-            <td>{r.label}</td>
-            <td>{r.type}</td>
-            <td>{r.categories || '—'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <H5 as="h4">{TEXT.reportTitle}</H5>
+      <CabinetTable
+        label={TEXT.reportTitle}
+        data={rows}
+        columns={[
+          { id: 'label', label: TEXT.reportColumns[0] },
+          { id: 'type', label: TEXT.reportColumns[1] },
+          { id: 'categories', label: TEXT.reportColumns[2], renderCell: (value) => value || '—' },
+        ]}
+      />
+    </>
   );
 }
 

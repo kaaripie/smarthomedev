@@ -26,6 +26,10 @@ test('сохранение объекта: уведомление в право�
   await section(page, 'Об объекте').click();
   const save = button(page, 'Сохранить');
   await expect(save).toBeVisible();
+  const heading = await page.getByRole('heading', { name: 'Объект 1', exact: true }).boundingBox();
+  const refresh = await button(page, 'Обновить данные').boundingBox();
+  expect(refresh.x).toBeGreaterThan(heading.x + heading.width);
+  expect(Math.abs(refresh.y + refresh.height / 2 - heading.y - heading.height / 2)).toBeLessThan(2);
   const top = (await save.boundingBox()).y;
   await save.click();
   const note = page
@@ -74,6 +78,14 @@ test('из главной: администратор создаёт сотру�
   await confirm.screenshot({ path: info.outputPath('team-confirmation.png') });
   await button(confirm, 'Применить').click();
   await expect(confirm).toHaveCount(0);
+  const saved = page
+    .getByRole('status', { name: 'Уведомление' })
+    .filter({ hasText: 'Состав команды обновлён' });
+  await expect(saved).toBeVisible();
+  await expect
+    .poll(() => saved.evaluate((node) => getComputedStyle(node).boxShadow))
+    .not.toBe('none');
+  await page.screenshot({ path: 'test-results/s2-team-1440.png', animations: 'disabled' });
   await page.reload();
   await actor(page, 'Администратор');
   await section(page, 'Пользователи').click();

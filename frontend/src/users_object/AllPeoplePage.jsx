@@ -1,5 +1,6 @@
 // Страница «Все сотрудники» (прототип v8.12: allpeople, visibleRoster, rosterPick, employeeObjects).
 // Список, фильтры и разрешённые действия – из listEmployees; страница права не вычисляет.
+import { CabinetTable } from '../CabinetData.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import {
@@ -49,7 +50,7 @@ function EmployeeObjects({ item }) {
  *   api: object, identity: { role?: string, actorId?: string }, objectId: string,
  * }} props
  */
-export function AllPeoplePage({ api, identity = {}, objectId }) {
+export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
   const [q, setQ] = useState('');
   const [filterRole, setFilterRole] = useState('');
   const [state, setState] = useState('active');
@@ -125,6 +126,7 @@ export function AllPeoplePage({ api, identity = {}, objectId }) {
   return (
     <div className="uo-page" aria-busy={roster.loading || busy}>
       <Heading
+        onRefresh={onRefresh}
         title={data.title}
         subtitle={data.subtitle}
         actions={
@@ -179,116 +181,137 @@ export function AllPeoplePage({ api, identity = {}, objectId }) {
       )}
       {!dialog && <ErrorNote error={error} />}
       <div className="uo-table-wrap">
-        <table className="uo-table">
-          <thead>
-            <tr>
-              <th scope="col" className="uo-check-col">
-                <Checkbox
-                  aria-label={teamUi.pickShown}
-                  checked={shown.length > 0 && shown.every((id) => selection.includes(id))}
-                  disabled={!shown.length}
-                  onChange={(e) =>
-                    setSelection((list) =>
-                      e.target.checked
-                        ? [...new Set([...list, ...shown])]
-                        : list.filter((id) => !shown.includes(id)),
-                    )
-                  }
-                />
-              </th>
-              {teamUi.rosterColumns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.length === 0 && (
-              <tr>
-                <td colSpan={teamUi.rosterColumns.length + 1} className="uo-muted uo-empty-row">
-                  {ui.tableEmpty}
-                </td>
-              </tr>
-            )}
-            {data.items.map((p) => (
-              <tr key={p.id}>
-                <td className="uo-check-col">
+        <>
+          <CabinetTable
+            label={data.title}
+            data={data.items}
+            columns={[
+              {
+                id: 'pick',
+                label: () => (
                   <Checkbox
-                    aria-label={`${teamUi.pickOne}${p.name}`}
-                    checked={selection.includes(p.id)}
-                    disabled={!p.selectable}
+                    aria-label={teamUi.pickShown}
+                    checked={shown.length > 0 && shown.every((id) => selection.includes(id))}
+                    disabled={!shown.length}
                     onChange={(e) =>
                       setSelection((list) =>
-                        e.target.checked ? [...list, p.id] : list.filter((id) => id !== p.id),
+                        e.target.checked
+                          ? [...new Set([...list, ...shown])]
+                          : list.filter((id) => !shown.includes(id)),
                       )
                     }
                   />
-                </td>
-                <td>
-                  {p.name}
-                  <br />
-                  <small className="uo-muted">{p.email}</small>
-                </td>
-                <td>
-                  <RoleBadges labels={p.roleLabels} />
-                </td>
-                <td>
-                  <EmployeeObjects item={p} />
-                </td>
-                <td>
-                  <span className={`uo-badge ${p.active ? 'uo-badge-green' : ''}`}>
-                    {p.active ? teamUi.active : teamUi.inactive}
-                  </span>
-                </td>
-                <td>
-                  <div className="uo-actions">
-                    {p.actions.includes('editEmployee') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        text={teamUi.edit}
-                        onClick={(e) => open('edit', { person: p }, e.currentTarget)}
-                      />
-                    )}
-                    {p.actions.includes('viewAccountRoles') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        text={ui.viewAccountRoles}
-                        onClick={(e) => openRoles(p, e.currentTarget)}
-                      />
-                    )}
-                    {p.actions.includes('editEmployeeAccess') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        text={teamUi.objectAccess}
-                        onClick={(e) => open('access', { person: p }, e.currentTarget)}
-                      />
-                    )}
-                    {p.actions.includes('deactivateEmployee') && (
-                      <Button
-                        size="s"
-                        view="critical"
-                        text={teamUi.deactivate}
-                        onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
-                      />
-                    )}
-                    {p.actions.includes('restoreEmployee') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        text={teamUi.restore}
-                        onClick={(e) => open('restore', { person: p }, e.currentTarget)}
-                      />
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                ),
+                width: 48,
+                renderCell: (_, p) => (
+                  <>
+                    <Checkbox
+                      aria-label={`${teamUi.pickOne}${p.name}`}
+                      checked={selection.includes(p.id)}
+                      disabled={!p.selectable}
+                      onChange={(e) =>
+                        setSelection((list) =>
+                          e.target.checked ? [...list, p.id] : list.filter((id) => id !== p.id),
+                        )
+                      }
+                    />
+                  </>
+                ),
+              },
+              {
+                id: 'name',
+                label: teamUi.rosterColumns[0],
+                renderCell: (_, p) => (
+                  <>
+                    {p.name}
+                    <br />
+                    <small className="uo-muted">{p.email}</small>
+                  </>
+                ),
+              },
+              {
+                id: 'roleLabels',
+                label: teamUi.rosterColumns[1],
+                renderCell: (_, p) => (
+                  <>
+                    <RoleBadges labels={p.roleLabels} />
+                  </>
+                ),
+              },
+              {
+                id: 'objects',
+                label: teamUi.rosterColumns[2],
+                renderCell: (_, p) => (
+                  <>
+                    <EmployeeObjects item={p} />
+                  </>
+                ),
+              },
+              {
+                id: 'active',
+                label: teamUi.rosterColumns[3],
+                renderCell: (_, p) => (
+                  <>
+                    <span className={`uo-badge ${p.active ? 'uo-badge-green' : ''}`}>
+                      {p.active ? teamUi.active : teamUi.inactive}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                id: 'actions',
+                label: teamUi.rosterColumns[4],
+                renderCell: (_, p) => (
+                  <>
+                    <div className="uo-actions">
+                      {p.actions.includes('editEmployee') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          text={teamUi.edit}
+                          onClick={(e) => open('edit', { person: p }, e.currentTarget)}
+                        />
+                      )}
+                      {p.actions.includes('viewAccountRoles') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          text={ui.viewAccountRoles}
+                          onClick={(e) => openRoles(p, e.currentTarget)}
+                        />
+                      )}
+                      {p.actions.includes('editEmployeeAccess') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          text={teamUi.objectAccess}
+                          onClick={(e) => open('access', { person: p }, e.currentTarget)}
+                        />
+                      )}
+                      {p.actions.includes('deactivateEmployee') && (
+                        <Button
+                          size="s"
+                          view="critical"
+                          text={teamUi.deactivate}
+                          onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
+                        />
+                      )}
+                      {p.actions.includes('restoreEmployee') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          text={teamUi.restore}
+                          onClick={(e) => open('restore', { person: p }, e.currentTarget)}
+                        />
+                      )}
+                    </div>
+                  </>
+                ),
+              },
+            ]}
+          />
+          {!data.items.length && <p className="uo-muted">{ui.tableEmpty}</p>}
+        </>
       </div>
       <p className="uo-muted">{teamUi.rosterNote}</p>
 

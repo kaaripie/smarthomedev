@@ -22,7 +22,7 @@ import './users-object.css';
  *   identity: { role?: string, actorId?: string },
  * }} props
  */
-export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople }) {
+export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople, onRefresh }) {
   const profile = useApiQuery(
     () => api.getProfile({ ...identity, ...(objectId ? { objectId } : {}) }),
     [api, identity.role, identity.actorId, objectId],
@@ -37,7 +37,7 @@ export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople }) {
   const { account, clientContact, integration } = profile.data;
   return (
     <div className="uo-page">
-      <Heading title={ui.profileTitle} subtitle={account.email} />
+      <Heading title={ui.profileTitle} subtitle={account.email} onRefresh={onRefresh} />
       <div className="uo-two">
         <section className="uo-card">
           <H4 role="heading" aria-level={2}>

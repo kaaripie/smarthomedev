@@ -31,7 +31,7 @@ function Input({ label, value, onChange, maxLength, readOnly }) {
  *   onChanged?: (result) => void, // после сохранения: оболочка обновляет getWorkspace (имя объекта)
  * }} props
  */
-export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
+export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefresh }) {
   const info = useApiQuery(
     () => api.getObjectInfo({ ...identity, objectId }),
     [api, identity.role, identity.actorId, objectId],
@@ -76,7 +76,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged }) {
 
   return (
     <div className="uo-page" aria-busy={info.loading || busy}>
-      <Heading title={object.name} subtitle={subtitleOf(object.type)} />
+      <Heading title={object.name} subtitle={subtitleOf(object.type)} onRefresh={onRefresh} />
       <section className="uo-card uo-object-card">
         <div className="uo-fields">
           <Input

@@ -1,5 +1,6 @@
 // Страница «Пользователи» (UC-01). Эталон – прототип v8.12: users(), viewAccountRoles, revokeOne.
 // Список, счётчики и разрешённые действия приходят из listObjectTeam; страница их не вычисляет.
+import { CabinetTable } from '../CabinetData.jsx';
 import React, { useRef, useState } from 'react';
 import { Button, Select, TextField } from '@salutejs/sdds-serv';
 import {
@@ -28,7 +29,7 @@ const ALL_ROLES = '__all__';
  *   onOpenAllPeople?: () => void, // переход оболочки на «Все сотрудники»
  * }} props
  */
-export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPeople }) {
+export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPeople, onRefresh }) {
   const [q, setQ] = useState('');
   const [filterRole, setFilterRole] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -90,6 +91,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
   return (
     <div className="uo-page" aria-busy={team.loading || busy}>
       <Heading
+        onRefresh={onRefresh}
         title={ui.usersTitle}
         subtitle={data.summary}
         actions={
@@ -130,63 +132,66 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
       </div>
       {!dialog && <ErrorNote error={error} />}
       <div className="uo-table-wrap">
-        <table className="uo-table">
-          <thead>
-            <tr>
-              {ui.columns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.length === 0 && (
-              <tr>
-                <td colSpan={ui.columns.length} className="uo-muted uo-empty-row">
-                  {ui.tableEmpty}
-                </td>
-              </tr>
-            )}
-            {data.items.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  {p.name}
-                  <br />
-                  <small className="uo-muted">{p.email}</small>
-                </td>
-                <td>
-                  <RoleBadges labels={p.roleLabels} />
-                </td>
-                <td>
-                  <div className="uo-actions">
-                    {p.actions.includes('viewAccountRoles') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        text={ui.viewAccountRoles}
-                        onClick={(e) => openRoles(p, e.currentTarget)}
-                      />
-                    )}
-                    {p.actions.includes('revokeObjectAccess') && (
-                      <Button
-                        size="s"
-                        view="secondary"
-                        className="uo-danger"
-                        text={ui.revoke}
-                        onClick={(e) => {
-                          opener.current = e.currentTarget;
-                          setError(null);
-                          setDialog({ kind: 'revoke', person: p });
-                        }}
-                      />
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <CabinetTable
+            label={data.title}
+            data={data.items}
+            columns={[
+              {
+                id: 'name',
+                label: ui.columns[0],
+                renderCell: (_, p) => (
+                  <>
+                    {p.name}
+                    <br />
+                    <small className="uo-muted">{p.email}</small>
+                  </>
+                ),
+              },
+              {
+                id: 'roleLabels',
+                label: ui.columns[1],
+                renderCell: (_, p) => (
+                  <>
+                    <RoleBadges labels={p.roleLabels} />
+                  </>
+                ),
+              },
+              {
+                id: 'actions',
+                label: ui.columns[2],
+                renderCell: (_, p) => (
+                  <>
+                    <div className="uo-actions">
+                      {p.actions.includes('viewAccountRoles') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          text={ui.viewAccountRoles}
+                          onClick={(e) => openRoles(p, e.currentTarget)}
+                        />
+                      )}
+                      {p.actions.includes('revokeObjectAccess') && (
+                        <Button
+                          size="s"
+                          view="secondary"
+                          className="uo-danger"
+                          text={ui.revoke}
+                          onClick={(e) => {
+                            opener.current = e.currentTarget;
+                            setError(null);
+                            setDialog({ kind: 'revoke', person: p });
+                          }}
+                        />
+                      )}
+                    </div>
+                  </>
+                ),
+              },
+            ]}
+          />
+          {!data.items.length && <p className="uo-muted">{ui.tableEmpty}</p>}
+        </>
       </div>
       {dialog?.kind === 'team' && (
         <TeamEditorDialog
