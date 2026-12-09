@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Badge, Button } from '@salutejs/sdds-serv';
+import { CabinetSegments } from '../CabinetSegments.jsx';
+import { Badge, Button, Tabs, TabItem } from '@salutejs/sdds-serv';
 import { downloadBlob, kitDocumentPdfBlob, sealPdfBlob } from '../assembly_finish/kit-pdf.mjs';
 import './archive.css';
 
@@ -60,6 +61,12 @@ export function ArchiveCard({ id, readArchive, revision }) {
   const selected = positions.find((p) => p.code === device) || positions[0];
   const selectedChannel =
     selected?.channels.find((ch) => ch.index === channel) || selected?.channels[0];
+  function chooseStage(next) {
+    if (next === stage || !stages[next]) return;
+    setStage(next);
+    setDevice(null);
+    setChannel(null);
+  }
   async function download(kind) {
     setError('');
     setDownloading(true);
@@ -133,47 +140,39 @@ export function ArchiveCard({ id, readArchive, revision }) {
                   />
                 )}
               </div>
-              <nav aria-label="Этапы завершённого комплекта">
+              <Tabs view="divider" size="s" index={stage} aria-label="Этапы завершённого комплекта">
                 {stages.map((s, i) => (
-                  <Button
+                  <TabItem
                     size="s"
-                    view={i === stage ? 'accent' : 'secondary'}
+                    view="divider"
                     key={s}
-                    type="button"
-                    aria-pressed={i === stage}
-                    onClick={() => {
-                      setStage(i);
-                      setDevice(null);
-                      setChannel(null);
-                    }}
+                    itemIndex={i}
+                    selected={i === stage}
+                    aria-selected={i === stage}
+                    onIndexChange={chooseStage}
+                    onClick={() => chooseStage(i)}
                   >
                     {s}
-                  </Button>
+                  </TabItem>
                 ))}
-              </nav>
+              </Tabs>
               <section aria-label="Сведения этапа">
                 <h3>{stages[stage]}</h3>
                 {stage === 0 && (
                   <>
                     <p>Физических приборов в зафиксированном составе: {ready.positions.length}</p>
-                    <ul className="archive-device-list">
-                      {ready.positions.map((p) => (
-                        <li key={p.code}>
-                          <Button
-                            size="s"
-                            view="secondary"
-                            type="button"
-                            onClick={() => {
-                              setStage(p.head ? 1 : 2);
-                              setDevice(p.code);
-                              setChannel(null);
-                            }}
-                          >
-                            {p.code} · {p.name}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
+                    <CabinetSegments
+                      label="Устройства комплекта"
+                      items={ready.positions.map((p) => ({
+                        value: p.code,
+                        label: p.code + ' · ' + p.name,
+                      }))}
+                      onChange={(code) => {
+                        const p = ready.positions.find((position) => position.code === code);
+                        chooseStage(p.head ? 1 : 2);
+                        setDevice(code);
+                      }}
+                    />
                   </>
                 )}
                 {(stage === 1 || stage === 2) && (
@@ -182,43 +181,33 @@ export function ArchiveCard({ id, readArchive, revision }) {
                       <p>Нет позиций в сохранённом составе.</p>
                     ) : (
                       <>
-                        <div className="archive-actions">
-                          {positions.map((p) => (
-                            <Button
-                              size="s"
-                              view={p.code === selected.code ? 'accent' : 'secondary'}
-                              key={p.code}
-                              type="button"
-                              aria-pressed={p.code === selected.code}
-                              onClick={() => {
-                                setDevice(p.code);
-                                setChannel(null);
-                              }}
-                            >
-                              {p.code} · {p.name}
-                            </Button>
-                          ))}
-                        </div>
+                        <CabinetSegments
+                          label="Устройства этапа"
+                          items={positions.map((p) => ({
+                            value: p.code,
+                            label: p.code + ' · ' + p.name,
+                          }))}
+                          value={selected.code}
+                          onChange={(code) => {
+                            setDevice(code);
+                            setChannel(null);
+                          }}
+                        />
                         <p>
                           {selected.name} · {selected.room || 'Комната не указана'}
                           {selected.parent && ' · Головное устройство: ' + selected.parent}
                         </p>
                         {selected.channels.length > 0 && (
                           <>
-                            <div className="archive-actions">
-                              {selected.channels.map((c) => (
-                                <Button
-                                  size="s"
-                                  view={c.index === selectedChannel?.index ? 'accent' : 'secondary'}
-                                  key={c.index}
-                                  type="button"
-                                  aria-pressed={c.index === selectedChannel?.index}
-                                  onClick={() => setChannel(c.index)}
-                                >
-                                  Канал {c.index}
-                                </Button>
-                              ))}
-                            </div>
+                            <CabinetSegments
+                              label="Каналы устройства"
+                              items={selected.channels.map((c) => ({
+                                value: c.index,
+                                label: 'Канал ' + c.index,
+                              }))}
+                              value={selectedChannel?.index}
+                              onChange={setChannel}
+                            />
                             <p>
                               {selectedChannel.name} ·{' '}
                               {selectedChannel.room || 'Комната не указана'}

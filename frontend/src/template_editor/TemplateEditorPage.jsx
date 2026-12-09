@@ -379,17 +379,33 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
           {multi ? (
             <div className="te-channels">
               <BodyXS className="te-muted">Логические устройства · общий прибор</BodyXS>
-              {p.channels.map((c) => (
-                <button
-                  type="button"
-                  key={c.id}
-                  className={'te-channel' + (c.id === ep.key ? ' active' : '')}
-                  onClick={() => session.select(c.id)}
-                >
-                  <span>{c.name}</span>
-                  <small>{channelShort(cat, p, c.index) + ' · ' + roomName(draft, c.room)}</small>
-                </button>
-              ))}
+              <Tabs
+                view="divider"
+                size="s"
+                aria-label="Логические каналы"
+                index={p.channels.findIndex((c) => c.id === ep.key)}
+              >
+                {p.channels.map((c, index) => (
+                  <TabItem
+                    key={c.id}
+                    view="divider"
+                    size="s"
+                    itemIndex={index}
+                    selected={c.id === ep.key}
+                    aria-selected={c.id === ep.key}
+                    onIndexChange={(next) => {
+                      if (p.channels[next]) session.select(p.channels[next].id);
+                    }}
+                    onClick={() => session.select(c.id)}
+                  >
+                    {c.name +
+                      ' · ' +
+                      channelShort(cat, p, c.index) +
+                      ' · ' +
+                      roomName(draft, c.room)}
+                  </TabItem>
+                ))}
+              </Tabs>
             </div>
           ) : null}
         </section>

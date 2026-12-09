@@ -88,6 +88,7 @@ async function scenario(browser, info) {
   await button(manager, 'Пригласить в квартиру 302').click();
   await button(manager, 'Сформировать').click();
   const linkInput = linkOf(manager);
+  await expect(linkInput).not.toBeEditable();
   await holds(
     async () => /#\/resident\/[0-9a-f]{36}$/.test(await linkInput.inputValue()),
     'поле ссылки: #/resident/<token>',

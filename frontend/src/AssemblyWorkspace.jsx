@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { finishGate } from './assembly_finish/projection.mjs';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
-import { Button, Card, Chip } from '@salutejs/sdds-serv';
+import { CabinetSegments } from './CabinetSegments.jsx';
+import { Button, Card } from '@salutejs/sdds-serv';
 
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
@@ -111,6 +112,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
     position ||
     positions.find((p) => Boolean(p.type?.startsWith('head-')) === (selected === 'heads'));
 
+  const channels = nodes.filter((n) => n.code === chosen?.code && n.channel);
   const readonly = selected !== current && !(service && positionStep);
   const locked = {
     ...viewModel,
@@ -164,32 +166,19 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
               }}
             />
             <Card orientation="vertical" className="installer-card installer-position">
-              {selected === 'devices' &&
-                nodes.filter((n) => n.code === chosen?.code && n.channel).length > 0 && (
-                  <div className="installer-channels" role="group" aria-label="Каналы устройства">
-                    {nodes
-                      .filter((n) => n.code === chosen?.code && n.channel)
-                      .map((n, i) => (
-                        <Chip
-                          key={n.key}
-                          text={n.label || n.name}
-                          hasClear={false}
-                          size="xs"
-                          view={
-                            (channel ?? nodes.find((n) => n.code === chosen?.code)?.channel) ===
-                            n.channel
-                              ? 'accent'
-                              : 'secondary'
-                          }
-                          aria-pressed={channel === n.channel || (!channel && i === 0)}
-                          onClick={() => {
-                            setChannel(n.channel);
-                            setCode(n.code);
-                          }}
-                        />
-                      ))}
-                  </div>
-                )}
+              {selected === 'devices' && channels.length > 0 && (
+                <div className="installer-channels">
+                  <CabinetSegments
+                    label="Каналы устройства"
+                    items={channels.map((n) => ({ value: n.channel, label: n.label || n.name }))}
+                    value={channel ?? channels[0].channel}
+                    onChange={(next) => {
+                      setChannel(next);
+                      setCode(chosen.code);
+                    }}
+                  />
+                </div>
+              )}
               {selected === 'heads' ? (
                 <HeadStagePanel
                   key={actorId + ':' + chosen?.code + ':' + model.registry.revision}

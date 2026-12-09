@@ -11,6 +11,7 @@ import {
   BodyXS,
   Button,
   Checkbox,
+  DatePicker,
   H3,
   H4,
   Modal,
@@ -22,6 +23,7 @@ import {
   canViewShipments,
   shipmentTexts,
   validateShipmentDraft,
+  isShipmentDate,
 } from './shipment-rules.mjs';
 import './shipments.css';
 
@@ -436,15 +438,21 @@ export function ShipmentsPage({
           <BodyS>
             Выбрано комплектов: {draft.ids.length}. На следующем шаге подтвердите точный список.
           </BodyS>
-          <label className="shipments-field">
-            <BodyS as="span">Дата передачи</BodyS>
-            <input
-              id="shipdate"
-              type="date"
-              value={draft.date}
-              onChange={(event) => setDraft({ ...draft, date: event.target.value })}
-            />
-          </label>
+          <DatePicker
+            label="Дата передачи"
+            labelPlacement="outer"
+            format="DD.MM.YYYY"
+            placeholder="ДД.ММ.ГГГГ"
+            lang="ru"
+            preserveInvalidOnBlur
+            value={draft.dateInput ?? draft.date.split('-').reverse().join('.')}
+            valueError={Boolean(draft.dateInput && !isShipmentDate(draft.date))}
+            onChangeValue={(event, formatted = '') => {
+              const raw = event?.type === 'change' ? event.target.value : formatted;
+              const date = raw.split('.').reverse().join('-');
+              setDraft((previous) => ({ ...previous, dateInput: raw, date }));
+            }}
+          />
           <TextArea
             label="Основание передачи"
             aria-label="Основание передачи"

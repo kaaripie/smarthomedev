@@ -97,16 +97,6 @@
   margin-block: 0 0.5rem;
   font-size: 1rem;
 }
-.invite-columns input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--outline-solid-secondary);
-  border-radius: 0.5rem;
-  background: var(--surface-solid-card);
-  color: var(--text-primary);
-  font-size: 0.75rem;
-}
 .invite-actions {
   display: flex;
   flex-wrap: wrap;

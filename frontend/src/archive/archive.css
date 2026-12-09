@@ -24,28 +24,3 @@
 .handoff-archive ol li {
   margin: 0.6rem 0;
 }
-.handoff-archive nav,
-.archive-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-.archive-device-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cab-control-space);
-}
-.handoff-archive nav {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  align-items: center;
-  gap: var(--cab-control-space);
-  padding: 3px;
-}
-.handoff-archive nav button {
-  flex: none;
-  white-space: nowrap;
-}

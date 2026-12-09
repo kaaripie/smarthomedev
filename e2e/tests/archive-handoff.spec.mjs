@@ -23,7 +23,20 @@ test('developer registry → received apartment → frozen channels, PDF, histor
   await expect(card).toContainText('Комплект принят жителем');
   await expect(card).toContainText('Менеджер Демо');
   await card.getByRole('button', { name: 'R1 · Реле освещения' }).click();
+  const stages = card.getByRole('tablist', { name: 'Этапы завершённого комплекта' });
+  await expect(stages.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await card.getByRole('button', { name: 'Канал 2' }).click();
+  await expect(card.getByRole('button', { name: 'Канал 2' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(card.getByRole('button', { name: 'Канал 1' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await expect(card).toContainText('Подсветка · Гостиная');
   const file = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Скачать документацию' }).click();

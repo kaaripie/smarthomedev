@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, Modal, TextArea } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, Modal, TextArea, TextField } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { INVITATION_LIFETIMES } from './invitation-rules.mjs';
 import {
@@ -250,7 +250,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
                 <div className="invite-columns">
                   <section>
                     <h3>Ссылка для жителя</h3>
-                    <input
+                    <TextField
                       readOnly
                       value={absoluteLink(share.url)}
                       aria-label="Навигационная ссылка"

@@ -60,8 +60,7 @@
   flex-direction: column;
   min-width: 0;
 }
-.te-node-text small,
-.te-channel small {
+.te-node-text small {
   color: var(--cab-readable-secondary);
   font-size: 12px;
 }
@@ -110,22 +109,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.te-channel {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border: 1px solid var(--outline-solid-secondary, #e5e7eb);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.te-channel.active {
-  border-color: var(--outline-accent, #21a038);
 }
 .te-saveline {
   display: flex;
