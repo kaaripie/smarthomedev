@@ -16,6 +16,7 @@ import {
 import { serviceRequestRoutes } from '../shipments_service/service-routes.mjs';
 import { staffInvitationResponseMatches } from './staff-invitation-contract.mjs';
 import { residentInvitationRoutes } from '../resident/routes.mjs';
+import { changeWorkRoutes } from '../change_work/routes.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -31,6 +32,7 @@ export const applicationRoutes = Object.freeze({
   ...templateEditorApplicationRoutes,
   ...headBindingRoutes,
   ...residentInvitationRoutes,
+  ...changeWorkRoutes,
   previewAssignment: '/previews/assignment',
   previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',

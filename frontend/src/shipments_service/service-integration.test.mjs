@@ -9,6 +9,16 @@ import { serviceInviteBlocker } from './service-rules.mjs';
 import { createServiceRequestService } from './service-api.mjs';
 import { assemblyCompletionBlocker } from '../assembly_finish/completion.mjs';
 
+// v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
+// сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
+const extraWs = (t) => ({
+  ...t,
+  positions: [
+    ...t.positions,
+    { ...t.positions.find((p) => p.code === 'Ws1'), code: 'Ws9', positionId: t.id + ':Ws9' },
+  ],
+});
+
 function memory(initial) {
   const data = new Map(initial ? [['smarthome-sdds-registry-v1', JSON.stringify(initial)]] : []);
   return {
@@ -211,7 +221,11 @@ test('повреждённая схема state.services – демоданны�
 
 test('решение инженера по версии для отгруженного комплекта открывает связанную заявку', async () => {
   const state = initialRegistryState();
-  state.templates.push({ ...state.templates.find((t) => t.id === 't1'), id: 't1-v3', version: 3 });
+  state.templates.push({
+    ...extraWs(state.templates.find((t) => t.id === 't1')),
+    id: 't1-v3',
+    version: 3,
+  });
   const { api, as, storage } = await setup(state);
   await as('engineer');
   const registry = await api.getRegistry(o1);

@@ -1,5 +1,6 @@
 import { assemblyFinishMethodNames } from './assembly_finish/routes.mjs';
 import { technicianAccess } from './technician-access.mjs';
+import { changeWorkMethodNames } from './change_work/routes.mjs';
 
 export function readCabinetRoute(hash) {
   if (!hash || hash === '#' || hash === '#/') return { page: 'apartments' };
@@ -98,6 +99,7 @@ export function registryForWorkspace(api, workspace) {
     'completeServiceWork',
     'getManualReturn',
     'startManualReturn',
+    ...changeWorkMethodNames,
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.
     if (method.startsWith('demo') && typeof api[method] !== 'function') continue;

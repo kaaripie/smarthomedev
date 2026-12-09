@@ -1,11 +1,15 @@
 import { objectTechnicians } from './object-technicians.mjs';
-import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { configuration } from '../template-versions.mjs';
 import {
   DEVICE_OPERATION_WAIT,
   deviceOperationRunning,
   markDeviceOperationPause,
   stopPairingForPause,
 } from './pairing-pause.mjs';
+import {
+  changeContextBlocksAssembly,
+  templateBlocksAssembly,
+} from '../change_work/assembly-gate.mjs';
 
 export function knownWorker(state, row, actorId) {
   return objectTechnicians(state, row?.obj).some((worker) => worker.id === actorId);
@@ -41,7 +45,7 @@ export function workSessionReason(state, row, actorId, action) {
   if (activeServiceContext(state, row, actorId))
     return serviceSessionReason(state, row, actorId, action);
   if (row.resident || row.shipped || row.sealed) return 'Обычная сборка уже завершена';
-  if (row.service || row.rework || row.workCase || row.changeWork) {
+  if (changeContextBlocksAssembly(row)) {
     return 'Работы по изменению и сервису выполняются в отдельном контексте';
   }
   if (row.started !== true) return 'Сборка ещё не начата';
@@ -52,7 +56,7 @@ export function workSessionReason(state, row, actorId, action) {
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
-  if (projectTemplateState(row, state.templates).blocksFinalization) {
+  if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }
   const occupied = activeApartment(state, actorId, row.id);
@@ -121,7 +125,7 @@ export function headIdentityState(state, row, actorId, code, { client = false } 
   }
   if (!reason && binding.model !== position.model) reason = 'Модель не соответствует позиции';
   if (!reason && row.problem) reason = 'Сначала устраните блокирующую проблему';
-  if (!reason && projectTemplateState(row, state.templates).blocksFinalization) {
+  if (!reason && templateBlocksAssembly(row, state.templates)) {
     reason = 'Сначала решение инженера по версии шаблона';
   }
   if (!reason && activeApartment(state, actorId, row.id)) {

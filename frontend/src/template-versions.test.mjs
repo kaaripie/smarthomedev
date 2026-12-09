@@ -9,6 +9,7 @@ import {
   synchronizeUnstarted,
 } from './template-versions.mjs';
 
+// Каждая следующая версия добавляет датчик: разница требует работ наладчика (v8.12 commitChange).
 const v = (version, extra = {}) => ({
   id: `t${version}`,
   obj: 'o1',
@@ -16,6 +17,14 @@ const v = (version, extra = {}) => ({
   name: 'Шаблон',
   version,
   published: true,
+  positions: Array.from({ length: version - 1 }, (_, i) => ({
+    code: `Ws${i + 1}`,
+    type: 'Ws',
+    model: 'SBDV-00154',
+    parent: '',
+    room: 'r1',
+    name: `Датчик ${i + 1}`,
+  })),
   ...extra,
 });
 const apartment = (extra = {}) => ({
@@ -60,27 +69,89 @@ test('versions: keep requires reason and only resolves that release', () => {
 });
 
 test('versions: apply schedules real work without changing configuration or kit flags', () => {
-  const original = state(apartment({ sealed: true, shipped: true, service: true }));
+  // Отгруженный комплект без открытого сервиса: работа + связанная заявка (commitChange v8.12).
+  const original = { ...state(apartment({ sealed: true, shipped: true })), services: [] };
   const before = structuredClone(original);
   const next = decide(original, 'apply');
   assert.equal(project(next).key, 'rework');
   assert.equal(next.rows[0].version, 1);
   assert.equal(next.rows[0].changeWork.target.version, 2);
+  assert.deepEqual(
+    next.rows[0].changeWork.diff.map((d) => d.label),
+    ['Добавить Ws1'],
+  );
   assert.equal(next.rows[0].sealed, true);
   assert.equal(next.rows[0].service, true);
+  assert.equal(next.services[0].workId, next.rows[0].changeWork.id);
   assert.deepEqual(original, before);
 });
 
-test('versions: new release outranks active work; agreement queues continuation only', () => {
+test('versions: open service blocks a new linked work (changeGuard «Сначала завершите сервис»)', () => {
+  const s = state(apartment({ sealed: true, shipped: true, service: true }));
+  assert.throws(() => decide(s, 'apply'), { code: 'CONFLICT' });
+});
+
+test('versions: release without fitter intervention is applied without works, keeping results', () => {
+  const bound = { Ws1: 'dev-1' };
+  const row = apartment({ tpl: 't2', version: 2, snapshot: v(2), bound, checks: { x: 1 } });
+  const next = decide(
+    state(row, [v(1), v(2), v(3, { positions: v(2).positions, name: 'Новое имя' })]),
+    'apply',
+  );
+  const saved = next.rows[0];
+  assert.equal(saved.changeWork, undefined);
+  assert.equal(saved.workCase, undefined);
+  assert.equal(saved.version, 3);
+  assert.equal(saved.tpl, 't3');
+  assert.deepEqual(saved.bound, bound);
+  assert.deepEqual(saved.checks, { x: 1 });
+  assert.equal(saved.started, true);
+  assert.equal(saved.versionDecisions.at(-1).withoutWorks, true);
+  assert.equal(project(next).key, 'applied');
+});
+
+test('versions: a planned, physically unstarted work is replaced by the net work (no queue)', () => {
   const active = decide(state(), 'apply');
+  const first = active.rows[0].changeWork.id;
+  active.templates.push(v(3));
+  assert.equal(project(active).key, 'decision');
+  const next = decide(active, 'apply');
+  const row = next.rows[0];
+  assert.notEqual(row.changeWork.id, first);
+  assert.equal(row.changeWork.status, 'Назначена');
+  assert.equal(row.changeWork.target.version, 3);
+  assert.equal(row.changeWork.source.version, 1);
+  assert.deepEqual(
+    row.changeWork.diff.map((d) => d.label),
+    ['Добавить Ws1', 'Добавить Ws2'],
+  );
+  assert.equal(row.changeWork.nextTarget, undefined);
+  assert.equal(row.changeHistory.at(-1).status, 'Отменена');
+  assert.equal(row.changeHistory.at(-1).supersededBy, 't3');
+  assert.equal(row.workCase.workId, row.changeWork.id);
+  assert.equal(row.version, 1);
+  assert.equal(project(next).key, 'rework');
+});
+
+test('versions: started work outranked by a release queues continuation only', () => {
+  const active = decide(state(), 'apply');
+  Object.assign(active.rows[0].changeWork, { status: 'Работы начаты', physicalStarted: true });
   active.templates.push(v(3));
   assert.equal(project(active).key, 'decision');
   const next = decide(active, 'apply');
   assert.equal(project(next).key, 'rework');
   assert.equal(project(next).continuation, 3);
+  assert.equal(next.rows[0].changeWork.id, active.rows[0].changeWork.id);
   assert.equal(next.rows[0].changeWork.target.version, 2);
   assert.equal(next.rows[0].version, 1);
   assert.equal(next.rows[0].changeWork.nextTarget.template.version, 3);
+  assert.equal(next.rows[0].versionDecisions.at(-1).queued, true);
+});
+
+test('versions: no version decision while a template replacement is active (v8.12)', () => {
+  const work = { id: 'tw1', kind: 'replace', status: 'Применена', source: v(1), target: v(2) };
+  const row = apartment({ tpl: 't2', version: 2, snapshot: v(2), changeWork: work });
+  assert.equal(pendingVersionDecision(row, [v(1), v(2), v(3)]), null);
 });
 
 test('versions: keeping a later release does not cancel already agreed work', () => {

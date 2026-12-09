@@ -2,7 +2,7 @@
 // UI → applicationApi (эти методы) → внутренний адаптер УД (gateway). UI к УД не обращается.
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
 // emulatePeripheral / pairingTick / flowWrongPeripheral / flowAddExtra / flowRemoveExtra.
-import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { configuration } from '../template-versions.mjs';
 import { activeApartment, serviceSessionReason, workSessionReason } from './work-session.mjs';
 import {
   clientServiceAssemblyContext,
@@ -22,6 +22,7 @@ import {
   reconcileDeviceStage,
   resetDeviceResults,
 } from './device-checks.mjs';
+import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
 
 export { stopPairingForPause };
 
@@ -109,7 +110,7 @@ export function devicePairingReason(state, row, actorId, { reset = false, client
       : 'Подключение устройств доступно на этапе «Устройства»';
   }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
-  if (projectTemplateState(row, state.templates).blocksFinalization) {
+  if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }
   if (activeApartment(state, actorId, row.id)) return 'У сотрудника есть другая активная квартира';

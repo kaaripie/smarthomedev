@@ -33,6 +33,9 @@ import {
 } from './projection.mjs';
 import { kitDocumentModel, personName, sealModel } from './kit-document.mjs';
 import { captureReadyRecord } from '../archive/ready-record.mjs';
+import { finalizeChangeWork } from '../change_work/engine.mjs';
+import { reconcileUpdateTechnical } from '../change_work/auto-technical.mjs';
+import { pendingVersionDecision } from '../template-versions.mjs';
 
 /**
  * Демо-эмуляция запуска сценария. В контракте УД нет ручки запуска сценария, поэтому реальная
@@ -187,6 +190,10 @@ export function createAssemblyFinishMethods({
       );
       g = finishGate(state, row, actorId, flow);
     }
+    if (row.changeWork?.kind === 'update') {
+      reconcileUpdateTechnical(state, row, actorId, g, at);
+      g = finishGate(state, row, actorId, flow);
+    }
     if (row.phase === 'packing' && g.gate.active) {
       const packing = currentPacking(row, g.gate);
       if (!packingBlockers(packing, g.gate).length) {
@@ -198,6 +205,14 @@ export function createAssemblyFinishMethods({
         row.phase = null;
         history(row, 'packing', 'sealed', actorId, at, state.revision);
         journal(row, out.record, state.revision);
+        // UC-12 (proto finalizeVersionWorks/finalizeReturnWorks): закрыть применённую работу
+        // по изменению и связанную заявку в той же транзакции, что и пломба,
+        // до снимка готовности.
+        finalizeChangeWork(state, row, {
+          at,
+          gate: finishGate(state, row, actorId, flow).gate,
+          pending: Boolean(pendingVersionDecision(row, state.templates)),
+        });
         // Снимок готовности (archive_handoff) — в той же транзакции, что и пломба.
         finalizeManualReturn(row, actorId, at, state.revision);
         row.readySnapshot = captureReadyRecord({

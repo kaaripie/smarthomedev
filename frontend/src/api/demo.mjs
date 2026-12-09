@@ -21,6 +21,7 @@ import {
   serviceWorkerAssignmentReason,
 } from '../shipments_service/service-rules.mjs';
 import { engineerCapable, workerAssignCapable } from '../users_object/rules.mjs';
+import { createChangeWorkMethods } from '../change_work/methods.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = (value) => structuredClone(value);
@@ -137,6 +138,7 @@ export function createDemoApi(storage) {
     ...createSelfAssignmentMethods({ read, save, ApiError }),
     ...createAssemblyStartMethods({ read, save, ApiError }),
     ...createHeadMarkingMethods({ read, save, ApiError }),
+    ...createChangeWorkMethods({ read, save, ApiError }),
     async getRegistry() {
       const state = read();
       const rows = state.rows.map((stored) => {

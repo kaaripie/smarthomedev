@@ -7,9 +7,10 @@
 // flowHeadReturn / flowResetPosition («Не то устройство»).
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
-import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { configuration } from '../template-versions.mjs';
 import { activeApartment, assemblySessionReason } from './work-session.mjs';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT } from './pairing-pause.mjs';
+import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
@@ -150,7 +151,7 @@ export function headBindingReason(state, row, actorId, { reset = false } = {}) {
     return 'Привязка доступна только на этапе головных устройств';
   }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
-  if (projectTemplateState(row, state.templates).blocksFinalization) {
+  if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }
   if (activeApartment(state, actorId, row.id)) return 'У сотрудника есть другая активная квартира';

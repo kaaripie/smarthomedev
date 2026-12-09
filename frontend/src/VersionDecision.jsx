@@ -5,6 +5,45 @@ import { decisionTarget } from './decision-view.mjs';
 const workLabel = (kind) =>
   kind === 'service' ? 'Сервис' : kind === 'rework' ? 'Доработка' : 'Работы по сборке';
 
+// Тексты по фактическому исходу applyVersionDecision v8.12 (commitChange,
+// replacePlannedVersionWork, nextTarget) и по статусу текущей работы (changePanel).
+function existingNote(work) {
+  if (work?.status === 'Применена')
+    return 'Изменения конфигурации применены; выполните задания и открытые шаги наладки.';
+  if (work?.status === 'Работы начаты')
+    return 'Работы начаты; конфигурация изменится после подтверждения отключений.';
+  return 'Фактическая конфигурация изменится только после исполнения работ.';
+}
+
+function workText(work, target) {
+  switch (work.action) {
+    case 'without-works':
+      return 'Версия будет применена без работ: вмешательство наладчика не требуется.';
+    case 'replace-without-works':
+      return 'Неначатое задание будет отменено: сводная разница с новой версией не требует работ.';
+    case 'replace':
+      return (
+        'Неначатое задание будет заменено сводным до v' +
+        target.version +
+        ': ' +
+        workLabel(work.kind) +
+        ' · ' +
+        work.status +
+        '.'
+      );
+    case 'continue':
+      return (
+        'Согласовано продолжение до v' +
+        work.continuation +
+        ' в безопасной точке; текущее задание (' +
+        work.workStatus +
+        ') не меняется, промежуточная упаковка не нужна.'
+      );
+    default:
+      return 'Будет создано: ' + workLabel(work.kind) + ' · ' + work.status + '.';
+  }
+}
+
 export function VersionDecision({ model, apartment, role }) {
   // Право решения выдаёт сервер (v8.12 allow('engineer') по всем ролям учётной записи), а не
   // основная роль сессии; при отсутствии флага — только чтение.
@@ -39,8 +78,8 @@ export function VersionDecision({ model, apartment, role }) {
       {existing && (
         <p>
           Статус работ:{' '}
-          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}. Фактическая
-          конфигурация изменится только после исполнения работ.
+          {typeof existing.status === 'string' ? existing.status : 'Статус недоступен'}.{' '}
+          {existingNote(apartment.changeWork)}
         </p>
       )}
       {engineer && pending && !target && (
@@ -52,8 +91,8 @@ export function VersionDecision({ model, apartment, role }) {
             Решение инженера по версии
           </H5>
           <p>
-            Доступна {target.name} · v{target.version}. Решение назначает работы, но не выполняет
-            обновление комплекта.
+            Доступна {target.name} · v{target.version}. Решение назначает работы либо применяет
+            версию без работ, если вмешательство наладчика не требуется.
           </p>
           <div className="actions">
             <Button
@@ -111,12 +150,7 @@ export function VersionDecision({ model, apartment, role }) {
               </p>
               {preview.work ? (
                 <>
-                  <p>
-                    {preview.work.action === 'continue'
-                      ? 'Продолжение существующих работ'
-                      : 'Будет создано'}
-                    : {workLabel(preview.work.kind)} · {preview.work.status}.
-                  </p>
+                  <p>{workText(preview.work, preview.target)}</p>
                   {preview.work.requiresRepack && (
                     <p>Обязательны повторная упаковка и новая коробка.</p>
                   )}
@@ -131,7 +165,11 @@ export function VersionDecision({ model, apartment, role }) {
                 <p>Будет сохранена прежняя версия с указанным обоснованием.</p>
               )}
               {preview.preservesExistingWork && <p>Ранее назначенные работы не отменяются.</p>}
-              <p>Фактическая конфигурация при сохранении решения не изменится.</p>
+              <p>
+                {preview.changesConfiguration
+                  ? 'Конфигурация квартиры будет обновлена сразу; результаты и привязки сохраняются.'
+                  : 'Фактическая конфигурация при сохранении решения не изменится.'}
+              </p>
               <Button
                 text="Подтвердить решение"
                 disabled={model.busy}

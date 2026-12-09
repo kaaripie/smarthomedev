@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
 
+// v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
+// сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
+const extraWs = (t) => ({
+  ...t,
+  positions: [
+    ...t.positions,
+    { ...t.positions.find((p) => p.code === 'Ws1'), code: 'Ws9', positionId: t.id + ':Ws9' },
+  ],
+});
+
 async function setup() {
   const storage = {
     raw: null,
@@ -18,7 +28,7 @@ async function setup() {
   await api.resetDemo();
   const state = JSON.parse(storage.raw);
   const current = state.templates.find((item) => item.id === 't1');
-  state.templates.push({ ...current, id: 't1-v3', version: 3 });
+  state.templates.push({ ...extraWs(current), id: 't1-v3', version: 3 });
   state.rows[4] = {
     ...state.rows[4],
     tpl: current.id,
@@ -116,7 +126,7 @@ test('decision preview: confirmation rechecks revision and latest target', async
   assert.equal(fresh.storage.raw, raw);
 });
 
-test('decision preview: continuation preserves service without allocations', async () => {
+test('decision preview: planned service work is replaced without works when nothing is left', async () => {
   const { api, storage, request } = await setup();
   await api.decideTemplateVersion({ ...request, rowId: 'a6' });
   const state = JSON.parse(storage.raw);
@@ -125,13 +135,19 @@ test('decision preview: continuation preserves service without allocations', asy
   const raw = storage.raw;
   const next = { ...request, rowId: 'a6', targetId: 't1-v4', expectedRevision: state.revision };
   const preview = await api.previewTemplateVersionDecision(next);
-  assert.equal(preview.work.action, 'continue');
-  assert.equal(preview.work.kind, 'service');
-  assert.equal(preview.preservesExistingWork, true);
+  // v4 совпадает с фактической v2: сводная разница пуста (replacePlannedVersionWork v8.12).
+  assert.equal(preview.work.action, 'replace-without-works');
+  assert.equal(preview.changesConfiguration, true);
+  assert.equal(preview.preservesExistingWork, false);
   assert.equal(storage.raw, raw);
   await api.decideTemplateVersion(next);
   const saved = JSON.parse(storage.raw);
-  assert.equal(saved.workSequence, state.workSequence);
-  assert.deepEqual(saved.rows[5].workCase, state.rows[5].workCase);
-  assert.equal(saved.rows[5].changeWork.nextTarget.template.id, 't1-v4');
+  const row = saved.rows[5];
+  assert.equal(row.version, 4);
+  assert.equal(row.changeWork.status, 'Завершена');
+  assert.equal(row.workCase, undefined);
+  assert.equal(
+    saved.services.find((x) => x.id === state.rows[5].workCase.serviceId).status,
+    'Отозвана',
+  );
 });

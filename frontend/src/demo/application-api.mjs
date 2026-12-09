@@ -97,6 +97,13 @@ const workCommands = new Set([
   'recordDeviceLabelPrint',
   'recordChannelFailure',
   'retryChannel',
+  // UC-12 (proto changeActor: has('tech') + назначенный наладчик): по праву наладчика.
+  'startChangeWork',
+  'confirmChangeReturn',
+  'finishDisassembly',
+  'setChangeTask',
+  'finishChangeWork',
+  'continueVersionWork',
 ]);
 const canWork = (person) =>
   person.active &&
@@ -374,7 +381,7 @@ export function createDemoApplicationApi(storage, options = {}) {
         throw denied();
       if (workCommands.has(name)) {
         if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
-        return method({ ...request, role: 'tech' });
+        return method({ ...request, role: 'tech', roles: [...person.roles] });
       }
       if (
         name === 'assign' &&

@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test';
 import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { versionWithWork } from '../helpers/version-with-work.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 for (const [number, kind] of [['301', 'rework'], ['302', 'service']]) {
   test(`visual evidence: ${kind} before, preview and confirmed`, async ({ page }, info) => {
     const state = initialRegistryState();
     const current = state.templates.find((item) => item.id === 't1');
-    state.templates.push({ ...current, id: 't1-visual-v3', version: 3 });
+    state.templates.push(versionWithWork(current, 't1-visual-v3'));
     Object.assign(state.rows.find((row) => row.id === 'a5'), {
       tpl: current.id,
       version: current.version,

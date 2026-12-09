@@ -122,6 +122,11 @@ async function bindSpeaker(page, drawer, code, { last }) {
   await search.locator('[data-speaker-stage="2"]').getByRole('button', { name: 'Готово' }).click();
   await button(search, 'эмулировать успешную привязку').click();
   await expect(search).toContainText(`S/N: ${sn}`);
+  await verifySpeaker(drawer, code, last);
+}
+
+async function verifySpeaker(drawer, code, last) {
+  const head = drawer.getByRole('region', { name: `Головная позиция ${code}`, exact: true });
   await button(head, 'Совпадают').click();
   await button(
     drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
@@ -341,6 +346,38 @@ async function assembleAndSeal(page, editParams = false) {
   }
   expect(start.deviceChecks ?? {}).toEqual({});
 
+  await verifyDevices(dialog, start, true);
+  expect(await page.evaluate(() => window.__printed)).toBe(
+    start.snapshot.positions.filter((p) => !p.type.startsWith('head-')).length,
+  );
+  await expect(dialog).toContainText('Текущий этап: Проверка комплекта');
+  await expect(stageTab(dialog, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
+  let row = await apartment(page);
+  expect(row.phase).toBe('tests');
+  expect(row.deviceStageHistory.at(-1)).toMatchObject({
+    from: 'devices',
+    to: 'tests',
+    actorId: start.worker,
+  });
+
+  const codes = row.snapshot.positions.map((p) => p.code);
+  await passFinalChecks(dialog, codes.length);
+  await expect(stageTab(dialog, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
+  row = await apartment(page);
+  expect(row.phase).toBe('packing');
+  expect(row.finishHistory.map((h) => h.to)).toEqual(['packing']);
+
+  await packAndSeal(page, dialog, codes);
+  row = await apartment(page);
+  expect(row.finishHistory.map((h) => h.to)).toEqual(['packing', 'sealed']);
+  expect(row.readySnapshot.rowId).toBe(start.id);
+  const stored = await raw(page);
+  expect(stored).not.toContain('data:image');
+  await closeCard(dialog);
+  return row;
+}
+
+async function verifyDevices(dialog, start, needsBinding) {
   // Конечные устройства — по снимку этой квартиры (данные шаблона не захардкожены):
   // многоканальный — каждый канал отдельным узлом дерева; одна пара наклеек на прибор.
   const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -349,7 +386,7 @@ async function assembleAndSeal(page, editParams = false) {
   expect(devices.length).toBeGreaterThan(0);
   for (const [i, p] of devices.entries()) {
     const card = await select(dialog, p.code);
-    await bind(dialog, card);
+    if (needsBinding) await bind(dialog, card);
     const apply = card.getByRole('button', {
       name: 'Применить настройки к устройству',
       exact: true,
@@ -382,33 +419,6 @@ async function assembleAndSeal(page, editParams = false) {
     await label(dialog, card, p.code, { last: last || Boolean(channels) });
     if (!last) await expect(card).toContainText('Позиция завершена ·');
   }
-  expect(await page.evaluate(() => window.__printed)).toBe(devices.length);
-
-  await expect(dialog).toContainText('Текущий этап: Проверка комплекта');
-  await expect(stageTab(dialog, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
-  let row = await apartment(page);
-  expect(row.phase).toBe('tests');
-  expect(row.deviceStageHistory.at(-1)).toMatchObject({
-    from: 'devices',
-    to: 'tests',
-    actorId: start.worker,
-  });
-
-  const codes = row.snapshot.positions.map((p) => p.code);
-  await passFinalChecks(dialog, codes.length);
-  await expect(stageTab(dialog, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
-  row = await apartment(page);
-  expect(row.phase).toBe('packing');
-  expect(row.finishHistory.map((h) => h.to)).toEqual(['packing']);
-
-  await packAndSeal(page, dialog, codes);
-  row = await apartment(page);
-  expect(row.finishHistory.map((h) => h.to)).toEqual(['packing', 'sealed']);
-  expect(row.readySnapshot.rowId).toBe(start.id);
-  const stored = await raw(page);
-  expect(stored).not.toContain('data:image');
-  await closeCard(dialog);
-  return row;
 }
 
 async function ship(page) {
@@ -499,6 +509,66 @@ test('квартира из главной: параметры сохраняю�
   await closeCard(tech);
   await ship(page);
   expect((await apartment(page)).shipped).toBe(true);
+});
+
+test('UC12: новая квартира, обновление версии, повторная наладка, новая пломба и отгрузка', async ({
+  page,
+}, info) => {
+  test.setTimeout(240000);
+  const sealed = await assembleAndSeal(page);
+  await actor(page, 'Инженер');
+  await page.goto('/#/objects/o1/templates/t1');
+  await button(page, 'Новая версия шаблона').click();
+  await button(page, '＋ Комната').click();
+  const modal = page.getByRole('dialog');
+  await modal.getByRole('textbox').first().fill('Гардеробная');
+  await button(modal, 'Добавить').click();
+  await button(page, 'Опубликовать').click();
+  await modal.getByRole('textbox').fill('Изменено размещение комплекта');
+  await button(modal, 'Опубликовать').click();
+  await expect(page.getByText('v3 · Опубликованная версия')).toBeVisible();
+  await page.getByRole('link', { name: 'Квартиры', exact: true }).click();
+  const engineer = await openApartment(page, 'Инженер');
+  await button(engineer, 'Применить новую').click();
+  await button(engineer, 'Проверить последствия решения').click();
+  await button(engineer, 'Подтвердить решение').click();
+  await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Назначена');
+  await closeCard(engineer);
+  const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
+  await button(tech, 'Начать работу по изменению').click();
+  await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Применена');
+  const applied = await apartment(page);
+  expect(applied).toMatchObject({ version: 3, sealed: false, bound: sealed.bound, phase: 'heads' });
+  expect(applied.readySnapshot).toEqual(sealed.readySnapshot);
+  const work = tech.getByRole('region', { name: 'Работа по смене шаблона' });
+  expect(applied.changeWork.tasks.length).toBeGreaterThan(0);
+  for (const task of applied.changeWork.tasks) await packTick(work, task);
+  expect((await apartment(page)).changeWork.technicalComplete).not.toBe(true);
+  const heads = applied.snapshot.positions.filter((p) => p.type.startsWith('head-'));
+  for (const [i, head] of heads.entries())
+    await verifySpeaker(tech, head.code, i === heads.length - 1);
+  await verifyDevices(tech, applied, false);
+  await expect(stageTab(tech, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
+  const codes = applied.snapshot.positions.map((p) => p.code);
+  await passFinalChecks(tech, codes.length);
+  await expect(stageTab(tech, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
+  expect((await apartment(page)).changeWork).toMatchObject({
+    technicalComplete: true,
+    status: 'Применена',
+  });
+  await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
+  await packAndSeal(page, tech, codes, sealed.readySnapshot);
+  const ready = await apartment(page);
+  expect(ready.changeWork).toMatchObject({ kind: 'update', status: 'Завершена' });
+  expect(ready.returnHistory.at(-1)).toMatchObject({
+    status: 'Завершён',
+    previousReadyAt: sealed.readySnapshot.at,
+  });
+  expect(ready.readySnapshot.at).not.toBe(sealed.readySnapshot.at);
+  expect(ready.packing.photos.sealed.ref).not.toBe(sealed.packing.photos.sealed.ref);
+  await shot(page, info.outputPath('uc12-resealed.png'));
+  await closeCard(tech);
+  await ship(page);
 });
 
 async function replaceLeakSensor(page, drawer, sealed, finish) {

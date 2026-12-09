@@ -172,6 +172,16 @@ export function finalStageBlock(state, row) {
   return '';
 }
 
+/**
+ * serviceWork прототипа: начатая сервисная заявка (в IC6 — workCase kind 'service' «В работе»).
+ * Доработка/замена у неотгруженной квартиры (UC-12, workCase assembly|rework) сервисом не
+ * считается: фото, сверка актуальности и сброс упаковки работают как в обычной сборке.
+ */
+export function serviceWork(row) {
+  const work = row?.workCase;
+  return Boolean(work?.status === 'В работе' && !['assembly', 'rework'].includes(work.kind));
+}
+
 /** versionSealBlock прототипа. */
 export function versionSealBlock(state, row) {
   const pending = pendingVersionDecision(row, state.templates);
@@ -334,7 +344,7 @@ export function finishGate(
       returnBoxBlock: row ? returnBoxBlock(row) : '',
       versionSealBlock: row ? versionSealBlock(state, row) : '',
       changeReasons: row ? changeReasons(row) : [],
-      serviceWork: row?.workCase?.status === 'В работе',
+      serviceWork: serviceWork(row),
       signature,
       layoutKey: kit ? layoutKey(kit.templateId, kit.snapshot.rev) : '',
       testsDoneAt: lastAt(row?.finishHistory, 'packing'),
@@ -419,6 +429,6 @@ export function assemblyFinishView(
 export function invalidateFinish(row) {
   delete row.finalChecks;
   // Сервисная ветка flowInvalidate эталона: шаг «Упаковка» и её доказательства сохраняются.
-  if (row?.workCase?.status !== 'В работе') delete row.packing;
+  if (!serviceWork(row)) delete row.packing;
   if (Array.isArray(row.finishHistory)) row.finishHistory = [...row.finishHistory];
 }

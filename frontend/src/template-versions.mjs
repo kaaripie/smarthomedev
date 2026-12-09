@@ -10,6 +10,14 @@ export const templateStates = {
   frozen: 'Зафиксирован у жителя',
 };
 
+import {
+  assignConfig,
+  createWork,
+  diffOf,
+  intervention,
+  replacePlannedVersionWork,
+} from './change_work/engine.mjs';
+
 const clone = (value) => structuredClone(value);
 const closed = ['Завершена', 'Отменена'];
 export const activeChange = (row) =>
@@ -42,6 +50,8 @@ export function pendingVersionDecision(row, templates) {
   const current = configuration(row, templates);
   if (!current || row.resident) return null;
   const work = activeChange(row) ? row.changeWork : null;
+  // proto versionDecisionRequired: при активной замене шаблона решение по версии не требуется.
+  if (work?.kind === 'replace') return null;
   const reference = work ? work.nextTarget?.template || work.target : current;
   if (!reference?.family || reference.obj !== row.obj) throw new Error('Повреждено задание версии');
   const latest = latestPublishedVersion(templates, row.obj, reference.family);
@@ -181,7 +191,31 @@ export function publishVersion(state, { role, templateId }) {
   return synchronizeUnstarted(next, { objectId: draft.obj, family: draft.family });
 }
 
-export function decideVersion(state, { role, roles, rowId, choice, reason = '' }) {
+/**
+ * proto applyVersionDecision / commitChange(kind='update') / commitKeepVersion (v8.12).
+ * apply:
+ *  – активная назначенная и физически не начатая работа → replacePlannedVersionWork
+ *    (сводная разница от фактической конфигурации; без вмешательства — применяется сразу);
+ *  – начатая/применённая работа → согласованное продолжение nextTarget, текущее задание
+ *    не меняется до безопасной точки;
+ *  – нет работы и разница без вмешательства наладчика → «Применить без работ»
+ *    (assignConfig keep=true: результаты и физические привязки сохраняются);
+ *  – иначе — работа kind 'update' с разницей configDiff и контекстом (сервис/доработка/сборка).
+ * keep: обоснование обязательно; снимает совпадающее согласованное продолжение.
+ */
+export function decideVersion(
+  state,
+  {
+    role,
+    roles,
+    rowId,
+    choice,
+    reason = '',
+    actorId = role,
+    actorName,
+    at = new Date().toISOString(),
+  },
+) {
   authorize(role, roles);
   const next = clone(state);
   const row = next.rows.find((item) => item.id === rowId);
@@ -191,29 +225,49 @@ export function decideVersion(state, { role, roles, rowId, choice, reason = '' }
   if (!['apply', 'keep'].includes(choice)) throw new Error('Неизвестное решение');
   if (typeof reason !== 'string') throw new Error('Обоснование должно быть строкой');
   if (choice === 'keep' && !reason.trim()) throw new Error('Укажите обоснование сохранения версии');
-  row.versionDecisions = [
-    ...(row.versionDecisions || []),
-    { family: target.family, version: target.version, choice, reason: reason.trim() },
-  ];
-  if (choice === 'keep') return next;
-  if (activeChange(row)) {
-    row.changeWork.nextTarget = { template: clone(target) };
+  const entry = {
+    family: target.family,
+    version: target.version,
+    target: target.id,
+    choice,
+    reason: reason.trim(),
+    by: actorId,
+    at,
+  };
+  row.versionDecisions = [...(row.versionDecisions || []), entry];
+  if (choice === 'keep') {
+    if (row.changeWork?.nextTarget?.template.id === target.id) delete row.changeWork.nextTarget;
     return next;
   }
-  const used = new Set(next.rows.map((item) => item.changeWork?.id));
-  let sequence = next.workSequence ?? 0;
-  if (!Number.isSafeInteger(sequence) || sequence < 0) throw new Error('Повреждён счётчик заданий');
-  do {
-    sequence++;
-    if (!Number.isSafeInteger(sequence)) throw new Error('Исчерпан счётчик заданий');
-  } while (used.has(`tw${sequence}`));
-  next.workSequence = sequence;
-  row.changeWork = {
-    id: `tw${sequence}`,
+  if (activeChange(row)) {
+    const work = row.changeWork;
+    if (work.status === 'Назначена' && !work.physicalStarted) {
+      const replaced = replacePlannedVersionWork(next, row, target, { actorId, at });
+      entry.workId = replaced.id;
+      if (replaced.status === 'Завершена') entry.withoutWorks = true;
+      return next;
+    }
+    entry.queued = true;
+    work.nextTarget = { template: clone(target), by: actorId, at };
+    row.targetTpl = target.id;
+    return next;
+  }
+  const current = configuration(row, next.templates);
+  const diff = diffOf(current, target);
+  if (!intervention(diff)) {
+    entry.withoutWorks = true;
+    assignConfig(row, target, true);
+    return next;
+  }
+  const work = createWork(next, row, {
     kind: 'update',
-    status: 'Назначена',
-    source: clone(configuration(row, next.templates)),
-    target: clone(target),
-  };
+    target,
+    diff,
+    reason: 'Применение версии v' + target.version + (target.reason ? ': ' + target.reason : ''),
+    actorId,
+    actorName,
+    at,
+  });
+  entry.workId = work.id;
   return next;
 }

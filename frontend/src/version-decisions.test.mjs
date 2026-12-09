@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
 
+// v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
+// сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
+const extraWs = (t) => ({
+  ...t,
+  positions: [
+    ...t.positions,
+    { ...t.positions.find((p) => p.code === 'Ws1'), code: 'Ws9', positionId: t.id + ':Ws9' },
+  ],
+});
+
 async function setup() {
   const storage = {
     raw: null,
@@ -20,7 +30,7 @@ async function setup() {
   await api.resetDemo();
   const state = JSON.parse(storage.raw);
   const current = state.templates.find((item) => item.id === 't1');
-  state.templates.push({ ...current, id: 't1-v3', version: 3 });
+  state.templates.push({ ...extraWs(current), id: 't1-v3', version: 3 });
   state.templates.push({ ...current, id: 't1-v4', version: 4, published: false });
   for (const id of ['a5', 'a10']) {
     Object.assign(
@@ -90,8 +100,16 @@ test('decision API: creates work and required context in exactly one write', asy
     assert.deepEqual(row.snapshot, before.snapshot);
     assert.equal(row.tpl, before.tpl);
     assert.equal(row.version, before.version);
-    assert.equal(row.sealed, before.sealed);
+    // v8.12 startAutoReturn: собранный неотгруженный комплект сразу возвращается в работу.
+    assert.equal(row.sealed, kind === 'rework' ? false : before.sealed);
     assert.equal(row.shipped, before.shipped);
+    if (kind === 'rework') {
+      assert.equal(row.returnToWork.status, 'Активен');
+      assert.equal(row.returnToWork.auto, true);
+      assert.equal(row.returnToWork.workId, row.changeWork.id);
+      assert.equal(row.changeWork.wasSealed, false);
+      assert.equal(row.paused, true);
+    }
     assert.equal(result.templateState.blocksFinalization, true);
     if (kind === 'service') {
       assert.equal(row.service, true);
@@ -116,12 +134,13 @@ test('decision API: retry and stale target cannot create duplicate work', async 
   assert.equal(storage.raw, raw);
 });
 
-test('decision API: later release queues continuation in the same context', async () => {
+test('decision API: later release replaces the planned work and relinks its service', async () => {
   const { api, storage, request } = await setup();
   await api.decideTemplateVersion({ ...request, rowId: 'a6' });
   const state = JSON.parse(storage.raw);
   const original = structuredClone(state.rows[5]);
-  state.templates.find((item) => item.id === 't1-v4').published = true;
+  const v4 = state.templates.find((item) => item.id === 't1-v4');
+  Object.assign(v4, extraWs(v4), { published: true });
   state.revision++;
   storage.raw = JSON.stringify(state);
   await api.decideTemplateVersion({
@@ -131,12 +150,51 @@ test('decision API: later release queues continuation in the same context', asyn
     expectedRevision: state.revision,
   });
   const next = JSON.parse(storage.raw);
+  const row = next.rows[5];
+  assert.equal(next.workSequence, state.workSequence + 1);
+  assert.notEqual(row.changeWork.id, original.changeWork.id);
+  assert.equal(row.changeWork.target.id, 't1-v4');
+  assert.equal(row.changeWork.status, 'Назначена');
+  assert.equal(row.changeHistory.at(-1).supersededBy, 't1-v4');
+  assert.equal(row.workCase.serviceId, original.workCase.serviceId);
+  assert.equal(row.workCase.workId, row.changeWork.id);
+  assert.equal(
+    next.services.find((x) => x.id === row.workCase.serviceId).workId,
+    row.changeWork.id,
+  );
+  assert.deepEqual(row.snapshot, original.snapshot);
+});
+
+test('decision API: later release queues continuation for a started work', async () => {
+  const { api, storage, request } = await setup();
+  await api.decideTemplateVersion({ ...request, rowId: 'a3' });
+  const state = JSON.parse(storage.raw);
+  Object.assign(state.rows[2].changeWork, { status: 'Работы начаты', physicalStarted: true });
+  const original = structuredClone(state.rows[2]);
+  state.templates.find((item) => item.id === 't1-v4').published = true;
+  state.revision++;
+  storage.raw = JSON.stringify(state);
+  const preview = await api.previewTemplateVersionDecision({
+    ...request,
+    targetId: 't1-v4',
+    expectedRevision: state.revision,
+  });
+  assert.equal(preview.work.action, 'continue');
+  assert.equal(preview.work.workStatus, 'Работы начаты');
+  assert.equal(preview.work.continuation, 4);
+  assert.equal(preview.preservesExistingWork, true);
+  await api.decideTemplateVersion({
+    ...request,
+    targetId: 't1-v4',
+    expectedRevision: state.revision,
+  });
+  const next = JSON.parse(storage.raw);
   assert.equal(next.workSequence, state.workSequence);
-  assert.equal(next.rows[5].changeWork.id, original.changeWork.id);
-  assert.equal(next.rows[5].changeWork.target.id, 't1-v3');
-  assert.equal(next.rows[5].changeWork.nextTarget.template.id, 't1-v4');
-  assert.deepEqual(next.rows[5].workCase, original.workCase);
-  assert.deepEqual(next.rows[5].snapshot, original.snapshot);
+  assert.equal(next.rows[2].changeWork.id, original.changeWork.id);
+  assert.equal(next.rows[2].changeWork.target.id, 't1-v3');
+  assert.equal(next.rows[2].changeWork.nextTarget.template.id, 't1-v4');
+  assert.deepEqual(next.rows[2].workCase, original.workCase);
+  assert.deepEqual(next.rows[2].snapshot, original.snapshot);
 });
 
 test('decision API: invalid roles, targets, resident and choice never write', async () => {

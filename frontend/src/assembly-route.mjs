@@ -1,4 +1,5 @@
 import { clientServiceAssemblyContext } from './api/service-assembly.mjs';
+import { changeContextBlocksAssembly } from './change_work/assembly-gate.mjs';
 export const assemblyStages = [
   {
     key: 'preparation',
@@ -49,10 +50,9 @@ export function assemblyStage(row, registry = null, actorId = null) {
     row.sealed ||
     row.shipped ||
     row.resident ||
-    row.service ||
-    row.rework ||
-    row.workCase ||
-    row.changeWork
+    // UC-12: применённая работа по изменению ведёт квартиру по обычным этапам мастера
+    // (proto finishDisassembly → view 0, applySelectiveUpdate → view 1|2).
+    changeContextBlocksAssembly(row)
   ) {
     return null;
   }

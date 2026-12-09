@@ -13,6 +13,7 @@ import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
 import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 import { ArchiveCard } from './archive/ArchiveCard.jsx';
+import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -231,6 +232,7 @@ export function ApartmentPanel({
                 apartment={apartment}
                 role={role}
               />
+              <ChangeWorkPanel model={model} apartment={apartment} role={role} />
             </section>
             <TechnicianSession
               model={model}

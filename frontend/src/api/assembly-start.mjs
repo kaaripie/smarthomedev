@@ -1,5 +1,9 @@
-import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { configuration } from '../template-versions.mjs';
 import { activeApartment, createWorkSessionMethods, knownWorker } from './work-session.mjs';
+import {
+  changeContextBlocksAssembly,
+  templateBlocksAssembly,
+} from '../change_work/assembly-gate.mjs';
 
 export const preparationChecks = [
   { key: 'devices', label: 'Весь состав приборов подготовлен' },
@@ -89,7 +93,7 @@ export function assemblyStartReason(state, row, actorId) {
   if (row.worker !== actorId) return 'Начать работу может только назначенный наладчик';
   if (row.resident || row.shipped) return 'Обычная сборка после отгрузки недоступна';
   if (row.sealed) return 'Комплект уже собран';
-  if (row.service || row.rework || row.workCase || row.changeWork) {
+  if (changeContextBlocksAssembly(row)) {
     return 'Работы по изменению и сервису выполняются в отдельном контексте';
   }
   if (row.pending) return 'Есть незавершённые операции';
@@ -98,7 +102,7 @@ export function assemblyStartReason(state, row, actorId) {
   if (row.assemblyStart) return 'Контекст начала работ уже существует';
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
-  if (projectTemplateState(row, state.templates).blocksFinalization) {
+  if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }
   const occupied = activeApartment(state, actorId, row.id);

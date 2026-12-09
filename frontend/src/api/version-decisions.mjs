@@ -6,31 +6,42 @@ import {
   projectTemplateState,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
-import {
-  LinkedServiceError,
-  openLinkedServiceRequest,
-} from '../shipments_service/service-linked.mjs';
 import { engineerCapable } from '../users_object/rules.mjs';
+import { ChangeWorkError } from '../change_work/engine.mjs';
 
 const clone = (value) => structuredClone(value);
 const caseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
 
-function caseMatches(row) {
-  const item = row.workCase;
-  const kind = caseKind(row);
-  const status = kind === 'service' ? 'На подтверждении' : 'Ожидает начала';
-  return (
-    item &&
-    item.id === `wc-${row.changeWork.id}` &&
-    item.workId === row.changeWork.id &&
-    item.rowId === row.id &&
-    item.obj === row.obj &&
-    item.kind === kind &&
-    item.status === status &&
-    item.requiresRepack === (kind === 'rework') &&
-    (kind !== 'service' || row.service === true) &&
-    (kind !== 'rework' || row.rework === true)
-  );
+function workPreview(row, proposed) {
+  const action = applyAction(row, proposed);
+  const work = proposed.changeWork;
+  if (action === 'without-works' || action === 'replace-without-works') {
+    return { action, kind: null, status: null, requiresRepack: false };
+  }
+  const item = proposed.workCase?.workId === work.id ? proposed.workCase : null;
+  const kind = item?.kind || caseKind(row);
+  return {
+    action,
+    kind,
+    status: action === 'continue' ? work.status : item?.status || work.status,
+    workStatus: work.status,
+    continuation: action === 'continue' ? work.nextTarget.template.version : null,
+    requiresRepack: kind === 'rework',
+    requiresDeveloperConfirmation: kind === 'service' && item?.status === 'На подтверждении',
+  };
+}
+
+/** Что сделает «Применить новую» (proto applyVersionDecision), до изменения состояния. */
+function applyAction(row, proposed) {
+  if (activeChange(row)) {
+    const work = row.changeWork;
+    if (work.status === 'Назначена' && !work.physicalStarted)
+      return proposed.changeWork.status === 'Завершена' ? 'replace-without-works' : 'replace';
+    return 'continue';
+  }
+  return proposed.changeWork?.id && proposed.changeWork.id !== row.changeWork?.id
+    ? 'create'
+    : 'without-works';
 }
 
 export function createVersionDecisionMethods({
@@ -72,14 +83,21 @@ export function createVersionDecisionMethods({
     if (!target || target.id !== targetId) {
       throw new ApiError('CONFLICT', 'Нет решения по указанной последней опубликованной версии');
     }
-    if (choice === 'apply') {
-      if (activeChange(row)) {
-        const current = configuration(row, state.templates);
-        const source = row.changeWork.source;
-        if (!caseMatches(row) || source.id !== current.id || source.version !== current.version) {
-          throw new ApiError('UNSUPPORTED', 'Сначала перенесите контекст существующих работ');
-        }
-      } else if (row.service || row.rework || row.workCase) {
+    if (choice === 'apply' && activeChange(row)) {
+      // Целостность контекста: workCase принадлежит этой работе, а неначатая работа ещё
+      // исходит из фактической конфигурации (иначе сводная разница была бы ложной).
+      const work = row.changeWork;
+      const current = configuration(row, state.templates);
+      const planned = work.status === 'Назначена' && !work.physicalStarted;
+      if (
+        (row.workCase && row.workCase.workId !== work.id) ||
+        (planned && (work.source?.id !== current?.id || work.source?.version !== current?.version))
+      ) {
+        throw new ApiError('UNSUPPORTED', 'Сначала перенесите контекст существующих работ');
+      }
+    }
+    if (choice === 'apply' && !activeChange(row)) {
+      if (row.service || row.rework || row.workCase) {
         throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
       } else if (!(row.started || row.paused || row.sealed || row.shipped || row.pending)) {
         throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
@@ -87,46 +105,19 @@ export function createVersionDecisionMethods({
     }
     let next;
     try {
-      next = decideVersion(state, { role, roles, rowId, choice, reason });
+      next = decideVersion(state, {
+        role,
+        roles,
+        rowId,
+        choice,
+        reason,
+        actorId: actorId || role,
+        actorName: displayName || actorId || role,
+        at: now(),
+      });
     } catch (error) {
+      if (error instanceof ChangeWorkError) throw new ApiError(error.code, error.message);
       throw new ApiError('VALIDATION', error.message);
-    }
-    const updated = next.rows.find((item) => item.id === rowId);
-    if (choice === 'apply' && !activeChange(row)) {
-      const kind = caseKind(row);
-      const id = `wc-${updated.changeWork.id}`;
-      if (next.rows.some((item) => item.workCase?.id === id)) {
-        throw new ApiError('CONFLICT', 'Идентификатор контекста работ уже занят');
-      }
-      if (kind !== 'service')
-        updated.workCase = {
-          id,
-          obj: row.obj,
-          rowId,
-          workId: updated.changeWork.id,
-          kind,
-          status: kind === 'service' ? 'На подтверждении' : 'Ожидает начала',
-          requiresRepack: kind === 'rework',
-        };
-      if (kind === 'rework') updated.rework = true;
-      if (kind === 'service') {
-        // Отгруженный комплект (эталон commitChange): работа требует сервисной заявки
-        // origin «Интегратор», место «Стенд», решает застройщик. Заявка – источник истины,
-        // workCase/service – её зеркало (serviceId).
-        try {
-          openLinkedServiceRequest(next, {
-            rowId,
-            workId: updated.changeWork.id,
-            problem: `Применение версии v${target.version}`,
-            actorId: actorId || role,
-            actorName: displayName || actorId || role,
-            at: now(),
-          });
-        } catch (error) {
-          if (error instanceof LinkedServiceError) throw new ApiError('CONFLICT', error.message);
-          throw error;
-        }
-      }
     }
     next.revision++;
     try {
@@ -141,25 +132,18 @@ export function createVersionDecisionMethods({
     async previewTemplateVersionDecision(request) {
       const { state, next, row, target } = plan(request);
       const proposed = next.rows.find((item) => item.id === row.id);
-      const item = proposed.workCase;
       return clone({
         revision: state.revision,
         rowId: row.id,
         choice: request.choice,
         source: configuration(row, state.templates),
         target,
-        changesConfiguration: false,
-        preservesExistingWork: Boolean(activeChange(row)),
-        work:
-          request.choice === 'apply'
-            ? {
-                action: activeChange(row) ? 'continue' : 'create',
-                kind: item.kind,
-                status: item.status,
-                requiresRepack: item.requiresRepack,
-                requiresDeveloperConfirmation: item.kind === 'service',
-              }
-            : null,
+        preservesExistingWork:
+          Boolean(activeChange(row)) && applyAction(row, proposed) === 'continue',
+        changesConfiguration:
+          request.choice === 'apply' &&
+          (proposed.version !== row.version || proposed.tpl !== row.tpl),
+        work: request.choice === 'apply' ? workPreview(row, proposed) : null,
       });
     },
     async decideTemplateVersion(request) {

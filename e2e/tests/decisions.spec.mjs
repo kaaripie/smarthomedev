@@ -2,12 +2,13 @@ import { test, expect } from '@playwright/test';
 import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { versionWithWork } from '../helpers/version-with-work.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function fixture() {
   const state = initialRegistryState();
   const current = state.templates.find((item) => item.id === 't1');
-  state.templates.push({ ...current, id: 't1-e2e-v3', version: 3 });
+  state.templates.push(versionWithWork(current, 't1-e2e-v3'));
   Object.assign(state.rows.find((row) => row.id === 'a5'), {
     tpl: current.id, version: current.version, snapshot: structuredClone(current),
   });
@@ -101,7 +102,16 @@ for (const [id, number, kind, status] of [
     const row = findRow(after, id);
     expect(after.revision).toBe(before.revision + 1);
     expect(after.workSequence).toBe(before.workSequence + 1);
-    expect(actual(row)).toEqual(actual(findRow(before, id)));
+    const previous = findRow(before, id);
+    expect(actual(row)).toEqual({
+      ...actual(previous),
+      sealed: kind === 'rework' ? false : previous.sealed,
+    });
+    if (kind === 'rework') {
+      expect(previous.sealed).toBe(true);
+      expect(row.readySnapshot).toEqual(previous.readySnapshot);
+      expect(row.returnToWork).toMatchObject({ auto: true, status: 'Активен', workId: row.changeWork.id });
+    }
     expect(row.workCase.kind).toBe(kind);
     expect(row.workCase.status).toBe(status);
     expect(row.workCase.workId).toBe(row.changeWork.id);

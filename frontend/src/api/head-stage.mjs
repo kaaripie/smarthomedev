@@ -1,6 +1,7 @@
-import { configuration, projectTemplateState } from '../template-versions.mjs';
+import { configuration } from '../template-versions.mjs';
 import { HEAD_PLAN_REQUIRED, HEAD_PLAN_SOURCE, assemblyManifest } from './assembly-start.mjs';
 import { activeApartment, assemblySessionReason, headIdentityState } from './work-session.mjs';
+import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -23,7 +24,7 @@ export function headStageState(state, row, actorId, { client = false } = {}) {
     return blocked('Проверки доступны только на этапе головных устройств');
   }
   if (row.problem) return blocked('Сначала устраните блокирующую проблему');
-  if (projectTemplateState(row, state.templates).blocksFinalization) {
+  if (templateBlocksAssembly(row, state.templates)) {
     return blocked('Сначала решение инженера по версии');
   }
   if (activeApartment(state, actorId, row.id)) return blocked('Есть другая активная квартира');
