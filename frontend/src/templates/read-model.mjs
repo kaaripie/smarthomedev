@@ -7,6 +7,7 @@
  * Клиент эти функции не вызывает: он получает готовый DTO (allowedActions/blockers) через API ЛК.
  */
 import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
+import { formatCompactDate } from '../cabinet-dates.mjs';
 
 export const CLOSED_WORK_STATUSES = Object.freeze(['Завершена', 'Отменена']);
 
@@ -69,6 +70,7 @@ export const hasBegun = (apartment) =>
   Boolean(
     apartment.started ||
       apartment.sealed ||
+      apartment.rework ||
       apartment.shipped ||
       Object.keys(apartment.bound || {}).length ||
       Object.keys(apartment.workflow?.steps || {}).length,
@@ -191,19 +193,7 @@ export function templateFamilyMetadata(state, template) {
 }
 
 /** proto `compactAttributionDate`: «16.11.2026, 12:55 МСК» или «Не зафиксировано». */
-export function formatCompactDate(value) {
-  if (!value) return 'Не зафиксировано';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Не зафиксировано';
-  return `${date.toLocaleString('ru-RU', {
-    timeZone: 'Europe/Moscow',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })} МСК`;
-}
+export { formatCompactDate };
 
 /**
  * proto `compactAttributionPerson` → DTO Attribution.

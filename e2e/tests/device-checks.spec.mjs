@@ -249,7 +249,7 @@ test('UC-08: пауза во время применения настроек �
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog).toContainText('Работа приостановлена.');
   let row = await apartment(page);
-  expect(row.paused).toBe(true);
+  expect(row.kitStatus).toBe('K4');
   expect(row.deviceOperation).toMatchObject({ status: 'running', pauseRequested: true });
   // Продолжить нельзя, пока сервер не получил ответ устройства.
   await expect(dialog).toContainText('Дождитесь завершения операции на устройстве');

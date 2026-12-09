@@ -14,6 +14,7 @@ import {
   projectTemplateState,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
+import { storeKitState, statusAfterCommand } from './kit-lifecycle.mjs';
 import { freshCabinetState } from '../demo/initial-state.mjs';
 import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
@@ -118,7 +119,7 @@ export function createDemoStore(storage) {
       throw new ApiError('CORRUPT', 'Повреждены демоданные. Сбросьте их с подтверждением.');
     }
   }
-  function save(state) {
+  function save(state, options) {
     if (
       state.rows.some(
         (row) =>
@@ -127,8 +128,9 @@ export function createDemoStore(storage) {
     )
       throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
     try {
-      storage.setItem(KEY, JSON.stringify(state));
-    } catch {
+      storeKitState(storage, KEY, state, options);
+    } catch (error) {
+      if (error.code === 'INVALID_KIT_STATUS') throw new ApiError('BLOCKED', error.message);
       throw new ApiError('STORAGE', 'Изменения не сохранены: хранилище недоступно');
     }
   }
@@ -184,6 +186,7 @@ export function createDemoApi(storage) {
             ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }
             : {}),
           kitKey: kit,
+          kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),
           kitLabel: stages[kit],
           deliveryLabel: delivery(row),
           workerLabel:
@@ -331,7 +334,7 @@ export function createDemoApi(storage) {
       if (!Number.isSafeInteger(revision + 1)) {
         throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
       }
-      save({ ...freshCabinetState(), revision: revision + 1 });
+      save({ ...freshCabinetState(), revision: revision + 1 }, { replace: true });
     },
   };
 }

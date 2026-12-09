@@ -6,6 +6,7 @@
  */
 
 import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
+import { formatCompactDate } from '../cabinet-dates.mjs';
 
 export const TEMPLATE_ACCESS = Object.freeze({
   admin: { templates: 1, template_draft: 1, template_published: 1 },
@@ -93,20 +94,7 @@ export function versionUse(state, templateId) {
 }
 
 /** «дд.мм.гггг, чч:мм МСК» или «Не зафиксировано» (compactAttributionDate). */
-export function formatCompactDate(value) {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return 'Не зафиксировано';
-  return (
-    date.toLocaleString('ru-RU', {
-      timeZone: 'Europe/Moscow',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }) + ' МСК'
-  );
-}
+export { formatCompactDate };
 
 /** Строка «Последнее сохранённое изменение» (templateVersionAttribution). */
 export function attribution(state, t) {

@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
 import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
@@ -20,7 +21,7 @@ function fixture() {
   return migrateRegistryState(state);
 }
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
-const saved = async (page) => JSON.parse(await raw(page));
+const saved = async (page) => unpackStoredKitState(JSON.parse(await raw(page)));
 const findRow = (state, id) => state.rows.find((row) => row.id === id);
 const actual = (row) => ({
   tpl: row.tpl,

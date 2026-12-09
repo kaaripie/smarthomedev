@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
@@ -12,7 +13,8 @@ import { settledDrawer } from '../helpers/drawer.mjs';
 const KEY = 'smarthome-sdds-registry-v1';
 const NUMBER = '803';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
-const apartment = async (page) => JSON.parse(await raw(page)).rows.find((r) => r.number === NUMBER);
+const apartment = async (page) =>
+  unpackStoredKitState(JSON.parse(await raw(page))).rows.find((r) => r.number === NUMBER);
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
 async function actor(page, label) {
@@ -272,8 +274,8 @@ const modal = (page, name) => page.getByRole('dialog', { name, exact: true });
 const banner = (card) => card.getByRole('status', { name: 'Сервис' });
 const residentState = (page, state) =>
   expect(page.locator('.resident-card')).toHaveAttribute('data-state', state);
-const revision = async (page) => JSON.parse(await raw(page)).revision;
-const services = async (page) => JSON.parse(await raw(page)).services || [];
+const revision = async (page) => unpackStoredKitState(JSON.parse(await raw(page))).revision;
+const services = async (page) => unpackStoredKitState(JSON.parse(await raw(page))).services || [];
 
 async function openApartment(page, label) {
   await actor(page, label);
@@ -692,7 +694,7 @@ async function scenario(page, context, info, replace) {
   card = await openApartment(page, 'Наладчик 2 · Наладчик');
   await button(banner(card), 'Начать работу по сервису').click();
   await expect(banner(card)).toContainText('В работе');
-  let saved = JSON.parse(await raw(page));
+  let saved = unpackStoredKitState(JSON.parse(await raw(page)));
   expect(saved.services.find((s) => s.id === request.id).status).toBe('Работы начаты');
   const started = saved.rows.find((r) => r.number === NUMBER);
   expect([started.worker, started.started, started.sealed]).toEqual(['w2', true, false]);
@@ -711,7 +713,7 @@ async function scenario(page, context, info, replace) {
   await expect(banner(card)).toContainText('Работа приостановлена');
   await button(banner(card), 'Продолжить работу').click();
   await expect(banner(card)).not.toContainText('Работа приостановлена');
-  saved = JSON.parse(await raw(page));
+  saved = unpackStoredKitState(JSON.parse(await raw(page)));
   const resumed = saved.rows.find((r) => r.number === NUMBER);
   expect(resumed.workSessionHistory.map((h) => h.action)).toEqual(['pause', 'resume']);
   expect(resumed.paused).toBe(false);
@@ -745,7 +747,7 @@ async function scenario(page, context, info, replace) {
   await history.getByRole('tab').click();
   await expect(history).toContainText(`${request.id} · Завершена`);
   await shot(page, info.outputPath('service-full-closed.png'));
-  saved = JSON.parse(await raw(page));
+  saved = unpackStoredKitState(JSON.parse(await raw(page)));
   const closed = saved.services.find((s) => s.id === request.id);
   expect(closed.status).toBe('Завершена');
   const done = saved.rows.find((r) => r.number === NUMBER);

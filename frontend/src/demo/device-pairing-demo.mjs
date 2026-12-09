@@ -15,6 +15,7 @@ import {
 } from '../api/device-pairing.mjs';
 import { CHECK_TEXT, createDeviceCheckMethods, ingestDeviceEvent } from '../api/device-checks.mjs';
 import { migrateRegistryState } from '../api/registry-state.mjs';
+import { storeKitState } from '../api/kit-lifecycle.mjs';
 import { headStageDemoState } from './head-stage-api.mjs';
 import { freshCabinetState } from './initial-state.mjs';
 
@@ -311,10 +312,12 @@ export function pairingStorage(storage) {
       throw new DevicePairingError('CORRUPT', 'Повреждены демоданные');
     }
   }
-  function save(state) {
+  function save(state, options) {
     try {
-      storage.setItem(KEY, JSON.stringify(state));
-    } catch {
+      storeKitState(storage, KEY, state, options);
+    } catch (error) {
+      if (error.code === 'INVALID_KIT_STATUS')
+        throw new DevicePairingError('BLOCKED', error.message);
       throw new DevicePairingError('STORAGE', 'Изменения не сохранены');
     }
   }
@@ -371,7 +374,7 @@ export function createDemoDevicePairingApi(
       if (!Number.isSafeInteger(previous.revision + 1)) {
         throw new DevicePairingError('VALIDATION', 'Лимит ревизий');
       }
-      save(devicePairingDemoState(previous.revision + 1));
+      save(devicePairingDemoState(previous.revision + 1), { replace: true });
     },
     // Только для тестов эмулятора: дождаться ответов адаптера по начатым операциям.
     async settleDeviceOperations() {

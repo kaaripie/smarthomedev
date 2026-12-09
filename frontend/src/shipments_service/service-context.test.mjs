@@ -1,5 +1,6 @@
 // UC-18: отдельный сервисный контекст после отгрузки – пауза/возобновление только у
 // назначенного наладчика активной заявки; обычная наладка shipped-строк не открывается.
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplicationApi } from '../api/application.mjs';
@@ -11,9 +12,9 @@ function memory() {
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
-    state: () => JSON.parse(data.get(KEY)),
+    state: () => unpackStoredKitState(JSON.parse(data.get(KEY))),
     patch(fn) {
-      const state = JSON.parse(data.get(KEY));
+      const state = unpackStoredKitState(JSON.parse(data.get(KEY)));
       fn(state);
       data.set(KEY, JSON.stringify(state));
     },

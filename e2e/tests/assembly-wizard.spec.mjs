@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
@@ -15,7 +16,7 @@ const KEY = 'smarthome-sdds-registry-v1';
 const NUMBER = '801';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
 const apartment = async (page, number = NUMBER) =>
-  JSON.parse(await raw(page)).rows.find((r) => r.number === number);
+  unpackStoredKitState(JSON.parse(await raw(page))).rows.find((r) => r.number === number);
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
 async function actor(page, label) {

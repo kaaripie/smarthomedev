@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { devicePositions, pairingSession } from '../api/device-pairing.mjs';
@@ -19,7 +20,7 @@ const flow = finishFlowAdapterFrom(finishFlowAdapter);
 function setup() {
   const data = new Map([[KEY, JSON.stringify(devicePairingDemoState(5))]]);
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-  const dump = () => JSON.parse(data.get(KEY));
+  const dump = () => unpackStoredKitState(JSON.parse(data.get(KEY)));
   const outcomes = [];
   const gateway = createDemoPairingGateway({ settings: () => outcomes.shift() || 'applied' });
   // «Перезагрузка»: новый экземпляр API поверх того же хранилища.

@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialRegistryState } from '../demo/initial-state.mjs';
@@ -21,7 +22,7 @@ function app(patchPeople = {}) {
     removeItem: (k) => data.delete(k),
   };
   const api = createDemoApplicationApi(storage);
-  const row = () => JSON.parse(data.get(KEY)).rows.find((r) => r.id === 'a3');
+  const row = () => unpackStoredKitState(JSON.parse(data.get(KEY))).rows.find((r) => r.id === 'a3');
   return { api, row };
 }
 async function assign(ctx, actorId, extra = {}) {

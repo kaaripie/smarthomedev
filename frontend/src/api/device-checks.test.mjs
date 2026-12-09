@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finishFlowAdapter } from './device-pairing.mjs';
@@ -28,7 +29,7 @@ function memory(state) {
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
-    dump: () => JSON.parse(data.get(KEY)),
+    dump: () => unpackStoredKitState(JSON.parse(data.get(KEY))),
     put: (value) => data.set(KEY, JSON.stringify(value)),
   };
 }

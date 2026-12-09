@@ -62,6 +62,15 @@ test('main registry: mixed selection reviews, exact handover, history and develo
     'Доступно: 1. Исключено: 1',
   );
   await button(page, 'К отгрузке (1)').click();
+  const shipments = page.getByRole('region', { name: 'Отгрузки', exact: true });
+  const refresh = shipments.getByRole('button', { name: 'Обновить данные' });
+  const title = shipments.getByRole('heading', { name: 'Отгрузки', exact: true });
+  const headingBox = await title.boundingBox(),
+    refreshBox = await refresh.boundingBox();
+  expect(refreshBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+  expect(
+    Math.abs(refreshBox.y + refreshBox.height / 2 - headingBox.y - headingBox.height / 2),
+  ).toBeLessThan(2);
   await expect(
     page
       .getByRole('table', { name: 'Готовые комплекты' })
@@ -70,11 +79,18 @@ test('main registry: mixed selection reviews, exact handover, history and develo
   await page.screenshot({ path: 'test-results/shipments-selected.png' });
   await button(page, 'Оформить отгрузку').click();
   await page.getByLabel('Основание передачи').fill('Демоакт №4');
+  const [year, month, day] = (await page.locator('#shipdate').inputValue()).split('-');
   await button(page, 'Проверить список').click();
   await expect(page.getByRole('table', { name: 'Передаваемые комплекты' })).toContainText('301');
   await page.screenshot({ path: info.outputPath('cabinet-shipment.png') });
   await button(page, 'Подтвердить передачу').click();
   await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
+  await expect(
+    page
+      .getByRole('table', { name: 'История отгрузок' })
+      .getByRole('row')
+      .filter({ hasText: 'Демоакт №4' }),
+  ).toContainText(`${day}.${month}.${year}`);
   await actor(page, 'РП застройщика');
   await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
   await expect(button(page, 'Оформить отгрузку')).toHaveCount(0);

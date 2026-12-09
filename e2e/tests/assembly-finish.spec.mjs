@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
 import { finishSeedViaDeviceApi } from '../helpers/finish-seed.mjs';
 import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.mjs';
@@ -9,7 +10,8 @@ import { settledDrawer } from '../helpers/drawer.mjs';
 // Полный путь от новой квартиры — assembly-wizard.spec.mjs.
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
-const apartment = async (page) => JSON.parse(await raw(page)).rows.find((r) => r.id === 'a3');
+const apartment = async (page) =>
+  unpackStoredKitState(JSON.parse(await raw(page))).rows.find((r) => r.id === 'a3');
 
 const seed = () => finishSeedViaDeviceApi();
 
@@ -219,7 +221,8 @@ test('отмена и пауза не меняют данных; на паузе
   ).toBeVisible();
   const paused = await raw(page);
   const row = JSON.parse(paused).rows.find((r) => r.id === 'a3');
-  expect(row.paused).toBe(true);
+  expect(row.kitStatus).toBe('K4');
+  expect(row).not.toHaveProperty('paused');
   expect(row.finalChecks).toBeUndefined();
   await expect(
     item(dialog, 'final_count').getByRole('spinbutton', { name: 'Физических на стенде' }),

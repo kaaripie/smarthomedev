@@ -104,7 +104,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   await expect(dialog.locator('.installer-status')).toContainText('В работе');
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a2');
-  expect(row.started).toBe(true);
+  expect(row.kitStatus).toBe('K3');
   expect(row.assemblyStart.actorId).toBe('w1');
   expect(row.version).toBe(2);
   await page.reload();

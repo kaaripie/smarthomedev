@@ -1,6 +1,7 @@
 // «Параметры квартиры» (v8.12 canEditApartmentParams/saveApartmentParams) на границе API ЛК:
 // роль и объект только из сессии, состояния квартиры, порядок проверок, ревизия без частичной
 // записи, перечитывание после перезагрузки, отражение в реестре и отчёте.
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApplicationApi } from '../demo/application-api.mjs';
@@ -21,7 +22,7 @@ function storage() {
     getItem: (key) => memory.get(key) ?? null,
     setItem: (key, value) => memory.set(key, String(value)),
     removeItem: (key) => memory.delete(key),
-    raw: () => JSON.parse(memory.get(KEY)),
+    raw: () => unpackStoredKitState(JSON.parse(memory.get(KEY))),
     put: (state) => memory.set(KEY, JSON.stringify(state)),
     writes: () => memory.get(KEY),
   };

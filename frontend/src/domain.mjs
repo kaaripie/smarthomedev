@@ -1,4 +1,5 @@
 import { demoBuild } from './build-mode.mjs';
+import { projectKitFlags } from './api/kit-lifecycle.mjs';
 
 export const roles = {
   engineer: 'Инженер',
@@ -26,98 +27,99 @@ export const workers = demoBuild
     ]
   : [];
 export const seed = [
-  { id: 'a1', number: '101', floor: 1, section: 1 },
-  { id: 'a2', number: '102', floor: 1, section: 1, tpl: 't1', version: 2, worker: 'w1' },
+  { id: 'a1', kitStatus: 'K1', number: '101', floor: 1, section: 1 },
+  {
+    id: 'a2',
+    kitStatus: 'K2',
+    number: '102',
+    floor: 1,
+    section: 1,
+    tpl: 't1',
+    version: 2,
+    worker: 'w1',
+  },
   {
     id: 'a3',
+    kitStatus: 'K3',
     number: '201',
     floor: 2,
     section: 1,
     tpl: 't1',
     version: 2,
     worker: 'w1',
-    started: true,
   },
   {
     id: 'a4',
+    kitStatus: 'K4',
     number: '202',
     floor: 2,
     section: 1,
     tpl: 't2',
     version: 1,
     worker: 'w2',
-    started: true,
-    paused: true,
   },
   {
     id: 'a5',
+    kitStatus: 'K5',
     number: '301',
     floor: 3,
     section: 1,
     tpl: 't2',
     version: 1,
     worker: 'w1',
-    sealed: true,
   },
   {
     id: 'a6',
+    kitStatus: 'K9',
     number: '302',
     floor: 3,
     section: 1,
     tpl: 't1',
     version: 2,
     worker: 'w2',
-    sealed: true,
-    shipped: true,
   },
   {
     id: 'a7',
+    kitStatus: 'K14',
     number: '401',
     worker: 'w2',
     floor: 4,
     section: 1,
     tpl: 't1',
     version: 2,
-    sealed: true,
-    shipped: true,
-    resident: true,
   },
   {
     id: 'a8',
+    kitStatus: 'K4',
     number: '402',
     worker: 'w1',
     floor: 4,
     section: 1,
     tpl: 't2',
     version: 1,
-    started: true,
-    paused: true,
     problem: 'Не пройдена проверка устройства',
   },
   {
     id: 'a9',
+    kitStatus: 'K11',
     number: '501',
     floor: 5,
     section: 1,
     tpl: 't1',
     version: 2,
     worker: 'w1',
-    sealed: true,
-    shipped: true,
-    service: true,
   },
   {
     id: 'a10',
+    kitStatus: 'K6',
     number: '502',
     worker: 'w2',
     floor: 5,
     section: 1,
     tpl: 't2',
     version: 1,
-    sealed: true,
-    rework: true,
   },
-];
+].map(projectKitFlags);
 export const can = (role, kind) =>
   kind === 'template'
     ? role === 'engineer'
@@ -139,7 +141,8 @@ export function reason(a, kind) {
   if (a.resident) return 'Комплект у жителя';
   if (kind === 'template') {
     if (a.shipped) return 'Отгружен: только через сервис';
-    if (a.started || a.sealed) return 'Работа начата или комплект упакован: нужна доработка';
+    if (a.started || a.sealed || a.rework)
+      return 'Работа начата или комплект упакован: нужна доработка';
     return '';
   }
   if (a.service || a.changeWork) return 'Назначение в сервисе/изменении пока не перенесено';

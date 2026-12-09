@@ -25,7 +25,8 @@ export function initialRegistryState() {
   );
   state.codeLedger = clone(demoCodeLedger);
   for (const row of state.rows) {
-    if (!row.worker || !(row.started || row.paused || row.sealed)) continue;
+    const alreadyAssembled = row.sealed || row.kitStatus === 'K6';
+    if (!row.worker || !(row.started || row.paused || alreadyAssembled)) continue;
     row.assignmentHistory = [
       {
         action: 'assign',
@@ -35,7 +36,7 @@ export function initialRegistryState() {
         at: '2026-11-12T09:00:00Z',
       },
     ];
-    if (row.sealed)
+    if (alreadyAssembled)
       row.assignmentHistory.push({
         action: 'assembled',
         actorId: row.worker,

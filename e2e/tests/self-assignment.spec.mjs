@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createDemoApi } from '../../frontend/src/api/demo.mjs';
+import { packKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
@@ -35,7 +36,8 @@ const command = (extra = {}) => ({
 
 test('self-assignment records its actor without starting work or changing configuration', async () => {
   const state = fixture();
-  const original = state.rows.find((row) => row.id === 'a2');
+  const expected = packKitState(state);
+  const original = expected.rows.find((row) => row.id === 'a2');
   const { api, store } = setup(state);
   await api.takeAvailableApartment(command());
   const after = JSON.parse(store.value);
@@ -54,7 +56,7 @@ test('self-assignment records its actor without starting work or changing config
   expect(after.revision).toBe(1);
   expect(after.workSequence).toBe(state.workSequence);
   expect(after.rows.filter((item) => item.id !== 'a2')).toEqual(
-    state.rows.filter((item) => item.id !== 'a2'),
+    expected.rows.filter((item) => item.id !== 'a2'),
   );
   const saved = store.value;
   await expect(api.takeAvailableApartment(command())).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -202,7 +204,7 @@ test('UI preview and cancel are read-only; confirmed assignment survives reload'
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a2');
   expect(row.worker).toBe('w1');
-  expect(row.started).not.toBe(true);
+  expect(row.kitStatus).toBe('K2');
   expect(row.version).toBe(2);
   await page.reload();
   await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();

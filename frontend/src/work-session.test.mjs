@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialRegistryState } from './demo/initial-state.mjs';
@@ -46,20 +47,23 @@ const apartment = (state) => state.rows.find((row) => row.id === 'a3');
 function progress(row) {
   const result = structuredClone(row);
   delete result.paused;
+  delete result.kitStatus;
   delete result.workSessionHistory;
   return result;
 }
 
 test('pause and resume preserve progress and legacy preparation', async () => {
   const { api, store, request } = setup();
-  const before = JSON.parse(store.value);
+  const before = unpackStoredKitState(JSON.parse(store.value));
   await api.changeWorkSession(request);
-  const paused = JSON.parse(store.value);
+  const paused = unpackStoredKitState(JSON.parse(store.value));
+  assert.equal(apartment(paused).kitStatus, 'K4');
   assert.equal(apartment(paused).paused, true);
   assert.equal(activeApartment(paused, 'w1'), undefined);
   assert.deepEqual(progress(apartment(paused)), progress(apartment(before)));
   await api.changeWorkSession({ ...request, action: 'resume', expectedRevision: 1 });
-  const after = JSON.parse(store.value);
+  const after = unpackStoredKitState(JSON.parse(store.value));
+  assert.equal(apartment(after).kitStatus, 'K3');
   assert.equal(apartment(after).paused, false);
   assert.equal(activeApartment(after, 'w1').id, 'a3');
   assert.equal(apartment(after).assemblyStart, undefined);
@@ -162,7 +166,10 @@ test('stale revision and repeat pause do not duplicate history', async () => {
   await assert.rejects(api.changeWorkSession({ ...request, expectedRevision: 1 }), {
     code: 'BLOCKED',
   });
-  assert.equal(apartment(JSON.parse(store.value)).workSessionHistory.length, 1);
+  assert.equal(
+    apartment(unpackStoredKitState(JSON.parse(store.value))).workSessionHistory.length,
+    1,
+  );
 });
 
 test('corrupt history and exhausted revisions are preserved', async () => {
@@ -171,7 +178,7 @@ test('corrupt history and exhausted revisions are preserved', async () => {
   await assert.rejects(api.changeWorkSession(request), { code: 'CORRUPT' });
   assert.equal(store.value, before);
   const valid = setup();
-  const state = JSON.parse(valid.store.value);
+  const state = unpackStoredKitState(JSON.parse(valid.store.value));
   state.revision = Number.MAX_SAFE_INTEGER;
   valid.store.value = JSON.stringify(state);
   const saved = valid.store.value;
@@ -190,7 +197,7 @@ test('storage failure does not persist a pause', async () => {
 
 test('pending version allows pause but blocks resume', async () => {
   const { api, store, request } = setup();
-  const state = JSON.parse(store.value);
+  const state = unpackStoredKitState(JSON.parse(store.value));
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...current, id: 't1-v3', version: 3 });
   store.value = JSON.stringify(state);

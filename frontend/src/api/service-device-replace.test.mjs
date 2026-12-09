@@ -4,6 +4,7 @@
 // заявка застройщика → решение и назначение (РП) → начало сервиса (наладчик) →
 // «Не то устройство» → повторная наладка и проверки → завершение сервиса без повторной упаковки.
 // Отрицательные проверки единого предиката — на копии реального состояния после начала сервиса.
+import { unpackStoredKitState } from './kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplicationApi } from './application.mjs';
@@ -36,7 +37,7 @@ async function harness(initial = initialRegistryState()) {
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
   const api = await createApplicationApi({ mode: 'demo', storage });
   const h = { api, data, bound: null, actor: null };
-  h.state = () => JSON.parse(data.get(KEY));
+  h.state = () => unpackStoredKitState(JSON.parse(data.get(KEY)));
   h.row = () => h.state().rows.find((r) => r.id === ID);
   h.enter = async (actorId) => {
     await api.switchDemoAccount({ actorId });

@@ -18,6 +18,7 @@
  */
 
 import { attentionReasons } from '../registry-view.mjs';
+import { kitStatuses } from './kit-lifecycle.mjs';
 
 const record = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const scalar = (value) => ['string', 'number', 'boolean'].includes(typeof value);
@@ -125,6 +126,7 @@ const IDENTITY = {
   templateLayoutRevision: count,
   templateState,
   kitKey: label,
+  kitStatus: (value) => (Object.hasOwn(kitStatuses, value) ? value : undefined),
   kitLabel: label,
   deliveryLabel: label,
   worker: keep,

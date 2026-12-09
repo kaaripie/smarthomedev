@@ -3,6 +3,7 @@
 // операции API ЛК (listShipmentCandidates, listShipments, checkShipment, createShipment);
 // компонент не обращается к УД и не вычисляет готовность сам – показывает ответ сервера.
 import { CabinetTable } from '../CabinetData.jsx';
+import { formatCalendarDate } from '../cabinet-dates.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, BodyS, BodyXS, Button, Checkbox, H3, H4, Modal } from '@salutejs/sdds-serv';
 import {
@@ -60,6 +61,7 @@ export function ShipmentsPage({
   objectName,
   initialSelection = [],
   onSelectionChange,
+  onRefresh,
   today = localToday,
 }) {
   const writable = canCreateShipment(role);
@@ -248,9 +250,12 @@ export function ShipmentsPage({
   return (
     <section className="shipments-page" aria-label="Отгрузки">
       <header className="shipments-head">
-        <H3 role="heading" aria-level={1}>
-          Отгрузки
-        </H3>
+        <div className="shipments-title-row">
+          <H3 role="heading" aria-level={1}>
+            Отгрузки
+          </H3>
+          <Button size="s" view="secondary" text="Обновить данные" onClick={onRefresh} />
+        </div>
         <BodyS className="shipments-muted">
           {objectName} ·{' '}
           {writable ? `${candidates.length} собранных неотгруженных комплектов` : 'История передач'}
@@ -388,7 +393,7 @@ export function ShipmentsPage({
                   </>
                 ),
               },
-              { id: 'date', label: 'Дата' },
+              { id: 'date', label: 'Дата', renderCell: formatCalendarDate },
               {
                 id: 'basis',
                 label: 'Основание',
@@ -479,7 +484,7 @@ export function ShipmentsPage({
           <H4 as="h3" className="shipments-subtitle">
             Дата передачи
           </H4>
-          <BodyS>{draft.date}</BodyS>
+          <BodyS>{formatCalendarDate(draft.date)}</BodyS>
           <H4 as="h3" className="shipments-subtitle">
             Основание
           </H4>

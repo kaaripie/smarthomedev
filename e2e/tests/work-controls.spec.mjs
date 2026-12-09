@@ -65,7 +65,7 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
   const after = await raw(page);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
-  expect(row.paused).toBe(false);
+  expect(row.kitStatus).toBe('K3');
   expect(row.workSessionHistory.map((item) => item.action)).toEqual(['pause', 'resume']);
   expect(row.bound).toEqual({ H1: 'head-201' });
   await page.reload();

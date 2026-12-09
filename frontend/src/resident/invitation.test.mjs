@@ -1,6 +1,7 @@
 // Сквозные проверки приглашения жителя через адаптер кабинета (demo/application-api.mjs):
 // каждый сотрудник — отдельный демо-вход, идентичность и объект берутся из сессии. Менеджер
 // выдаёт или отзывает приглашение → публичная страница читает то же хранилище ЛК.
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
@@ -79,7 +80,7 @@ function world(extra = {}) {
         receiptFailure: () => false,
       }),
     mutateRow(id, patch) {
-      const state = JSON.parse(storage.getItem(LK_DEMO_STORAGE_KEY));
+      const state = unpackStoredKitState(JSON.parse(storage.getItem(LK_DEMO_STORAGE_KEY)));
       Object.assign(
         state.rows.find((row) => row.id === id),
         patch,
@@ -169,7 +170,9 @@ test('полный путь: подтверждение → вход в PWA → 
 
   const row = (await w.lk.getRegistry()).rows.find((r) => r.id === 'a6');
   assert.equal(row.resident, true);
-  const stored = JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY)).rows.find((r) => r.id === 'a6');
+  const stored = unpackStoredKitState(JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY))).rows.find(
+    (r) => r.id === 'a6',
+  );
   assert.deepEqual(stored.handoffReceipt, {
     receivedAt: stored.residentReceivedAt,
     responsibleName: 'Менеджер Демо',
@@ -308,7 +311,7 @@ test('сервис UC-18: открытая заявка из state.services бл
   const w = world();
   const token = tokenOf(await issued(w));
   const setServices = (services) => {
-    const state = JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY));
+    const state = unpackStoredKitState(JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY)));
     state.services = [
       ...(state.services || []).filter((item) => item.id !== 'SRV-900'),
       ...services,
@@ -521,7 +524,7 @@ test('единая проверка владельца: смена ответс�
     (e) => e.code === 'NOT_FOUND',
   );
   // Отзыв доступа к объекту: ответственный остаётся в строке, но команды ему недоступны.
-  const state = JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY));
+  const state = unpackStoredKitState(JSON.parse(w.storage.getItem(LK_DEMO_STORAGE_KEY)));
   state.people.find((p) => p.id === 'manager2').objects = [];
   w.storage.setItem(LK_DEMO_STORAGE_KEY, JSON.stringify(state));
   await assert.rejects(

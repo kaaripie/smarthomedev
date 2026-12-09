@@ -1,5 +1,6 @@
 // UC-18 поверх опубликованного R4: application API ЛК (доверенная сессия демо-логина),
 // сид нового демо, наследие сохранённых данных, назначение, связь с решением по версии.
+import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplicationApi } from '../api/application.mjs';
@@ -24,7 +25,7 @@ function memory(initial) {
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
-    state: () => JSON.parse(data.get('smarthome-sdds-registry-v1') || 'null'),
+    state: () => unpackStoredKitState(JSON.parse(data.get('smarthome-sdds-registry-v1') || 'null')),
   };
 }
 const o1 = { objectId: 'o1' };
@@ -387,7 +388,7 @@ test('пломба → отгрузка → сервис: исходная уп�
   // assembly_finish (она начинается с phase 'tests'): шаг «Упаковка» проверяем тем же
   // service-api поверх того же хранилища с адаптером позиций fixture (как methods.test).
   const service = createServiceRequestService({
-    read: () => JSON.parse(storage.getItem(KEY)),
+    read: () => unpackStoredKitState(JSON.parse(storage.getItem(KEY))),
     save: (next) => storage.setItem(KEY, JSON.stringify(next)),
     ApiError: class extends Error {
       constructor(code, message, extra) {
@@ -481,7 +482,7 @@ test('исполнитель заявки: упаковщик A, переназ�
       people: storage.state().people || [],
     });
   const service = serviceOn(
-    () => JSON.parse(storage.getItem(KEY)),
+    () => unpackStoredKitState(JSON.parse(storage.getItem(KEY))),
     (next) => storage.setItem(KEY, JSON.stringify(next)),
   );
   const A = { role: 'tech', actorId: 'w1', objectIds: ['o1'] };
@@ -505,7 +506,7 @@ test('исполнитель заявки: упаковщик A, переназ�
     const frozen = JSON.stringify(corrupt);
     let current = frozen;
     const corruptService = serviceOn(
-      () => JSON.parse(current),
+      () => unpackStoredKitState(JSON.parse(current)),
       () => assert.fail('без записи: ' + label),
     );
     const split = await corruptService.getApartmentService(B, { ...o1, apartmentId: 'a3' });
@@ -518,7 +519,7 @@ test('исполнитель заявки: упаковщик A, переназ�
     assert.equal(current, frozen, label);
     // Восстановление — только явной командой назначения (пауза B → назначение B): все записи
     // согласованы, B завершает.
-    const fixed = await setup(JSON.parse(frozen));
+    const fixed = await setup(unpackStoredKitState(JSON.parse(frozen)));
     await fixed.as('w2');
     await fixed.api.changeWorkSession({
       ...o1,
@@ -552,7 +553,7 @@ test('исполнитель заявки: упаковщик A, переназ�
       label,
     );
     const fixedService = serviceOn(
-      () => JSON.parse(fixed.storage.getItem(KEY)),
+      () => unpackStoredKitState(JSON.parse(fixed.storage.getItem(KEY))),
       (next) => fixed.storage.setItem(KEY, JSON.stringify(next)),
     );
     await fixedService.completeServiceWork(B, { ...o1, requestId, completion: 'Готово' });
@@ -588,7 +589,7 @@ test('исполнитель заявки: упаковщик A, переназ�
     ['w1', 'w1', 'w1'],
   );
   const forkService = serviceOn(
-    () => JSON.parse(fork.storage.getItem(KEY)),
+    () => unpackStoredKitState(JSON.parse(fork.storage.getItem(KEY))),
     (next) => fork.storage.setItem(KEY, JSON.stringify(next)),
   );
   await assert.rejects(

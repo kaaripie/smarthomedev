@@ -411,7 +411,7 @@ export function Cabinet({ RegistrySection }) {
                 workspace.profileMenu.find((item) => item.id === page)?.label ||
                 'Раздел'}
             </BodyS>
-            {!templateList && (
+            {!templateList && !(sectionAllowed && page === 'shipments') && (
               <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
             )}
           </div>
@@ -441,6 +441,7 @@ export function Cabinet({ RegistrySection }) {
           ) : (
             <ShipmentsPage
               {...ctx}
+              onRefresh={refresh}
               objectName={object.name}
               initialSelection={shipmentSelection}
               onSelectionChange={setShipmentSelection}

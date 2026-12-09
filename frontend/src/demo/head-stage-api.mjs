@@ -3,6 +3,7 @@
 // зависимости от хранилища и демо-сида.
 import { HeadStageError, createHeadStageMethods } from '../api/head-stage.mjs';
 import { migrateRegistryState } from '../api/registry-state.mjs';
+import { storeKitState } from '../api/kit-lifecycle.mjs';
 import { freshCabinetState, initialRegistryState } from './initial-state.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
@@ -59,10 +60,11 @@ export function createHeadStageApi(storage) {
       throw new HeadStageError('CORRUPT', 'Повреждены демоданные');
     }
   }
-  function save(state) {
+  function save(state, options) {
     try {
-      storage.setItem(KEY, JSON.stringify(state));
-    } catch {
+      storeKitState(storage, KEY, state, options);
+    } catch (error) {
+      if (error.code === 'INVALID_KIT_STATUS') throw new HeadStageError('BLOCKED', error.message);
       throw new HeadStageError('STORAGE', 'Изменения не сохранены');
     }
   }
@@ -74,7 +76,7 @@ export function createHeadStageApi(storage) {
         throw new HeadStageError('CONFLICT', 'Данные изменились');
       if (!Number.isSafeInteger(previous.revision + 1))
         throw new HeadStageError('VALIDATION', 'Лимит ревизий');
-      save(headStageDemoState(previous.revision + 1));
+      save(headStageDemoState(previous.revision + 1), { replace: true });
     },
   };
 }

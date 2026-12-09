@@ -1,4 +1,5 @@
 import { seed, templates } from '../domain.mjs';
+import { unpackStoredKitState } from './kit-lifecycle.mjs';
 import { configuration, projectTemplateState } from '../template-versions.mjs';
 import { isCreatedApartment } from '../registry/apartment-rules.mjs';
 import { checkServiceState } from '../shipments_service/service-seed.mjs';
@@ -98,7 +99,7 @@ function checkRow(row, catalog, apartmentObjects) {
  *   schema 1 → 2; передаёт только initialRegistryState (новое демо / демосброс).
  */
 export function migrateRegistryState(input, { templateContent } = {}) {
-  const state = clone(input);
+  const state = unpackStoredKitState(clone(input));
   if (
     !record(state) ||
     ![1, 2].includes(state.schema) ||

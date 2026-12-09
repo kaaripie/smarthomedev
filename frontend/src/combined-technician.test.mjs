@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplicationApi } from './api/application.mjs';
@@ -26,7 +27,7 @@ async function enter(api, actorId) {
 }
 test('quick claim follows the current explicit role and object, not the historical fixture ID', async () => {
   const storage = fixture(),
-    state = ensureUsersObjectState(JSON.parse(storage.getItem(key)));
+    state = ensureUsersObjectState(unpackStoredKitState(JSON.parse(storage.getItem(key))));
   state.people.find((p) => p.id === 'rp2').roles = ['tech'];
   storage.setItem(key, JSON.stringify(state));
   const api = await createApplicationApi({ mode: 'demo', storage }),
@@ -42,7 +43,11 @@ test('quick claim follows the current explicit role and object, not the historic
     expectedRevision: dto.revision,
   });
   assert.equal(result.actorId, 'rp2');
-  assert.equal(JSON.parse(storage.getItem(key)).rows.find((r) => r.id === 'a2').started, undefined);
+  assert.equal(
+    unpackStoredKitState(JSON.parse(storage.getItem(key))).rows.find((r) => r.id === 'a2')
+      .kitStatus,
+    'K2',
+  );
 });
 test('one RP+tech login: assign via normal preview, start and pause the assigned apartment; never quick-claim', async () => {
   const storage = fixture(),
@@ -94,7 +99,9 @@ test('one RP+tech login: assign via normal preview, start and pause the assigned
     action: 'pause',
     expectedRevision: result.revision,
   });
-  const persisted = JSON.parse(storage.getItem(key)).rows.find((r) => r.id === 'a2');
+  const persisted = unpackStoredKitState(JSON.parse(storage.getItem(key))).rows.find(
+    (r) => r.id === 'a2',
+  );
   assert.equal(persisted.worker, 'rp2');
   assert.equal(persisted.assemblyStart.actorId, 'rp2');
   assert.equal(persisted.paused, true);
@@ -115,7 +122,7 @@ test('plain RP/admin have assignment but no worker session; pure tech keeps quic
   const { dto } = await enter(api, 'w1');
   assert.deepEqual(dto.technician, { work: true, quickClaim: true });
   const { bound } = await enter(api, 'rp2');
-  const state = JSON.parse(storage.getItem(key));
+  const state = unpackStoredKitState(JSON.parse(storage.getItem(key)));
   // Persist the account directory via an ordinary assignment, then revoke its tech membership.
   await bound.assign({
     kind: 'worker',
@@ -123,7 +130,7 @@ test('plain RP/admin have assignment but no worker session; pure tech keeps quic
     targetId: 'rp2',
     expectedRevision: state.revision,
   });
-  const next = JSON.parse(storage.getItem(key));
+  const next = unpackStoredKitState(JSON.parse(storage.getItem(key)));
   next.people.find((p) => p.id === 'rp2').roles = ['rp'];
   storage.setItem(key, JSON.stringify(next));
   await assert.rejects(bound.startAssembly({ rowId: 'a2', expectedRevision: next.revision }), {

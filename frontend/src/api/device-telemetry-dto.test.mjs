@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { devicePairingDemoState } from '../demo/device-pairing-demo.mjs';
@@ -28,7 +29,7 @@ async function setup() {
     externalId,
     expectedRevision: revision,
   });
-  const state = JSON.parse(data.get(KEY));
+  const state = unpackStoredKitState(JSON.parse(data.get(KEY)));
   const a3 = state.rows.find((row) => row.id === 'a3');
   const a6 = state.rows.find((row) => row.id === 'a6');
   const other = state.rows.find((row) => row.id === apartment.id);

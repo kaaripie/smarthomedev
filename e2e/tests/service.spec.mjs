@@ -1,5 +1,6 @@
 // UC-18 «Сервис» в опубликованном кабинете R4: страницы кабинета → application API ЛК
 // (демо-эмулятор с доверенной сессией демо-логина). Без стенда и без обращений к УД.
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
 import { test, expect } from '@playwright/test';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { serviceInviteBlocker } from '../../frontend/src/shipments_service/service-rules.mjs';
@@ -7,7 +8,9 @@ import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const stored = (page) =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
+  page
+    .evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY)
+    .then(unpackStoredKitState);
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
 async function actor(page, label) {

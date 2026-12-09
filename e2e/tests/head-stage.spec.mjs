@@ -52,7 +52,7 @@ test('preview is read-only and the last confirmed check opens devices once', asy
   const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
   expect(row.phase).toBe('devices');
   expect(row.headStageHistory).toHaveLength(1);
-  expect(row.sealed).not.toBe(true);
+  expect(row.kitStatus).toBe('K3');
   await page.reload();
   await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
   expect(await raw(page)).toBe(after);

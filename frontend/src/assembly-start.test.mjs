@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
@@ -7,7 +8,10 @@ import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
 
 function fixture() {
   const state = initialRegistryState();
-  state.rows.find((row) => row.id === 'a3').paused = true;
+  Object.assign(
+    state.rows.find((row) => row.id === 'a3'),
+    { paused: true, kitStatus: 'K4' },
+  );
   const row = state.rows.find((item) => item.id === 'a2');
   row.snapshot.positions = [
     { code: 'H1', type: 'head-hub', model: 'hub' },
@@ -58,7 +62,7 @@ test('start records preparation and author without changing the actual template'
   const before = structuredClone(state.rows.find((row) => row.id === 'a2'));
   const { api, store, request } = setup(state);
   await api.startAssembly(request);
-  const after = JSON.parse(store.value);
+  const after = unpackStoredKitState(JSON.parse(store.value));
   const row = after.rows.find((item) => item.id === 'a2');
   assert.equal(row.started, true);
   assert.equal(row.paused, false);
@@ -122,7 +126,7 @@ test('atomic start on a free apartment: self, project lead and administrator', a
       assert.equal(store.value, before);
     }
     await api.startAssembly({ ...request, role, actorId, assigneeId: 'w1' });
-    const data = JSON.parse(store.value),
+    const data = unpackStoredKitState(JSON.parse(store.value)),
       row = data.rows.find((r) => r.id === 'a2');
     assert.equal(data.revision, state.revision + 1);
     assert.equal(row.worker, 'w1');
@@ -143,7 +147,9 @@ test('no removal or reassignment of a ready kit; service assignee does not rewri
     code: 'INSTALLER_LOCKED',
   });
   assert.equal(store.value, before);
-  const old = JSON.parse(before).rows.find((r) => r.id === 'a9').assignmentHistory;
+  const old = unpackStoredKitState(JSON.parse(before)).rows.find(
+    (r) => r.id === 'a9',
+  ).assignmentHistory;
   await api.assign({ ...req, ids: ['a9'], targetId: 'w2' });
   const row = (await api.getRegistry()).rows.find((r) => r.id === 'a9');
   assert.equal(row.workerLabel, old.at(-1).workerName);
@@ -171,7 +177,7 @@ test('delegated start is scoped to the signed-in project lead or administrator',
       });
       assert.equal(store.value, before);
       await app.startAssembly(command);
-      const row = JSON.parse(store.value).rows.find((r) => r.id === 'a2');
+      const row = unpackStoredKitState(JSON.parse(store.value)).rows.find((r) => r.id === 'a2');
       assert.equal(row.worker, 'w1');
       assert.equal(row.assemblyStart.actorId, actorId);
     }

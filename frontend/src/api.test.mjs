@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
+import { projectKitFlags } from './api/kit-lifecycle.mjs';
 import { seed } from './domain.mjs';
 import { filterRegistryRows, templateStateOf } from './registry-view.mjs';
 function memory() {
@@ -81,7 +82,7 @@ async function versionStore() {
   return { store, state, persist: () => store.setItem('', JSON.stringify(state)) };
 }
 
-test('schema 2: legacy read is lossless; successful assignment persists migration', async () => {
+test('legacy read is lossless; successful assignment persists the single kit status', async () => {
   const store = memory();
   const legacy = { schema: 1, revision: 12, note: { source: 'user' }, rows: structuredClone(seed) };
   legacy.rows[1].number = '00102';
@@ -103,13 +104,14 @@ test('schema 2: legacy read is lossless; successful assignment persists migratio
     expectedRevision: 12,
   });
   const saved = JSON.parse(store.getItem());
-  assert.equal(saved.schema, 2);
+  assert.equal(saved.schema, 3);
   assert.equal(saved.revision, 13);
   assert.deepEqual(saved.note, legacy.note);
   assert.equal(saved.rows[1].extra, 'Не терять');
   assert.equal(saved.rows[1].snapshot.version, legacy.rows[1].version);
   for (const row of legacy.rows) {
-    const next = saved.rows.find((item) => item.id === row.id);
+    const stored = saved.rows.find((item) => item.id === row.id);
+    const next = projectKitFlags(stored);
     for (const [key, value] of Object.entries(row)) {
       if (row.id !== 'a2' || key !== 'worker') assert.deepEqual(next[key], value);
     }

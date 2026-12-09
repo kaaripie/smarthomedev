@@ -1,3 +1,4 @@
+import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
@@ -28,7 +29,7 @@ async function setup() {
   };
   const api = createDemoApi(storage);
   await api.resetDemo();
-  const state = JSON.parse(storage.raw);
+  const state = unpackStoredKitState(JSON.parse(storage.raw));
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...extraWs(current), id: 't1-v3', version: 3 });
   state.templates.push({ ...current, id: 't1-v4', version: 4, published: false });
@@ -67,7 +68,7 @@ test('decision API: keep needs reason and preserves snapshot without creating wo
     reason: '  Согласовано с заказчиком  ',
   });
   assert.equal(result.templateState.key, 'keep');
-  const saved = JSON.parse(storage.raw);
+  const saved = unpackStoredKitState(JSON.parse(storage.raw));
   const row = saved.rows[2];
   assert.deepEqual(row.snapshot, state.rows[2].snapshot);
   assert.equal(row.changeWork, undefined);
@@ -86,7 +87,7 @@ test('decision API: creates work and required context in exactly one write', asy
     const before = state.rows.find((row) => row.id === rowId);
     const result = await api.decideTemplateVersion({ ...request, rowId });
     assert.equal(storage.writes, writes + 1);
-    const saved = JSON.parse(storage.raw);
+    const saved = unpackStoredKitState(JSON.parse(storage.raw));
     const row = saved.rows.find((item) => item.id === rowId);
     assert.equal(saved.revision, request.expectedRevision + 1);
     assert.deepEqual(saved.note, state.note);
@@ -137,7 +138,7 @@ test('decision API: retry and stale target cannot create duplicate work', async 
 test('decision API: later release replaces the planned work and relinks its service', async () => {
   const { api, storage, request } = await setup();
   await api.decideTemplateVersion({ ...request, rowId: 'a6' });
-  const state = JSON.parse(storage.raw);
+  const state = unpackStoredKitState(JSON.parse(storage.raw));
   const original = structuredClone(state.rows[5]);
   const v4 = state.templates.find((item) => item.id === 't1-v4');
   Object.assign(v4, extraWs(v4), { published: true });
@@ -149,7 +150,7 @@ test('decision API: later release replaces the planned work and relinks its serv
     targetId: 't1-v4',
     expectedRevision: state.revision,
   });
-  const next = JSON.parse(storage.raw);
+  const next = unpackStoredKitState(JSON.parse(storage.raw));
   const row = next.rows[5];
   assert.equal(next.workSequence, state.workSequence + 1);
   assert.notEqual(row.changeWork.id, original.changeWork.id);
@@ -168,7 +169,7 @@ test('decision API: later release replaces the planned work and relinks its serv
 test('decision API: later release queues continuation for a started work', async () => {
   const { api, storage, request } = await setup();
   await api.decideTemplateVersion({ ...request, rowId: 'a3' });
-  const state = JSON.parse(storage.raw);
+  const state = unpackStoredKitState(JSON.parse(storage.raw));
   Object.assign(state.rows[2].changeWork, { status: 'Работы начаты', physicalStarted: true });
   const original = structuredClone(state.rows[2]);
   state.templates.find((item) => item.id === 't1-v4').published = true;
@@ -188,7 +189,7 @@ test('decision API: later release queues continuation for a started work', async
     targetId: 't1-v4',
     expectedRevision: state.revision,
   });
-  const next = JSON.parse(storage.raw);
+  const next = unpackStoredKitState(JSON.parse(storage.raw));
   assert.equal(next.workSequence, state.workSequence);
   assert.equal(next.rows[2].changeWork.id, original.changeWork.id);
   assert.equal(next.rows[2].changeWork.target.id, 't1-v3');
@@ -238,7 +239,7 @@ test('decision API: storage failure cannot persist only the decision', async () 
 test('decision API: damaged context and exhausted revision fail without writes', async () => {
   const { api, storage, request } = await setup();
   await api.decideTemplateVersion(request);
-  const state = JSON.parse(storage.raw);
+  const state = unpackStoredKitState(JSON.parse(storage.raw));
   state.templates.find((item) => item.id === 't1-v4').published = true;
   state.rows[2].workCase.workId = 'another-work';
   storage.raw = JSON.stringify(state);
@@ -254,5 +255,5 @@ test('decision API: damaged context and exhausted revision fail without writes',
     api.decideTemplateVersion({ ...request, expectedRevision: state.revision }),
     { code: 'VALIDATION' },
   );
-  assert.equal(JSON.parse(storage.raw).revision, state.revision);
+  assert.equal(unpackStoredKitState(JSON.parse(storage.raw)).revision, state.revision);
 });
