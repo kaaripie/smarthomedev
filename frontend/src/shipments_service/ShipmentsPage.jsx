@@ -2,6 +2,7 @@
 // confirmShipment, finishShipment, showShipmentChanged. Все данные и решения – только через
 // операции API ЛК (listShipmentCandidates, listShipments, checkShipment, createShipment);
 // компонент не обращается к УД и не вычисляет готовность сам – показывает ответ сервера.
+import { CabinetTable } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, BodyS, BodyXS, Button, Checkbox, H3, H4, Modal } from '@salutejs/sdds-serv';
 import {
@@ -79,7 +80,6 @@ export function ShipmentsPage({
   };
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
-  const allBox = useRef(null);
 
   const notify = useCallback((text) => {
     setToast(text);
@@ -116,9 +116,6 @@ export function ShipmentsPage({
   const selection = loaded ? picked.filter((id) => selectable.has(id)) : picked;
   const selectedCount = selection.length;
   const allSelected = selectable.size > 0 && selectedCount === selectable.size;
-  useEffect(() => {
-    if (allBox.current) allBox.current.indeterminate = selectedCount > 0 && !allSelected;
-  });
   function updateSelection(next) {
     setPicked(next);
     onSelectionChange?.(next);
@@ -284,72 +281,84 @@ export function ShipmentsPage({
             </div>
           </div>
           <div className="shipments-table-wrap">
-            <table className="shipments-table">
-              <thead>
-                <tr>
-                  <th className="shipments-pick">
-                    <input
-                      ref={allBox}
-                      type="checkbox"
+            <CabinetTable
+              label="Готовые комплекты"
+              className="shipments-table"
+              data={candidates}
+              setRowProps={(row) => ({ 'aria-selected': selection.includes(row.apartmentId) })}
+              columns={[
+                {
+                  id: 'pick',
+                  width: 44,
+                  label: () => (
+                    <Checkbox
                       aria-label="Выбрать все готовые комплекты"
                       checked={allSelected}
+                      indeterminate={selectedCount > 0 && !allSelected}
                       disabled={!selectable.size}
                       onChange={toggleAll}
                     />
-                  </th>
-                  <th>Квартира</th>
-                  <th>Комплект</th>
-                  <th>Шаблон</th>
-                  <th>Статус комплекта</th>
-                  <th>Исполнитель</th>
-                </tr>
-              </thead>
-              <tbody>
-                {candidates.map((item) => {
-                  const on = selection.includes(item.apartmentId);
-                  return (
-                    <tr key={item.apartmentId} className={on ? 'picked' : undefined}>
-                      <td className="shipments-pick">
-                        <Checkbox
-                          aria-label={`Выбрать комплект квартиры ${item.number}`}
-                          checked={on}
-                          disabled={!item.selectable}
-                          title={item.blocker?.message || undefined}
-                          onChange={() => toggle(item.apartmentId)}
-                        />
-                      </td>
-                      <td>
-                        <strong>{item.number}</strong>
-                        <BodyXS className="shipments-muted">{aptMeta(item)}</BodyXS>
-                      </td>
-                      <td className="shipments-mono">{item.kitCode}</td>
-                      <td>
-                        {item.template ? (
-                          <>
-                            {item.template.name}
-                            <BodyXS className="shipments-muted">
-                              v{item.template.version}
-                              {item.template.stateLabel ? ` · ${item.template.stateLabel}` : ''}
-                            </BodyXS>
-                          </>
-                        ) : (
-                          'Не назначен'
-                        )}
-                      </td>
-                      <td>
-                        <KitBadge />
-                        {item.blocker && (
-                          <BodyXS className="shipments-reason">{item.blocker.message}</BodyXS>
-                        )}
-                      </td>
-                      <td className={item.worker ? undefined : 'shipments-muted'}>
-                        {item.worker?.name || 'Не назначен'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ),
+                  renderCell: (_, item) => (
+                    <Checkbox
+                      aria-label={`Выбрать комплект квартиры ${item.number}`}
+                      checked={selection.includes(item.apartmentId)}
+                      disabled={!item.selectable}
+                      title={item.blocker?.message || undefined}
+                      onChange={() => toggle(item.apartmentId)}
+                    />
+                  ),
+                },
+                {
+                  id: 'number',
+                  label: 'Квартира',
+                  renderCell: (_, item) => (
+                    <>
+                      <strong>{item.number}</strong>
+                      <BodyXS className="shipments-muted">{aptMeta(item)}</BodyXS>
+                    </>
+                  ),
+                },
+                {
+                  id: 'kitCode',
+                  label: 'Комплект',
+                  setCellProps: () => ({ className: 'shipments-mono' }),
+                },
+                {
+                  id: 'template',
+                  label: 'Шаблон',
+                  renderCell: (template) =>
+                    template ? (
+                      <>
+                        {template.name}
+                        <BodyXS className="shipments-muted">
+                          v{template.version}
+                          {template.stateLabel ? ` · ${template.stateLabel}` : ''}
+                        </BodyXS>
+                      </>
+                    ) : (
+                      'Не назначен'
+                    ),
+                },
+                {
+                  id: 'kitStatus',
+                  label: 'Статус комплекта',
+                  renderCell: (_, item) => (
+                    <>
+                      <KitBadge />
+                      {item.blocker && (
+                        <BodyXS className="shipments-reason">{item.blocker.message}</BodyXS>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: 'worker',
+                  label: 'Исполнитель',
+                  renderCell: (worker) => worker?.name || 'Не назначен',
+                },
+              ]}
+            />
             <div className="shipments-table-foot">
               <BodyXS className="shipments-muted">
                 Показаны только собранные комплекты, ещё не переданные застройщику.
@@ -365,34 +374,35 @@ export function ShipmentsPage({
           История отгрузок
         </H4>
         <div className="shipments-table-wrap">
-          <table className="shipments-table" aria-label="История отгрузок">
-            <thead>
-              <tr>
-                <th>Список квартир</th>
-                <th>Дата</th>
-                <th>Основание</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((shipment) => (
-                <tr key={shipment.id}>
-                  <td>
-                    {(shipment.items || []).map(itemLabel).join(', ')}
-                    <BodyXS className="shipments-muted">
-                      Комплектов: {(shipment.items || []).length}
-                    </BodyXS>
-                  </td>
-                  <td>{shipment.date}</td>
-                  <td className="basis-text">{shipment.basis}</td>
-                </tr>
-              ))}
-              {loaded && !loadError && history.length === 0 && (
-                <tr>
-                  <td colSpan={3}>Записей об отгрузках этого объекта пока нет.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <CabinetTable
+            label="История отгрузок"
+            data={history}
+            columns={[
+              {
+                id: 'items',
+                label: 'Список квартир',
+                renderCell: (items = []) => (
+                  <>
+                    {(items || []).map(itemLabel).join(', ')}
+                    <BodyXS className="shipments-muted">Комплектов: {(items || []).length}</BodyXS>
+                  </>
+                ),
+              },
+              { id: 'date', label: 'Дата' },
+              {
+                id: 'basis',
+                label: 'Основание',
+                setCellProps: () => ({ className: 'basis-text' }),
+              },
+            ]}
+            bottomContent={
+              loaded && !loadError && history.length === 0 ? (
+                <BodyS className="shipments-table-foot">
+                  Записей об отгрузках этого объекта пока нет.
+                </BodyS>
+              ) : null
+            }
+          />
         </div>
       </section>
 
@@ -453,26 +463,19 @@ export function ShipmentsPage({
           }
         >
           <BodyS>Будут переданы застройщику следующие комплекты — {dialog.agreed.length} шт.</BodyS>
-          <table className="shipments-table" aria-label="Передаваемые комплекты">
-            <thead>
-              <tr>
-                <th>Квартира</th>
-                <th>Комплект</th>
-                <th>Статус</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dialog.agreed.map((item) => (
-                <tr key={item.apartmentId}>
-                  <td>{item.label}</td>
-                  <td className="shipments-mono">{item.kitCode}</td>
-                  <td>
-                    <KitBadge />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CabinetTable
+            label="Передаваемые комплекты"
+            data={dialog.agreed}
+            columns={[
+              { id: 'label', label: 'Квартира' },
+              {
+                id: 'kitCode',
+                label: 'Комплект',
+                setCellProps: () => ({ className: 'shipments-mono' }),
+              },
+              { id: 'status', label: 'Статус', renderCell: () => <KitBadge /> },
+            ]}
+          />
           <H4 as="h3" className="shipments-subtitle">
             Дата передачи
           </H4>
@@ -495,22 +498,14 @@ export function ShipmentsPage({
           footer={<Button view="secondary" text="Закрыть" onClick={close} />}
         >
           <BodyS>{shipmentTexts.listChangedHint}</BodyS>
-          <table className="shipments-table" aria-label="Результат проверки">
-            <thead>
-              <tr>
-                <th>Квартира</th>
-                <th>Результат</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dialog.items.map((item) => (
-                <tr key={item.apartmentId}>
-                  <td>{item.label}</td>
-                  <td>{item.message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CabinetTable
+            label="Результат проверки"
+            data={dialog.items}
+            columns={[
+              { id: 'label', label: 'Квартира' },
+              { id: 'message', label: 'Результат' },
+            ]}
+          />
         </ShipmentModal>
       )}
 

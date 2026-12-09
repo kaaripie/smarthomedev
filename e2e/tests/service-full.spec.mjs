@@ -741,8 +741,8 @@ async function scenario(page, context, info, replace) {
     );
   await button(form, 'Завершить сервис').click();
   await expect(banner(card)).toHaveCount(0);
-  const history = card.locator('details.service-history');
-  await history.locator('summary').click();
+  const history = card.locator('.service-history');
+  await history.getByRole('tab').click();
   await expect(history).toContainText(`${request.id} · Завершена`);
   await shot(page, info.outputPath('service-full-closed.png'));
   saved = JSON.parse(await raw(page));

@@ -44,34 +44,10 @@
   border-radius: 12px;
 }
 .shipments-table {
-  width: 100%;
-  border-collapse: collapse;
-  font: inherit;
   --text-positive: var(--text-positive-active);
 }
-.shipments-table th {
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--cab-readable-secondary);
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--outline-solid-secondary, rgba(8, 8, 8, 0.12));
-}
-.shipments-table td {
-  padding: 10px 12px;
-  vertical-align: top;
-  border-bottom: 1px solid var(--outline-solid-tertiary, rgba(8, 8, 8, 0.06));
-}
-.shipments-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-.shipments-table tr.picked td {
-  background: var(--surface-transparent-accent, rgba(21, 141, 255, 0.08));
-}
-.shipments-pick {
-  width: 48px;
+.shipments-table tr[aria-selected='true'] td {
+  background: var(--surface-transparent-accent);
 }
 .shipments-mono {
   font-family: 'SB Sans Text Mono', ui-monospace, monospace;

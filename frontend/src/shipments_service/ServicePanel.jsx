@@ -2,6 +2,7 @@
 // serviceHistory, requestService, decideService, withdrawServiceRequest, startServiceWork,
 // completeServicePrompt. Права, блокеры и доступные действия вычисляет сервер ЛК
 // (getApartmentService → allowedActions/blockers); компонент их только показывает.
+import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, Modal } from '@salutejs/sdds-serv';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.mjs';
@@ -208,8 +209,10 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
 export function ServiceHistory({ history }) {
   if (!history?.length) return null;
   return (
-    <details className="service-history">
-      <summary>История сервисных заявок · {history.length}</summary>
+    <CabinetDisclosure
+      className="service-history"
+      title={`История сервисных заявок · ${history.length}`}
+    >
       {history.map((item) => (
         <div className="service-history-row" key={item.id}>
           <b>{item.id}</b> · {item.statusLabel} · {attributionDate(item.at)}
@@ -226,7 +229,7 @@ export function ServiceHistory({ history }) {
           </small>
         </div>
       ))}
-    </details>
+    </CabinetDisclosure>
   );
 }
 

@@ -62,6 +62,12 @@ test('main registry: mixed selection reviews, exact handover, history and develo
     'Доступно: 1. Исключено: 1',
   );
   await button(page, 'К отгрузке (1)').click();
+  await expect(
+    page
+      .getByRole('table', { name: 'Готовые комплекты' })
+      .getByRole('checkbox', { name: 'Выбрать комплект квартиры 301' }),
+  ).toBeChecked();
+  await page.screenshot({ path: 'test-results/shipments-selected.png' });
   await button(page, 'Оформить отгрузку').click();
   await page.getByLabel('Основание передачи').fill('Демоакт №4');
   await button(page, 'Проверить список').click();
@@ -77,7 +83,9 @@ test('main registry: mixed selection reviews, exact handover, history and develo
   await expect(table).toContainText('301');
   await expect(table).not.toContainText('101');
   // v8.12 apartmentTable: devPick — РП застройщика выбирает квартиры для назначения ответственного.
-  await expect(table.getByRole('checkbox', { name: 'Выбрать квартиру 301', exact: true })).toHaveCount(1);
+  await expect(
+    table.getByRole('checkbox', { name: 'Выбрать квартиру 301', exact: true }),
+  ).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

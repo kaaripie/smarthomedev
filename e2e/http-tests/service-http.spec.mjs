@@ -39,7 +39,7 @@ test('HTTP: передать → отозвать → история → пер�
 
   await login(page, 'dev');
   let card = await openApartment(page, '302');
-  await expect(card.locator('details.service-history summary')).toHaveText(
+  await expect(card.locator('.service-history').getByRole('tab')).toHaveText(
     'История сервисных заявок · 1',
   );
   await button(card, 'Передать в сервис').click();
@@ -55,7 +55,7 @@ test('HTTP: передать → отозвать → история → пер�
   await button(card.getByRole('status', { name: 'Сервис' }), 'Отозвать заявку').click();
   await button(modal(page, 'Отозвать заявку SRV-104'), 'Отозвать').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
-  await expect(card.locator('details.service-history summary')).toHaveText(
+  await expect(card.locator('.service-history').getByRole('tab')).toHaveText(
     'История сервисных заявок · 2',
   );
   await button(card, 'Передать в сервис').click();
