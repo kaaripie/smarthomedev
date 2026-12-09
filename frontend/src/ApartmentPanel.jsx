@@ -79,14 +79,15 @@ export function ApartmentPanel({
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
   const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
-  const snapshotAction = !apartment.resident && apartment.hasReadySnapshot ? (
-    <Button
-      view="secondary"
-      size="m"
-      text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
-      onClick={() => setPrevious(!previous)}
-    />
-  ) : null;
+  const snapshotAction =
+    !apartment.resident && apartment.hasReadySnapshot ? (
+      <Button
+        view="secondary"
+        size="m"
+        text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
+        onClick={() => setPrevious(!previous)}
+      />
+    ) : null;
   const sharesServiceBar = service && apartment.shipped && !apartment.resident && !previous;
   return createPortal(
     <section

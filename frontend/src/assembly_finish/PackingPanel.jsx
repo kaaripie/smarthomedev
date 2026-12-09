@@ -291,7 +291,12 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 onClick={buildDocument}
               />
               {docs && (
-                <Button size="m" text="Открыть PDF / печать" view="secondary" onClick={openDocument} />
+                <Button
+                  size="m"
+                  text="Открыть PDF / печать"
+                  view="secondary"
+                  onClick={openDocument}
+                />
               )}
             </div>
             <small>
