@@ -177,17 +177,16 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     opener.current?.focus();
   }
   const controls = (
-    <div className="actions">
-      <Button
-        view="secondary"
-        text="Обновить данные"
-        disabled={model.busy}
-        onClick={() => {
-          clear();
-          onRefresh();
-        }}
-      />
-    </div>
+    <Button
+      view="secondary"
+      size="m"
+      text="Обновить данные"
+      disabled={model.busy}
+      onClick={() => {
+        clear();
+        onRefresh();
+      }}
+    />
   );
   if (!model.registry)
     return (
@@ -279,6 +278,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     {
       id: 'kitLabel',
       label: 'Комплект',
+      width: 232,
       renderCell: (_, a) => (
         <div>
           <Badge
@@ -343,7 +343,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
         <span className={resident ? 'row-actions row-actions-stack' : 'row-actions'}>
           <Button
             view="secondary"
-            size={resident ? 's' : undefined}
+            size="s"
             stretching={resident ? 'filled' : undefined}
             text="Сведения"
             onClick={(event) => {
@@ -378,7 +378,6 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
     <main aria-busy={model.busy}>
       <div className="page-toolbar">
         <BodyXS className="muted">{model.registry.objectLabel} / Квартиры</BodyXS>
-        {controls}
       </div>
       {model.busy && <p role="status">Выполняется операция…</p>}
       {!apartment && model.error && (
@@ -426,6 +425,7 @@ function RegistryScreen({ model, resident, role, service, onTransfer, onRefresh 
                 onError={(text) => setReport({ text, context: reportContext, error: true })}
               />
             )}
+            {controls}
             {apartmentsAllowed && (
               <>
                 <Button

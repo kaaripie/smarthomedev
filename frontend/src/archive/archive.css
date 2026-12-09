@@ -1,13 +1,15 @@
 .handoff-archive {
-  max-width: 62rem;
-  margin: 1.5rem auto;
+  display: grid;
+  gap: var(--cab-group-space);
+  min-width: 0;
+  margin: 0;
   line-height: 1.5;
 }
 .handoff-archive > div,
 .handoff-archive > header,
 .handoff-archive > section {
   padding: 1rem;
-  margin: 1rem 0;
+  margin: 0;
   border: 1px solid var(--outline-solid-secondary, #d3d9d7);
   border-radius: 12px;
 }
@@ -17,7 +19,7 @@
 }
 .handoff-archive small {
   display: block;
-  color: var(--text-secondary, #575d5a);
+  color: var(--cab-readable-secondary);
 }
 .handoff-archive ol li {
   margin: 0.6rem 0;
@@ -38,7 +40,27 @@
   font: inherit;
 }
 .handoff-archive button[aria-pressed='true']:not([class]) {
-  color: #093e30;
-  background: #dbf5e9;
-  border-color: #207759;
+  color: var(--text-primary);
+  background: var(--surface-transparent-accent);
+  border-color: var(--outline-accent);
+}
+.archive-device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cab-control-space);
+}
+.handoff-archive nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  align-items: center;
+  gap: var(--cab-control-space);
+  padding: 3px;
+}
+.handoff-archive nav button {
+  flex: none;
+  min-block-size: 44px;
+  white-space: nowrap;
 }

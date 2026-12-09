@@ -166,6 +166,11 @@
     flex-wrap: nowrap;
     overflow-x: auto;
   }
+  .cab-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .cab-objects {
     flex: 1;
     max-width: 300px;

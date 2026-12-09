@@ -9,7 +9,7 @@
   background: var(--background-primary, #fff);
   color: var(--text-primary);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -169,8 +169,18 @@
 }
 .invite-resp-filter {
   display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
   align-items: flex-end;
   gap: 0.5rem;
+}
+.invite-resp-filter .invite-select {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.invite-select select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .invite-responsible {
   display: grid;
@@ -203,6 +213,6 @@
 .invite-panel {
   display: grid;
   gap: 12px;
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
 }

@@ -49,6 +49,22 @@
 .assembly-stage {
   min-width: 0;
 }
+.assembly-manifest-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.assembly-manifest-scroll table {
+  min-inline-size: 29rem;
+}
+.assembly-manifest-scroll :is(th, td),
+.assembly-manifest-scroll :is(th, td) * {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.assembly-manifest-scroll td:nth-child(2),
+.assembly-manifest-scroll td:nth-child(2) * {
+  overflow-wrap: anywhere;
+}
 .assembly-tabs {
   max-width: 100%;
   overflow-x: auto;
@@ -56,10 +72,6 @@
 @media (max-width: 700px) {
   .assembly-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .assembly-layout aside {
-    max-height: 36vh;
-    overflow: auto;
   }
 }
 .device-card-head {

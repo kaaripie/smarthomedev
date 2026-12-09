@@ -98,7 +98,7 @@
 .templates-modal {
   display: grid;
   gap: 16px;
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -125,7 +125,7 @@
   border-radius: 8px;
   background: #1a1a1a;
   color: #fff;
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }

@@ -22,7 +22,10 @@ main .table-wrap table,
 }
 main .table-wrap table td small,
 .apartment-panel table td small {
-  font-size: 11px;
+  font-size: var(--plasma-typo-body-xs-font-size, 0.75rem);
+}
+main .table-wrap table td small {
+  line-height: var(--plasma-typo-body-xs-line-height, 1rem);
 }
 main .table-wrap table tbody tr:hover > td,
 main .table-wrap table tbody tr:focus-within > td,

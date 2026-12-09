@@ -238,6 +238,7 @@ export function ServicePanel({
   objectId,
   apartmentId,
   showRequestButton = true,
+  secondaryAction = null,
   renderAssignWorker,
   onChanged,
   revision,
@@ -304,11 +305,12 @@ export function ServicePanel({
   if (error) {
     return (
       <section className="service-panel" aria-label="Сервис">
+        {secondaryAction}
         <BodyS className="shipments-error">{error}</BodyS>
       </section>
     );
   }
-  if (!view) return null;
+  if (!view) return secondaryAction;
   const open = view.open;
   const request = view.actions.requestService;
 
@@ -377,9 +379,12 @@ export function ServicePanel({
           <div className="service-banner-line shipments-muted">{serviceTexts.legacyOpen}</div>
         </section>
       )}
-      {showRequestButton && request.allowed && (
-        <div className="service-request-action">
-          <Button view="default" text="Передать в сервис" onClick={openCreate} />
+      {(secondaryAction || (showRequestButton && request.allowed)) && (
+        <div className="service-request-action" role="group" aria-label="Действия с комплектом">
+          {secondaryAction}
+          {showRequestButton && request.allowed && (
+            <Button size="m" view="accent" text="Передать в сервис" onClick={openCreate} />
+          )}
         </div>
       )}
       <ServiceHistory history={view.history} />

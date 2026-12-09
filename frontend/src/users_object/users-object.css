@@ -1,6 +1,6 @@
 .uo-page,
 .uo-modal {
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);

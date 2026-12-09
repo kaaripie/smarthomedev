@@ -172,8 +172,22 @@
 .two.packing-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--cab-group-space);
   align-items: start;
+}
+.return-box {
+  margin-block-end: var(--cab-group-space);
+}
+.packing-layout,
+.return-box {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.packing-layout .finish-card,
+.return-box {
+  padding: var(--cab-group-space);
+  border-color: var(--surface-transparent-tertiary);
+  background: var(--surface-solid-card);
 }
 .packing-material {
   padding: 12px 0;
@@ -191,8 +205,8 @@
 }
 .pack-photos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--cab-control-space);
 }
 .pack-photo {
   display: grid;
@@ -229,7 +243,12 @@
   gap: 3px;
   min-width: 0;
   font-size: 12px;
-  overflow-wrap: anywhere;
+}
+.pack-photo-info b {
+  overflow-wrap: break-word;
+}
+.packing-layout .pack-photo-info button {
+  align-self: flex-start;
 }
 .badge {
   display: inline-block;

@@ -1,3 +1,15 @@
+:root {
+  --cab-section-space: 1.5rem;
+  --cab-group-space: 0.75rem;
+  --cab-control-space: 0.5rem;
+  --cab-system-sans: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --cab-font-text: 'SB Sans Text', var(--cab-system-sans);
+  --cab-font-display: 'SB Sans Display', var(--cab-system-sans);
+  --plasma-typo-body-font-family: var(--cab-font-text);
+  --plasma-typo-text-font-family: var(--cab-font-text);
+  --plasma-typo-header-font-family: var(--cab-font-display);
+  --plasma-typo-display-font-family: var(--cab-font-display);
+}
 * {
   box-sizing: border-box;
 }
@@ -5,7 +17,7 @@ body {
   margin: 0;
   background: var(--background-primary);
   color: var(--text-primary);
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -217,6 +229,64 @@ dd {
 }
 .panel-note {
   margin-top: 20px;
+}
+.apartment-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cab-section-space);
+  justify-items: stretch;
+  padding: var(--cab-section-space) var(--cab-gutter);
+}
+.apartment-panel:not(:has(.assembly-layout)) {
+  max-inline-size: 72rem;
+}
+.apartment-panel > :is(.invite-strip, .planned-work, .feedback, .handoff-archive) {
+  margin-block: 0;
+}
+.apartment-panel > :is(.facts, .planned-work) {
+  padding-block-start: var(--cab-section-space);
+  border-top: 1px solid var(--surface-transparent-tertiary);
+}
+.apartment-panel > button {
+  justify-self: start;
+}
+.apartment-panel .panel-heading {
+  gap: var(--cab-group-space);
+}
+.apartment-panel .kit-template-name {
+  font-weight: 500;
+}
+.apartment-panel .facts dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--cab-group-space);
+}
+.apartment-panel .facts dl > div {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  margin: 0;
+}
+.apartment-panel .facts dd {
+  text-align: start;
+  font-weight: 500;
+}
+.apartment-panel .panel-heading .muted,
+.apartment-panel .invite-strip .invite-muted,
+.handoff-archive small {
+  font-size: var(--plasma-typo-body-s-font-size, 0.875rem);
+  line-height: var(--plasma-typo-body-s-line-height, 1.125rem);
+  color: var(--cab-readable-secondary);
+}
+.apartment-panel .service-request-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cab-control-space);
+}
+.apartment-panel .service-panel {
+  gap: var(--cab-section-space);
+  font-size: var(--plasma-typo-body-s-font-size, 0.875rem);
 }
 .confirmation {
   padding: 16px;

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge, BodyS, BodyXS, Button, H4, H5, TextL } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { SelfAssignment } from './SelfAssignment.jsx';
 import { ReturnPanel } from './returns/ReturnPanel.jsx';
@@ -79,6 +79,15 @@ export function ApartmentPanel({
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
   const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
+  const snapshotAction = !apartment.resident && apartment.hasReadySnapshot ? (
+    <Button
+      view="secondary"
+      size="m"
+      text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
+      onClick={() => setPrevious(!previous)}
+    />
+  ) : null;
+  const sharesServiceBar = service && apartment.shipped && !apartment.resident && !previous;
   return createPortal(
     <section
       role="dialog"
@@ -102,17 +111,17 @@ export function ApartmentPanel({
       >
         <div className="panel-heading">
           <div>
-            <BodyXS className="muted">
+            <BodyS className="muted">
               {apartment.resident || previous ? 'Архивный снимок' : 'Карточка квартиры и наладки'}
-            </BodyXS>
+            </BodyS>
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
-            <BodyXS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyXS>
-            <BodyXS className="muted">
+            <BodyS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyS>
+            <BodyS className="muted">
               KIT-{apartment.number}
               {showExternalId && apartment.externalId ? ' · ID ' + apartment.externalId : ''}
-            </BodyXS>
+            </BodyS>
           </div>
           <div className="actions">
             {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
@@ -124,7 +133,7 @@ export function ApartmentPanel({
                 onClick={() => setParams(true)}
               />
             )}
-            <Button view="secondary" text="Вернуться в реестр" onClick={onClose} />
+            <Button size="m" view="secondary" text="Вернуться в реестр" onClick={onClose} />
           </div>
         </div>
         {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
@@ -146,14 +155,7 @@ export function ApartmentPanel({
             apartment.manualReturnActive) && (
             <ReturnPanel key={apartment.id} apartment={apartment} model={model} />
           )}
-        {!apartment.resident && apartment.hasReadySnapshot && (
-          <Button
-            view="secondary"
-            size="s"
-            text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
-            onClick={() => setPrevious(!previous)}
-          />
-        )}
+        {!sharesServiceBar && snapshotAction}
         {apartment.resident || previous ? (
           <ArchiveCard
             id={apartment.id}
@@ -170,6 +172,7 @@ export function ApartmentPanel({
             {service && apartment.shipped && (
               <ServicePanel
                 key={`${service.actorId}:${apartment.id}`}
+                secondaryAction={snapshotAction}
                 api={service.api}
                 role={role}
                 actorId={service.actorId}
@@ -196,7 +199,7 @@ export function ApartmentPanel({
               <H5 role="heading" aria-level={3}>
                 Фактический комплект
               </H5>
-              <TextL>{apartment.templateLabel}</TextL>
+              <BodyS className="kit-template-name">{apartment.templateLabel}</BodyS>
               <dl>
                 <div>
                   <dt>Версия</dt>
@@ -220,7 +223,7 @@ export function ApartmentPanel({
               <H5 role="heading" aria-level={3}>
                 {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
               </H5>
-              <Badge text={templateStateLabel(apartment)} appearance="transparent" size="s" />
+              <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
               {target && (
                 <BodyS className="muted target-summary">
                   Целевая конфигурация: {target.name} · v{target.version}
@@ -252,9 +255,6 @@ export function ApartmentPanel({
                 />
               )}
             </TechnicianSession>
-            <BodyXS className="panel-note">
-              Полноэкранная карточка. Рабочие действия переносятся поэтапно.
-            </BodyXS>
           </>
         )}
       </div>

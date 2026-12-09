@@ -97,7 +97,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
             <Badge
               text={data.received ? 'У жителя' : 'Снимок готовности'}
               view="positive"
-              size="s"
+              size="l"
             />
             <h2>{data.received ? 'Архив передачи' : 'Последнее готовое состояние'}</h2>
             <p>
@@ -154,7 +154,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
                 {stage === 0 && (
                   <>
                     <p>Физических приборов в зафиксированном составе: {ready.positions.length}</p>
-                    <ul>
+                    <ul className="archive-device-list">
                       {ready.positions.map((p) => (
                         <li key={p.code}>
                           <button

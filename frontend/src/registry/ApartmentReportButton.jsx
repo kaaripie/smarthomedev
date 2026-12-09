@@ -30,6 +30,7 @@ export function ApartmentReportButton({
   return (
     <Button
       view="secondary"
+      size="m"
       text="Сохранить отчёт"
       title={REPORT_TITLE}
       disabled={disabled || !object?.id}

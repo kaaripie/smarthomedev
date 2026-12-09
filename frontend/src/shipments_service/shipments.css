@@ -1,12 +1,12 @@
 .shipments-page,
 .shipments-modal {
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }
 .shipments-page {
   display: grid;
-  gap: 16px;
+  gap: var(--cab-section-space);
   color: var(--text-primary);
 }
 .shipments-head {
@@ -24,7 +24,7 @@
   gap: 12px;
 }
 .shipments-history {
-  margin-top: 28px;
+  margin-top: 0;
 }
 .shipments-block-head {
   display: flex;

@@ -1,7 +1,7 @@
 .service-panel {
   display: grid;
   gap: 12px;
-  font-family: 'SB Sans Text', Arial, sans-serif;
+  font-family: var(--cab-font-text);
   font-size: 13px;
   line-height: 1.55;
   color: var(--text-primary);
@@ -9,7 +9,7 @@
 .service-banner {
   padding: 10px 12px;
   border: 1px solid #efc3c3;
-  background: #fff7f7;
+  background: var(--surface-transparent-negative);
   border-radius: 8px;
 }
 .service-banner-head {
@@ -64,7 +64,7 @@
   height: 20px;
   padding: 0 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--plasma-typo-body-s-font-size, 0.875rem);
   font-weight: 600;
 }
 .service-status-blue {

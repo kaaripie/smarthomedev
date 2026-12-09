@@ -31,7 +31,12 @@ export function AssemblyPreparation({ apartment, model, actorId, role }) {
         <BodyS>{manifest.reason}</BodyS>
       ) : (
         <>
-          <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+          <div
+            className="assembly-manifest-scroll"
+            role="region"
+            aria-label="Состав комплекта"
+            tabIndex={0}
+          >
             <Table data={manifest.items} columns={columns} />
           </div>
           <BodyS>Физических приборов: {manifest.total}. Каналы отдельно не считаются.</BodyS>

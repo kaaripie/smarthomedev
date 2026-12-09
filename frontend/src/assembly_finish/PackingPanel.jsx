@@ -81,7 +81,7 @@ function PhotoCard({ ctx, kind, code, title, sub }) {
             <Button
               text={item ? 'Заменить фото' : 'Выбрать фото'}
               view="secondary"
-              size="s"
+              size="m"
               disabled={model.busy}
               onClick={() => input.current?.click()}
             />
@@ -286,11 +286,12 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
               <Button
                 text={docs ? 'Сформировать PDF повторно' : 'Сформировать PDF'}
                 view="accent"
+                size="m"
                 disabled={model.busy || !active}
                 onClick={buildDocument}
               />
               {docs && (
-                <Button text="Открыть PDF / печать" view="secondary" onClick={openDocument} />
+                <Button size="m" text="Открыть PDF / печать" view="secondary" onClick={openDocument} />
               )}
             </div>
             <small>
@@ -330,6 +331,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
               <Button
                 text={sealDone ? 'Скачать PDF повторно' : 'Скачать PDF'}
                 view="accent"
+                size="m"
                 disabled={model.busy || !active}
                 onClick={downloadSeal}
               />
@@ -337,6 +339,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 <Button
                   text="Открыть PDF / печать"
                   view="secondary"
+                  size="m"
                   disabled={model.busy || !active}
                   onClick={openSeal}
                 />
