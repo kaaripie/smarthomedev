@@ -283,8 +283,7 @@ main .apartment-panel:not(:has(.assembly-layout)) {
 }
 .channel-reaction > small,
 .installer-position .device-settings-stamp,
-.installer-position .channel-event-line,
-.installer-position .device-stage-summary {
+.installer-position .channel-event-line {
   font-size: var(--cab-type-secondary);
   color: var(--cab-readable-secondary);
 }
@@ -299,10 +298,6 @@ main .apartment-panel:not(:has(.assembly-layout)) {
 }
 .channel-event-line time {
   font-variant-numeric: tabular-nums;
-}
-.device-stage-summary summary {
-  cursor: pointer;
-  padding-block: var(--cab-control-space);
 }
 @media (max-width: 1150px) {
   .installer-position .channel-reaction,
@@ -385,7 +380,7 @@ main .apartment-panel:not(:has(.assembly-layout)) {
 .installer-pause .confirmation button {
   margin: 4px;
 }
-.installer-dialog :is(button, input, summary):focus-visible {
+.installer-dialog :is(button, input):focus-visible {
   outline: 2px solid var(--cab-step-ink);
   outline-offset: 2px;
 }

@@ -1,3 +1,4 @@
+import { CabinetDisclosure } from './CabinetData.jsx';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import SearchOutline from '@salutejs/sdds-icons/16/SearchOutline';
@@ -583,8 +584,10 @@ function RegistryScreen({
               />
             </div>
             {resident?.filterControls}
-            <details className="extra-filters">
-              <summary>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</summary>
+            <CabinetDisclosure
+              className="extra-filters"
+              title={<>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</>}
+            >
               <div className="extra-filter-grid">
                 <Pick
                   label="Шаблон"
@@ -619,7 +622,7 @@ function RegistryScreen({
                   />
                 )}
               </div>
-            </details>
+            </CabinetDisclosure>
           </section>
           <div className="selection-line">
             <span className="muted">Найдено: {filtered.length}</span>

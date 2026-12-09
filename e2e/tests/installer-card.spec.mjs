@@ -106,7 +106,10 @@ test('проверка клавиши и общая маркировка: одн
   const panel = drawer.locator('.installer-position');
   await expect(channel.getByRole('heading')).toHaveCount(1);
   await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
-  await expect(panel.locator('.device-stage-summary')).not.toHaveAttribute('open', '');
+  await expect(panel.getByRole('tab', { name: 'Состояние и история этапа' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
   const rows = [
     channel.locator('.channel-control-row'),
     panel.locator('.device-marking .installer-mark-actions'),
@@ -200,7 +203,9 @@ for (const role of ['Наладчик', 'Администратор', 'РП ин
       expect(new URL(url).hash).toMatch(/\/apartments\/[^/]+$/);
       await expect(page.locator('.cab-brand')).toBeInViewport();
       await expect(
-        page.getByRole('banner', { name: 'Шапка кабинета' }).getByRole('combobox'),
+        page
+          .getByRole('banner', { name: 'Шапка кабинета' })
+          .getByRole('combobox', { name: 'Выберите объект' }),
       ).toBeVisible();
       await expect(section(page, 'Квартиры')).toBeVisible();
       await expect(panel).not.toHaveAttribute('aria-modal', 'true');

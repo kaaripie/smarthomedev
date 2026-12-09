@@ -1,6 +1,6 @@
 // Страница «Все сотрудники» (прототип v8.12: allpeople, visibleRoster, rosterPick, employeeObjects).
 // Список, фильтры и разрешённые действия – из listEmployees; страница права не вычисляет.
-import { CabinetTable } from '../CabinetData.jsx';
+import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import {
@@ -31,15 +31,18 @@ function EmployeeObjects({ item }) {
     <div className="uo-object-chips">
       <RoleBadges labels={item.objects.slice(0, 2)} />
       {item.objects.length > 2 && (
-        <details>
-          <summary>
-            {teamUi.more}
-            {item.objects.length - 2}
-          </summary>
+        <CabinetDisclosure
+          title={
+            <>
+              {teamUi.more}
+              {item.objects.length - 2}
+            </>
+          }
+        >
           {item.objects.slice(2).map((name) => (
             <div key={name}>{name}</div>
           ))}
-        </details>
+        </CabinetDisclosure>
       )}
     </div>
   );

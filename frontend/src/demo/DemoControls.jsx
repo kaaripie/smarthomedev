@@ -1,6 +1,6 @@
 import { DemoTechnicianSession } from './DemoTechnicianSession.jsx';
 import React from 'react';
-import { BodyS, Button, Select } from '@salutejs/sdds-serv';
+import { BodyS, Button, Dropdown, Select } from '@salutejs/sdds-serv';
 import { roles } from '../domain.mjs';
 
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
@@ -32,23 +32,28 @@ export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
 
 export function DemoResetMenu({ disabled, onReset }) {
   return (
-    <details className="demo-menu">
-      <summary>Деморежим</summary>
-      <div className="demo-popover">
-        <BodyS>
-          Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.
-        </BodyS>
-        <Button
-          view="secondary"
-          text="Сбросить демоданные"
-          disabled={disabled}
-          onClick={() => {
-            if (!disabled && window.confirm('Сбросить изменения демонстрационных данных?')) {
-              onReset();
-            }
-          }}
-        />
-      </div>
-    </details>
+    <div className="demo-menu">
+      <Dropdown
+        size="s"
+        trigger="click"
+        placement="bottom-end"
+        listWidth="min(320px, 85vw)"
+        items={[{ value: 'reset', label: 'Сбросить демоданные', disabled }]}
+        beforeList={
+          <div className="cab-menu-description">
+            <BodyS>
+              Синтетические данные сохраняются только в этом браузере. Сервера и авторизации нет.
+            </BodyS>
+          </div>
+        }
+        onItemSelect={() => {
+          if (!disabled && window.confirm('Сбросить изменения демонстрационных данных?')) {
+            onReset();
+          }
+        }}
+      >
+        <Button size="s" view="white" aria-label="Деморежим" text="Деморежим" />
+      </Dropdown>
+    </div>
   );
 }

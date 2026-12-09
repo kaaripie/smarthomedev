@@ -28,10 +28,6 @@
 .assembly-layout h3 {
   margin: 0 0 8px;
 }
-.assembly-layout summary {
-  padding-block: 8px;
-  font-weight: 600;
-}
 .assembly-layout aside button {
   display: block;
   width: 100%;

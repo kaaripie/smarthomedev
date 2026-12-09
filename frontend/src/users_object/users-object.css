@@ -127,12 +127,25 @@
   border-radius: 12px;
   background: var(--surface-transparent-secondary, rgba(8, 8, 8, 0.04));
 }
-.uo-danger,
-.uo-danger span {
-  color: var(--uo-danger-ink, var(--text-negative, #b63148)) !important;
+.uo-users-table .uo-row-actions {
+  justify-content: flex-end;
 }
-.uo-danger:not(:disabled) {
-  --uo-danger-ink: color-mix(in srgb, var(--text-negative-active) 78%, var(--text-primary));
+.uo-users-table th:last-child {
+  text-align: right;
+}
+.uo-users-table th:last-child > div {
+  justify-content: flex-end;
+}
+.uo-page .uo-table-wrap .uo-users-table .uo-row-actions button {
+  --plasma-button-height: var(--plasma-table-button-height);
+  --plasma-button-font-size: var(--plasma-table-button-font-size);
+  --plasma-button-line-height: var(--plasma-table-button-line-height);
+  min-height: var(--plasma-table-button-height);
+  height: var(--plasma-table-button-height);
+}
+.uo-users-table .uo-remove-access {
+  --plasma-button-color: var(--text-negative);
+  --plasma-button-text-color: var(--text-negative);
 }
 .uo-modal-wide {
   width: min(880px, calc(100vw - 48px));
@@ -156,11 +169,6 @@
 .uo-object-chips {
   gap: 4px;
   flex-direction: column;
-}
-.uo-object-chips summary {
-  cursor: pointer;
-  color: var(--text-accent, #1a6ce8);
-  font-size: 12px;
 }
 .uo-check {
   min-width: 0;

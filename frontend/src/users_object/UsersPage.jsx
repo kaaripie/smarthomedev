@@ -134,6 +134,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
       <div className="uo-table-wrap">
         <>
           <CabinetTable
+            className="uo-users-table"
             label={data.title}
             data={data.items}
             columns={[
@@ -162,7 +163,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                 label: ui.columns[2],
                 renderCell: (_, p) => (
                   <>
-                    <div className="uo-actions">
+                    <div className="uo-actions uo-row-actions">
                       {p.actions.includes('viewAccountRoles') && (
                         <Button
                           size="s"
@@ -174,8 +175,8 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                       {p.actions.includes('revokeObjectAccess') && (
                         <Button
                           size="s"
-                          view="secondary"
-                          className="uo-danger"
+                          view="clear"
+                          className="uo-remove-access"
                           text={ui.revoke}
                           onClick={(e) => {
                             opener.current = e.currentTarget;

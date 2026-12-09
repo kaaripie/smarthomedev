@@ -148,8 +148,8 @@ test('mobile shell fits at 375px; manager can save their own resident contact', 
   await page.goto('/');
   await actor(page, 'Менеджер застройщика');
   await expect(section(page, 'Пользователи')).toHaveCount(0);
-  await page.getByLabel('Меню профиля').click();
-  await page.getByRole('link', { name: 'Мой профиль' }).click();
+  await page.getByRole('combobox', { name: 'Меню профиля' }).click();
+  await page.getByRole('option', { name: 'Мой профиль' }).click();
   await expect(page.getByRole('heading', { name: 'Контакты для жителей' })).toBeVisible();
   const email = page.locator('.uo-contact input[type="email"]');
   await email.fill('resident.contact@demo.invalid');

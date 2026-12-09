@@ -1,6 +1,7 @@
 // Вкладка «Сценарии · N» редактора шаблона (scenarios(t, edit) эталона v8.12).
 // Слот TemplateEditorPage.renderTab: ctx = { draft, readOnly, onChange(nextDraft), nextId(prefix) }.
 // Все изменения уходят одним путём — onChange(новый draft); сохранение черновика — у template_editor.
+import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
@@ -194,8 +195,7 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxT
         </div>
       </div>
       {edit && examples.length ? (
-        <details className="sc-example-library">
-          <summary>{LIST_TEXT.library}</summary>
+        <CabinetDisclosure className="sc-example-library" title={<>{LIST_TEXT.library}</>}>
           <div className="sc-example-buttons">
             {examples.map((x, i) => (
               <Button
@@ -207,7 +207,7 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxT
               />
             ))}
           </div>
-        </details>
+        </CabinetDisclosure>
       ) : null}
       {list.length ? (
         list.map((raw, i) => {

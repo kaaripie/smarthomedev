@@ -1,3 +1,4 @@
+import { CabinetDisclosure } from '../CabinetData.jsx';
 import React from 'react';
 import { BodyS } from '@salutejs/sdds-serv';
 import { personName } from './kit-document.mjs';
@@ -44,14 +45,13 @@ export function Blockers({ blockers, done }) {
     <section className="finish-next" aria-label="Завершение этапа">
       <h3>{done ? 'Этап завершён' : 'Этап завершится автоматически'}</h3>
       {!done && blockers.length > 0 && (
-        <details>
-          <summary>Осталось выполнить: {blockers.length}</summary>
+        <CabinetDisclosure title={<>Осталось выполнить: {blockers.length}</>}>
           <ul>
             {blockers.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-        </details>
+        </CabinetDisclosure>
       )}
     </section>
   );

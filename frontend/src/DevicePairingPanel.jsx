@@ -1,3 +1,4 @@
+import { CabinetDisclosure } from './CabinetData.jsx';
 import { demoBuild } from './build-mode.mjs';
 import { installerTools } from './installer-tools.mjs';
 import React, { useState } from 'react';
@@ -249,8 +250,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           />
         </div>
       )}
-      <details className="device-stage-summary">
-        <summary>Состояние и история этапа</summary>
+      <CabinetDisclosure className="device-stage-summary" title={<>Состояние и история этапа</>}>
         <section
           className={`stage-status${view.stage.blockers.length ? '' : ' done'}`}
           aria-label="Состояние этапа «Устройства»"
@@ -267,14 +267,13 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
             {view.stage.counters.logicalTotal} проверено
           </BodyS>
           {view.stage.blockers.length > 0 && (
-            <details>
-              <summary>Осталось выполнить: {view.stage.blockers.length}</summary>
+            <CabinetDisclosure title={<>Осталось выполнить: {view.stage.blockers.length}</>}>
               <ul>
                 {view.stage.blockers.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-            </details>
+            </CabinetDisclosure>
           )}
         </section>
         {view.history.length > 0 && (
@@ -303,7 +302,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
             </ul>
           </>
         )}
-      </details>
+      </CabinetDisclosure>
     </section>
   );
 }

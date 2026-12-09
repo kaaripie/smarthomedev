@@ -69,30 +69,6 @@ dt,
 .panel-note {
   color: var(--cab-readable-secondary);
 }
-summary {
-  cursor: pointer;
-  border-radius: 6px;
-}
-.demo-menu {
-  position: relative;
-}
-.demo-menu summary {
-  padding: 8px;
-}
-.demo-popover {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  width: min(320px, 85vw);
-  padding: 16px;
-  background: var(--surface-solid-card);
-  border: 1px solid var(--surface-transparent-tertiary);
-  border-radius: 12px;
-  z-index: 20;
-}
-.demo-popover > * + * {
-  margin-top: 12px;
-}
 .tabs {
   gap: 8px;
   margin: 0 0 16px;
@@ -397,7 +373,6 @@ small {
   padding: 40px;
   text-align: center;
 }
-summary:focus-visible,
 #apartment-heading:focus-visible {
   outline: 2px solid var(--text-info);
   outline-offset: 3px;

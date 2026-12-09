@@ -23,8 +23,8 @@ async function open(page) {
 }
 
 async function resetButton(page) {
-  await page.locator('.demo-menu > summary').click();
-  return page.getByRole('button', { name: 'Сбросить демоданные', exact: true });
+  await page.getByRole('combobox', { name: 'Деморежим' }).click();
+  return page.getByRole('option', { name: 'Сбросить демоданные', exact: true });
 }
 
 test('changing demo role is read-only and clears pending assignment', async ({ page }) => {

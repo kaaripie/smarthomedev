@@ -1,6 +1,6 @@
 import { useCabinetNotify } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BodyS, Button, H3, Note, Select } from '@salutejs/sdds-serv';
+import { BodyS, Button, Dropdown, H3, Note, Select } from '@salutejs/sdds-serv';
 import { applicationApi } from './api/application.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
@@ -38,7 +38,6 @@ export function Cabinet({ RegistrySection }) {
   const [shipmentSelection, setShipmentSelection] = useState([]);
   const epoch = useRef(0);
   const reconcile = useRef(false);
-  const profile = useRef(null);
   const sectionNav = useRef(null);
   const keyboardTarget = useRef('');
   useEffect(() => {
@@ -78,7 +77,6 @@ export function Cabinet({ RegistrySection }) {
     // Переходы внутри кабинета спрашивают до смены адреса: при отказе история не меняется.
     if (!releaseIfConfirmed()) return;
     if (!keepSelection) setShipmentSelection([]);
-    if (profile.current) profile.current.open = false;
     const hash = cabinetHash(objectId, page);
     if (location.hash !== hash) location.hash = hash;
     else {
@@ -309,7 +307,6 @@ export function Cabinet({ RegistrySection }) {
                       keyboardTarget.current = event.currentTarget.hash;
                     }
                     setShipmentSelection([]);
-                    if (profile.current) profile.current.open = false;
                   }}
                 >
                   {item.label}
@@ -317,24 +314,32 @@ export function Cabinet({ RegistrySection }) {
               ))}
             </nav>
             {profileAllowed && (
-              <details className="cab-profile" ref={profile}>
-                <summary aria-label="Меню профиля">{workspace.account.initials}</summary>
-                <div>
-                  <strong>{workspace.account.displayName}</strong>
-                  <BodyS>{workspace.account.roleLabels?.join(' + ')}</BodyS>
-                  {workspace.profileMenu.map((item) => (
-                    <a
-                      key={item.id}
-                      href={cabinetHash(objectId, item.id)}
-                      onClick={() => {
-                        profile.current.open = false;
-                      }}
-                    >
-                      {item.label}
-                    </a>
-                  ))}
-                </div>
-              </details>
+              <div className="cab-profile">
+                <Dropdown
+                  key={workspace.account.id}
+                  size="s"
+                  trigger="click"
+                  placement="bottom-end"
+                  items={workspace.profileMenu.map((item) => ({
+                    value: item.id,
+                    label: item.label,
+                  }))}
+                  beforeList={
+                    <div className="cab-menu-description">
+                      <strong>{workspace.account.displayName}</strong>
+                      <BodyS>{workspace.account.roleLabels?.join(' + ')}</BodyS>
+                    </div>
+                  }
+                  onItemSelect={(item) => navigate(objectId, item.value)}
+                >
+                  <Button
+                    size="s"
+                    view="secondary"
+                    aria-label="Меню профиля"
+                    text={workspace.account.initials}
+                  />
+                </Dropdown>
+              </div>
             )}
           </div>
         </header>

@@ -32,12 +32,17 @@ export function CabinetNotifyScope({ children }) {
           ),
           iconPlacement: 'left',
           textColor: textPrimary,
-          style: { boxShadow: shadowDownSoftS, border: `1px solid ${outlineSolidSecondary}` },
+          style: {
+            minWidth: 'min(320px, calc(100vw - 32px))',
+            boxShadow: shadowDownSoftS,
+            border: `1px solid ${outlineSolidSecondary}`,
+          },
           view,
           size: 'xs',
           role: negative ? 'alert' : 'status',
           'aria-live': negative ? 'assertive' : 'polite',
           'aria-label': 'Уведомление',
+          width: 'max-content',
           maxWidth: 'calc(100vw - 32px)',
           showCloseIcon: true,
           customCloseIcon: (

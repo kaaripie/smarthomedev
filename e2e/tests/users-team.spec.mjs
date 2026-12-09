@@ -86,6 +86,27 @@ test('из главной: администратор создаёт сотру�
     .poll(() => saved.evaluate((node) => getComputedStyle(node).boxShadow))
     .not.toBe('none');
   await page.screenshot({ path: 'test-results/s2-team-1440.png', animations: 'disabled' });
+  const person = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: 'Убрать из объекта', exact: true }) })
+    .first();
+  const remove = person.getByRole('button', { name: 'Убрать из объекта', exact: true });
+  await expect(remove).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const rowBox = await remove.boundingBox();
+  expect(rowBox.height).toBeLessThanOrEqual(25);
+  const cellBox = await person.getByRole('cell').last().boundingBox();
+  expect(cellBox.x + cellBox.width - rowBox.x - rowBox.width).toBeLessThan(20);
+  const notificationText = saved.getByText('Состав команды обновлён', { exact: true });
+  expect(
+    await notificationText.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+  await page.getByRole('combobox', { name: 'Меню профиля' }).click();
+  await expect(page.getByRole('option', { name: 'Мой профиль' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/s3-menus-1440.png', animations: 'disabled' });
   await page.reload();
   await actor(page, 'Администратор');
   await section(page, 'Пользователи').click();

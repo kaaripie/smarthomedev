@@ -1,6 +1,7 @@
 // Вкладка «Проверки» редактора шаблона (checksEditor эталона v8.12).
 // Слот TemplateEditorPage.renderTab; изменения — одним путём onChange(новый draft).
 // Удаление проверки — сразу, без подтверждения (эталон, решение /root).
+import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useState } from 'react';
 import { Badge, BodyS, Button, H4, H5, TextArea, TextField } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
@@ -20,8 +21,7 @@ import './scenarios.css';
 function AutoChecksHint({ t }) {
   const h = automaticChecksHint(M, t);
   return (
-    <details className="sc-auto-hint" open>
-      <summary>{h.summary}</summary>
+    <CabinetDisclosure className="sc-auto-hint" initiallyOpen title={<>{h.summary}</>}>
       <BodyS className="sc-muted">{h.lead}</BodyS>
       <ul>
         {h.items.map((x) => (
@@ -42,7 +42,7 @@ function AutoChecksHint({ t }) {
       )}
       <BodyS className="sc-muted">{h.previousSteps}</BodyS>
       <BodyS className="sc-muted">{h.noLocal}</BodyS>
-    </details>
+    </CabinetDisclosure>
   );
 }
 
