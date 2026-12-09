@@ -107,7 +107,7 @@ test('передать → решить → назначить → начать;
   expect((await stored(page)).revision).toBe(before.revision);
   await closeApartment(card);
   card = await openApartment(page, '201');
-  await button(card, 'Приостановить работу').click();
+  await button(card, 'Приостановить').click();
   await button(card, 'Подтвердить действие').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа приостановлена.' })).toBeVisible();
   await closeApartment(card);

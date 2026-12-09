@@ -103,14 +103,15 @@ async function bindSpeaker(page, drawer, code, { last }) {
   await search.locator('[data-speaker-stage="2"]').getByRole('button', { name: 'Готово' }).click();
   await button(search, 'эмулировать успешную привязку').click();
   await expect(search).toContainText(`S/N: ${sn}`);
-  await button(head, 'Совпадают').click();
+  await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
   await button(
     drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
     'Подтвердить действие',
   ).click();
   const marking = head.getByRole('region', { name: `Маркировка ${code}`, exact: true });
-  await tick(marking, `Код ${code} наклеен на устройство`);
-  await tick(marking, `Код ${code} наклеен на слот коробки`);
+  await tick(marking, 'Напечатаны');
+  await tick(marking, 'Наклеена на устройство');
+  await tick(marking, 'Наклеена на слот');
   await button(marking, 'Подтвердить маркировку').click();
   await button(
     drawer.getByRole('region', { name: `Подтверждение маркировки ${code}` }),
@@ -299,7 +300,7 @@ test('полный путь: новая квартира → подготовк�
   }
   expect(await page.evaluate(() => window.__printed)).toBe(devices.length);
 
-  await expect(dialog).toContainText('Текущий этап: Проверка комплекта');
+  await expect(dialog.getByRole('tab', {name:'Проверка комплекта',exact:true})).toHaveAttribute('aria-selected','true');
   await page.screenshot({ path: 'test-results/wizard-tests.png', fullPage: true });
   await expect(stageTab(dialog, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
   let row = await apartment(page);

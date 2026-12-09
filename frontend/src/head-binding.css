@@ -21,15 +21,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid #bfe3c7;
-  background: #f2fbf4;
+  border: 1px solid var(--outline-transparent-positive);
+  background: var(--surface-transparent-positive);
   border-radius: 11px;
   padding: 12px 14px;
   overflow-wrap: anywhere;
 }
 .head-binding .head-result.found-candidate {
-  border-color: #dce3eb;
-  background: #fff;
+  border-color: var(--outline-solid-tertiary);
+  background: var(--surface-solid-card);
   margin: 7px 0;
 }
 .head-binding .head-instruction {
@@ -45,21 +45,21 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 12px;
-  border: 1px dashed #d9a21b;
-  background: #fff8e6;
+  border: 1px dashed var(--outline-warning);
+  background: var(--surface-transparent-warning);
   border-radius: 10px;
 }
 .head-binding .proto-test small {
   flex: 1 1 240px;
-  color: #7a5b00;
+  color: var(--text-warning-active);
 }
 .head-binding .proto-badge {
-  font-size: 11px;
+  font-size: var(--cab-type-secondary);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background: #f5d27a;
-  color: #5f4500;
+  background: var(--outline-warning);
+  color: var(--text-warning-active);
   border-radius: 5px;
   padding: 2px 7px;
 }
@@ -73,7 +73,7 @@
   gap: 10px;
   padding: 9px 12px;
   border-radius: 10px;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--outline-solid-tertiary);
 }
 .head-binding .hub-status > span {
   width: 24px;
@@ -83,19 +83,19 @@
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  color: #fff;
-  background: #8a94a3;
+  color: var(--surface-solid-card);
+  background: var(--text-secondary);
   flex: none;
 }
 .head-binding .hub-status.ok > span {
-  background: #1b7a37;
+  background: var(--text-positive-active);
 }
 .head-binding .hub-status.bad {
-  border-color: #f0c7cf;
-  background: #fff6f7;
+  border-color: var(--outline-negative);
+  background: var(--surface-transparent-negative);
 }
 .head-binding .hub-status.bad > span {
-  background: #b3263f;
+  background: var(--text-negative-active);
 }
 .head-binding .hub-status > div {
   flex: 1;
@@ -103,21 +103,21 @@
 }
 .head-binding .hub-status small,
 .head-binding .muted {
-  color: #5b6573;
+  color: var(--text-secondary);
 }
 .head-binding .hub-candidates-caption {
   margin: 0 0 7px;
-  font-size: 13px;
+  font-size: var(--cab-type-body);
 }
 .head-binding .hub-candidates > small {
   display: block;
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
 }
 .head-binding .step-locked {
-  color: #5b6573;
+  color: var(--text-secondary);
 }
 .head-binding .lock-note {
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
 }
 .head-binding .flow-row {
   display: flex;
@@ -134,17 +134,17 @@
 }
 .speaker-stage {
   padding: 10px 12px;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--outline-solid-tertiary);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface-solid-card);
 }
 .speaker-stage.is-complete {
-  border-color: #bcdcc8;
-  background: #f8fcf9;
+  border-color: var(--outline-transparent-positive);
+  background: var(--surface-transparent-positive);
 }
 .speaker-stage.is-locked {
-  background: #f7f8fa;
-  color: #5b6573;
+  background: var(--surface-transparent-secondary);
+  color: var(--text-secondary);
 }
 .speaker-stage-title {
   display: flex;
@@ -162,25 +162,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
   font-weight: 700;
-  background: #e8edf3;
+  background: var(--surface-transparent-secondary);
   flex: none;
 }
 .speaker-stage.is-complete .speaker-stage-number {
-  background: #1b7a37;
-  color: #fff;
+  background: var(--text-positive-active);
+  color: var(--surface-solid-card);
 }
 .speaker-stage-done {
-  color: #1b7a37;
+  color: var(--text-positive-active);
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--cab-type-body);
 }
 .speaker-stage-help {
   display: block;
   margin: 6px 0 0 31px;
-  font-size: 13px;
-  color: #5b6573;
+  font-size: var(--cab-type-body);
+  color: var(--text-secondary);
 }
 .speaker-serial-row {
   display: flex;
@@ -202,8 +202,8 @@
   margin: 4px 0 0 31px;
 }
 .head-binding .notice.warn {
-  border: 1px solid #f0d29a;
-  background: #fff8e6;
+  border: 1px solid var(--outline-warning);
+  background: var(--surface-transparent-warning);
   border-radius: 8px;
   padding: 8px 10px;
 }

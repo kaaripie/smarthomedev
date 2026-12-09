@@ -16,7 +16,7 @@ import {
 import { CHECK_TEXT, createDeviceCheckMethods, ingestDeviceEvent } from '../api/device-checks.mjs';
 import { migrateRegistryState } from '../api/registry-state.mjs';
 import { headStageDemoState } from './head-stage-api.mjs';
-import { initialRegistryState } from './initial-state.mjs';
+import { freshCabinetState } from './initial-state.mjs';
 
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 
@@ -306,7 +306,7 @@ export function pairingStorage(storage) {
       throw new DevicePairingError('STORAGE', 'Хранилище браузера недоступно');
     }
     try {
-      return raw ? migrateRegistryState(JSON.parse(raw)) : initialRegistryState();
+      return raw ? migrateRegistryState(JSON.parse(raw)) : freshCabinetState();
     } catch {
       throw new DevicePairingError('CORRUPT', 'Повреждены демоданные');
     }

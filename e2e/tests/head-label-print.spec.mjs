@@ -40,7 +40,7 @@ test('labels cannot be prepared before the current head identity is verified', a
   const dialog = await open(page, false);
   const before = await raw(page);
   await expect(
-    dialog.getByRole('button', { name: 'Подготовить пару этикеток', exact: true }),
+    dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }),
   ).toBeDisabled();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toHaveCount(0);
   expect(await raw(page)).toBe(before);
@@ -49,7 +49,7 @@ test('labels cannot be prepared before the current head identity is verified', a
 test('preview, repeated print dialog and close never confirm physical marking', async ({ page }) => {
   const dialog = await open(page, true);
   const before = await raw(page);
-  await dialog.getByRole('button', { name: 'Подготовить пару этикеток', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }).click();
   const print = dialog.getByRole('button', { name: 'Печатать пару этикеток', exact: true });
   await expect(print).toBeEnabled();
   const labels = page.frameLocator('iframe[title="Пара этикеток H1"]').locator('.label');
@@ -70,10 +70,10 @@ test('preview, repeated print dialog and close never confirm physical marking', 
   await print.click();
   expect(await page.evaluate(() => window.labelPrintCalls)).toBe(2);
   await expect(
-    dialog.getByRole('checkbox', { name: 'Код H1 наклеен на устройство', exact: true }),
+    dialog.getByRole('checkbox', { name: 'Наклеена на устройство', exact: true }),
   ).not.toBeChecked();
   await expect(
-    dialog.getByRole('checkbox', { name: 'Код H1 наклеен на слот коробки', exact: true }),
+    dialog.getByRole('checkbox', { name: 'Наклеена на слот', exact: true }),
   ).not.toBeChecked();
   expect(await raw(page)).toBe(before);
   await dialog.getByRole('button', { name: 'Закрыть макет', exact: true }).click();
@@ -83,13 +83,13 @@ test('preview, repeated print dialog and close never confirm physical marking', 
 
 test('pausing discards the old preview and blocks new label preparation', async ({ page }) => {
   const dialog = await open(page, true);
-  await dialog.getByRole('button', { name: 'Подготовить пару этикеток', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Приостановить работу', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toHaveCount(0);
   await expect(
-    dialog.getByRole('button', { name: 'Подготовить пару этикеток', exact: true }),
+    dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }),
   ).toBeDisabled();
   const saved = JSON.parse(await raw(page)).rows.find((item) => item.id === 'a3');
   expect(saved.phase).toBe('heads');

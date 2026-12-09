@@ -1,3 +1,4 @@
+import { Breadcrumbs } from '@salutejs/sdds-serv';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
@@ -14,6 +15,7 @@ import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs'
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 import { ArchiveCard } from './archive/ArchiveCard.jsx';
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
+import { StageSessionControls } from './HeadStagePanel.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -35,6 +37,18 @@ export function ApartmentPanel({
   const heading = useRef(null);
   const [previous, setPrevious] = useState(false);
   const [params, setParams] = useState(false);
+  const [about, setAbout] = useState(false);
+  const technician = role === 'tech' && !apartment.resident && !previous;
+  const actorId = model.registry.session?.actorId;
+  const canPause =
+    !previous &&
+    !apartment.resident &&
+    !apartment.shipped &&
+    !apartment.sealed &&
+    actorId &&
+    model.registry.technician?.work &&
+    apartment.worker === actorId &&
+    apartment.started;
   // Право инженера сервер считает по всем ролям аккаунта (capabilities.apartments); основная роль
   // клиента права не расширяет. proto has('engineer'): внешний ID видят инженер и администратор.
   // Архивный снимок (proto readySnapshotView) — только чтение.
@@ -94,6 +108,7 @@ export function ApartmentPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="apartment-heading"
+      className={technician ? 'installer-dialog' : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -111,20 +126,74 @@ export function ApartmentPanel({
         style={{ height: 'auto', maxHeight: 'none', overflowY: 'visible' }}
       >
         <div className="panel-heading">
-          <div>
-            <BodyS className="muted">
-              {apartment.resident || previous ? 'Архивный снимок' : 'Карточка квартиры и наладки'}
-            </BodyS>
+          <div className="apartment-intro">
+            {technician ? (
+              <Breadcrumbs
+                aria-label="Путь квартиры"
+                size="s"
+                separator="/"
+                items={[
+                  { title: model.object?.name || 'Объект', onClick: onClose },
+                  { title: 'Квартира ' + apartment.number },
+                ]}
+              />
+            ) : (
+              <BodyS className="muted">
+                {apartment.resident || previous ? 'Архивный снимок' : 'Карточка квартиры и наладки'}
+              </BodyS>
+            )}
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
             <BodyS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyS>
             <BodyS className="muted">
               KIT-{apartment.number}
+              {technician && apartment.tpl && (
+                <>
+                  {' '}
+                  · {apartment.templateLabel}{' '}
+                  <button
+                    type="button"
+                    className="inline-link"
+                    aria-expanded={about}
+                    onClick={() => setAbout(!about)}
+                  >
+                    О шаблоне
+                  </button>
+                </>
+              )}
               {showExternalId && apartment.externalId ? ' · ID ' + apartment.externalId : ''}
             </BodyS>
+            {about && technician && (
+              <div className="installer-template">
+                <strong>{apartment.templateLabel}</strong> · Версия {apartment.version}
+                <ul>
+                  {(apartment.snapshot?.rooms || []).map((r) => (
+                    <li key={r.id}>{r.name}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           <div className="actions">
+            {technician && (
+              <div className="installer-status">
+                <div>
+                  <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
+                  <Badge text={apartment.deliveryLabel} view="secondary" size="s" />
+                </div>
+                <small>Наладчик: {apartment.workerLabel || 'Не назначен'}</small>
+              </div>
+            )}
+            {canPause && (
+              <StageSessionControls
+                key={actorId + apartment.id}
+                apartment={apartment}
+                model={model}
+                role={role}
+                actorId={actorId}
+              />
+            )}
             {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
             {editable && (
               <Button
@@ -134,7 +203,12 @@ export function ApartmentPanel({
                 onClick={() => setParams(true)}
               />
             )}
-            <Button size="m" view="secondary" text="Вернуться в реестр" onClick={onClose} />
+            <Button
+              size="s"
+              view={technician ? 'clear' : 'secondary'}
+              text="Вернуться в реестр"
+              onClick={onClose}
+            />
           </div>
         </div>
         {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
@@ -196,48 +270,52 @@ export function ApartmentPanel({
                 )}
               />
             )}
-            <section className="facts" aria-label="Фактический комплект">
-              <H5 role="heading" aria-level={3}>
-                Фактический комплект
-              </H5>
-              <BodyS className="kit-template-name">{apartment.templateLabel}</BodyS>
-              <dl>
-                <div>
-                  <dt>Версия</dt>
-                  <dd>{apartment.tpl ? `v${apartment.version}` : 'Не назначена'}</dd>
-                </div>
-                <div>
-                  <dt>Комплект</dt>
-                  <dd>{apartment.kitLabel}</dd>
-                </div>
-                <div>
-                  <dt>Отгрузка</dt>
-                  <dd>{apartment.deliveryLabel}</dd>
-                </div>
-                <div>
-                  <dt>Исполнитель</dt>
-                  <dd>{apartment.workerLabel}</dd>
-                </div>
-              </dl>
-            </section>
-            <section className="planned-work" aria-label="Состояние изменений">
-              <H5 role="heading" aria-level={3}>
-                {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
-              </H5>
-              <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
-              {target && (
-                <BodyS className="muted target-summary">
-                  Целевая конфигурация: {target.name} · v{target.version}
-                </BodyS>
-              )}
-              <VersionDecision
-                key={`${role}:${apartment.id}:${model.registry.revision}`}
-                model={model}
-                apartment={apartment}
-                role={role}
-              />
-              <ChangeWorkPanel model={model} apartment={apartment} role={role} />
-            </section>
+            {!technician && (
+              <section className="facts" aria-label="Фактический комплект">
+                <H5 role="heading" aria-level={3}>
+                  Фактический комплект
+                </H5>
+                <BodyS className="kit-template-name">{apartment.templateLabel}</BodyS>
+                <dl>
+                  <div>
+                    <dt>Версия</dt>
+                    <dd>{apartment.tpl ? `v${apartment.version}` : 'Не назначена'}</dd>
+                  </div>
+                  <div>
+                    <dt>Комплект</dt>
+                    <dd>{apartment.kitLabel}</dd>
+                  </div>
+                  <div>
+                    <dt>Отгрузка</dt>
+                    <dd>{apartment.deliveryLabel}</dd>
+                  </div>
+                  <div>
+                    <dt>Исполнитель</dt>
+                    <dd>{apartment.workerLabel}</dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+            {(!technician || apartment.changeWork) && (
+              <section className="planned-work" aria-label="Состояние изменений">
+                <H5 role="heading" aria-level={3}>
+                  {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
+                </H5>
+                <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
+                {target && (
+                  <BodyS className="muted target-summary">
+                    Целевая конфигурация: {target.name} · v{target.version}
+                  </BodyS>
+                )}
+                <VersionDecision
+                  key={`${role}:${apartment.id}:${model.registry.revision}`}
+                  model={model}
+                  apartment={apartment}
+                  role={role}
+                />
+                <ChangeWorkPanel model={model} apartment={apartment} role={role} />
+              </section>
+            )}
             <TechnicianSession
               model={model}
               role={role}

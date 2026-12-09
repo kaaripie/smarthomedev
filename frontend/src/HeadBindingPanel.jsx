@@ -1,3 +1,5 @@
+import { demoBuild } from './build-mode.mjs';
+import { installerTools } from './installer-tools.mjs';
 // UC-06: первичная привязка Hn на этапе «Головные устройства» (эталон v8.12: flowHeadPanel,
 // speakerBindingHTML, flowHubCards, flowHeadWrong). Только через API ЛК; действия УД в демо
 // явно эмулируются («Тест прототипа», «эмулировать успешную привязку»).
@@ -80,13 +82,13 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   const badge = headBadge(view, Boolean(view.binding && marking.verified && marking.marked));
   const run = (method, extra = {}) =>
     model.runApi((api) => api[method]({ ...base, ...extra, expectedRevision: revision }));
-  function emulate(kind, method) {
+  function emulate(kind) {
     clearTimeout(timer.current);
     setBusy({ kind });
     const expectedRevision = revision;
     timer.current = setTimeout(() => {
       setBusy(null);
-      model.runApi((api) => api[method]({ ...base, expectedRevision }));
+      model.runApi((api) => installerTools(kind, api, { ...base, expectedRevision }));
     }, DELAY);
   }
   function stop() {
@@ -97,7 +99,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   return (
     <section className="head-binding" aria-label={`${T.search} ${code}`}>
       <div className="head-binding-title">
-        <h4>{T.search}</h4>
+        <h4>1. {T.search}</h4>
         <Badge text={badge.text} view={badge.view} size="s" />
       </div>
       {view.reason && <BodyS>{view.reason}</BodyS>}
@@ -144,17 +146,29 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
             const ok = await run('reopenSpeakerSerial');
             if (!ok) refocus.delete(`${rowId}:${code}`);
           }}
-          onEmulate={() => emulate('speaker', 'demoSpeakerPhrase')}
+          onEmulate={demoBuild && (() => emulate('speaker'))}
         />
       ) : (
         <HubSteps
           view={view}
           enabled={enabled}
           busy={busy?.kind === 'hub'}
-          onRegister={() => run('demoRegisterServiceAccount')}
-          onCreateHome={() => run('demoCreateServiceHome')}
+          onRegister={
+            demoBuild &&
+            (() =>
+              model.runApi((api) =>
+                installerTools('register', api, { ...base, expectedRevision: revision }),
+              ))
+          }
+          onCreateHome={
+            demoBuild &&
+            (() =>
+              model.runApi((api) =>
+                installerTools('home', api, { ...base, expectedRevision: revision }),
+              ))
+          }
           onUse={(deviceId) => run('useServiceHub', { deviceId })}
-          onEmulate={() => emulate('hub', 'demoAddServiceHub')}
+          onEmulate={demoBuild && (() => emulate('hub'))}
           onStop={stop}
         />
       )}
@@ -283,7 +297,7 @@ function SpeakerSteps({
             <small className="speaker-stage-help">
               Серийный номер: <span className="code">{view.speaker.serialConfirmed}</span>
             </small>
-            {view.demo && (
+            {demoBuild && view.demo && (
               <div className="speaker-emulation">
                 <Button
                   text={T.speakerEmulate}
@@ -315,7 +329,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             <b>{T.account}</b>
             <small>{hub.registered ? hub.email : accountMissing(hub.actorName)}</small>
           </div>
-          {!hub.registered && view.demo && (
+          {!hub.registered && demoBuild && view.demo && (
             <Button text={T.register} size="s" disabled={!enabled} onClick={onRegister} />
           )}
         </div>
@@ -327,7 +341,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
               {hub.home ? hub.home.name : hub.registered ? T.homeMissing : T.homeAfterRegistration}
             </small>
           </div>
-          {hub.registered && !hub.home && view.demo && (
+          {hub.registered && !hub.home && demoBuild && view.demo && (
             <Button text={T.createHome} size="s" disabled={!enabled} onClick={onCreateHome} />
           )}
         </div>
@@ -375,7 +389,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
           <Button text={T.stop} view="secondary" size="s" onClick={onStop} />
         </div>
       )}
-      {view.demo && (
+      {demoBuild && view.demo && (
         <div className="proto-test">
           <span className="proto-badge">{T.testBadge}</span>
           <Button

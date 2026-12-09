@@ -18,7 +18,7 @@ body {
   background: var(--background-primary);
   color: var(--text-primary);
   font-family: var(--cab-font-text);
-  font-size: 14px;
+  font-size: var(--cab-type-body);
   line-height: 1.5;
 }
 main {

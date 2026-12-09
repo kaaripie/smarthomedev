@@ -1,0 +1,287 @@
+/* Общая шкала кабинета: текст читабелен без масштабирования страницы. */
+:root {
+  --cab-type-body: var(--plasma-typo-body-s-font-size);
+  --cab-type-secondary: var(--plasma-typo-body-xs-font-size);
+  --cab-type-section: var(--plasma-typo-body-l-font-size);
+  --cab-type-page: var(--plasma-typo-h2-font-size);
+  --cab-control-s: 32px;
+  --cab-control-m: 38px;
+  --cab-work-border: var(--outline-solid-tertiary);
+  --cab-step-ink: var(--text-info-active);
+  --cab-step-fill: var(--surface-transparent-info);
+  --cab-work-paper: var(--surface-solid-card);
+}
+body {
+  font-size: var(--cab-type-body);
+}
+:is(main, .apartment-panel, .uo-modal) :is(h1, [role='heading'][aria-level='1']) {
+  font-size: var(--cab-type-page);
+  line-height: 1.2;
+}
+:is(main, .apartment-panel, .uo-modal) :is(h2, h3, [role='heading'][aria-level='3']) {
+  font-size: var(--cab-type-section);
+  line-height: 1.3;
+}
+:is(main, .apartment-panel, .uo-modal) button:not([role='tab']):not([aria-pressed]) {
+  --plasma-button-height: var(--cab-control-m);
+  --plasma-button-font-size: var(--cab-type-body);
+}
+.installer-dialog {
+  background: var(--background-primary) !important;
+}
+.installer-dialog .apartment-panel {
+  max-inline-size: 1480px;
+  padding: 20px clamp(16px, 5vw, 86px) 48px;
+  gap: 12px;
+}
+.installer-dialog .panel-heading {
+  align-items: center;
+  margin: 0;
+}
+.installer-dialog .apartment-intro {
+  display: grid;
+  gap: 6px;
+}
+.installer-dialog #apartment-heading {
+  font-size: var(--cab-type-page);
+  line-height: 1.25;
+  margin: 6px 0 0;
+}
+.installer-dialog .apartment-intro .muted,
+.installer-dialog small {
+  font-size: var(--cab-type-secondary);
+  line-height: 1.4;
+}
+.installer-dialog .inline-link {
+  border: 0;
+  background: none;
+  color: var(--cab-step-ink);
+  padding: 3px 4px;
+  cursor: pointer;
+  font: inherit;
+}
+.inline-link:hover {
+  text-decoration: underline;
+}
+.installer-template,
+.installer-card {
+  background: var(--cab-work-paper);
+  border: 1px solid var(--cab-work-border);
+  border-radius: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+.installer-status {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+.installer-status > div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.installer-workspace {
+  min-width: 0;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.installer-workspace :is(h2, h3, h4, h5, p) {
+  margin: 0;
+}
+.installer-workspace :is(h2, h3) {
+  font-size: var(--cab-type-section);
+}
+.installer-workspace :is(h4, h5) {
+  font-size: var(--cab-type-body);
+  line-height: 1.4;
+}
+.installer-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 2px solid currentColor;
+  font-size: var(--cab-type-body);
+}
+.installer-steps {
+  margin: 16px 0;
+}
+.installer-steps [role='tab'] {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.installer-tree h3 {
+  white-space: normal;
+}
+.installer-card:is(.installer-tree, .installer-position, .prep-address, .prep-tasks) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.installer-workspace .assembly-manifest-scroll table,
+.installer-workspace .device-settings table {
+  inline-size: 100%;
+  table-layout: auto;
+}
+.installer-workspace
+  :is(.assembly-manifest-scroll, .device-settings)
+  :is(.table__root-element, .table-scrollable-container) {
+  width: 100%;
+}
+.installer-workspace .two.packing-layout {
+  grid-template-columns: minmax(0, 3fr) minmax(230px, 1fr);
+}
+@media (max-width: 760px) {
+  .installer-workspace .two.packing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.installer-steps small,
+.installer-tree small {
+  display: block;
+  color: var(--cab-readable-secondary);
+  font-size: var(--cab-type-secondary);
+}
+.installer-workspace .installer-hint {
+  background: var(--cab-step-fill);
+  padding: 12px;
+  border-radius: 7px;
+  margin-bottom: 12px;
+}
+.installer-stage-title {
+  margin: 13px 0 10px;
+}
+.installer-stage-title p {
+  margin-top: 4px;
+  font-size: var(--cab-type-body);
+}
+.installer-columns {
+  display: grid;
+  grid-template-columns: minmax(210px, 24%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.installer-tree h3,
+.prep-address h3 {
+  margin-bottom: 8px;
+}
+.installer-tree .installer-node {
+  position: relative;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.installer-node > * {
+  min-width: 0;
+}
+.installer-tree .installer-node[aria-pressed='true'] {
+  background: var(--cab-step-fill);
+  border-color: var(--outline-info-minor);
+}
+.installer-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cab-tech-picker {
+  min-width: 145px;
+}
+.installer-position .confirmation {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.installer-position .confirmation .confirmation {
+  border: 1px solid var(--cab-work-border);
+  padding: 12px;
+}
+.installer-position :is(h4, h5) {
+  margin: 10px 0 6px;
+}
+.installer-position .position-progress,
+.installer-position .position-footer {
+  padding-top: 10px;
+  font-size: var(--cab-type-secondary);
+  color: var(--cab-readable-secondary);
+}
+.installer-position .stage-status {
+  margin: 0 0 10px;
+}
+.prep-tasks {
+  margin-top: 12px;
+  border-color: var(--outline-info);
+}
+.prep-address small,
+.prep-tasks .assembly-manifest-scroll {
+  margin-top: 8px;
+}
+.installer-workspace .finish-card {
+  background: var(--cab-work-paper);
+}
+.installer-workspace .prep-tasks > div:not(.assembly-manifest-scroll) {
+  margin-block: 5px;
+}
+.installer-pause {
+  position: relative;
+}
+.installer-pause .confirmation {
+  z-index: 2;
+  position: absolute;
+  inset: auto 0 auto auto;
+  min-width: 210px;
+  padding: 12px;
+  border: 1px solid var(--cab-work-border);
+  box-shadow: var(--shadow-down-soft-s);
+}
+.installer-pause .confirmation button {
+  margin: 4px;
+}
+.installer-dialog :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--cab-step-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .installer-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .installer-dialog .apartment-panel {
+    padding: 12px;
+  }
+  .installer-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .installer-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .installer-tree {
+    max-height: 270px;
+    overflow: auto;
+  }
+  .installer-status {
+    text-align: left;
+  }
+  .installer-step-head {
+    flex-wrap: wrap;
+  }
+  .installer-workspace .assembly-manifest-scroll table {
+    min-inline-size: 0;
+  }
+  .installer-workspace .installer-card {
+    padding: 12px;
+  }
+  .installer-pause .confirmation {
+    inset-inline-start: 0;
+  }
+}

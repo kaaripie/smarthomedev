@@ -65,7 +65,7 @@ test('UC-07/UC-11: pause stops the search and forbids starting a new one', async
   const card = dialog.getByRole('region', { name: 'Позиция S1', exact: true });
   await card.getByRole('button', { name: 'Запустить поиск', exact: true }).click();
   await expect(card).toContainText('Поиск запущен · до нахождения одного устройства');
-  await dialog.getByRole('button', { name: 'Приостановить работу', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByRole('region', { name: 'Подключение устройств' })).toContainText(
     'Работа приостановлена. Нажмите «Продолжить» в верхнем блоке.',

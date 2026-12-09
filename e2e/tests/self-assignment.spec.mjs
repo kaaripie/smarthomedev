@@ -150,8 +150,8 @@ test('UI preview and cancel are read-only; confirmed assignment survives reload'
   await take.click();
   await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам. Работа не начата.' })).toBeVisible();
-  await expect(dialog.getByRole('region', { name: 'Фактический комплект', exact: true })).toContainText('Наладчик 1');
-  await expect(take).toBeDisabled();
+  await expect(dialog.locator('.installer-status')).toContainText('Наладчик 1');
+  await expect(take).toHaveCount(0);
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a2');
   expect(row.worker).toBe('w1');

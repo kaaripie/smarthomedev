@@ -479,7 +479,14 @@ function logicalItems(state, row) {
           roomName: roomName(raw.room),
           label: '',
           // Этап «Устройства» открывается только после завершения головного этапа.
-          done: bound && Boolean(row.phase) && row.phase !== 'heads',
+          done:
+            bound &&
+            (row.sealed
+              ? Boolean(
+                  row.headMarkings?.[code]?.token &&
+                    row.headMarkings[code].token === row.headIdentityChecks?.[code]?.token,
+                )
+              : Boolean(row.phase) && row.phase !== 'heads'),
         },
       ];
     }

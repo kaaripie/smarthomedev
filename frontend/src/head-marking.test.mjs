@@ -52,6 +52,7 @@ function setup() {
     code: 'H1',
     expectedRevision: 0,
     expectedBinding: row.headIdentityChecks.H1.token,
+    printed: true,
     deviceLabel: true,
     slotLabel: true,
   };
@@ -89,6 +90,7 @@ test('marking records the instance and actor without advancing or changing bindi
   assert.equal(result.actorId, 'w1');
   assert.equal(result.deviceId, 'device');
   assert.equal(result.sn, 'serial');
+  assert.equal(result.printed, true);
   assert.equal(result.deviceLabel, true);
   assert.equal(result.slotLabel, true);
   assert.equal(Number.isNaN(Date.parse(result.at)), false);
@@ -96,7 +98,14 @@ test('marking records the instance and actor without advancing or changing bindi
 });
 
 test('both physical labels require explicit confirmation', async () => {
-  for (const patch of [{ deviceLabel: false }, { slotLabel: false }, { slotLabel: 'true' }]) {
+  for (const patch of [
+    { printed: undefined },
+    { printed: false },
+    { printed: 'true' },
+    { deviceLabel: false },
+    { slotLabel: false },
+    { slotLabel: 'true' },
+  ]) {
     const s = setup();
     const before = s.value;
     await assert.rejects(s.api.confirmHeadMarking({ ...s.request, ...patch }), {

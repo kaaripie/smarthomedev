@@ -199,7 +199,7 @@ async function serviceStarted() {
     await h.call('demoSpeakerPhrase', base);
     for (const [name, extra] of [
       ['confirmHeadIdentity', { confirmed: true }],
-      ['confirmHeadMarking', { deviceLabel: true, slotLabel: true }],
+      ['confirmHeadMarking', { printed: true, deviceLabel: true, slotLabel: true }],
     ]) {
       const r = await h.registry();
       await h.bound[name]({
@@ -710,7 +710,7 @@ async function rebindSpeaker(h, code, sn) {
   await h.call('demoSpeakerPhrase', { code });
   for (const [name, extra] of [
     ['confirmHeadIdentity', { confirmed: true }],
-    ['confirmHeadMarking', { deviceLabel: true, slotLabel: true }],
+    ['confirmHeadMarking', { printed: true, deviceLabel: true, slotLabel: true }],
   ]) {
     const r = await h.registry();
     const row = r.rows.find((x) => x.id === ID);

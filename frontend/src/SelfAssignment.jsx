@@ -15,6 +15,8 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
     model.registry.workers,
   );
   const actor = model.registry.workers.find((item) => item.id === actorId);
+  if (reason)
+    return <AssemblyWorkspace apartment={apartment} model={model} actorId={actorId} role={role} />;
   const currentPreview =
     preview &&
     preview.rowId === apartment.id &&

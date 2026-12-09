@@ -1,5 +1,7 @@
+import { demoBuild } from './build-mode.mjs';
+import { installerTools } from './installer-tools.mjs';
 import React, { useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
 import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.mjs';
 import { createDeviceLabelHtml } from './device-label-document.mjs';
 
@@ -43,13 +45,13 @@ export function DeviceCheckSteps({
 
   // Демо: датчик без событий присылает событие сам (flowIncomingEvents прототипа).
   const autoEvent =
-    model.isDemo && !check.multi && !check.commandable && check.bound && check.enabled;
+    demoBuild && model.isDemo && !check.multi && !check.commandable && check.bound && check.enabled;
   const needsEvent = autoEvent && !check.fresh && !busy;
   useEffect(() => {
     if (!needsEvent) return undefined;
     const timer = setTimeout(() => {
       model.runApi((api) =>
-        api.demoDeviceEvent({
+        installerTools('event', api, {
           rowId: apartment.id,
           code: position.code,
           expectedRevision: model.registry.revision,
@@ -61,19 +63,20 @@ export function DeviceCheckSteps({
 
   const settings = check.settings.required && (
     <li>
-      <h5>Применение настроек</h5>
+      <h5>2. Применение настроек</h5>
       <div className="device-settings">
-        {check.settings.list.map((group) => (
-          <div className="settings-row" key={group.label || 'single'}>
-            {group.label && <b>{group.label}</b>}
-            <ul>
-              {group.values.map((v) => (
-                <li key={v.key}>
-                  <span>{v.name}</span>
-                  <b>{String(v.value)}</b>
-                </li>
-              ))}
-            </ul>
+        {check.settings.list.map((group, i) => (
+          <div key={group.label || i}>
+            {group.label && <h5>{group.label}</h5>}
+            <Table
+              size="s"
+              borderVariant="rows"
+              columns={[
+                { id: 'name', label: 'Параметр' },
+                { id: 'value', label: 'Значение' },
+              ]}
+              data={group.values.map((v) => ({ id: v.key, name: v.name, value: String(v.value) }))}
+            />
           </div>
         ))}
         {check.settings.done ? (

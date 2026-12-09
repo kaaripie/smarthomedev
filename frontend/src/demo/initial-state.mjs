@@ -7,8 +7,13 @@ import { seedDemoServices } from '../shipments_service/service-seed.mjs';
 import { seedArchiveRecords } from '../archive/demo-fixtures.mjs';
 import { migrateRegistryState, objectId } from '../api/registry-state.mjs';
 import { demoCodeLedger, demoTemplateContent } from '../api/demo-templates.mjs';
+import { seedInstallerExamples } from './installer-examples.mjs';
 
 const clone = (value) => structuredClone(value);
+
+export function freshCabinetState() {
+  return seedInstallerExamples(initialRegistryState());
+}
 
 export function initialRegistryState() {
   // Новое демо и демосброс получают содержательные шаблоны эталона v8.12 (состав, настройки, план,

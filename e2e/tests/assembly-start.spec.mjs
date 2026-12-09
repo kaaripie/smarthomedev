@@ -33,6 +33,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   const inventory = dialog.getByRole('complementary', { name: 'Комнаты и устройства' });
   const tabs = dialog.getByRole('tablist', { name: 'Этапы наладки' });
   await expect(tabs.getByRole('tab')).toHaveCount(5);
+  await tabs.getByRole('tab', { name: 'Устройства', exact: true }).click();
   // Legacy-позиция {code,type,model}: у двух клавиш — разные имена по умолчанию из каталога, без «undefined».
   const keys = inventory.getByRole('button', { name: /^S1 · / });
   await expect(keys).toHaveCount(2);
@@ -48,7 +49,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   await expect(right).toHaveAttribute('aria-pressed', 'false');
   await expect(tabs.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(dialog.getByRole('tabpanel')).toContainText('S1');
-  await expect(dialog.getByRole('tabpanel')).toContainText('Только просмотр');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Можно просмотреть этап.');
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
   await tabs.getByRole('tab', { name: 'Подготовка', exact: true }).click();
   async function toggle(checkbox) {
@@ -79,7 +80,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   await start.click();
   await preparation.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
-  await expect(dialog.getByRole('region', { name: 'Фактический комплект', exact: true })).toContainText('В работе');
+  await expect(dialog.locator('.installer-status')).toContainText('В работе');
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a2');
   expect(row.started).toBe(true);

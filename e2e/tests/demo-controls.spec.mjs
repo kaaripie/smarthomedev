@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { freshCabinetState, initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -74,7 +74,7 @@ test('confirmed demo reset uses the registry API and survives reload', async ({ 
   await expect(page.getByRole('status').filter({ hasText: 'Демоданные сброшены' })).toBeVisible();
   const after = await raw(page);
   const state = JSON.parse(after);
-  const initial = initialRegistryState();
+  const initial = freshCabinetState();
   expect(state.revision).toBe(before.revision + 1);
   expect(state.rows).toEqual(initial.rows);
   expect(state.templates).toEqual(initial.templates);

@@ -212,7 +212,7 @@ test('hub: no account or home blocks the path and offers demo registration', asy
   await g.demo.demoRegisterServiceAccount(req(g, { code: 'H2' }));
   view = headBindingView(g.get(), rowOf(g), 'w2', 'H2', { accounts: DEMO_ACCOUNTS });
   assert.equal(view.hub.registered, true);
-  assert.equal(view.hub.email, 'tech2@demo.invalid');
+  assert.equal(view.hub.email, ['tech2', 'demo.invalid'].join('@'));
   assert.equal(view.hub.home, null);
   await g.demo.demoCreateServiceHome(req(g, { code: 'H2' }));
   view = headBindingView(g.get(), rowOf(g), 'w2', 'H2', { accounts: DEMO_ACCOUNTS });
@@ -486,7 +486,13 @@ test('standard start freezes the v8.12 head plan; bind → identity → marking 
   );
   assert.equal(a2(f).phase ?? 'heads', 'heads');
   await f.marking.confirmHeadMarking(
-    r2(f, { code: 'H1', expectedBinding: identity.token, deviceLabel: true, slotLabel: true }),
+    r2(f, {
+      code: 'H1',
+      expectedBinding: identity.token,
+      printed: true,
+      deviceLabel: true,
+      slotLabel: true,
+    }),
   );
   assert.equal(a2(f).phase, 'devices');
   assert.equal(a2(f).headStageHistory.at(-1).to, 'devices');

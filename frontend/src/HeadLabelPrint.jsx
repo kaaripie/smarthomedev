@@ -22,12 +22,9 @@ export function HeadLabelPrint({ apartment, model, actorId, code }) {
   if (!context.canWork) return null;
   return (
     <section aria-label={`Печать этикеток ${code}`}>
-      <BodyS>
-        Две одинаковые этикетки 8×6 мм: только жирный код позиции. Одна на устройство, вторая на
-        слот коробки. Не закрывайте заводские обозначения, вентиляцию и органы управления.
-      </BodyS>
       <Button
-        text="Подготовить пару этикеток"
+        size="s"
+        text="Напечатать наклейки"
         disabled={blocked || current}
         onClick={() => {
           setError('');

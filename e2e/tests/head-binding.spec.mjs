@@ -86,7 +86,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   await expect(drawer).not.toContainText('Нет поддерживаемого плана обязательных проверок Hn');
   await expect(search).toContainText('Не назначен');
   await expect(search).toContainText('Сверка с корпусом · Откроется после привязки');
-  await expect(button(head, 'Совпадают')).toBeDisabled();
+  await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   const serial = search.getByRole('textbox', { name: 'Серийный номер колонки' });
   await expect(serial).toBeDisabled();
   await expect(search).toContainText('Станет доступно после подтверждения серийного номера.');
@@ -114,7 +114,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   await button(search, 'эмулировать успешную привязку').click();
   await expect(search).toContainText('Назначен');
   await expect(search).toContainText('S/N: SN-BOX-0601');
-  await expect(head).toContainText('Модель экземпляра: speaker');
+  await expect(head).toContainText('Модель экземпляра: Колонка SberBoom Home');
   state = await stored(page);
   apt = state.rows.find((r) => r.number === 'UC6-01');
   expect(apt.headBindings.H1).toMatchObject({
@@ -127,15 +127,16 @@ test('speaker: create → template → technician → start → three-step Hn bi
   expect(apt.snapshot.headCheckPlan).toBeUndefined();
   await page.screenshot({ path: info.outputPath('speaker-bound.png'), fullPage: false });
   // Сверка и маркировка — существующими командами; этап закрывается без скрытого плана.
-  await button(head, 'Совпадают').click();
+  await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
   await button(
     drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
     'Подтвердить действие',
   ).click();
   await expect(head).toContainText('Сверка сохранена. Маркировка ещё не подтверждена.');
   const marking = head.getByRole('region', { name: 'Маркировка H1', exact: true });
-  await tick(marking, 'Код H1 наклеен на устройство');
-  await tick(marking, 'Код H1 наклеен на слот коробки');
+  await tick(marking, 'Напечатаны');
+  await tick(marking, 'Наклеена на устройство');
+  await tick(marking, 'Наклеена на слот');
   await button(marking, 'Подтвердить маркировку').click();
   await button(
     drawer.getByRole('region', { name: 'Подтверждение маркировки H1' }),

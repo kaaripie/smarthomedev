@@ -58,6 +58,7 @@ async function fixture({ verified = true, marked = true, multiple = false } = {}
     await api.confirmHeadMarking({
       ...common(),
       code,
+      printed: true,
       deviceLabel: true,
       slotLabel: true,
       expectedBinding: headIdentityState(state, row(), 'w1', code).token,

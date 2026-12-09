@@ -1,14 +1,14 @@
 /* Шаги «Проверка комплекта» и «Упаковка». Перенос ключевых правил proto.css v8.12. */
 .finish-card {
   padding: 16px 20px;
-  border: 1px solid #e3e7ec;
+  border: 1px solid var(--outline-solid-tertiary);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface-solid-card);
   min-width: 0;
 }
 .finish-card h2 {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: var(--cab-type-section);
 }
 .finish-row-spread {
   display: flex;
@@ -18,34 +18,34 @@
   flex-wrap: wrap;
 }
 .finish-reason {
-  color: #a41919;
+  color: var(--text-negative-active);
 }
 .finish-stamp {
   display: block;
-  color: #606a76;
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: var(--cab-type-secondary);
   margin-top: 2px;
 }
 .finish-emulation {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
-  color: #8a5a00;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-warning-active);
 }
 .final-intro,
 .muted {
-  font-size: 12px;
-  color: #606a76;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 .scenario-section-title {
-  font-size: 13px;
+  font-size: var(--cab-type-body);
   margin: 14px 0 4px;
-  color: #2c333b;
+  color: var(--text-primary);
 }
 .scenario-empty-note {
-  font-size: 12px;
-  color: #606a76;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-secondary);
   margin: 8px 0 0;
 }
 .flow-quality-item {
@@ -55,38 +55,38 @@
   gap: 12px;
   min-height: 59px;
   padding: 8px 0;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--surface-transparent-secondary);
 }
 .flow-quality-item.failed {
-  border-bottom-color: #f0c2c2;
+  border-bottom-color: var(--outline-negative);
 }
 .flow-quality-number {
-  font-size: 12px;
-  color: #606a76;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-secondary);
   text-align: center;
 }
 .flow-quality-item.passed .flow-quality-number {
-  color: #14774c;
+  color: var(--text-positive-active);
   font-weight: 700;
 }
 .flow-quality-text {
   min-width: 0;
 }
 .flow-quality-text h3 {
-  font-size: 13px;
+  font-size: var(--cab-type-body);
   line-height: 1.35;
   margin: 0 0 3px;
 }
 .flow-quality-text p {
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
   line-height: 1.4;
-  color: #606a76;
+  color: var(--text-secondary);
   margin: 0;
 }
 .flow-quality-label {
-  font-size: 11px;
+  font-size: var(--cab-type-secondary);
   font-weight: 400;
-  color: #a41919;
+  color: var(--text-negative-active);
   margin-left: 8px;
 }
 .flow-quality-actions {
@@ -102,26 +102,26 @@
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
 }
 .final-count-stats {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  color: #606a76;
+  color: var(--text-secondary);
 }
 .final-run {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
-  color: #386516;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-positive-active);
 }
 .scenario-recipe {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
 }
 .scenario-recipe ol {
   margin: 4px 0 0;
@@ -129,20 +129,20 @@
 }
 .scenario-phrase-or,
 .scenario-link-view {
-  font-size: 10px;
-  color: #606a76;
+  font-size: var(--cab-type-secondary);
+  color: var(--text-secondary);
   margin: 2px 0;
 }
 .scenario-and-group {
-  border-left: 2px solid #d5dbe2;
+  border-left: 2px solid var(--outline-solid-tertiary);
   padding-left: 8px;
 }
 .scenario-device {
   font-weight: 600;
 }
 .scenario-config-error {
-  color: #a41919;
-  font-size: 12px;
+  color: var(--text-negative-active);
+  font-size: var(--cab-type-secondary);
 }
 .scenario-confirm {
   display: flex;
@@ -151,9 +151,9 @@
 .confirmation {
   margin: 8px 0;
   padding: 12px;
-  border: 1px solid #d5dbe2;
+  border: 1px solid var(--outline-solid-tertiary);
   border-radius: 8px;
-  background: #f7f9fb;
+  background: var(--surface-transparent-secondary);
 }
 .confirmation .actions,
 .packing-material .actions {
@@ -166,7 +166,7 @@
   margin-top: 14px;
 }
 .finish-next h3 {
-  font-size: 14px;
+  font-size: var(--cab-type-body);
   margin: 0 0 6px;
 }
 .two.packing-layout {
@@ -191,17 +191,17 @@
 }
 .packing-material {
   padding: 12px 0;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--surface-transparent-secondary);
 }
 .packing-material h3 {
-  font-size: 14px;
+  font-size: var(--cab-type-body);
   margin: 0 0 6px;
 }
 .packing-seal {
   display: block;
   width: 100%;
   max-width: 480px;
-  border: 1px solid #d5dbe2;
+  border: 1px solid var(--outline-solid-tertiary);
 }
 .pack-photos {
   display: grid;
@@ -213,12 +213,12 @@
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 10px;
   padding: 8px;
-  border: 1px dashed #c3cbd4;
+  border: 1px dashed var(--outline-solid-tertiary);
   border-radius: 8px;
 }
 .pack-photo.has {
   border-style: solid;
-  border-color: #8ccc9e;
+  border-color: var(--outline-transparent-positive);
 }
 .pack-photo-view {
   width: 72px;
@@ -226,9 +226,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f2f4f7;
-  font-size: 10px;
-  color: #606a76;
+  background: var(--surface-transparent-secondary);
+  font-size: var(--cab-type-secondary);
+  color: var(--text-secondary);
   text-align: center;
   overflow: hidden;
 }
@@ -242,7 +242,7 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--cab-type-secondary);
 }
 .pack-photo-info b {
   overflow-wrap: break-word;
@@ -254,28 +254,28 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: var(--cab-type-secondary);
   font-weight: 400;
-  background: #eef1f5;
-  color: #2c333b;
+  background: var(--surface-transparent-secondary);
+  color: var(--text-primary);
 }
 .badge.green {
-  background: #edf9f0;
-  color: #11663b;
+  background: var(--surface-transparent-positive);
+  color: var(--text-positive-active);
 }
 .badge.blue {
-  background: #e8f1fd;
-  color: #1a4f9c;
+  background: var(--surface-transparent-info);
+  color: var(--text-info-active);
 }
 .flow-check {
   padding: 10px 0;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--surface-transparent-secondary);
 }
 .notice.warn {
   padding: 8px 12px;
-  background: #fff6e0;
+  background: var(--surface-transparent-warning);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--cab-type-body);
 }
 .vh {
   position: absolute;

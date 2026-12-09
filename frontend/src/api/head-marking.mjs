@@ -20,6 +20,7 @@ export function createHeadMarkingMethods({ read, save, ApiError }) {
       code,
       expectedRevision,
       expectedBinding,
+      printed,
       deviceLabel,
       slotLabel,
     } = {}) {
@@ -36,7 +37,7 @@ export function createHeadMarkingMethods({ read, save, ApiError }) {
       }
       if (view.marked)
         throw new ApiError('BLOCKED', 'Маркировка этого экземпляра уже подтверждена');
-      if (deviceLabel !== true || slotLabel !== true) {
+      if (printed !== true || deviceLabel !== true || slotLabel !== true) {
         throw new ApiError('VALIDATION', 'Подтвердите код на устройстве и слоте коробки');
       }
       if (
@@ -60,6 +61,7 @@ export function createHeadMarkingMethods({ read, save, ApiError }) {
         sn: view.binding.sn,
         model: view.binding.model,
         deviceLabel: true,
+        printed: true,
         slotLabel: true,
         evidence: 'manual-application-confirmation',
       };

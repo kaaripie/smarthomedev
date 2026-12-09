@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { BodyS, Button, Table, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
+import { deviceModel } from './api/device-models.mjs';
 import { headStageState } from './api/head-stage.mjs';
 import { headIdentityState, workSessionReason } from './api/work-session.mjs';
 import { headMarkingState } from './api/head-marking.mjs';
@@ -13,57 +14,17 @@ export function useHeadStageCommands(model) {
   return { pending: false, error: '', run: model.runApi };
 }
 
-export function HeadStageDemoControl({ model, commands }) {
-  if (!model.isDemo || model.registry.session?.role !== 'tech') return null;
-  return (
-    <details className="head-stage-demo">
-      <summary>Учебный сценарий Hn</summary>
-      <BodyS>
-        Синтетическая колонка и одна дочерняя позиция в квартире 201. Загрузка заменит все локальные
-        демоданные. Реальные устройства и платформа не используются.
-      </BodyS>
-      <Button
-        text="Загрузить учебный комплект Hn"
-        view="secondary"
-        disabled={model.busy}
-        onClick={() => {
-          if (window.confirm('Заменить все демоданные этого браузера учебным комплектом Hn?')) {
-            commands.run((api) => api.loadDemo(model.registry.revision));
-          }
-        }}
-      />
-      <BodyS>
-        Комплект UC-07: квартира 201 на этапе «Устройства» (H1, H2 привязаны), в квартире 202 того
-        же объекта уже идёт поиск на H1.
-      </BodyS>
-      <Button
-        text="Загрузить учебный комплект «Устройства»"
-        view="secondary"
-        disabled={model.busy}
-        onClick={() => {
-          if (
-            window.confirm(
-              'Заменить все демоданные этого браузера учебным комплектом «Устройства»?',
-            )
-          ) {
-            commands.run((api) => api.loadPairingDemo(model.registry.revision));
-          }
-        }}
-      />
-    </details>
-  );
-}
-
 export function StageSessionControls({ apartment, model, actorId, role }) {
   const [request, setRequest] = useState(null);
   const action = apartment.paused ? 'resume' : 'pause';
-  const label = apartment.paused ? 'Продолжить работу' : 'Приостановить работу';
+  const label = apartment.paused ? 'Продолжить работу' : 'Приостановить';
   const reason = workSessionReason(model.registry, apartment, actorId, action);
   return (
-    <section aria-label="Управление сборкой">
-      <BodyS>{apartment.paused ? 'Работа приостановлена.' : 'Сборка в работе.'}</BodyS>
+    <div className="installer-pause" role="group" aria-label="Управление сборкой">
       {reason && <BodyS>{reason}</BodyS>}
       <Button
+        size="s"
+        view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
         onClick={() => {
@@ -99,7 +60,7 @@ export function StageSessionControls({ apartment, model, actorId, role }) {
           />
         </section>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -139,34 +100,10 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
   }
   return (
     <section aria-label="Головные устройства">
-      <StageSessionControls apartment={apartment} model={model} actorId={actorId} role={role} />
-      <section aria-label="Прогресс головных устройств">
-        {!progress.valid ? (
-          <BodyS>Невозможно рассчитать прогресс: проверьте состав и уникальность кодов Hn.</BodyS>
-        ) : progress.total > 0 ? (
-          <>
-            <BodyS>
-              Привязано: {progress.bound} из {progress.total}. Сверено: {progress.verified} из{' '}
-              {progress.total}. Маркировано: {progress.marked} из {progress.total}.
-            </BodyS>
-            <ul>
-              {progress.remaining.map((item) => (
-                <li key={item.code}>
-                  {item.code}: {item.action}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <BodyS>В снимке пока нет состава головных устройств.</BodyS>
-        )}
-        <BodyS>Этап закроется после всех обязательных проверок и маркировки всех Hn.</BodyS>
-      </section>
-      {state.reason && <BodyS>{state.reason}</BodyS>}
       {position && (
         <section className="confirmation" aria-label={`Головная позиция ${position.code}`}>
           <h4>
-            {position.code} · модель по шаблону: {position.model}
+            {position.code} · {position.name || position.model}
           </h4>
           <HeadBindingPanel
             apartment={apartment}
@@ -175,9 +112,10 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
             role={role}
             code={position.code}
           />
+          <h4>2. Сверка с корпусом</h4>
           {identity.binding && (
             <>
-              <BodyS>Модель экземпляра: {identity.binding.model}</BodyS>
+              <BodyS>Модель экземпляра: {deviceModel(identity.binding.model).name}</BodyS>
               <BodyS>S/N: {identity.binding.sn}</BodyS>
               <BodyS>Device ID: {identity.binding.deviceId}</BodyS>
             </>
@@ -190,10 +128,11 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
                 : 'Сверка сохранена. Маркировка ещё не подтверждена.'}
             </BodyS>
           )}
-          <Button
-            text="Совпадают"
+          <Checkbox
+            label="Совпадают"
+            checked={identity.verified}
             disabled={model.busy || Boolean(identity.reason) || identity.verified}
-            onClick={() =>
+            onChange={() =>
               offer('identity', {
                 code: position.code,
                 expectedBinding: identity.token,
@@ -265,6 +204,31 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
           )}
         </section>
       )}
+      <p className="position-footer">
+        Позиция завершится автоматически после всех проверок и маркировки.
+      </p>
+      <details className="position-progress" aria-label="Прогресс головных устройств">
+        <summary>Прогресс головных устройств</summary>
+        {!progress.valid ? (
+          <BodyS>Невозможно рассчитать прогресс: проверьте состав и уникальность кодов Hn.</BodyS>
+        ) : progress.total > 0 ? (
+          <>
+            <BodyS>
+              Привязано: {progress.bound} из {progress.total}. Сверено: {progress.verified} из{' '}
+              {progress.total}. Маркировано: {progress.marked} из {progress.total}.
+            </BodyS>
+            <ul>
+              {progress.remaining.map((item) => (
+                <li key={item.code}>
+                  {item.code}: {item.action}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <BodyS>В снимке пока нет состава головных устройств.</BodyS>
+        )}
+      </details>
       {current && (
         <section className="confirmation" aria-label="Подтверждение рабочего действия">
           <BodyS>
@@ -296,34 +260,12 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
   );
 }
 
-const columns = [
-  { id: 'code', label: 'Позиция' },
-  { id: 'name', label: 'Устройство' },
-  { id: 'model', label: 'Модель' },
-  { id: 'parent', label: 'Головное устройство' },
-];
 export function DeviceStagePanel({ apartment, model, actorId, role, code, channel }) {
-  const snapshot = configuration(apartment, model.registry.templates);
-  const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
-  const devices = positions.filter(
-    (p) => typeof p.type === 'string' && !p.type.startsWith('head-'),
-  );
-  const position = devices.find((p) => p.code === code);
   const history = Array.isArray(apartment.headCheckHistory)
     ? apartment.headCheckHistory.filter(Boolean)
     : [];
   return (
     <section aria-label="Состав этапа устройств">
-      <StageSessionControls apartment={apartment} model={model} actorId={actorId} role={role} />
-      <h4>Конечные устройства</h4>
-      <div className="compact-sdds-table">
-        <Table data={devices.map((p) => ({ ...p, id: p.code }))} columns={columns} />
-      </div>
-      {position && (
-        <p>
-          Выбрано: {position.code} · {position.name} · через {position.parent}
-        </p>
-      )}
       <DevicePairingPanel
         apartment={apartment}
         model={model}

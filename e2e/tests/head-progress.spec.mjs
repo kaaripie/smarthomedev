@@ -29,7 +29,8 @@ for (const status of ['confirmed', 'unknown']) {
     await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
     await page.getByRole('button', { name: 'Сведения', exact: true }).click();
     const dialog = await settledDrawer(page);
-    const progress = dialog.getByRole('region', {
+    await dialog.getByText('Прогресс головных устройств', {exact:true}).click();
+    const progress = dialog.getByRole('group', {
       name: 'Прогресс головных устройств',
       exact: true,
     });
@@ -40,7 +41,7 @@ for (const status of ['confirmed', 'unknown']) {
     expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
     if (status === 'confirmed') {
       const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
-      await head.getByRole('button', { name: 'Совпадают', exact: true }).click();
+      await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
       await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
       await expect(progress).toContainText('Сверено: 1 из 1.');
       await expect(progress).toContainText('Маркировано: 0 из 1.');

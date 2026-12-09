@@ -234,7 +234,7 @@ for (const deny of [false, true])
       await button(page, 'Сведения').click();
       const drawer = await settledDrawer(page);
       await expect(button(drawer, 'Взять квартиру себе')).toHaveCount(0);
-      await button(drawer, 'Приостановить работу').click();
+      await button(drawer, 'Приостановить').click();
       await button(drawer, 'Подтвердить действие').click();
       if (deny) {
         await expect(
@@ -261,7 +261,7 @@ for (const [title, role, roles, grant] of [
     await expect(button(page, 'Только мои')).toHaveCount(role === 'tech' ? 1 : 0);
     await button(page, 'Сведения').click();
     const drawer = await settledDrawer(page);
-    await expect(button(drawer, 'Взять квартиру себе')).toHaveCount(role === 'tech' ? 1 : 0);
-    await expect(button(drawer, 'Приостановить работу')).toHaveCount(role === 'tech' ? 1 : 0);
+    await expect(button(drawer, 'Взять квартиру себе')).toHaveCount(0);
+    await expect(button(drawer, 'Приостановить')).toHaveCount(role === 'tech' ? 1 : 0);
     expect(commands).toEqual([]);
   });

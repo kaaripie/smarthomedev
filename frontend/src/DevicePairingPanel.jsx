@@ -1,3 +1,5 @@
+import { demoBuild } from './build-mode.mjs';
+import { installerTools } from './installer-tools.mjs';
 import React, { useState } from 'react';
 import { Badge, BodyS, Button } from '@salutejs/sdds-serv';
 import { configuration } from './template-versions.mjs';
@@ -34,30 +36,6 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
   const current = confirm?.revision === revision ? confirm : null;
   return (
     <section aria-label="Подключение устройств" className="device-pairing">
-      <section
-        className={`stage-status${view.stage.blockers.length ? '' : ' done'}`}
-        aria-label="Состояние этапа «Устройства»"
-      >
-        <strong>{view.stage.blockers.length ? CHECK_TEXT.stageAuto : CHECK_TEXT.stageDone}</strong>
-        <BodyS>
-          Физических приборов: {view.stage.counters.physicalBound} из{' '}
-          {view.stage.counters.physicalTotal} назначено
-        </BodyS>
-        <BodyS>
-          Логических устройств: {view.stage.counters.logicalDone} из{' '}
-          {view.stage.counters.logicalTotal} проверено
-        </BodyS>
-        {view.stage.blockers.length > 0 && (
-          <details>
-            <summary>Осталось выполнить: {view.stage.blockers.length}</summary>
-            <ul>
-              {view.stage.blockers.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
       {view.reason && <BodyS role="note">{view.reason}</BodyS>}
       {position && (
         <section className="confirmation device-card" aria-label={`Позиция ${position.code}`}>
@@ -86,7 +64,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
             channel={channel}
           >
             <li>
-              <h5>Подключение физического устройства</h5>
+              <h5>1. Подключение физического устройства</h5>
               {position.binding ? (
                 <div className="found-device" role="group" aria-label="Найденное устройство">
                   <p>
@@ -165,7 +143,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                   <BodyS>
                     {position.searchHere ? PAIRING_TEXT.hintActive : PAIRING_TEXT.hintIdle}
                   </BodyS>
-                  {model.isDemo && position.searchHere && (
+                  {demoBuild && model.isDemo && position.searchHere && (
                     <div className="proto-test" role="group" aria-label="Тест прототипа">
                       <strong>Тест прототипа</strong>
                       <Button
@@ -175,7 +153,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                         disabled={model.busy}
                         onClick={() =>
                           run((api) =>
-                            api.demoEmitPairingDevice({
+                            installerTools('findDevice', api, {
                               rowId: apartment.id,
                               code: position.code,
                               expectedRevision: revision,
@@ -183,10 +161,6 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                           )
                         }
                       />
-                      <BodyS>
-                        Техническая кнопка, в рабочем интерфейсе её не будет. Найденный прибор
-                        появится на позиции автоматически, поиск выключится.
-                      </BodyS>
                     </div>
                   )}
                 </>
@@ -255,7 +229,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           <Button text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
         </section>
       )}
-      {model.isDemo && !view.reason && (
+      {demoBuild && model.isDemo && !view.reason && (
         <div className="proto-test">
           <Button
             text="Смоделировать лишнее устройство"
@@ -264,7 +238,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
             disabled={model.busy}
             onClick={() =>
               run((api) =>
-                api.demoAddExtraDevice({
+                installerTools('extra', api, {
                   rowId: apartment.id,
                   actorId,
                   expectedRevision: revision,
@@ -275,6 +249,30 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           <small>Проверка блокировки готовности состава</small>
         </div>
       )}
+      <section
+        className={`stage-status${view.stage.blockers.length ? '' : ' done'}`}
+        aria-label="Состояние этапа «Устройства»"
+      >
+        <strong>{view.stage.blockers.length ? CHECK_TEXT.stageAuto : CHECK_TEXT.stageDone}</strong>
+        <BodyS>
+          Физических приборов: {view.stage.counters.physicalBound} из{' '}
+          {view.stage.counters.physicalTotal} назначено
+        </BodyS>
+        <BodyS>
+          Логических устройств: {view.stage.counters.logicalDone} из{' '}
+          {view.stage.counters.logicalTotal} проверено
+        </BodyS>
+        {view.stage.blockers.length > 0 && (
+          <details>
+            <summary>Осталось выполнить: {view.stage.blockers.length}</summary>
+            <ul>
+              {view.stage.blockers.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
       <details>
         <summary>Журнал подключения</summary>
         <ul>

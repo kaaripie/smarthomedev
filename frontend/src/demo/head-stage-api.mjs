@@ -3,7 +3,7 @@
 // зависимости от хранилища и демо-сида.
 import { HeadStageError, createHeadStageMethods } from '../api/head-stage.mjs';
 import { migrateRegistryState } from '../api/registry-state.mjs';
-import { initialRegistryState } from './initial-state.mjs';
+import { freshCabinetState, initialRegistryState } from './initial-state.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 
@@ -54,7 +54,7 @@ export function createHeadStageApi(storage) {
       throw new HeadStageError('STORAGE', 'Хранилище браузера недоступно');
     }
     try {
-      return raw ? migrateRegistryState(JSON.parse(raw)) : initialRegistryState();
+      return raw ? migrateRegistryState(JSON.parse(raw)) : freshCabinetState();
     } catch {
       throw new HeadStageError('CORRUPT', 'Повреждены демоданные');
     }

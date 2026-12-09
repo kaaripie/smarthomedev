@@ -2,14 +2,14 @@
 main .table-wrap table,
 .apartment-panel table {
   border-spacing: 0;
-  font-size: 13px;
+  font-size: var(--cab-type-body);
   line-height: 1.4;
 }
 main .table-wrap table :is(th, td, tr),
 .apartment-panel table :is(th, td, tr) {
   border: 0;
   box-shadow: none;
-  font-size: 13px;
+  font-size: var(--cab-type-body);
   line-height: 1.4;
 }
 .apartment-panel table {

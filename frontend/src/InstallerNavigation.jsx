@@ -1,0 +1,177 @@
+import React, { useEffect, useState } from 'react';
+import { Accordion, AccordionItem, Card, Cell, Chip, Indicator, Steps } from '@salutejs/sdds-serv';
+import { assemblyStages } from './assembly-route.mjs';
+import { deviceModel } from './api/device-models.mjs';
+
+export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
+  const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width:620px)');
+    const update = () => setVertical(q.matches);
+    q.addEventListener('change', update);
+    return () => q.removeEventListener('change', update);
+  }, []);
+  const items = assemblyStages.map((stage, i) => ({
+    title: (
+      <button
+        type="button"
+        role="tab"
+        id={'stage-' + stage.key}
+        aria-label={stage.title}
+        aria-controls="assembly-content"
+        aria-selected={i === index}
+        disabled={busy}
+        tabIndex={i === index ? 0 : -1}
+        onKeyDown={(e) => {
+          const end = assemblyStages.length - 1;
+          const next = {
+            ArrowDown: (i + 1) % assemblyStages.length,
+            ArrowRight: (i + 1) % assemblyStages.length,
+            ArrowUp: (i + end) % assemblyStages.length,
+            ArrowLeft: (i + end) % assemblyStages.length,
+            Home: 0,
+            End: end,
+          }[e.key];
+          if (next !== undefined) {
+            e.preventDefault();
+            onSelect(next);
+            document.getElementById('stage-' + assemblyStages[next].key)?.focus();
+          }
+        }}
+      >
+        {stage.title}
+      </button>
+    ),
+    indicator: i + 1,
+    disabled: busy,
+    content: confirmed[i]
+      ? 'Подтверждено'
+      : stage.key === openKey
+        ? 'Текущий шаг'
+        : 'Не подтверждено',
+    status: i === index ? 'active' : confirmed[i] ? 'completed' : 'inactive',
+  }));
+  return (
+    <Steps
+      className="installer-steps"
+      role="tablist"
+      aria-label="Этапы наладки"
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      orientation={vertical ? 'vertical' : 'horizontal'}
+      view="accent"
+      size="s"
+      hasContent="all"
+      items={items}
+      onChange={(_, i) => onSelect(i)}
+    />
+  );
+}
+
+export function PositionTree({
+  groups,
+  rooms,
+  positions,
+  chosen,
+  channel,
+  counters,
+  apartment,
+  busy,
+  onChoose,
+}) {
+  const sections = Array.from(groups).filter(([, nodes]) => nodes.length);
+  return (
+    <aside aria-label="Комнаты и устройства">
+      <Card orientation="vertical" className="installer-card installer-tree">
+        <h3>Структура квартиры</h3>
+        <small>
+          Физических приборов: {counters.physicalBound} из {counters.physicalTotal} назначено
+        </small>
+        <small>
+          Логических устройств: {counters.logicalDone} из {counters.logicalTotal} проверено
+        </small>
+        <Accordion size="s" stretching="filled" defaultActiveEventKey={sections.map((_, i) => i)}>
+          {sections.map(([id, nodes], i) => (
+            <AccordionItem
+              key={id ?? 'other'}
+              eventKey={i}
+              title={rooms.find((r) => r?.id === id)?.name || 'Без комнаты'}
+              defaultIconPlacement="left"
+            >
+              {nodes.map((node) => {
+                const p = positions.find((item) => item.code === node.code) || {};
+                const head = p.type?.startsWith('head-');
+                const sn =
+                  node.sn ||
+                  apartment.headBindings?.[p.code]?.sn ||
+                  apartment.deviceBindings?.[p.code]?.sn;
+                const title = node.name || p.name || p.model;
+                const type =
+                  node.label || (head ? 'Головное устройство' : deviceModel(p.model).typeName);
+                const detail = sn
+                  ? 'S/N: ' + sn
+                  : node.bound
+                    ? 'Подключено'
+                    : 'Экземпляр не назначен';
+                const choose = () => {
+                  if (!busy) onChoose(node, head);
+                };
+                return (
+                  <Cell
+                    key={node.key}
+                    role="button"
+                    aria-label={
+                      node.code +
+                      ' · ' +
+                      title +
+                      ' ' +
+                      type +
+                      ' ' +
+                      detail +
+                      ' · ' +
+                      (node.done ? 'Проверено' : node.bound ? 'Назначено' : 'Не назначено')
+                    }
+                    className="installer-node"
+                    size="xs"
+                    stretching="filled"
+                    tabIndex={busy ? -1 : 0}
+                    aria-disabled={busy}
+                    aria-pressed={
+                      node.code === chosen?.code && (node.channel ?? null) === (channel ?? null)
+                    }
+                    onClick={choose}
+                    onKeyDown={(e) => {
+                      if (e.key === ' ' || e.key === 'Enter') {
+                        e.preventDefault();
+                        choose();
+                      }
+                    }}
+                    contentLeft={
+                      <Chip
+                        as="span"
+                        readOnly
+                        hasClear={false}
+                        size="xxs"
+                        view="secondary"
+                        text={node.code}
+                      />
+                    }
+                    contentRight={
+                      <Indicator
+                        size="s"
+                        view={node.done ? 'positive' : node.bound ? 'accent' : 'inactive'}
+                        aria-hidden="true"
+                      />
+                    }
+                    title={title}
+                    subtitle={type + (p.parent ? ' · ' + p.parent : '')}
+                    label={detail}
+                  />
+                );
+              })}
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Card>
+    </aside>
+  );
+}

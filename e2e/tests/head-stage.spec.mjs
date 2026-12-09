@@ -74,7 +74,7 @@ test('the registry has smaller text, no internal cell borders and a row hover', 
   });
   const before = await readStyle();
   expect([before.top, before.right, before.bottom, before.left]).toEqual(['0px', '0px', '0px', '0px']);
-  expect(before.size).toBe('13px');
+  expect(before.size).toBe('14px');
   await cell.hover();
   expect((await readStyle()).background).not.toBe(before.background);
 });

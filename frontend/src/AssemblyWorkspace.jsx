@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, TabItem } from '@salutejs/sdds-serv';
+import { finishGate } from './assembly_finish/projection.mjs';
+import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
+import { Card, Chip } from '@salutejs/sdds-serv';
+
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
-import { demoBuild } from './build-mode.mjs';
 import { configuration } from './template-versions.mjs';
 import { AssemblyFinishStage } from './assembly_finish/AssemblyFinishStage.jsx';
 import { finishFlowAdapterFrom } from './assembly_finish/projection.mjs';
@@ -10,13 +12,7 @@ import { finishFlowAdapter } from './api/device-pairing.mjs';
 import { deviceStageView } from './api/device-checks.mjs';
 import './assembly-workspace.css';
 import './compact-tables.css';
-import {
-  HeadStagePanel,
-  DeviceStagePanel,
-  HeadStageDemoControl,
-  StageSessionControls,
-  useHeadStageCommands,
-} from './HeadStagePanel.jsx';
+import { HeadStagePanel, DeviceStagePanel, useHeadStageCommands } from './HeadStagePanel.jsx';
 
 const finishFlow = finishFlowAdapterFrom(finishFlowAdapter);
 const FINISH = ['tests', 'packing'];
@@ -26,13 +22,27 @@ const FINISH = ['tests', 'packing'];
 const remembered = new Map();
 
 export function AssemblyWorkspace({ apartment, model, actorId, role }) {
-  const current = assemblyStage(apartment, model.registry, actorId);
+  const routed = assemblyStage(apartment, model.registry, actorId);
+  const legacyHead =
+    !routed &&
+    apartment.started &&
+    !apartment.sealed &&
+    !apartment.shipped &&
+    !apartment.phase &&
+    !apartment.assemblyStart &&
+    !apartment.workCase &&
+    !apartment.changeWork &&
+    Object.keys(apartment.headBindings || {}).length > 0;
+  const current = routed || (legacyHead ? 'heads' : null);
   // Сервисная замена: «Не то устройство» эталона (pairingPanel → foundDeviceCard) доступно на
   // любом этапе (canWork && !sealed), поэтому вкладка «Устройства» открывает панель позиций и
   // после перехода к проверкам/упаковке. Прочие действия панели закрыты причиной сервера.
   const service = Boolean(serviceAssemblyStage(apartment, model.registry, actorId));
   // Опломбированная квартира: шаги 4–5 доступны для просмотра (документы, фото, пломба).
-  const done = !current && apartment.sealed && apartment.packing ? 'packing' : null;
+  const done =
+    !current && apartment.sealed && (apartment.packing || apartment.hasReadySnapshot)
+      ? 'packing'
+      : null;
   const memo = remembered.get(apartment.id);
   const keep = memo && memo.current === current;
   const [selected, setSelected] = useState(keep ? memo.selected : current || done || 'preparation');
@@ -50,7 +60,14 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   useEffect(() => {
     remembered.set(apartment.id, { current, selected, code, channel });
   }, [apartment.id, current, selected, code, channel]);
-  if (!model.registry.technician?.work || apartment.worker !== actorId) return null;
+  if (
+    !model.registry.technician?.work ||
+    apartment.worker !== actorId ||
+    (apartment.workCase?.kind === 'service' && !service) ||
+    (!service && apartment.shipped) ||
+    (!current && !done)
+  )
+    return null;
   const snapshot = configuration(apartment, model.registry.templates);
   const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
   const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
@@ -82,154 +99,109 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
     setCode(null);
     setChannel(null);
   }
+  const proof = finishGate(model.registry, apartment, actorId, finishFlow, { client: true });
+  const flags = proof.gate.stepsDone;
+  const sealedProof = Boolean(apartment.sealed && apartment.hasReadySnapshot && !service);
+  const confirmed = [flags.prep, flags.heads, flags.devices, flags.tests, sealedProof].map(
+    (v) => sealedProof || Boolean(v),
+  );
+  const openKey = current || (done ? null : assemblyStages[confirmed.findIndex((v) => !v)]?.key);
+  const positionStep = ['heads', 'devices'].includes(selected);
+  const chosen =
+    position ||
+    positions.find((p) => Boolean(p.type?.startsWith('head-')) === (selected === 'heads'));
+
+  const readonly = selected !== current && !(service && positionStep);
+  const locked = { ...viewModel, busy: viewModel.busy || readonly };
+  const shared = { apartment, actorId, role, model: locked };
   return (
-    <section className="assembly-layout" aria-label="Карточка наладки">
-      <aside aria-label="Комнаты и устройства">
-        <h3>Комнаты и устройства</h3>
-        {tree.logical.length > 0 && (
-          <p>
-            <small>
-              Физических приборов: {counters.physicalBound} из {counters.physicalTotal} назначено
-            </small>
-            <br />
-            <small>
-              Логических устройств: {counters.logicalDone} из {counters.logicalTotal} проверено
-            </small>
+    <section className="installer-workspace" aria-label="Карточка наладки">
+      <div className="installer-step-head">
+        <h2>Настройка квартиры по шагам</h2>
+        <span>Подтверждено {confirmed.filter(Boolean).length} из 5</span>
+      </div>
+      <StagePicker
+        index={index}
+        openKey={openKey}
+        confirmed={confirmed}
+        busy={viewModel.busy}
+        onSelect={select}
+      />
+      <section id="assembly-content" role="tabpanel" aria-labelledby={'stage-' + selected}>
+        {readonly && openKey && selected !== openKey && (
+          <p className="installer-hint">
+            Можно просмотреть этап. Для выполнения вернитесь к первому неподтверждённому:{' '}
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => select(assemblyStages.findIndex((s) => s.key === openKey))}
+            >
+              {assemblyStages.find((s) => s.key === openKey)?.title}
+            </button>
           </p>
         )}
-        {!positions.length && <p>В фактическом шаблоне нет списка устройств.</p>}
-        {Array.from(groups, ([id, items]) => (
-          <details key={id ?? 'unassigned'} open>
-            <summary>{rooms.find((r) => r?.id === id)?.name || 'Без комнаты'}</summary>
-            {!items.length && <small>Нет устройств</small>}
-            {items.map((node) => {
-              const p = positions.find((item) => item.code === node.code) || {};
-              const head = p.type?.startsWith('head-');
-              const mark = node.done ? '✓' : node.bound ? '●' : '○';
-              const identity = node.sn
-                ? `S/N: ${node.sn}`
-                : node.bound
-                  ? 'Подключено'
-                  : 'Экземпляр не назначен';
-              return (
-                <button
-                  key={node.key}
-                  type="button"
-                  aria-pressed={node.code === code && (node.channel ?? null) === (channel ?? null)}
-                  disabled={viewModel.busy}
-                  onClick={() => {
-                    model.invalidate();
-                    setCode(node.code);
-                    setChannel(node.channel ?? null);
-                    setSelected(head ? 'heads' : 'devices');
-                  }}
-                >
-                  {node.code} · {node.name || p.name || p.model || 'Устройство'}
-                  {node.label && <small>{node.label}</small>}
-                  {p.parent && <small>Головное устройство: {p.parent}</small>}
-                  {tree.logical.length > 0 && (
-                    <small>
-                      <span aria-hidden="true">{mark}</span> {identity}
-                    </small>
-                  )}
-                </button>
-              );
-            })}
-          </details>
-        ))}
-      </aside>
-      <div className="assembly-stage">
-        <h3>Наладка квартиры {apartment.number}</h3>
-        {demoBuild && <HeadStageDemoControl model={viewModel} commands={commands} />}
-        {commands.error && <p role="alert">{commands.error}</p>}
-        <p>
-          Текущий этап: {assemblyStages.find((s) => s.key === current)?.title || 'не определён'}
-        </p>
-        <div className="assembly-tabs">
-          <Tabs aria-label="Этапы наладки" view="divider" size="s" index={index}>
-            {assemblyStages.map((s, i) => (
-              <TabItem
-                key={s.key}
-                id={`stage-${s.key}`}
-                type="button"
-                view="divider"
-                size="s"
-                itemIndex={i}
-                selected={i === index}
-                aria-selected={i === index}
-                aria-controls="assembly-content"
-                disabled={viewModel.busy}
-                onIndexChange={select}
-                onClick={() => select(i)}
-              >
-                {s.title}
-              </TabItem>
-            ))}
-          </Tabs>
-        </div>
-        <section id="assembly-content" role="tabpanel" aria-labelledby={`stage-${selected}`}>
+        <header className="installer-stage-title">
+          <h2>{stage.title}</h2>
           <p>{stage.description}</p>
-          {position && ['heads', 'devices'].includes(selected) && (
-            <p>
-              Выбранная позиция: {position.code} · {position.name || position.model}
-            </p>
-          )}
-          {selected === 'heads' && (current === 'heads' || service) ? (
-            <HeadStagePanel
-              key={`${actorId}:${code}:${model.registry.revision}`}
-              apartment={apartment}
-              model={viewModel}
-              actorId={actorId}
-              role={role}
-              code={code}
-              commands={commands}
+        </header>
+        {commands.error && <p role="alert">{commands.error}</p>}
+        {selected === 'preparation' && <AssemblyPreparation {...shared} completed={flags.prep} />}
+        {positionStep && (
+          <div className="installer-columns">
+            <PositionTree
+              {...{ groups, rooms, positions, chosen, channel, counters, apartment }}
+              busy={viewModel.busy}
+              onChoose={(node, head) => {
+                model.invalidate();
+                setCode(node.code);
+                setChannel(node.channel ?? null);
+                setSelected(head ? 'heads' : 'devices');
+              }}
             />
-          ) : selected === 'devices' && (current === 'devices' || service) ? (
-            <DeviceStagePanel
-              apartment={apartment}
-              model={viewModel}
-              actorId={actorId}
-              role={role}
-              code={code}
-              channel={channel}
-            />
-          ) : FINISH.includes(selected) &&
-            (selected === current || done || (current === 'packing' && selected === 'tests')) ? (
-            <>
-              {/* Отгруженная квартира (сервисная замена): пауза/возобновление — единственная
-                  штатная кнопка сервисного баннера (ServicePanel, pauseWork эталона). Здесь без
-                  дубля: workSessionReason ординарной сборки дал бы отключённую кнопку с
-                  «Обычная сборка уже завершена». */}
-              {selected === current && !apartment.shipped && (
-                <StageSessionControls
-                  apartment={apartment}
-                  model={viewModel}
-                  actorId={actorId}
-                  role={role}
+            <Card orientation="vertical" className="installer-card installer-position">
+              {selected === 'devices' &&
+                nodes.filter((n) => n.code === chosen?.code && n.channel).length > 0 && (
+                  <div className="installer-channels" role="group" aria-label="Каналы устройства">
+                    {nodes
+                      .filter((n) => n.code === chosen?.code && n.channel)
+                      .map((n, i) => (
+                        <Chip
+                          key={n.key}
+                          text={n.label || n.name}
+                          hasClear={false}
+                          size="xs"
+                          view={
+                            (channel ?? nodes.find((n) => n.code === chosen?.code)?.channel) ===
+                            n.channel
+                              ? 'accent'
+                              : 'secondary'
+                          }
+                          aria-pressed={channel === n.channel || (!channel && i === 0)}
+                          onClick={() => {
+                            setChannel(n.channel);
+                            setCode(n.code);
+                          }}
+                        />
+                      ))}
+                  </div>
+                )}
+              {selected === 'heads' ? (
+                <HeadStagePanel
+                  key={actorId + ':' + chosen?.code + ':' + model.registry.revision}
+                  {...shared}
+                  code={chosen?.code}
+                  commands={commands}
                 />
+              ) : (
+                <DeviceStagePanel {...shared} code={chosen?.code} channel={channel} />
               )}
-              <AssemblyFinishStage
-                stage={selected}
-                apartment={apartment}
-                model={viewModel}
-                actorId={actorId}
-                role={role}
-                flow={finishFlow}
-              />
-            </>
-          ) : selected === current || (!current && selected === 'preparation') ? (
-            <AssemblyPreparation
-              key={`${selected}:${code}`}
-              apartment={apartment}
-              model={viewModel}
-              actorId={actorId}
-              role={role}
-            />
-          ) : (
-            <p>Только просмотр. Выбор вкладки не меняет этап сборки.</p>
-          )}
-        </section>
-      </div>
+            </Card>
+          </div>
+        )}
+        {FINISH.includes(selected) && (
+          <AssemblyFinishStage stage={selected} {...shared} flow={finishFlow} />
+        )}
+      </section>
     </section>
   );
 }

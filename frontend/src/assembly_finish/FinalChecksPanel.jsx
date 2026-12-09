@@ -146,10 +146,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
           </div>
         </section>
       )}
-      <p className="final-intro">
-        Устройства и наклейки уже проверены. Здесь — итоговое количество и работа комплекта вместе.
-        Не снимайте его со стенда до завершения этапа.
-      </p>
+      <p className="final-intro">Не снимайте комплект со стенда до завершения проверок.</p>
       <Reason text={view.reason} />
       {tests.noScenarios && <p className="muted">{FINAL_TEXT.noScenarios}</p>}
       {tests.rows.map((row, i) => {

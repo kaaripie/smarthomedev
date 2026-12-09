@@ -5,6 +5,7 @@ import { HeadLabelPrint } from './HeadLabelPrint.jsx';
 
 export function HeadMarking({ apartment, model, actorId, role, code }) {
   const [deviceLabel, setDeviceLabel] = useState(false);
+  const [printed, setPrinted] = useState(false);
   const [slotLabel, setSlotLabel] = useState(false);
   const [preview, setPreview] = useState(null);
   const view = headMarkingState(model.registry, apartment, actorId, code);
@@ -16,32 +17,41 @@ export function HeadMarking({ apartment, model, actorId, role, code }) {
   }
   return (
     <section aria-label={`Маркировка ${code}`}>
-      <BodyS>Маркировка: {code} на устройстве и слоте коробки.</BodyS>
-      <BodyS>
-        Здесь фиксируется только фактическое наклеивание готовых наклеек. Печать и её результат этим
-        действием не подтверждаются. Этап наладки не завершается.
-      </BodyS>
+      <h4>3. Маркировка</h4>
       {view.reason && <BodyS>{view.reason}</BodyS>}
       <HeadLabelPrint apartment={apartment} model={model} actorId={actorId} code={code} />
+      <Checkbox
+        label="Напечатаны"
+        checked={printed || view.marked}
+        disabled={disabled}
+        onChange={() => {
+          setPreview(null);
+          setPrinted(!printed);
+          if (printed) {
+            setDeviceLabel(false);
+            setSlotLabel(false);
+          }
+        }}
+      />
       {view.marked ? (
         <BodyS>Маркировка текущего экземпляра подтверждена.</BodyS>
       ) : (
         <>
           <Checkbox
-            label={`Код ${code} наклеен на устройство`}
+            label="Наклеена на устройство"
             checked={deviceLabel}
-            disabled={disabled}
+            disabled={disabled || !printed}
             onChange={() => change(setDeviceLabel, !deviceLabel)}
           />
           <Checkbox
-            label={`Код ${code} наклеен на слот коробки`}
+            label="Наклеена на слот"
             checked={slotLabel}
-            disabled={disabled}
+            disabled={disabled || !printed}
             onChange={() => change(setSlotLabel, !slotLabel)}
           />
           <Button
             text="Подтвердить маркировку"
-            disabled={disabled || !deviceLabel || !slotLabel}
+            disabled={disabled || !printed || !deviceLabel || !slotLabel}
             onClick={() => {
               model.invalidate();
               setPreview({
@@ -51,6 +61,7 @@ export function HeadMarking({ apartment, model, actorId, role, code }) {
                 code,
                 expectedRevision: model.registry.revision,
                 expectedBinding: view.token,
+                printed,
                 deviceLabel,
                 slotLabel,
               });

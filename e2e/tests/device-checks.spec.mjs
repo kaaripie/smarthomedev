@@ -158,7 +158,7 @@ test('UC-08: S1 по каналам, S2 и Ws1 — этап «Устройств
     dialog
       .getByRole('complementary', { name: 'Комнаты и устройства' })
       .getByRole('button', { name: /^S1 · Основной свет/ }),
-  ).toContainText('✓');
+  ).toHaveAccessibleName(/Проверено$/);
   await expect(card).toContainText('Позиция завершена ·');
 
   // Ws1 — датчик протечки без настроек: событие приходит от прибора (демо).
@@ -175,7 +175,7 @@ test('UC-08: S1 по каналам, S2 и Ws1 — этап «Устройств
   // Последняя отметка завершает этап: карточка «Устройства» сменяется следующим этапом.
   await label(dialog, card, 'Ws1', { last: true });
 
-  await expect(dialog).toContainText('Текущий этап: Проверка комплекта');
+  await expect(dialog.getByRole('tab', {name:'Проверка комплекта',exact:true})).toHaveAttribute('aria-selected','true');
   await page.screenshot({ path: 'test-results/device-checks-tests.png', fullPage: true });
   const row = await apartment(page);
   expect(row.phase).toBe('tests');
@@ -214,7 +214,7 @@ test('UC-08/UC-11: на паузе проверки и маркировка не
   const card = await select(dialog, 'Ws1');
   await bind(dialog, card);
   await expect(card).toContainText('Протечка обнаружена');
-  await dialog.getByRole('button', { name: 'Приостановить работу', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByRole('region', { name: 'Подключение устройств' })).toContainText(
     'Работа приостановлена',
@@ -240,7 +240,7 @@ test('UC-08: пауза во время применения настроек �
     card.getByRole('progressbar', { name: 'Применение настроек к устройству' }),
   ).toBeVisible();
   // Во время активного применения пауза доступна в основном UI.
-  const pause = dialog.getByRole('button', { name: 'Приостановить работу', exact: true });
+  const pause = dialog.getByRole('button', { name: 'Приостановить', exact: true });
   await expect(pause).toBeEnabled();
   await pause.click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();

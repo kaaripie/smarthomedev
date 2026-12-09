@@ -6,7 +6,7 @@ import {
   projectTemplateState,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
+import { freshCabinetState } from '../demo/initial-state.mjs';
 import { createVersionDecisionMethods } from './version-decisions.mjs';
 import { createSelfAssignmentMethods } from './self-assignment.mjs';
 import { objectTechnicians } from './object-technicians.mjs';
@@ -92,7 +92,7 @@ export function createDemoStore(storage) {
     } catch {
       throw new ApiError('STORAGE', 'Хранилище браузера недоступно');
     }
-    if (!raw) return ensureUsersObjectState(initialRegistryState());
+    if (!raw) return ensureUsersObjectState(freshCabinetState());
     try {
       return ensureUsersObjectState(migrateRegistryState(JSON.parse(raw)));
     } catch {
@@ -266,7 +266,7 @@ export function createDemoApi(storage) {
       if (!Number.isSafeInteger(revision + 1)) {
         throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
       }
-      save({ ...initialRegistryState(), revision: revision + 1 });
+      save({ ...freshCabinetState(), revision: revision + 1 });
     },
   };
 }

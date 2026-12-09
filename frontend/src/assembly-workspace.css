@@ -99,7 +99,7 @@
 .found-device {
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--surface-transparent-positive, rgba(36, 178, 23, 0.08));
+  background: var(--surface-transparent-positive);
 }
 .found-device p {
   margin: 0 0 4px;
@@ -129,7 +129,7 @@
 }
 .stage-status.done,
 .flow-success {
-  color: var(--text-positive, #12872a);
+  color: var(--text-positive);
 }
 .device-settings ul {
   list-style: none;
@@ -155,7 +155,7 @@
 .flow-last-event {
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--surface-transparent-primary, rgba(8, 8, 8, 0.04));
+  background: var(--surface-transparent-primary);
   margin-block: 6px;
 }
 .channel-tabs {
@@ -174,7 +174,7 @@
   cursor: pointer;
 }
 .channel-tabs button.selected {
-  border-color: var(--text-accent, #1a9e32);
+  border-color: var(--text-accent);
   font-weight: 600;
 }
 .reaction-layout {
@@ -185,7 +185,7 @@
 .notice-warn {
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--surface-transparent-warning, rgba(250, 155, 0, 0.12));
+  background: var(--surface-transparent-warning);
 }
 .label-cards {
   display: flex;
@@ -200,7 +200,7 @@
   border-radius: 10px;
 }
 .label-card strong {
-  font-size: 24px;
+  font-size: var(--cab-type-page);
 }
 .label-frame {
   width: 1px;

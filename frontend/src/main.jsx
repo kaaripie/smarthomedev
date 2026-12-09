@@ -34,6 +34,7 @@ import {
   templateStates,
 } from './registry-view.mjs';
 import './styles.css';
+import './installer-card.css';
 import { demoBuild } from './build-mode.mjs';
 import { parseResidentRoute } from './resident/route.mjs';
 import { useResidentRegistry } from './resident/ResidentRegistry.jsx';
@@ -125,7 +126,12 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh 
   }, [registryRevision, overviewRevision, model.busy, model.isDemo]);
   return (
     <RegistryScreen
-      model={{ ...model, api: scoped, switchDemoActor: onSwitchActor }}
+      model={{
+        ...model,
+        api: scoped,
+        switchDemoActor: onSwitchActor,
+        object: workspace.objects.find((o) => o.id === workspace.selectedObjectId),
+      }}
       resident={resident}
       service={service}
       role={workspace.role}

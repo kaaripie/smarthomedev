@@ -185,8 +185,8 @@ test('негатив: «Не соответствует» блокирует э�
   ).toBeDisabled();
   // Упаковка и пломба недоступны: вкладка только для просмотра, команд пломбы нет.
   await tab(dialog, 'Упаковка').click();
-  await expect(dialog.getByRole('tabpanel')).toContainText('Только просмотр');
-  await expect(dialog.getByRole('checkbox', { name: /Пломба физически наклеена/ })).toHaveCount(0);
+  await expect(dialog.getByRole('tabpanel')).toContainText('Можно просмотреть этап.');
+  await expect(dialog.getByRole('checkbox', { name: /Пломба физически наклеена/ })).toBeDisabled();
   await tab(dialog, 'Проверка комплекта').click();
   await online.getByRole('button', { name: 'Не соответствует', exact: true }).click();
   await negative
@@ -211,11 +211,11 @@ test('отмена и пауза не меняют данных; на паузе
   await negative.getByRole('button', { name: 'Отмена', exact: true }).click();
   await expect(negative).toHaveCount(0);
   expect(await raw(page)).toBe(before);
-  const controls = dialog.getByRole('region', { name: 'Управление сборкой', exact: true });
-  await controls.getByRole('button', { name: 'Приостановить работу', exact: true }).click();
+  const controls = dialog.getByRole('group', { name: 'Управление сборкой', exact: true });
+  await controls.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await controls.getByRole('button', { name: 'Отменить действие', exact: true }).click();
   expect(await raw(page)).toBe(before);
-  await controls.getByRole('button', { name: 'Приостановить работу', exact: true }).click();
+  await controls.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await controls.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(
     controls.getByRole('button', { name: 'Продолжить работу', exact: true }),

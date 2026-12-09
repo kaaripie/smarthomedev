@@ -1,3 +1,4 @@
+import { DemoTechnicianSession } from './DemoTechnicianSession.jsx';
 import React from 'react';
 import { BodyS, Button, Select } from '@salutejs/sdds-serv';
 import { roles } from '../domain.mjs';
@@ -10,19 +11,22 @@ export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
     return { value: account.actorId, label };
   });
   return (
-    <div className="role">
-      <Select
-        aria-label="Демонстрационный аккаунт"
-        size="s"
-        items={options}
-        value={actorId}
-        disabled={disabled}
-        onChange={(...args) => {
-          const next = args.find((item) => typeof item === 'string');
-          if (options.some((item) => item.value === next)) onChange(next);
-        }}
-      />
-    </div>
+    <>
+      <div className="role">
+        <Select
+          aria-label="Демонстрационный аккаунт"
+          size="s"
+          items={options}
+          value={actorId}
+          disabled={disabled}
+          onChange={(...args) => {
+            const next = args.find((item) => typeof item === 'string');
+            if (options.some((item) => item.value === next)) onChange(next);
+          }}
+        />
+      </div>
+      <DemoTechnicianSession {...{ accounts, actorId, disabled, onChange }} />
+    </>
   );
 }
 
