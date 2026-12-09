@@ -13,6 +13,19 @@ for (const width of [1440, 390])
       .getByRole('link', { name: 'Шаблоны', exact: true })
       .click();
     const table = family.getByRole('table');
+    const toolbar = page.getByRole('group', { name: 'Действия с шаблонами' });
+    const refresh = toolbar.getByRole('button', { name: 'Обновить данные' });
+    await expect(page.getByRole('button', { name: 'Обновить данные' })).toHaveCount(1);
+    const controls = await Promise.all(
+      [
+        refresh,
+        toolbar.getByRole('button', { name: 'Импорт файлов' }),
+        toolbar.getByRole('button', { name: '＋ Создать' }),
+      ].map((c) => c.boundingBox()),
+    );
+    expect(controls.every((c) => c && Math.abs(c.y - controls[0].y) < 2)).toBe(true);
+    expect(controls[0].x + controls[0].width).toBeLessThanOrEqual(controls[1].x);
+    await refresh.click();
     await expect(table.getByRole('columnheader')).toHaveText([
       'Версия',
       'Статус',
@@ -24,6 +37,10 @@ for (const width of [1440, 390])
     const rows = table.locator('tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Черновик');
+    const remove = rows.first().getByRole('button', { name: 'Удалить', exact: true });
+    for (const action of [remove, find('Удалить шаблон')]) {
+      await expect(action).toHaveCSS('background-color', /transparent|, 0\)$/);
+    }
     await expect(rows.last()).toContainText('Опубликована');
     const count = table.getByRole('button', { name: 'Квартиры с версией v2: 5' });
     await expect(count).toHaveAttribute('aria-haspopup', 'dialog');
@@ -48,8 +65,19 @@ for (const width of [1440, 390])
       expect(Math.abs(geometry[0])).toBeLessThan(3);
       expect(geometry[1]).toBeLessThan(24);
       expect(Math.abs(geometry[2])).toBeLessThan(3);
+      const rowSize = await remove.boundingBox(),
+        familySize = await find('Переименовать').boundingBox();
+      expect(rowSize.height).toBeLessThan(familySize.height);
+      expect(rowSize.height).toBeLessThanOrEqual(26);
     }
     await page.screenshot({ path: 'test-results/templates-families-' + width + '.png' });
+    await remove.click();
+    const confirmation = page.getByRole('dialog', { name: 'Удалить версию' });
+    await expect(confirmation.getByRole('button', { name: 'Удалить', exact: true })).not.toHaveCSS(
+      'background-color',
+      /transparent|, 0\)$/,
+    );
+    await confirmation.getByRole('button', { name: 'Закрыть' }).click();
     await count.click();
     await expect(page.getByRole('dialog')).toContainText('Применён к квартирам: 5');
   });

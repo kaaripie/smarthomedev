@@ -70,6 +70,7 @@ export function TemplatesSection({
   templateId,
   listHash,
   registerLeaveGuard,
+  onRefresh,
 }) {
   const [toast, setToast] = useState(() => {
     const text = flash;
@@ -326,6 +327,7 @@ export function TemplatesSection({
             location.hash = openHref(id);
           }}
           key={listEpoch}
+          onRefresh={onRefresh}
           onReport={(id) => openReport(id)}
           onDecisions={openDecisions}
           onShowApplied={openApplied}

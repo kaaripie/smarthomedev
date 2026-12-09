@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import RefreshOutline from '@salutejs/sdds-icons/16/RefreshOutline';
 import {
   Badge,
   BodyS,
@@ -101,7 +102,8 @@ function ActionButton({ subject, action, text, onClick, view = 'secondary' }) {
   return (
     <Button
       size="s"
-      view={view}
+      view={action === 'delete' ? 'clear' : view}
+      className={action === 'delete' ? 'templates-delete-action' : undefined}
       text={text}
       disabled={Boolean(subject.blockers[action])}
       onClick={onClick}
@@ -194,7 +196,6 @@ function FamilyBlock({ family, manage, act, external }) {
             subject={row}
             action="delete"
             text="Удалить"
-            view="critical"
             onClick={() => act.deleteVersion(family, row)}
           />
         </div>
@@ -244,7 +245,6 @@ function FamilyBlock({ family, manage, act, external }) {
                 subject={family}
                 action="delete"
                 text="Удалить шаблон"
-                view="critical"
                 onClick={() => act.deleteFamily(family)}
               />
             </div>
@@ -330,6 +330,18 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
     deleteVersion: (family, version) => setDialog({ kind: 'deleteVersion', family, version }),
   };
 
+  const refresh = external.onRefresh && (
+    <Button
+      size="s"
+      view="secondary"
+      aria-label="Обновить данные"
+      title="Обновить данные"
+      onClick={external.onRefresh}
+    >
+      <span className="templates-refresh-caption">Обновить данные</span>
+      <RefreshOutline aria-hidden="true" className="templates-refresh-icon" />
+    </Button>
+  );
   if (error?.code === 'FORBIDDEN') {
     return (
       <div className="templates-empty" role="status">
@@ -337,14 +349,18 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
         <BodyS>
           Просмотр доступен инженеру, администратору и РП интегратора в доступных объектах.
         </BodyS>
+        {refresh}
       </div>
     );
   }
   if (error) {
     return (
-      <p role="alert" className="templates-error">
-        {error.message || 'API кабинета недоступен'}
-      </p>
+      <div>
+        <p role="alert" className="templates-error">
+          {error.message || 'API кабинета недоступен'}
+        </p>
+        {refresh}
+      </div>
     );
   }
   if (!data) return <BodyS role="status">Загрузка…</BodyS>;
@@ -359,7 +375,12 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           </H3>
           <BodyS>{data.subtitle}</BodyS>
         </div>
-        <div className="templates-actions">
+        <div
+          className="templates-actions templates-head-actions"
+          role="group"
+          aria-label="Действия с шаблонами"
+        >
+          {refresh}
           {data.capabilities.import && external.onImport && (
             <Button
               size="s"

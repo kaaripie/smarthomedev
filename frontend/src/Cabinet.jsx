@@ -225,6 +225,8 @@ export function Cabinet({ RegistrySection }) {
   const allPeopleAllowed = workspace?.profileMenu.some((item) => item.id === 'allpeople');
   const sectionAllowed = sections.some((item) => item.id === route.page);
   const page = route.page;
+  const templateDetailId = route.objectId === objectId ? route.templateId : undefined;
+  const templateList = sectionAllowed && page === 'templates' && !templateDetailId;
   const identity = workspace ? { role: workspace.role, actorId: workspace.account.id } : {};
   const pageProps = {
     api,
@@ -409,7 +411,9 @@ export function Cabinet({ RegistrySection }) {
                 workspace.profileMenu.find((item) => item.id === page)?.label ||
                 'Раздел'}
             </BodyS>
-            <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
+            {!templateList && (
+              <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
+            )}
           </div>
           {page === 'profile' && profileAllowed ? (
             <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
@@ -429,7 +433,8 @@ export function Cabinet({ RegistrySection }) {
           ) : page === 'templates' ? (
             <TemplatesSection
               {...ctx}
-              templateId={route.objectId === objectId ? route.templateId : undefined}
+              templateId={templateDetailId}
+              onRefresh={refresh}
               listHash={cabinetHash(objectId, 'templates')}
               registerLeaveGuard={setLeaveGuard}
             />
