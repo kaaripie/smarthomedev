@@ -13,7 +13,25 @@ function query() {
   return new URLSearchParams(location.hash.split('?')[1] || '');
 }
 const labels = { service: 'Сервис', rework: 'Доработка' };
-const short = (s, max = 42) => (s.length > max ? s.slice(0, max - 1) + '…' : s || 'Нет данных');
+function stamp(value) {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(
+      value,
+    );
+  if (!match) return value || 'Нет данных';
+  const [, year, month, day, clock, zone] = match;
+  return (
+    <time dateTime={value} title={value}>
+      {day}.{month}.{year}
+      {clock && (
+        <small>
+          {clock}
+          {zone === 'Z' ? ' UTC' : zone || ''}
+        </small>
+      )}
+    </time>
+  );
+}
 export function WorkArchivePage({ api, identity, objectId }) {
   const [params, setParams] = useState(query),
     [data, setData] = useState(null),
@@ -98,7 +116,7 @@ export function WorkArchivePage({ api, identity, objectId }) {
           .filter(Boolean),
       ),
     ].sort();
-  const col = (id, label, fn = (r) => r[id]) => ({ id, label, renderCell: (_, r) => short(fn(r)) });
+  const col = (id, label) => ({ id, label, renderCell: (_, r) => r[id] || 'Нет данных' });
   const columns = [
     {
       id: 'number',
@@ -117,10 +135,18 @@ export function WorkArchivePage({ api, identity, objectId }) {
     },
     col('mode', 'Тип'),
     col('basis', 'Основание'),
-    col('author', 'Инициатор'),
-    col('workers', 'Исполнитель', (r) => r.currentWorker || ''),
-    col('started', 'Начало'),
-    col('finished', 'Конец'),
+    {
+      id: 'author',
+      label: 'Участники',
+      renderCell: (_, r) => (
+        <div>
+          Инициатор: {r.author || 'Нет данных'}
+          <small>Исполнитель: {r.currentWorker || 'Нет данных'}</small>
+        </div>
+      ),
+    },
+    { id: 'started', label: 'Начало', renderCell: (_, r) => stamp(r.started) },
+    { id: 'finished', label: 'Конец', renderCell: (_, r) => stamp(r.finished) },
     col('workList', 'Объём работ'),
     col('types', 'Вид работ'),
     col('outcome', 'Итог'),
@@ -133,7 +159,7 @@ export function WorkArchivePage({ api, identity, objectId }) {
     }
   }
   return (
-    <section aria-label="Архив работ">
+    <section className="work-archive" aria-label="Архив работ">
       <header className="page-heading">
         <H3 as="h1">Работы</H3>
         <Button view="secondary" text="Скачать XLSX" disabled={!data || !!invalid} onClick={save} />
@@ -157,7 +183,7 @@ export function WorkArchivePage({ api, identity, objectId }) {
         ))}
       </div>
       <CabinetDisclosure title="Дополнительные фильтры">
-        <div className="filters">
+        <div className="work-filter-grid work-filter-extra">
           {select('author', 'Инициатор', choices('author'))}
           {select('workType', 'Вид работ', choices('types'))}
         </div>
