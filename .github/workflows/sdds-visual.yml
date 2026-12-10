@@ -1,0 +1,58 @@
+name: SDDS visual branch checks
+
+on:
+  push:
+    branches: [feat/sdds-visual]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/sdds-quality.yml
+
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      E2E_FULL: '1'
+      E2E_VISUAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix e2e --ignore-scripts --no-audit --no-fund
+      - name: Run unit tests
+        run: node --test scripts/test-all.mjs
+      - name: Build frontend
+        run: npm --prefix frontend run build
+      - name: Install Chromium
+        working-directory: e2e
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Run full browser suite
+        working-directory: e2e
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          git rev-parse HEAD > reports/source-revision.txt
+          npm test 2>&1 | tee reports/browser.log
+      - name: Check tracked dependencies unchanged
+        if: always()
+        run: git diff --exit-code -- frontend tooling e2e/package.json e2e/package-lock.json
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-visual-browser-${{ github.sha }}
+          path: |
+            e2e/reports/
+            e2e/test-results/
+          if-no-files-found: warn
+          retention-days: 7
