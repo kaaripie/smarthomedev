@@ -85,6 +85,7 @@ async function startNewApartment(page, number, template) {
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   if (number === '102') {
     await button(prep, 'Приостановить квартиру 201').click();
+    await prep.getByRole('textbox', { name: 'Причина паузы' }).fill('Смена стенда');
     await button(prep, 'Подтвердить действие').click();
     await expect(
       prep.getByRole('checkbox', { name: 'Весь состав приборов подготовлен' }),

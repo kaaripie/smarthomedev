@@ -91,6 +91,7 @@ test('pausing discards the old preview and blocks new label preparation', async 
   await dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Нет этикеток');
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toHaveCount(0);
   await expect(

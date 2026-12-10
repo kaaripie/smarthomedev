@@ -740,7 +740,10 @@ function RegistryScreen({
                 <Pick
                   label="Новое значение"
                   value={target}
-                  options={(preview.kind === 'template' ? templates : workers).map((x) => ({
+                  options={(preview.kind === 'template'
+                    ? templates.filter((t) => !t.archived)
+                    : workers
+                  ).map((x) => ({
                     value: x.id,
                     label: x.name + (x.version ? ` · v${x.version}` : ''),
                   }))}

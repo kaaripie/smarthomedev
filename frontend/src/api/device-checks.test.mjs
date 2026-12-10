@@ -141,7 +141,13 @@ function workSession(t) {
       }
     },
   });
-  return (action) => api.changeWorkSession({ ...t.base, action, expectedRevision: t.rev() });
+  return (action) =>
+    api.changeWorkSession({
+      ...t.base,
+      action,
+      pauseReason: 'Пауза стенда',
+      expectedRevision: t.rev(),
+    });
 }
 
 test('a second session cannot pause or replace a worker during a real device check', async () => {

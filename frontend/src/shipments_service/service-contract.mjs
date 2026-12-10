@@ -75,12 +75,7 @@ const ACTIONS = [
 ];
 const STATUSES = [...Object.values(serviceStatuses), 'Закрыто', 'Отозвано'];
 const ORIGINS = ['Застройщик', 'Интегратор'];
-const START_REASONS = [
-  'NOT_STARTABLE',
-  'LINKED_TO_UPDATE',
-  'WORKER_HAS_ACTIVE_APARTMENT',
-  'VERSION_PENDING',
-];
+const START_REASONS = ['NOT_STARTABLE', 'LINKED_TO_UPDATE', 'VERSION_PENDING'];
 const COMMAND_RESULT_KEYS = ['revision', 'actorId', 'role', 'request', 'message'];
 
 const person = (value) =>
@@ -207,14 +202,7 @@ export function serviceRequestMatches(item, expected, session) {
   const { start, complete, pause, resume } = item.blockers;
   if (start !== undefined) {
     if (!item.allowedActions.includes('start')) return false;
-    if (
-      !blocker(
-        start,
-        START_REASONS,
-        start.reason === 'WORKER_HAS_ACTIVE_APARTMENT' ? ['apartmentNumber'] : [],
-      )
-    )
-      return false;
+    if (!blocker(start, START_REASONS)) return false;
   }
   if (complete !== undefined) {
     if (!item.allowedActions.includes('complete')) return false;

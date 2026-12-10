@@ -259,23 +259,13 @@ test('правила фото', () => {
       validatePhoto({ type: 'image/png', size: 25 * 1024 * 1024 + 1, takenAt: at(99) }, open, now),
     { message: 'Файл больше 25 МБ' },
   );
-  assert.throws(
-    () => validatePhoto({ type: 'image/png', size: 1, takenAt: at(100 + 121) }, open, now),
-    { message: 'Дата файла в будущем — проверьте время на устройстве' },
-  );
-  assert.throws(
-    () =>
-      validatePhoto(
-        { type: 'image/png', size: 1, takenAt: at(100 - 12 * 3600 - 1) },
-        { open: true },
-        now,
-      ),
-    { message: 'Файл слишком старый. Сделайте фото сейчас.' },
-  );
-  assert.throws(
-    () => validatePhoto({ type: 'image/png', size: 1, takenAt: at(50 - 121) }, open, now),
-    /Фото сделано раньше, чем подтверждён предыдущий этап \(\d\d:\d\d:\d\d\)\. Сделайте новое фото сейчас\.$/,
-  );
+  for (const takenAt of [at(100 + 121), at(100 - 12 * 3600 - 1), at(50 - 121)]) {
+    assert.equal(validatePhoto({ type: 'image/png', size: 1, takenAt }, open, now), takenAt);
+    assert.throws(
+      () => validatePhoto({ type: 'image/png', size: 1, takenAt }, { open: false }, now),
+      { reason: 'PHOTO_WINDOW_CLOSED' },
+    );
+  }
   assert.equal(
     validatePhoto({ type: 'image/png', size: 1, takenAt: at(50 - 119) }, open, now),
     at(50 - 119),

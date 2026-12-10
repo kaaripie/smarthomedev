@@ -75,6 +75,7 @@ test('UC-07/UC-11: search blocks pause until stopped, and the paused kit cannot 
   await expect(dialog).toContainText('Дождитесь завершения поиска или операции');
   await card.getByRole('button', { name: 'Остановить поиск', exact: true }).click();
   await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Ожидаем стенд');
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByRole('region', { name: 'Подключение устройств' })).toContainText(
     'Работа приостановлена. Нажмите «Продолжить» в верхнем блоке.',

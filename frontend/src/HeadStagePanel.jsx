@@ -40,11 +40,19 @@ export function StageSessionControls({
           <BodyS>
             {label}: квартира {apartment.number}
           </BodyS>
+          {request.action === 'pause' && (
+            <TextField
+              size="s"
+              label="Причина паузы"
+              value={request.pauseReason || ''}
+              onChange={(e) => setRequest({ ...request, pauseReason: e.target.value })}
+            />
+          )}
           <Button
             size="xs"
             view="accent"
             text="Подтвердить действие"
-            disabled={model.busy}
+            disabled={model.busy || (request.action === 'pause' && !request.pauseReason?.trim())}
             onClick={() => {
               const command = request;
               setRequest(null);

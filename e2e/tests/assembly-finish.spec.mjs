@@ -232,6 +232,7 @@ test('отмена и пауза не меняют данных; на паузе
   await controls.getByRole('button', { name: 'Отменить действие', exact: true }).click();
   expect(await raw(page)).toBe(before);
   await controls.getByRole('button', { name: 'Приостановить', exact: true }).click();
+  await controls.getByRole('textbox', { name: 'Причина паузы' }).fill('Пауза стенда');
   await controls.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(
     controls.getByRole('button', { name: 'Продолжить работу', exact: true }),

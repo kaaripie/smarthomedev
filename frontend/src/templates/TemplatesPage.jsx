@@ -224,6 +224,7 @@ function FamilyBlock({ family, manage, act, external }) {
         <div className="templates-family-header">
           <div>
             <H4 as="h2">{family.name}</H4>
+            {family.archived && <Badge size="s" view="secondary" text="Архивный" />}
             <BodyXS className="templates-family-attribution">
               Последнее изменение: <Person attribution={family.attribution} /> ·{' '}
               {family.attribution.dateLabel}
@@ -255,6 +256,12 @@ function FamilyBlock({ family, manage, act, external }) {
                 action="delete"
                 text="Удалить шаблон"
                 onClick={() => act.deleteFamily(family)}
+              />
+              <ActionButton
+                subject={family}
+                action="archive"
+                text="Архивировать"
+                onClick={() => act.archive(family)}
               />
             </div>
           )}
@@ -336,6 +343,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
       setDialog({ kind: 'rename', family });
     },
     deleteFamily: (family) => setDialog({ kind: 'deleteFamily', family }),
+    archive: (family) => setDialog({ kind: 'archive', family }),
     deleteVersion: (family, version) => setDialog({ kind: 'deleteVersion', family, version }),
   };
 
@@ -500,6 +508,21 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           <NameField label="Название" value={name} onChange={setName} />
           <BodyS as="p">
             Имя изменится у всех версий без новой конфигурации, проверок или работ.
+          </BodyS>
+        </TemplatesDialog>
+      )}
+      {dialog?.kind === 'archive' && (
+        <TemplatesDialog
+          id="templates-archive-family"
+          title="Архивировать шаблон"
+          confirmLabel="Архивировать"
+          busy={busy}
+          onClose={close}
+          onConfirm={() => run('archiveTemplateFamily', { familyId: dialog.family.familyId })}
+        >
+          <BodyS>
+            «{dialog.family.name}» больше нельзя будет выбрать. Уже назначенные квартиры не
+            изменятся.
           </BodyS>
         </TemplatesDialog>
       )}

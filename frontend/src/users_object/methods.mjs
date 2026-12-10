@@ -176,6 +176,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
       else {
         row.needsReassignment = true;
         if (row.started) {
+          if (!row.paused) row.pauseStartedAt = new Date().toISOString();
           row.paused = true;
           row.pauseReason = 'Прочее';
         }

@@ -319,7 +319,7 @@ test('отзыв: только автор и только до решения', 
   await rejects(service.withdrawServiceRequest(dev, ref), 'CONFLICT', null, 'STATUS_CHANGED');
 });
 
-test('старт: назначенный наладчик, одна активная квартира (эталон «045»)', async () => {
+test('сервис начинает только назначенный наладчик, активная сборка не приостанавливается', async () => {
   const { service, state } = fixture();
   const ref = { objectId: 'o1', requestId: 'SRV-104' };
   await rejects(
@@ -328,15 +328,11 @@ test('старт: назначенный наладчик, одна активн
     'Начать работу может назначенный наладчик после подтверждения заявки',
   );
   await rejects(service.startServiceWork(rp, ref), 'CONFLICT', null, 'NOT_STARTABLE');
-  await rejects(
-    service.startServiceWork(tech, ref),
-    'CONFLICT',
-    'Сначала приостановите квартиру 045',
-    'WORKER_HAS_ACTIVE_APARTMENT',
-  );
   const view = await service.getApartmentService(tech, { objectId: 'o1', apartmentId: 'a034' });
   assert.deepEqual(view.open.allowedActions, ['start']);
-  assert.equal(view.open.blockers.start.reason, 'WORKER_HAS_ACTIVE_APARTMENT');
+  assert.equal(view.open.blockers.start, undefined);
+  await service.startServiceWork(tech, ref);
+  assert.notEqual(state().rows.find((r) => r.id === 'a045').paused, true);
   const free = fixture((s) => {
     s.rows.find((row) => row.id === 'a045').paused = true;
   });
@@ -346,7 +342,7 @@ test('старт: назначенный наладчик, одна активн
   const row = free.state().rows.find((item) => item.id === 'a034');
   assert.deepEqual([row.sealed, row.started, row.paused], [false, true, false]);
   assert.equal(free.state().audit[0].text, 'Начат сервис SRV-104 по квартире 034');
-  assert.equal(state().services.find((item) => item.id === 'SRV-104').status, 'Подтверждена');
+  assert.equal(state().services.find((item) => item.id === 'SRV-104').status, 'Работы начаты');
 });
 
 test('завершение: после паузы нужно продолжить работы, указать объём и вид', async () => {
@@ -634,7 +630,7 @@ test('зеркало: workCase «В работе» – общий признак
     [true, 'service', 'SRV-105', 'В работе'],
   );
   row.paused = false;
-  assert.equal(activeApartment(state, 'tech', 'a049')?.id, 'a031');
+  assert.notEqual(activeApartment(state, 'tech', 'a049')?.id, 'a031');
   assert.deepEqual(rules.serviceInviteBlocker(row, state), {
     reason: 'SERVICE_OPEN',
     message: 'Сначала закройте или отзовите сервисное обращение',

@@ -1,4 +1,5 @@
 import { collectWorkRecords } from '../archive/work-records.mjs';
+import { longPauseDeadline } from './production-calendar.mjs';
 // В схеме 3 у квартиры хранится только kitStatus. Поля старого DTO являются
 // проекцией для существующих экранов и обработчиков команд, а не полями хранилища.
 export const kitStatuses = Object.freeze({
@@ -75,7 +76,11 @@ export function statusAfterCommand(row, services = []) {
     return row.paused ? 'K8' : 'K7';
   }
   if (row.sealed) return 'K5';
-  if (row.paused) return row.kitStatus === 'K4d' ? 'K4d' : 'K4';
+  if (row.paused)
+    return row.kitStatus === 'K4d' ||
+      (row.kitStatus === 'K4' && Date.parse(longPauseDeadline(row)) <= Date.now())
+      ? 'K4d'
+      : 'K4';
   if (row.started) return 'K3';
   return row.tpl ? 'K2' : 'K1';
 }

@@ -15,6 +15,7 @@ export const TEMPLATE_VERSION_ACTIONS = Object.freeze([
   'showApplied',
 ]);
 export const TEMPLATE_FAMILY_ACTIONS = Object.freeze([
+  'archive',
   'newVersion',
   'duplicate',
   'rename',
@@ -98,6 +99,7 @@ export const templateSchemas = Object.freeze({
     properties: {
       familyId: { type: 'string' },
       name: { type: 'string' },
+      archived: { type: 'boolean' },
       duplicateSource: {
         type: ['object', 'null'],
         description:
@@ -250,6 +252,14 @@ export const templateOperations = Object.freeze([
       'Имя уникально в объекте: trim, схлопывание пробелов, toLocaleLowerCase("ru-RU").',
       'Квартиры, история решений, changeReport, baseSnapshot, публикация и редакции размещения не копируются.',
     ],
+  ),
+  command(
+    'archiveTemplateFamily',
+    'Архивировать семейство для новых назначений и смены шаблона',
+    { familyId: 'string' },
+    { changed: 'boolean' },
+    [{ code: 'NOT_FOUND', reason: 'TEMPLATE_FAMILY_NOT_FOUND' }],
+    [],
   ),
   command(
     'renameTemplateFamily',

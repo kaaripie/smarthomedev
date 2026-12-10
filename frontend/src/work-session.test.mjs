@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { initialRegistryState } from './demo/initial-state.mjs';
 import { createDemoApi } from './api/demo.mjs';
 import { activeApartment } from './api/work-session.mjs';
+import { longPauseDeadline } from './api/production-calendar.mjs';
 
 function setup(patch = {}, otherPatch = {}) {
   const state = initialRegistryState();
@@ -38,17 +39,56 @@ function setup(patch = {}, otherPatch = {}) {
     actorId: 'w1',
     rowId: 'a3',
     action: 'pause',
+    pauseReason: 'Ожидаем расходные материалы',
     expectedRevision: 0,
   };
   return { api: createDemoApi(store), store, request };
 }
 
 const apartment = (state) => state.rows.find((row) => row.id === 'a3');
+test('К4: пустая причина отклонена без записи; календарная граница ставит К4д один раз', async (t) => {
+  const start = Date.parse('2026-12-29T22:17:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const { api, store, request } = setup();
+  const before = store.value;
+  for (const pauseReason of [null, ' \t ', 7]) {
+    await assert.rejects(api.changeWorkSession({ ...request, pauseReason }), {
+      code: 'VALIDATION',
+    });
+    assert.equal(store.value, before);
+  }
+  await api.changeWorkSession({ ...request, pauseReason: '  Ожидаем электрика  ' });
+  const paused = apartment(unpackStoredKitState(JSON.parse(store.value)));
+  assert.equal(paused.workSessionHistory.at(-1).reason, 'Ожидаем электрика');
+  const due = Date.parse('2027-01-14T22:17:00Z');
+  assert.equal(Date.parse(longPauseDeadline(paused)), due);
+  t.mock.timers.setTime(due - 1);
+  assert.equal(apartment(await api.getRegistry()).kitStatus, 'K4');
+  t.mock.timers.setTime(due);
+  const registry = await api.getRegistry();
+  assert.equal(apartment(registry).kitKey, 'longPause');
+  assert.equal(apartment(registry).kitLabel, 'Приостановлен – долго');
+  assert.equal(apartment(JSON.parse(store.value)).kitStatus, 'K4d');
+  const saved = store.value;
+  await api.getRegistry();
+  assert.equal(store.value, saved);
+  await api.changeWorkSession({
+    ...request,
+    action: 'resume',
+    expectedRevision: registry.revision,
+  });
+  assert.equal(apartment(JSON.parse(store.value)).kitStatus, 'K3');
+  assert.equal(
+    longPauseDeadline({ pauseStartedAt: '2027-02-15T10:00:00Z' }),
+    '2027-02-20T10:00:00.000Z',
+  );
+});
 function progress(row) {
   const result = structuredClone(row);
   delete result.paused;
   delete result.kitStatus;
   delete result.workSessionHistory;
+  delete result.pauseStartedAt;
   return result;
 }
 
@@ -135,12 +175,11 @@ test('a legacy pending flag does not require a supervisor to allow pause or resu
   }
 });
 
-test('resume enforces one active apartment including service', async () => {
+test('resume enforces one active assembly or rework', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
     { worker: 'w1', checkInProgress: 'test-check' },
-    // Сервис отгруженного комплекта в работе (эталон: started && !paused).
-    { paused: false, workCase: { workerId: 'w1', status: 'В работе' } },
+    { paused: false, workCase: { kind: 'rework', workerId: 'w1', status: 'В работе' } },
   ]) {
     const { api, store, request } = setup({ paused: true }, other);
     const before = store.value;
@@ -151,10 +190,14 @@ test('resume enforces one active apartment including service', async () => {
   }
 });
 
-test('a paused service does not occupy the technician (prototype: started && !paused)', async () => {
+test('a running service does not occupy the technician', async () => {
   const { api, request } = setup(
     { paused: true },
-    { paused: true, workCase: { workerId: 'w1', status: 'В работе' } },
+    {
+      paused: false,
+      shipped: true,
+      workCase: { kind: 'service', workerId: 'w1', status: 'В работе' },
+    },
   );
   const result = await api.changeWorkSession({ ...request, action: 'resume' });
   assert.ok(result);

@@ -97,6 +97,7 @@ test('one RP+tech login: assign via normal preview, start and pause the assigned
   await bound.changeWorkSession({
     rowId: 'a2',
     action: 'pause',
+    pauseReason: 'Проверяем питание стенда',
     expectedRevision: result.revision,
   });
   const persisted = unpackStoredKitState(JSON.parse(storage.getItem(key))).rows.find(

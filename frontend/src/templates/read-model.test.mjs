@@ -82,7 +82,13 @@ test('инженер: кнопки строк и блокировки как в 
   }
   for (const id of ['tD1', 'tX1']) assert.deepEqual(byId[id].blockers, {});
   const families = Object.fromEntries(dto.families.map((family) => [family.familyId, family]));
-  assert.deepEqual(families.fA.allowedActions, ['newVersion', 'duplicate', 'rename', 'delete']);
+  assert.deepEqual(families.fA.allowedActions, [
+    'newVersion',
+    'duplicate',
+    'rename',
+    'delete',
+    'archive',
+  ]);
   assert.equal(families.fA.blockers.delete.message, 'Шаблон используется');
   assert.equal(families.fD.blockers.newVersion.reason, 'NO_PUBLISHED_VERSION');
   assert.equal(families.fD.blockers.delete, undefined);

@@ -129,6 +129,7 @@ test('active search blocks pause until exactly three minutes; late results canno
       actorId: 'w1',
       rowId: 'a3',
       action: 'pause',
+      pauseReason: 'Пауза стенда',
       expectedRevision: rev(),
     });
   t.mock.timers.tick(179999);
