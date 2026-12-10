@@ -34,7 +34,7 @@ export function workspacePositions(row, template) {
   });
 }
 
-export function captureReadyRecord({ row, at, workerName, document, seal }) {
+export function captureReadyRecord({ row, at, workerName, document, seal, facts }) {
   const template = row.snapshot || {};
   return copy({
     schema: 1,
@@ -48,6 +48,7 @@ export function captureReadyRecord({ row, at, workerName, document, seal }) {
     version: scalar(template.version ?? row.version),
     worker: scalar(workerName),
     positions: workspacePositions(row, template),
+    ...(facts ? { facts } : {}),
     history: list(row.finishJournal)
       .filter((entry) => entry?.text)
       .map((entry) => ({

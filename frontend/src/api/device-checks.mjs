@@ -345,9 +345,9 @@ function operationView(state, row, code) {
   };
 }
 
-export function deviceCheckView(state, row, actorId, p) {
+export function deviceCheckView(state, row, actorId, p, { client = true } = {}) {
   // Проекция UI по реестру клиента; команды ниже (locate) — строгий серверный предикат.
-  const reason = devicePairingReason(state, row, actorId, { client: true });
+  const reason = devicePairingReason(state, row, actorId, { client });
   const bound = text(row.bound?.[p.code]);
   const settings = settingsState(row, p);
   const done = positionDone(state, row, p.code);

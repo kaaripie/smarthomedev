@@ -87,6 +87,7 @@ test('all routes use cookies and CSRF without trusting client identity', async (
     const service = Object.hasOwn(serviceRequestRoutes, name);
     const scope = [
       'getApartmentArchive',
+      'getApartmentWorkspace',
       'getManualReturn',
       'startManualReturn',
       'updateManualReturn',
@@ -125,7 +126,10 @@ test('all routes use cookies and CSRF without trusting client identity', async (
     await api.getRegistry();
     const call = api[name]({ ...scope, actorId: 'forged', role: 'admin', expectedRevision: 7 });
     // Запросы приглашений сотрудника застройщика: ответ без scope/формы — CONTRACT (запрос ушёл).
-    if (name === 'getWorkArchive' || STAFF_INVITATION_QUERIES.includes(name))
+    if (
+      ['getWorkArchive', 'getApartmentWorkspace'].includes(name) ||
+      STAFF_INVITATION_QUERIES.includes(name)
+    )
       await assert.rejects(call, { code: 'CONTRACT' });
     else await call;
     const { url, options } = calls.at(-1);

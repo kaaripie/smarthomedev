@@ -1,4 +1,5 @@
 import { duringCheck } from '../api/pairing-pause.mjs';
+import { workspaceFacts } from './workspace-facts.mjs';
 // Команды API ЛК шагов «Проверка комплекта» и «Упаковка» (демо-сервер в браузере и эталон для Go).
 // Форма как у createAssemblyStartMethods: { role, actorId, rowId, expectedRevision, contextToken, … }.
 // Каждая команда заново строит проекцию из текущего состояния; браузерные флаги не используются.
@@ -231,6 +232,7 @@ export function createAssemblyFinishMethods({
         finalizeManualReturn(row, actorId, at, state.revision);
         row.readySnapshot = captureReadyRecord({
           row,
+          facts: workspaceFacts(state, row),
           at,
           workerName: personName(state, row.worker),
           document: kitDocumentModel(state, row),
