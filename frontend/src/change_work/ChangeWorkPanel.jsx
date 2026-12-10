@@ -5,6 +5,7 @@
  * (в реестре только последние версии семейств, а диалогу нужны все опубликованные шаблоны).
  */
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
+import { NegativeNotice } from '../notify.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
 import { TEXT, changeWorkView } from './rules.mjs';
@@ -184,7 +185,7 @@ export function ChangeWorkPanel({ apartment, model, role }) {
           </H5>
           <BodyS>{work.summary}</BodyS>
           {work.reason && <BodyS>Обоснование: {work.reason}</BodyS>}
-          {work.wasSealed && <BodyS className="notice warn">{TEXT.sealedWarn}</BodyS>}
+          {work.wasSealed && <NegativeNotice text={TEXT.sealedWarn} />}
           <CabinetDisclosure className="cw-diff" title={<>Что изменилось и что выполнить</>}>
             {work.kind === 'update' && <BodyS>{TEXT.updateNote}</BodyS>}
             <DiffReport rows={work.diff} />

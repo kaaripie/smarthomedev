@@ -1,5 +1,7 @@
+import { notifyFailure } from '../notice-channel.mjs';
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BodyS, Button, Checkbox } from '@salutejs/sdds-serv';
+import { Button, Checkbox } from '@salutejs/sdds-serv';
 import { catalogV812, model as catalogModel, typeName } from '../template_editor/catalog.mjs';
 import { physicalChannels } from '../template_editor/compatibility.mjs';
 import { LABELS } from './packing.mjs';
@@ -34,7 +36,13 @@ function PhotoThumb({ item, title, model, rowId }) {
     };
   }, [ref, rowId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!item) return <span>Фото нет</span>;
-  if (failed) return <span title={failed}>Фото сохранено, просмотр недоступен</span>;
+  if (failed)
+    return (
+      <>
+        <NegativeNotice text={failed} />
+        <span>Фото сохранено</span>
+      </>
+    );
   return url ? <img src={url} alt={'Фото: ' + title} /> : <span>Фото сохранено</span>;
 }
 
@@ -143,7 +151,6 @@ const positionSub = (p) => {
  */
 export function PackingPanel({ apartment, model, actorId, role, flow }) {
   const view = finishView(model, apartment, actorId, flow);
-  const [message, setMessage] = useState('');
   const docCache = useRef(null);
   const sealKey = view.packing?.seal ? JSON.stringify(view.packing.seal) : '';
   const sealUrl = useMemo(() => {
@@ -162,7 +169,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
     rowId: apartment.id,
     // Бинарь уходит на сервер ЛК (stage), затем привязывается командой с ревизией (attach).
     upload: async (kind, code, file) => {
-      setMessage('');
       await model.runApi(async (api) => {
         const thumb = await makeThumb(file);
         const staged = await api.stagePackingPhoto({
@@ -178,7 +184,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
     },
   };
   async function buildDocument() {
-    setMessage('');
     const signature = p.signature;
     try {
       const blob = await kitDocumentPdfBlob(p.document);
@@ -187,12 +192,12 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
       docCache.current = { signature, layout: p.document.layout.revision, blob };
       downloadBlob(blob, p.document.fileName);
     } catch (e) {
-      setMessage('PDF не сформирован: ' + (e?.message || ''));
+      notifyFailure('PDF не сформирован: ' + (e?.message || ''));
     }
   }
   async function openDocument() {
     const tab = window.open('', '_blank');
-    if (!tab) return setMessage('Разрешите открытие PDF в новой вкладке');
+    if (!tab) return notifyFailure('Разрешите открытие PDF в новой вкладке');
     try {
       const cached = docCache.current;
       const blob =
@@ -202,11 +207,10 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
       openBlob(tab, blob);
     } catch (e) {
       tab.close();
-      setMessage(e?.message || 'PDF не открыт');
+      notifyFailure(e?.message || 'PDF не открыт');
     }
   }
   async function downloadSeal() {
-    setMessage('');
     const signature = p.signature;
     try {
       const blob = sealPdfBlob(p.seal);
@@ -214,12 +218,12 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
       if (!out) return;
       downloadBlob(blob, p.seal.fileName);
     } catch (e) {
-      setMessage('PDF пломбы не сформирован: ' + (e?.message || ''));
+      notifyFailure('PDF пломбы не сформирован: ' + (e?.message || ''));
     }
   }
   function openSeal() {
     const tab = window.open('', '_blank');
-    if (!tab) return setMessage('Разрешите открытие PDF в новой вкладке');
+    if (!tab) return notifyFailure('Разрешите открытие PDF в новой вкладке');
     openBlob(tab, sealPdfBlob(p.seal));
   }
   const docs = p.ready.document;
@@ -229,11 +233,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
     <>
       {!(model.browsingStep && view.reason?.startsWith('Сначала подтвердите шаг')) && (
         <Reason text={view.reason} />
-      )}
-      {message && (
-        <BodyS role="alert" className="finish-reason">
-          {message}
-        </BodyS>
       )}
       {rb.active && (
         <section className="finish-card return-box" aria-label="Возврат в работу">
@@ -256,9 +255,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
         <section className="finish-card" aria-label="Перенос со стенда и вложения">
           <h2>Перенос со стенда и вложения</h2>
           {rb.changeWarning && (
-            <p className="notice warn">
-              Используйте новую коробку и новую пломбу. Старую пломбу не заклеивать.
-            </p>
+            <NegativeNotice text="Используйте новую коробку и новую пломбу. Старую пломбу не заклеивать." />
           )}
           <p>В коробке: {p.positions.length} физических приборов.</p>
           <PhotoBlock

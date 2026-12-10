@@ -221,7 +221,9 @@ test('UI stale confirmation does not persist or announce success', async ({ page
   }, KEY);
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
   await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Данные изменились');
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
+  ).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам.' })).toHaveCount(
     0,
   );

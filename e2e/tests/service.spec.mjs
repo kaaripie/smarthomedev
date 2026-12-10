@@ -113,7 +113,11 @@ test('передать → решить → назначить → начать;
   card = await openApartment(page, '302');
   const before = await stored(page);
   await button(card, 'Начать работу по сервису').click();
-  await toast(page, 'Сначала приостановите квартиру 201');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Сначала приостановите квартиру 201' }),
+  ).toBeVisible();
   expect((await stored(page)).revision).toBe(before.revision);
   await closeApartment(card);
   card = await openApartment(page, '201');
@@ -210,12 +214,20 @@ test('решение второй стороны: отклонение с обо
   await button(card, 'Передать в сервис').click();
   const form = modal(page, 'Передать в сервис · квартира 302');
   await button(form, 'Передать в сервис').click();
-  await toast(page, 'Укажите, что нужно сделать');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Укажите, что нужно сделать' }),
+  ).toBeVisible();
   await form
     .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
     .fill('Проверить хаб');
   await button(form, 'Передать в сервис').click();
-  await toast(page, 'Выберите место выполнения работ');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Выберите место выполнения работ' }),
+  ).toBeVisible();
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Стенд');
   await button(form, 'Передать в сервис').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText(
@@ -228,7 +240,11 @@ test('решение второй стороны: отклонение с обо
   await button(card.getByRole('status', { name: 'Сервис' }), 'Отклонить').click();
   const reject = modal(page, 'Отклонить заявку SRV-104');
   await button(reject, 'Отклонить').click();
-  await toast(page, 'Укажите обоснование отклонения');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Укажите обоснование отклонения' }),
+  ).toBeVisible();
   await reject
     .getByRole('textbox', { name: 'Обоснование отклонения (обязательно)', exact: true })
     .fill('Работы не требуются');

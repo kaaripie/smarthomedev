@@ -179,7 +179,11 @@ test('HTTP: квартирные команды требуют и роли ин�
       await page.goto(origin + '/?visit=' + ++visit + '#/objects/' + site + '/apartments');
       const allowed = apartments && roles.includes('engineer');
       if (apartments && !allowed)
-        await expect(page.getByRole('alert')).toContainText('Некорректный ответ API кабинета');
+        await expect(
+          page
+            .getByRole('alert', { name: 'Уведомление' })
+            .filter({ hasText: 'Некорректный ответ API кабинета' }),
+        ).toBeVisible();
       else await expect(page.getByRole('table').getByText('107', { exact: true })).toBeVisible();
       for (const label of ['Добавить квартиру', 'Импортировать список квартир']) {
         if (allowed) await expect(button(page, label)).toBeVisible();
@@ -238,7 +242,9 @@ for (const deny of [false, true])
       await button(drawer, 'Подтвердить действие').click();
       if (deny) {
         await expect(
-          page.getByRole('alert').filter({ hasText: 'Право работы отозвано' }),
+          page
+            .getByRole('alert', { name: 'Уведомление' })
+            .filter({ hasText: 'Право работы отозвано' }),
         ).toBeVisible();
         expect(fixture.paused).toBe(false);
       } else {

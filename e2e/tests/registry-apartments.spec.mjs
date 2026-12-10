@@ -47,10 +47,17 @@ test('add apartment validates like v8.12 and creates a «Не готов к сб
   const id = await external.inputValue();
   await expect(dialog.getByRole('textbox', { name: 'Квартира' })).toBeFocused();
   await button(dialog, 'Добавить квартиру').click();
-  await expect(dialog.getByRole('alert')).toHaveText('Укажите номер квартиры');
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Укажите номер квартиры' }),
+  ).toBeVisible();
+  await expect(dialog.getByText('Укажите номер квартиры')).toHaveCount(0);
   await dialog.getByRole('textbox', { name: 'Квартира' }).fill('101');
   await button(dialog, 'Добавить квартиру').click();
-  await expect(dialog.getByRole('alert')).toHaveText('Квартира 101 уже есть в объекте');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Квартира 101 уже есть в объекте' }),
+  ).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Квартира' }).fill('0601');
   await dialog.getByRole('spinbutton', { name: 'Этаж' }).fill('6');
   await dialog.getByRole('textbox', { name: 'Дополнительно' }).fill('Подъезд со двора');
@@ -109,18 +116,24 @@ test('import previews rows on the server and creates only selected new apartment
   const file = dialog.getByLabel('Список квартир');
   await file.setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
   await expect(toast(page, 'alert')).toHaveText('Выберите книгу .xlsx');
+  await toast(page, 'alert').getByRole('img', { name: 'Закрыть уведомление' }).click();
   await file.setInputFiles({
     name: 'big.xlsx',
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
   });
   await expect(toast(page, 'alert')).toHaveText('Размер файла должен быть не больше 10 МБ');
+  await toast(page, 'alert').getByRole('img', { name: 'Закрыть уведомление' }).click();
   await file.setInputFiles({
     name: 'broken.xlsx',
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('x'),
   });
-  await expect(dialog.getByRole('alert')).toHaveText('Файл не является корректной книгой .xlsx');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Файл не является корректной книгой .xlsx' }),
+  ).toBeVisible();
 
   const book = xlsxBytes([
     {
@@ -216,9 +229,11 @@ test('stale form and preview are rejected without a write or success toast', asy
 
   await add.getByRole('textbox', { name: 'Квартира' }).fill('951');
   await button(add, 'Добавить квартиру').click();
-  await expect(add.getByRole('alert')).toHaveText(
-    'Данные изменились. Закройте форму и откройте её снова.',
-  );
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Данные изменились. Закройте форму и откройте её снова.' }),
+  ).toBeVisible();
   await expect(button(add, 'Добавить квартиру')).toBeDisabled();
   await expect(toast(page)).toBeHidden();
   await button(add, 'Закрыть').click();
@@ -242,9 +257,11 @@ test('stale form and preview are rejected without a write or success toast', asy
   await button(second, 'Добавить квартиру').click();
   await expect(second).toHaveCount(0);
   await button(dialog, 'Импортировать выбранные').click();
-  await expect(dialog.getByRole('alert')).toHaveText(
-    'Данные изменились. Выберите файл снова для нового предпросмотра.',
-  );
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Данные изменились. Выберите файл снова для нового предпросмотра.' }),
+  ).toBeVisible();
   await expect(button(dialog, 'Импортировать выбранные')).toHaveCount(0);
   await expect(toast(page)).toBeHidden();
 });

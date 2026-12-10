@@ -3,15 +3,7 @@
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
-import {
-  EmptyState,
-  ErrorNote,
-  FilterSelect,
-  Heading,
-  Loading,
-  RoleBadges,
-  useApiQuery,
-} from './common.jsx';
+import { ErrorNote, FilterSelect, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import {
   DeactivateDialog,
   EmployeeAccessDialog,
@@ -74,12 +66,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
       setSelection((list) => list.filter((id) => allowed.has(id)));
   }, [roster.data, state, q, filterRole]);
 
-  if (roster.error && !roster.data)
-    return roster.error.code === 'FORBIDDEN' ? (
-      <EmptyState title="Нет доступа" hint={roster.error.message} />
-    ) : (
-      <ErrorNote error={roster.error} />
-    );
+  if (roster.error && !roster.data) return <ErrorNote error={roster.error} />;
   if (!roster.data) return <Loading />;
   const data = roster.data;
   const shown = data.items.filter((p) => p.selectable).map((p) => p.id);

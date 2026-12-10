@@ -17,7 +17,7 @@ const receiptDelay = (receipt, now = Date.now()) =>
       ? 60000
       : null;
 
-export function PwaReceive({ token, api = defaultApi }) {
+export function PwaReceive({ token, api = defaultApi, onNotice }) {
   useSecretPageHead();
   const load = useCallback(
     () => (token ? api.getResidentReceipt(token) : Promise.resolve({ state: 'NP-01' })),
@@ -52,6 +52,7 @@ export function PwaReceive({ token, api = defaultApi }) {
   return (
     <ResidentScreen
       screen={screen}
+      onNotice={onNotice}
       onAction={onAction}
       busyAction={busyAction}
       offline={false}

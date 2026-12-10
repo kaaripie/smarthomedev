@@ -169,7 +169,9 @@ test('templates: publish a new version with report, reason and auto-update', asy
     ),
   ).toBeVisible();
   await button(modal, 'Опубликовать').click();
-  await expect(page.locator('.templates-toast')).toContainText('Обоснование обязательно');
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Обоснование обязательно' }),
+  ).toBeVisible();
   await modal.getByRole('textbox').fill('Добавлена кладовая');
   await button(modal, 'Опубликовать').click();
   await expect(page.locator('.templates-toast')).toContainText(
@@ -197,7 +199,9 @@ test('templates: publish a new version with report, reason and auto-update', asy
   await button(decisions, 'Оставить старую').first().click();
   await expect(dialog(page).getByText(/^Оставить v2 вместо v3\.$/)).toBeVisible();
   await button(dialog(page), 'Оставить старую').click();
-  await expect(page.locator('.templates-toast')).toContainText('Укажите обоснование');
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Укажите обоснование' }),
+  ).toBeVisible();
   await dialog(page).getByRole('textbox').fill('Согласовано с заказчиком');
   await button(dialog(page), 'Оставить старую').click();
   await expect(dialog(page).getByRole('row')).toHaveCount(count - 1);

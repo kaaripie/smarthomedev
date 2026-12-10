@@ -1,3 +1,4 @@
+import { notifyFailure } from './notice-channel.mjs';
 import { useCabinetNotify } from './notify.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applicationApi } from './api/application.mjs';
@@ -8,6 +9,10 @@ export function useRegistry(api = applicationApi) {
   const [registry, setRegistry] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState('');
+  const reportFailure = useCallback((text) => {
+    setError(text);
+    notifyFailure(text);
+  }, []);
   const [preview, setPreview] = useState(null),
     [decision, setDecision] = useState(null);
   const active = useRef(true),
@@ -27,7 +32,7 @@ export function useRegistry(api = applicationApi) {
     async (operation, refresh = false) => {
       if (gate.current) return;
       if (uncertain.current && !refresh) {
-        setError('Результат предыдущей операции неизвестен. Сначала обновите данные.');
+        reportFailure('Результат предыдущей операции неизвестен. Сначала обновите данные.');
         return;
       }
       gate.current = true;
@@ -37,7 +42,7 @@ export function useRegistry(api = applicationApi) {
         return await operation();
       } catch (e) {
         if (active.current) {
-          setError(e.message || 'Ошибка операции');
+          reportFailure(e.message || 'Ошибка операции');
           if (e.outcomeUnknown) uncertain.current = true;
           if (e.code === 'AUTH_REQUIRED') {
             readerRef.current?.forget();
@@ -54,7 +59,7 @@ export function useRegistry(api = applicationApi) {
         }
       }
     },
-    [invalidate],
+    [invalidate, reportFailure],
   );
   const reader = useMemo(
     () =>
@@ -93,11 +98,11 @@ export function useRegistry(api = applicationApi) {
       if (active.current && e?.code === 'AUTH_REQUIRED') {
         reader.forget();
         setRegistry(null);
-        setError(e.message || 'Ошибка операции');
+        reportFailure(e.message || 'Ошибка операции');
         invalidate();
       }
     }
-  }, [reader, invalidate]);
+  }, [reader, invalidate, reportFailure]);
   syncRef.current = sync;
   useEffect(() => {
     const deadlines = Object.values(registry?.pairingSearches || {})

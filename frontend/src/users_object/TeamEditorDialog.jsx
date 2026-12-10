@@ -158,7 +158,7 @@ export function TeamEditorDialog({ api, identity = {}, objectId, onApplied, onCl
         onClose={onClose}
         confirm={{ label: teamUi.refreshList, onClick: restart }}
       >
-        <p>{error?.message}</p>
+        <ErrorNote error={error} />
       </Dialog>
     );
 

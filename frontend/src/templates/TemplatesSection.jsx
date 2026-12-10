@@ -1,3 +1,4 @@
+import { notifyFailure } from '../notice-channel.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, BodyXS, Button, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
 import {
@@ -116,6 +117,8 @@ export function TemplatesSection({
       if (type === 'publish') {
         // Редактор сохраняет несохранённые правки до вызова; проверяет сохранённый черновик сервер.
         const preview = await api.previewTemplatePublish({ ...identity, templateId: id });
+        if (!preview.ok)
+          return notifyFailure([preview.title, ...preview.errors].filter(Boolean).join('\n'));
         setPublishDialog({ ...preview, templateId: id, reason: '' });
         return;
       }
@@ -129,7 +132,7 @@ export function TemplatesSection({
         setDialog({ ...found, dirty, revision: list.revision });
       }
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     }
   }
 
@@ -143,7 +146,7 @@ export function TemplatesSection({
         }),
       );
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     }
   }
 
@@ -152,7 +155,7 @@ export function TemplatesSection({
       setDecisions(await api.getTemplateVersionDecisions({ ...identity, templateId: id }));
     } catch (failure) {
       setDecisions(null);
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     }
   }
 
@@ -166,7 +169,7 @@ export function TemplatesSection({
   async function readImportFiles(event) {
     const files = [...(event.target.files || [])];
     if (!files.length) return;
-    if (files.length > IMPORT_MAX_FILES) return setToast(IMPORT_TEXTS.tooManyFiles);
+    if (files.length > IMPORT_MAX_FILES) return notifyFailure(IMPORT_TEXTS.tooManyFiles);
     setBusy(true);
     try {
       const payload = await Promise.all(files.map(fileForImport));
@@ -177,7 +180,7 @@ export function TemplatesSection({
         selected: preview.items.filter((item) => item.ok).map((item) => item.index),
       });
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     } finally {
       setBusy(false);
     }
@@ -197,7 +200,7 @@ export function TemplatesSection({
 
   async function confirmImport() {
     if (busy || !importReview) return;
-    if (!importReview.selected.length) return setToast(IMPORT_TEXTS.selectRequired);
+    if (!importReview.selected.length) return notifyFailure(IMPORT_TEXTS.selectRequired);
     setBusy(true);
     try {
       const result = await api.commitTemplateImport({
@@ -211,7 +214,7 @@ export function TemplatesSection({
       setListEpoch((value) => value + 1);
       setToast(result.message);
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     } finally {
       setBusy(false);
     }
@@ -222,7 +225,7 @@ export function TemplatesSection({
       setApplied(await api.getTemplateAppliedApartments({ ...identity, templateId: id }));
     } catch (failure) {
       setApplied(null);
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     }
   }
 
@@ -243,7 +246,7 @@ export function TemplatesSection({
       // Открыт из редактора: шапка перечитывает capabilities (кнопка исчезает, когда решать нечего).
       if (templateId) setEditorEpoch((value) => value + 1);
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     } finally {
       setBusy(false);
     }
@@ -253,7 +256,7 @@ export function TemplatesSection({
 
   async function confirmPublish() {
     if (busy || !publishDialog?.ok) return;
-    if (!publishDialog.reason.trim()) return setToast(PUBLISH_TEXTS.reasonRequired);
+    if (!publishDialog.reason.trim()) return notifyFailure(PUBLISH_TEXTS.reasonRequired);
     setBusy(true);
     try {
       const result = await api.publishTemplate({
@@ -267,7 +270,7 @@ export function TemplatesSection({
       // Редактор перечитывает версию: она опубликована, режим – просмотр.
       setEditorEpoch((value) => value + 1);
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     } finally {
       setBusy(false);
     }
@@ -288,7 +291,7 @@ export function TemplatesSection({
       // Черновик удалён: уход без вопроса о несохранённых изменениях (proto deleteDraft: dirty=false).
       leaveWithoutGuard(result.openTemplateId ? openHref(result.openTemplateId) : listHash);
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
     } finally {
       setBusy(false);
     }
@@ -445,21 +448,7 @@ export function TemplatesSection({
           ))}
         </TemplatesDialog>
       )}
-      {publishDialog && !publishDialog.ok && (
-        <TemplatesDialog
-          id="templates-publish-check"
-          title={publishDialog.title}
-          onClose={() => setPublishDialog(null)}
-          onConfirm={() => setPublishDialog(null)}
-        >
-          {publishDialog.errors.map((text) => (
-            <BodyS as="p" key={text}>
-              {text}
-            </BodyS>
-          ))}
-        </TemplatesDialog>
-      )}
-      {publishDialog?.ok && (
+      {publishDialog && (
         <TemplatesDialog
           id="templates-publish"
           title={publishDialog.title}
@@ -561,7 +550,7 @@ export function TemplatesSection({
           busy={busy}
           onClose={() => setKeep(null)}
           onConfirm={() => {
-            if (!keep.reason.trim()) return setToast(DECISION_TEXTS.reasonRequired);
+            if (!keep.reason.trim()) return notifyFailure(DECISION_TEXTS.reasonRequired);
             decide(keep.row, 'keep', keep.reason.trim());
           }}
         >

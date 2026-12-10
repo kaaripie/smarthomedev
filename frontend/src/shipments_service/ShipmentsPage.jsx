@@ -1,7 +1,9 @@
+import { notifyFailure } from '../notice-channel.mjs';
 // Страница «Отгрузки» (UC-17). Эталон – прототип v8.12: shipments(), openShipmentForm,
 // confirmShipment, finishShipment, showShipmentChanged. Все данные и решения – только через
 // операции API ЛК (listShipmentCandidates, listShipments, checkShipment, createShipment);
 // компонент не обращается к УД и не вычисляет готовность сам – показывает ответ сервера.
+import { NegativeNotice } from '../notify.jsx';
 import { CabinetTable } from '../CabinetData.jsx';
 import { formatCalendarDate } from '../cabinet-dates.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -157,7 +159,7 @@ export function ShipmentsPage({
         // ниже – текст исходной ошибки
       }
     }
-    notify(error?.message || 'Операция не выполнена');
+    notifyFailure(error?.message || 'Операция не выполнена');
   }
 
   async function check(ids) {
@@ -173,7 +175,7 @@ export function ShipmentsPage({
   async function openForm(back = false) {
     if (lock.current) return;
     if (!selection.length && !back) {
-      notify(shipmentTexts.noSelection);
+      notifyFailure(shipmentTexts.noSelection);
       return;
     }
     const next = back && draft ? draft : { ids: selection, date: today(), basis: '' };
@@ -192,7 +194,7 @@ export function ShipmentsPage({
     if (lock.current) return;
     const verdict = validateShipmentDraft(draft);
     if (!verdict.ok) {
-      notify(verdict.message);
+      notifyFailure(verdict.message);
       return;
     }
     setBusy(true);
@@ -275,11 +277,7 @@ export function ShipmentsPage({
           </BodyS>
         )}
       </header>
-      {loadError && (
-        <BodyS role="alert" className="shipments-error">
-          {loadError}
-        </BodyS>
-      )}
+      {loadError && <NegativeNotice text={loadError} />}
 
       {writable && (
         <section className="shipments-block" aria-labelledby="ship-ready-title">

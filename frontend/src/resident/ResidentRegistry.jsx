@@ -1,6 +1,6 @@
-import { useCabinetNotify } from '../notify.jsx';
+import { useCabinetNotify, NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, H4, Modal, Note } from '@salutejs/sdds-serv';
+import { Badge, Button, H4, Modal } from '@salutejs/sdds-serv';
 import { BADGE_VIEWS, InvitationDialog } from './InvitationDialog.jsx';
 import './invitation.css';
 import { createLatestLoader } from './latest-loader.mjs';
@@ -120,10 +120,7 @@ function TakeDialog({ rows, contactsMissing, busy, onCommit, onClose }) {
         </p>
       )}
       {contactsMissing && (
-        <p className="invite-notice warn">
-          В вашем профиле не заполнены контакты для жителей. Заполните их, иначе житель не увидит,
-          как с вами связаться.
-        </p>
+        <NegativeNotice text="В вашем профиле не заполнены контакты для жителей. Заполните их, иначе житель не увидит, как с вами связаться." />
       )}
     </SmallModal>
   );
@@ -416,7 +413,7 @@ export function useResidentRegistry({ api, workspace }) {
     <>
       {error && (
         <div className="feedback">
-          <Note role="alert" text={error} view="negative" size="s" />
+          <NegativeNotice text={error} />
         </div>
       )}
       {open && (

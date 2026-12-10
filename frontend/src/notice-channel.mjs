@@ -12,3 +12,6 @@ export function listenNotices(notify) {
     if (listener === notify) listener = undefined;
   };
 }
+export function notifyFailure(text) {
+  if (text) publishNotice(text, { view: 'negative' });
+}

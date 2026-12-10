@@ -242,7 +242,7 @@ test('RP+tech: one combined login assigns itself and binds H1 via the technician
   await search.locator('[data-speaker-stage="2"]').getByRole('button', { name: 'Готово' }).click();
   await button(search, 'эмулировать успешную привязку').click();
   await expect(search).toContainText('S/N: SN-RP2-0603');
-  await expect(drawer.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('alert', { name: 'Уведомление' })).toHaveCount(0);
   const apt = (await stored(page)).rows.find((r) => r.number === number);
   expect(apt.worker).toBe('rp2');
   expect(apt.headBindings.H1).toMatchObject({ status: 'confirmed', by: 'rp2' });

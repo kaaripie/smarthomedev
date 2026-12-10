@@ -7,6 +7,8 @@
  * Действия области templates (удаление черновика, публикация, отчёт) — через onAction.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { NegativeNotice } from '../notify.jsx';
+import { notifyFailure } from '../notice-channel.mjs';
 import {
   Badge,
   BodyS,
@@ -52,19 +54,22 @@ function EditorToast({ toast }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     if (!toast) return undefined;
+    if (toast.view === 'negative') {
+      setShown(null);
+      notifyFailure(toast.text);
+      return undefined;
+    }
     setShown(toast);
     const timer = setTimeout(() => setShown(null), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
-  return (
+  return shown ? (
     <div className="te-toast-region" role="status" aria-live="polite">
-      {shown ? (
-        <div className="te-toast" key={shown.id}>
-          {shown.text}
-        </div>
-      ) : null}
+      <div className="te-toast" key={shown.id}>
+        {shown.text}
+      </div>
     </div>
-  );
+  ) : null;
 }
 
 function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onAddDevice }) {
@@ -465,10 +470,12 @@ export function TemplateEditorPage({
     return <BodyS className="te-muted">Загрузка шаблона…</BodyS>;
   if (state.status === 'error')
     return (
-      <div className="te-card" role="alert">
-        <H4>{state.error?.code === 'FORBIDDEN' ? 'Нет доступа' : 'Шаблон недоступен'}</H4>
-        <BodyS>{state.error?.message}</BodyS>
-      </div>
+      <NegativeNotice
+        text={
+          state.error?.message ||
+          (state.error?.code === 'FORBIDDEN' ? 'Нет доступа' : 'Шаблон недоступен')
+        }
+      />
     );
 
   const { view, draft } = state;
@@ -778,7 +785,7 @@ export function TemplateEditorPage({
           cat={cat}
           draft={draft}
           busy={state.busy}
-          onToast={(text) => session.toast(text)}
+          onToast={notifyFailure}
           onClose={() => setDialog(null)}
           onSubmit={async (input) => {
             const r = await session.addPosition(input);

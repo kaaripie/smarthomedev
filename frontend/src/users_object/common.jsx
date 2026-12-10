@@ -1,4 +1,5 @@
 // Общие элементы предметных страниц UC-01. Данные – только из applicationApi (props.api).
+import { NegativeNotice } from '../notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
 import { ui } from './texts.mjs';
@@ -58,7 +59,7 @@ export function EmptyState({ title, hint }) {
 
 export function ErrorNote({ error }) {
   if (!error) return null;
-  return <Note role="alert" view="negative" size="s" text={error.message || String(error)} />;
+  return <NegativeNotice text={error.message || String(error)} />;
 }
 
 export function StatusNote({ text }) {

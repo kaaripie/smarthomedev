@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { Button, Checkbox, Tabs, TabItem, TextArea } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
@@ -47,7 +48,7 @@ export function ReturnPanel({ apartment, model }) {
       live = false;
     };
   }, [read, revision, objectId, id, apartment.worker]);
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <NegativeNotice text={error} />;
   if (!view) return null;
   if (view.active)
     return (

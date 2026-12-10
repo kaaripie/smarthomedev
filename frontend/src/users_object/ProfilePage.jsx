@@ -3,15 +3,7 @@
 import { useCabinetNotify } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, TextField } from '@salutejs/sdds-serv';
-import {
-  EmptyState,
-  ErrorNote,
-  Field,
-  Heading,
-  Loading,
-  RoleBadges,
-  useApiQuery,
-} from './common.jsx';
+import { ErrorNote, Field, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import { teamUi } from './team-texts.mjs';
 import { messages, ui } from './texts.mjs';
 import './users-object.css';
@@ -27,12 +19,7 @@ export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople, onR
     () => api.getProfile({ ...identity, ...(objectId ? { objectId } : {}) }),
     [api, identity.role, identity.actorId, objectId],
   );
-  if (profile.error && !profile.data)
-    return profile.error.code === 'FORBIDDEN' ? (
-      <EmptyState title={profile.error.message} hint="Проверьте доступ к кабинету." />
-    ) : (
-      <ErrorNote error={profile.error} />
-    );
+  if (profile.error && !profile.data) return <ErrorNote error={profile.error} />;
   if (!profile.data) return <Loading />;
   const { account, clientContact, integration } = profile.data;
   return (

@@ -140,7 +140,9 @@ for (const kind of ['pause', 'identity']) {
     }, KEY);
     const before = await raw(page);
     await button(dialog, 'Подтвердить действие').click();
-    await expect(page.getByRole('alert')).toContainText('Данные изменились');
+    await expect(
+      page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
+    ).toBeVisible();
     await expect(confirmation(dialog)).toHaveCount(0);
     await expect(
       page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ }),

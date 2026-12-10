@@ -69,3 +69,12 @@ export function CabinetNotifyScope({ children }) {
 }
 
 export const useCabinetNotify = () => useContext(Notify);
+
+// Ошибка приходит из уже загруженной модели. В дереве страницы её не дублируем.
+export function NegativeNotice({ text }) {
+  const notify = useCabinetNotify();
+  useEffect(() => {
+    if (text) notify(text, { view: 'negative' });
+  }, [notify, text]);
+  return null;
+}

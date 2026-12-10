@@ -3,15 +3,7 @@
 import { CabinetTable } from '../CabinetData.jsx';
 import React, { useRef, useState } from 'react';
 import { Button, Select, TextField } from '@salutejs/sdds-serv';
-import {
-  Dialog,
-  EmptyState,
-  ErrorNote,
-  Heading,
-  Loading,
-  RoleBadges,
-  useApiQuery,
-} from './common.jsx';
+import { Dialog, ErrorNote, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import { TeamEditorDialog } from './TeamEditorDialog.jsx';
 import { teamUi } from './team-texts.mjs';
 import { ui } from './texts.mjs';
@@ -41,12 +33,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
     [api, identity.role, identity.actorId, objectId, q, filterRole],
   );
 
-  if (team.error && !team.data)
-    return team.error.code === 'FORBIDDEN' ? (
-      <EmptyState title="Нет доступа" hint={team.error.message} />
-    ) : (
-      <ErrorNote error={team.error} />
-    );
+  if (team.error && !team.data) return <ErrorNote error={team.error} />;
   if (!team.data) return <Loading />;
   const data = team.data;
 

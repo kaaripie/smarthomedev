@@ -26,6 +26,7 @@ import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
 import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
 import { NotificationsProvider } from '@salutejs/sdds-serv';
 import { CabinetNotifyScope, useCabinetNotify } from './notify.jsx';
+import { notifyFailure } from './notice-channel.mjs';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.mjs';
 import { RegistrySelect as Pick } from './registry/RegistrySelect.jsx';
@@ -236,7 +237,6 @@ function RegistryScreen({
           Квартиры
         </H3>
         <p role="status">{model.busy ? 'Загрузка данных…' : 'Данные не загружены'}</p>
-        {model.error && <Note role="alert" text={model.error} view="negative" size="s" />}
         {controls}
       </main>
     );
@@ -436,19 +436,9 @@ function RegistryScreen({
     <main aria-busy={model.busy}>
       <div hidden={Boolean(detail)}>
         {model.busy && <p role="status">Выполняется операция…</p>}
-        {!apartment && model.error && (
-          <div className="feedback">
-            <Note role="alert" text={model.error} view="negative" size="s" />
-          </div>
-        )}
         {reporting.visible && report?.context === reportContext && (
           <div className="feedback">
-            <Note
-              role={report.error ? 'alert' : 'status'}
-              text={report.text}
-              view={report.error ? 'negative' : 'positive'}
-              size="s"
-            />
+            <Note role="status" text={report.text} view="positive" size="s" />
           </div>
         )}
         {resident?.elements}
@@ -473,7 +463,10 @@ function RegistryScreen({
                   workers={workers}
                   disabled={model.busy || Boolean(model.error)}
                   onSaved={(text) => setReport({ text, context: reportContext })}
-                  onError={(text) => setReport({ text, context: reportContext, error: true })}
+                  onError={(text) => {
+                    setReport(null);
+                    notify(text, { view: 'negative' });
+                  }}
                 />
               )}
               {controls}
@@ -858,7 +851,7 @@ function RegistryScreen({
 function ApartmentDialog({ kind, model, ...props }) {
   const Dialog = kind === 'add' ? AddApartmentDialog : ApartmentImportDialog;
   const query = useCallback((operation) => operation(model.api), [model.api]);
-  return <Dialog {...props} query={query} run={model.runApi} error={model.error} />;
+  return <Dialog {...props} query={query} run={model.runApi} />;
 }
 
 function Root() {
@@ -875,9 +868,13 @@ function Root() {
   return (
     <Suspense fallback={null}>
       {route.kind === 'receive' && PwaReceive ? (
-        <PwaReceive key={key} token={route.token} />
+        <PwaReceive key={key} token={route.token} onNotice={notifyFailure} />
       ) : (
-        <ResidentApp key={key} token={route.kind === 'resident' ? route.token : null} />
+        <ResidentApp
+          key={key}
+          token={route.kind === 'resident' ? route.token : null}
+          onNotice={notifyFailure}
+        />
       )}
     </Suspense>
   );

@@ -722,10 +722,10 @@ async function scenario(page, context, info, replace) {
   const startOld = button(banner(oldCard), 'Начать работу по сервису');
   if (await startOld.isVisible()) {
     await startOld.click();
-    await expect(oldTab.locator('.shipments-toast')).toBeVisible();
+    await expect(oldTab.getByRole('alert', { name: 'Уведомление' })).toBeVisible();
     info.annotations.push({
       type: 'old-tab',
-      description: await oldTab.locator('.shipments-toast').innerText(),
+      description: await oldTab.getByRole('alert', { name: 'Уведомление' }).innerText(),
     });
   }
   expect(await revision(page)).toBe(beforeOld);
@@ -778,7 +778,11 @@ async function scenario(page, context, info, replace) {
   form = modal(page, `Завершить сервис ${request.id}`);
   await form.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
   await button(form, 'Завершить сервис').click();
-  await toast(page, 'Опишите выполненные работы');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Опишите выполненные работы' }),
+  ).toBeVisible();
   expect((await services(page)).find((s) => s.id === request.id).status).toBe('Работы начаты');
   await form
     .getByRole('textbox', { name: 'Что выполнено (обязательно)', exact: true })
