@@ -115,15 +115,8 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
             text={T.wrongDevice}
             view="clear"
             size="xs"
-            disabled={model.busy || Boolean(view.returnReason)}
+            disabled={(model.replaceBusy ?? model.busy) || Boolean(view.returnReason)}
             onClick={() => setWrong({ expectedRevision: revision })}
-          />
-          <Button
-            text="Сломалось"
-            size="xs"
-            view="clear"
-            disabled={(model.retireBusy ?? model.busy) || Boolean(view.brokenReason)}
-            onClick={() => setWrong({ expectedRevision: revision, broken: true })}
           />
         </div>
       ) : view.kind === 'speaker' ? (
@@ -186,47 +179,28 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
       {wrong && (
         <RegistryModal
           id="head-wrong-device"
-          title={wrong.broken ? 'Сломалось' : T.wrongTitle}
+          title={T.wrongTitle}
           onClose={() => setWrong(null)}
           footer={
             <>
               <Button size="s" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
               <Button
                 size="s"
-                text={wrong.broken ? 'Списать экземпляр' : T.wrongConfirm}
+                text={T.wrongConfirm}
                 view="critical"
-                disabled={
-                  (wrong.broken ? (model.retireBusy ?? model.busy) : model.busy) ||
-                  wrong.expectedRevision !== revision
-                }
+                disabled={(model.replaceBusy ?? model.busy) || wrong.expectedRevision !== revision}
                 onClick={() => {
                   const expectedRevision = wrong.expectedRevision;
                   setWrong(null);
-                  model.runApi((api) =>
-                    api.returnHeadDevice({
-                      ...base,
-                      expectedRevision,
-                      ...(wrong.broken ? { disposition: 'broken' } : {}),
-                    }),
-                  );
+                  model.runApi((api) => api.returnHeadDevice({ ...base, expectedRevision }));
                 }}
               />
             </>
           }
         >
-          <p>
-            {wrong.broken
-              ? 'Неисправное головное устройство будет списано. Повторите привязку и наладку.'
-              : view.kind === 'hub'
-                ? T.wrongHub
-                : T.wrongSpeaker}
-          </p>
+          <p>{view.kind === 'hub' ? T.wrongHub : T.wrongSpeaker}</p>
           {view.dependents.length > 0 && (
-            <div className="notice warn">
-              {wrong.broken
-                ? 'Устройства ' + view.dependents.join(', ') + ' потребуется привязать заново.'
-                : dependentsReset(view.dependents)}
-            </div>
+            <div className="notice warn">{dependentsReset(view.dependents)}</div>
           )}
           {wrong.expectedRevision !== revision && (
             <BodyS role="alert">Данные изменились. Закройте форму и откройте её снова.</BodyS>

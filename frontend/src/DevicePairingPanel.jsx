@@ -32,8 +32,8 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
     model.runApi(operation);
   };
   const enabled = !view.reason && !model.busy;
-  // «Не то устройство» (flowWrongPeripheral): в сервисной замене доступно и после этапа.
-  const resetEnabled = !view.resetReason && !model.busy;
+  // «Заменить устройство» (flowWrongPeripheral): в сервисной замене доступно и после этапа.
+  const resetEnabled = !view.resetReason && !(model.replaceBusy ?? model.busy);
   const current = confirm?.revision === revision ? confirm : null;
   return (
     <section aria-label="Подключение устройств" className="device-pairing">
@@ -80,23 +80,13 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     </p>
                   )}
                   <Button
-                    text="Не то устройство"
+                    text="Заменить устройство"
                     view="clear"
                     size="xs"
                     disabled={!resetEnabled}
                     onClick={() => {
                       model.invalidate();
                       setConfirm({ kind: 'reject', code: position.code, revision });
-                    }}
-                  />
-                  <Button
-                    text="Сломалось"
-                    size="xs"
-                    view="clear"
-                    disabled={(model.retireBusy ?? model.busy) || Boolean(view.brokenReason)}
-                    onClick={() => {
-                      model.invalidate();
-                      setConfirm({ kind: 'broken', code: position.code, revision });
                     }}
                   />
                 </div>
@@ -181,32 +171,18 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           </DeviceCheckSteps>
         </section>
       )}
-      {['broken', 'reject'].includes(current?.kind) && (
-        <section
-          className="confirmation"
-          aria-label={current.kind === 'broken' ? 'Сломалось' : 'Не то устройство'}
-        >
-          <h5>{current.kind === 'broken' ? 'Сломалось' : 'Не то устройство'}</h5>
-          <BodyS>
-            {current.kind === 'broken'
-              ? 'Неисправный экземпляр будет списан. Для этой позиции потребуется другой прибор.'
-              : view.service
-                ? PAIRING_TEXT.serviceWrongDevice
-                : PAIRING_TEXT.wrongDevice}
-          </BodyS>
+      {current?.kind === 'reject' && (
+        <section className="confirmation" aria-label="Заменить устройство">
+          <h5>Заменить устройство</h5>
+          <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
           <Button
             size="xs"
-            text={current.kind === 'broken' ? 'Списать экземпляр' : 'Отключить устройство'}
+            text="Отключить устройство"
             view="critical"
-            disabled={current.kind === 'broken' ? (model.retireBusy ?? model.busy) : model.busy}
+            disabled={!resetEnabled}
             onClick={() =>
               run((api) =>
-                api.rejectPairedDevice({
-                  ...base,
-                  code: current.code,
-                  expectedRevision: revision,
-                  ...(current.kind === 'broken' ? { disposition: 'broken' } : {}),
-                }),
+                api.rejectPairedDevice({ ...base, code: current.code, expectedRevision: revision }),
               )
             }
           />

@@ -99,8 +99,8 @@ test('speaker: create → template → technician → start → three-step Hn bi
   await done.click();
   await expect(serial).toBeDisabled();
   await expect(search).toContainText('Ожидаем появления колонки…');
-  // «Не то устройство» на шаге 2: поле снова доступно, ожидание остановлено.
-  await button(search, 'Не то устройство').click();
+  // «Заменить устройство» на шаге 2: поле снова доступно, ожидание остановлено.
+  await button(search, 'Заменить устройство').click();
   await expect(serial).toBeEnabled();
   await expect(serial).toHaveValue('SN-WRONG');
   await serial.fill('SN-BOX-0601');
@@ -153,7 +153,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   expect((await stored(page)).rows.find((r) => r.number === 'UC6-01').bound.H1).toBe(apt.bound.H1);
 });
 
-test('hub: service home card «Использовать», then «Не то устройство» returns it', async ({
+test('hub: service home card «Использовать», then «Заменить устройство» returns it', async ({
   page,
 }, info) => {
   const drawer = await startNewApartment(page, 'UC6-02', 'Двухкомнатная · v1');
@@ -176,8 +176,8 @@ test('hub: service home card «Использовать», then «Не то ус
   await expect(head.locator('.device-card-head')).toContainText('Назначен');
   await expect(search).toContainText('Device ID: HUB-STAND-202');
   await expect(head).toContainText('S/N: SN-STHUB-202');
-  await button(search, 'Не то устройство').click();
-  const modal = page.getByRole('dialog', { name: 'Не то устройство' });
+  await button(search, 'Заменить устройство').click();
+  const modal = page.getByRole('dialog', { name: 'Заменить устройство' });
   await expect(modal).toContainText('Хаб будет отвязан от B2B и возвращён в сервисный дом Салют.');
   await button(modal, 'Вернуть и начать заново').click();
   await expect(modal).toHaveCount(0);
@@ -191,18 +191,6 @@ test('hub: service home card «Использовать», then «Не то ус
   // Демо-кнопка прототипа: эмулируемое появление нового хаба в сервисном доме (событие УД).
   await button(search, 'Эмулировать привязку').click();
   await expect(search).toContainText('Найдено хабов: 4.');
-  await button(card, 'Использовать').click();
-  await button(search, 'Сломалось').click();
-  const broken = page.getByRole('dialog', { name: 'Сломалось' });
-  await expect(broken).toContainText('будет списано');
-  await button(broken, 'Закрыть').click();
-  await expect(search).toContainText('Device ID: HUB-STAND-202');
-  await button(search, 'Сломалось').click();
-  await button(broken, 'Списать экземпляр').click();
-  await expect(broken).toHaveCount(0);
-  await expect(search).toContainText('Найдено хабов: 3.');
-  await expect(card).toHaveCount(0);
-  expect((await stored(page)).retiredDevices.map((d) => d.deviceId)).toContain('HUB-STAND-202');
 });
 
 test('RP+tech: one combined login assigns itself and binds H1 via the technician grant', async ({

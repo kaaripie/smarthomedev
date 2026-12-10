@@ -293,7 +293,7 @@ test('UC-08: неизвестный исход применения настро
   await card.getByRole('button', { name: 'Обновить данные позиции', exact: true }).click();
   await expect(card).toContainText('Не опрашивает устройство');
   await expect(card).toContainText(
-    'Для продолжения можно выбрать другой экземпляр через «Не то устройство».',
+    'Для продолжения можно выбрать другой экземпляр через «Заменить устройство».',
   );
   expect((await stored(page)).revision).toBe(before);
   await expect(card.getByRole('button', { name: 'Включить', exact: true })).toBeDisabled();

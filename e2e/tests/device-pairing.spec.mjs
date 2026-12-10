@@ -56,8 +56,8 @@ test('UC-07: search on H1 stops the other apartment search, finds one device and
   expect(state.pairingSearches.o1.stopReason).toBe('found');
   await page.screenshot({ path: 'test-results/device-pairing-found.png', fullPage: true });
 
-  await card.getByRole('button', { name: 'Не то устройство', exact: true }).click();
-  const confirm = dialog.getByRole('region', { name: 'Не то устройство', exact: true });
+  await card.getByRole('button', { name: 'Заменить устройство', exact: true }).click();
+  const confirm = dialog.getByRole('region', { name: 'Заменить устройство', exact: true });
   await expect(confirm).toContainText('Устройство будет отключено от головного устройства.');
   await confirm.getByRole('button', { name: 'Отключить устройство', exact: true }).click();
   await expect(card).toContainText('Не назначен');

@@ -39,31 +39,6 @@ function setup(options) {
     api.demoEmitPairingDevice({ rowId: 'a3', code, model, expectedRevision: rev() });
   return { storage, gateway, api, rev, row, session, base, start, emit };
 }
-test('списанный прибор нельзя заново назначить ни по ID, ни по серийному номеру', async () => {
-  const t = setup();
-  await t.start('S1');
-  await t.emit('S1');
-  const binding = t.row().deviceBindings.S1;
-  await t.api.rejectPairedDevice({
-    ...t.base,
-    code: 'S1',
-    disposition: 'broken',
-    expectedRevision: t.rev(),
-  });
-  assert.equal(t.storage.dump().retiredDevices[0].deviceId, binding.deviceId);
-  await t.start('S1');
-  const session = t.session();
-  for (const patch of [{}, { deviceId: 'new-platform-id' }]) {
-    const r = await t.api.demoDeliverPairingEvent({
-      ...binding,
-      ...patch,
-      sessionId: session.id,
-      headDeviceId: session.headDeviceId,
-    });
-    assert.equal(r.outcome, 'retired');
-    assert.equal(t.row().bound.S1, undefined);
-  }
-});
 
 test('demo kit: one search already runs in the object on another apartment', () => {
   const { storage } = setup();
@@ -305,10 +280,20 @@ test('head change stops the search (head-unavailable)', async () => {
   assert.equal(t.session().stopReason, 'head-unavailable');
 });
 
-test('«Не то устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
+test('«Заменить устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');
+  const previous = t.row().deviceBindings.S1;
+  await assert.rejects(
+    t.api.rejectPairedDevice({
+      ...t.base,
+      code: 'S1',
+      disposition: 'unsupported',
+      expectedRevision: t.rev(),
+    }),
+    { code: 'VALIDATION' },
+  );
   await t.start('S2');
   await t.api.rejectPairedDevice({ ...t.base, code: 'S1', expectedRevision: t.rev() });
   const row = t.row();
@@ -316,6 +301,16 @@ test('«Не то устройство» unbinds, keeps the search; unknown deta
   assert.equal(row.deviceBindings.S1, undefined);
   assert.ok(row.pairingHistory.some((h) => h.text === PAIRING_TEXT.reset && h.detail === 'S1'));
   assert.equal(t.session().active, true);
+  await t.api.stopDevicePairing({ ...t.base, expectedRevision: t.rev() });
+  await t.start('S1');
+  const search = t.session();
+  const again = await t.api.demoDeliverPairingEvent({
+    ...previous,
+    sessionId: search.id,
+    headDeviceId: search.headDeviceId,
+  });
+  assert.equal(again.outcome, 'bound');
+  assert.equal(t.row().bound.S1, previous.deviceId);
 
   const u = setup({ detach: 'unknown' });
   await u.start('S1');
@@ -323,16 +318,6 @@ test('«Не то устройство» unbinds, keeps the search; unknown deta
   const before = JSON.stringify(u.storage.dump());
   await assert.rejects(
     u.api.rejectPairedDevice({ ...u.base, code: 'S1', expectedRevision: u.rev() }),
-    (error) => error.code === 'OUTCOME_UNKNOWN',
-  );
-  assert.equal(JSON.stringify(u.storage.dump()), before);
-  await assert.rejects(
-    u.api.rejectPairedDevice({
-      ...u.base,
-      code: 'S1',
-      disposition: 'broken',
-      expectedRevision: u.rev(),
-    }),
     (error) => error.code === 'OUTCOME_UNKNOWN',
   );
   assert.equal(JSON.stringify(u.storage.dump()), before);
@@ -407,7 +392,7 @@ test('registry projection carries search sessions without actor and UD identifie
   assert.deepEqual(view.positions[0].searchElsewhere, { head: 'H1', number: '202' });
 });
 
-test('«Не то устройство» invalidates finish results; adapter exposes pure predicates', async () => {
+test('«Заменить устройство» invalidates finish results; adapter exposes pure predicates', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');
