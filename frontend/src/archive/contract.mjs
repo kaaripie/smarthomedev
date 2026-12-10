@@ -14,14 +14,17 @@ const structure = (fields) => (v) =>
   Object.keys(v).length === Object.keys(fields).length &&
   Object.entries(fields).every(([key, check]) => Object.hasOwn(v, key) && check(v[key]));
 const roles = ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'];
-const position = structure({
+const positionFields = {
   code: string,
   name: string,
   room: string,
   parent: string,
   head: bool,
   channels: array(structure({ index: string, name: string, room: string })),
-});
+};
+const oldPosition = structure(positionFields);
+const identifiedPosition = structure({ ...positionFields, sn: string, mac: string });
+const position = (v) => oldPosition(v) || identifiedPosition(v);
 const events = array(structure({ at: nullable(string), text: string }));
 const table = (n) => ({
   heading: string,
