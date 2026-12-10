@@ -32,7 +32,12 @@ import {
   IMPORT_MAX_FILES,
   IMPORT_TEXTS,
 } from './import-texts.mjs';
-import { appliedApartments, resolveTemplatesWriteScope, TemplatesError } from './read-model.mjs';
+import {
+  appliedApartments,
+  resolveTemplatesScope,
+  resolveTemplatesWriteScope,
+  TemplatesError,
+} from './read-model.mjs';
 
 export {
   APPLIED_TEXTS,
@@ -300,9 +305,9 @@ function kitKey(row, templates) {
   return row.started ? 'assembly' : 'ready';
 }
 
-/** proto `showApplied`: квартиры с фактическим назначением этой версии, только инженеру. */
+/** Тот же доступ на чтение и та же выборка, что у числа в строке версии. */
 export function templateAppliedApartments(view, person, { objectId, templateId }) {
-  resolveTemplatesWriteScope(view, person, objectId);
+  resolveTemplatesScope(view, person, objectId);
   const template = view.templates.find((item) => item.id === templateId && item.obj === objectId);
   if (!template) throw fail('NOT_FOUND', 'TEMPLATE_NOT_FOUND', 'Шаблон не найден');
   const rows = appliedApartments(view, objectId, templateId).map((a) => {
