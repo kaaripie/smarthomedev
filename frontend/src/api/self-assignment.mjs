@@ -1,6 +1,7 @@
+import { safePointReason } from './pairing-pause.mjs';
 import { workers } from '../domain.mjs';
 import { objectTechnicians } from './object-technicians.mjs';
-import { activeChange, configuration, projectTemplateState } from '../template-versions.mjs';
+import { activeChange, configuration } from '../template-versions.mjs';
 
 export function selfAssignmentReason(row, catalog, actorId, staff = workers) {
   if (!staff.some((worker) => worker.id === actorId)) return 'Выберите демоаккаунт наладчика';
@@ -12,12 +13,10 @@ export function selfAssignmentReason(row, catalog, actorId, staff = workers) {
   if (row.service || row.rework || row.workCase || activeChange(row)) {
     return 'Исполнитель назначается в контексте сервиса или изменения';
   }
-  if (row.pending) return 'Не достигнута безопасная точка';
+  if (safePointReason(null, row)) return safePointReason(null, row);
   if (row.started || row.paused) return 'Начатую квартиру передаёт уполномоченный сотрудник';
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';
-  if (projectTemplateState(row, catalog).blocksFinalization)
-    return 'Сначала решение по версии шаблона';
   return '';
 }
 

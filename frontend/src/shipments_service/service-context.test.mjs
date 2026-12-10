@@ -40,7 +40,13 @@ async function started() {
   await api.startServiceWork({ ...o1, requestId: created.request.id });
   const revision = async () => (await api.getRegistry(o1)).revision;
   const session = async (action, rowId = 'a6') =>
-    api.changeWorkSession({ ...o1, rowId, action, expectedRevision: await revision() });
+    api.changeWorkSession({
+      ...o1,
+      rowId,
+      action,
+      pauseReason: 'Неисправность',
+      expectedRevision: await revision(),
+    });
   return { api, as, storage, id: created.request.id, session, revision };
 }
 
@@ -84,14 +90,14 @@ test('негативы: другой наладчик, устаревшая ре
   });
   await as('w2');
   storage.patch((state) => {
-    state.rows.find((row) => row.id === 'a6').pending = true;
+    state.rows.find((row) => row.id === 'a6').checkInProgress = 'test-check';
   });
   await assert.rejects(session('pause'), {
     code: 'BLOCKED',
-    message: 'Сначала завершите операцию и выясните её фактический результат',
+    message: 'Дождитесь завершения поиска или операции',
   });
   storage.patch((state) => {
-    state.rows.find((row) => row.id === 'a6').pending = false;
+    state.rows.find((row) => row.id === 'a6').checkInProgress = null;
   });
   await session('pause');
   // Пока сервис на паузе, наладчик может вести другую квартиру; тогда возобновить нельзя.

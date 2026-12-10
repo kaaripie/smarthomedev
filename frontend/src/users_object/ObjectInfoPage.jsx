@@ -36,10 +36,14 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
     [api, identity.role, identity.actorId, objectId],
   );
   const [draft, setDraft] = useState(null);
+  const [contact, setContact] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (info.data) setDraft({ ...info.data.object });
+    if (info.data) {
+      setDraft({ ...info.data.object });
+      setContact(info.data.residentContact || null);
+    }
   }, [info.data]);
 
   if (info.error && !info.data)
@@ -66,6 +70,24 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
       });
       info.reload();
       onChanged?.(result);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveContact() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateOrganizationContact({
+        ...identity,
+        objectId,
+        ...contact,
+        expectedRevision: info.data.revision,
+      });
+      info.reload();
+      onChanged?.({});
     } catch (e) {
       setError(e);
     } finally {
@@ -104,11 +126,41 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
         </div>
         {editable && (
           <div className="uo-saveline">
-            <Button view="accent" text={ui.save} disabled={busy} onClick={save} />
+            <Button size="s" view="accent" text={ui.save} disabled={busy} onClick={save} />
           </div>
         )}
         <ErrorNote error={error} />
       </section>
+      {identity.role === 'dev' && contact && (
+        <section className="uo-card" aria-label="Контакты организации для жителей">
+          <H4 as="h2">Контакты организации для жителей</H4>
+          <BodyS>
+            Эти контакты застройщика увидит житель по действующему приглашению, если ответственный
+            менеджер не назначен.
+          </BodyS>
+          <div className="uo-fields">
+            {[
+              ['phone', 'Телефон организации', 30],
+              ['email', 'Почта организации', 120],
+              ['hours', 'Часы связи', 80],
+            ].map(([k, label, max]) => (
+              <Input
+                key={k}
+                label={label}
+                maxLength={max}
+                value={contact[k] || ''}
+                onChange={(v) => setContact((old) => ({ ...old, [k]: v }))}
+              />
+            ))}
+          </div>
+          <Button
+            size="s"
+            text="Сохранить контакты организации"
+            disabled={busy}
+            onClick={saveContact}
+          />
+        </section>
+      )}
     </div>
   );
 }

@@ -191,6 +191,7 @@ test('templates: publish a new version with report, reason and auto-update', asy
   const decisions = dialog(page);
   await expect(decisions.getByRole('heading', { name: 'Решения по квартирам · v3' })).toBeVisible();
   const rows = decisions.getByRole('row');
+  await expect(decisions.getByRole('cell', { name: '302', exact: true })).toHaveCount(0);
   const count = await rows.count();
   expect(count).toBeGreaterThan(1);
   await button(decisions, 'Оставить старую').first().click();

@@ -26,6 +26,7 @@ function fixture(roles = ['rp'], override = {}, proven = () => true) {
     revision: 1,
     rows: [row],
     templates: [tpl],
+    workers: [{ id: 'w', name: 'Наладчик' }],
     objects: [{ id: 'o', type: 'apt' }],
     services: [],
   };
@@ -50,10 +51,12 @@ function fixture(roles = ['rp'], override = {}, proven = () => true) {
     shipments,
     session,
     ship,
+    person,
     start: (extra = {}) =>
       api.startManualReturn({
         rowId: 'a',
         expectedRevision: 1,
+        workerId: 'w',
         basis: '  Повторная упаковка  ',
         ...extra,
       }),
@@ -62,7 +65,7 @@ function fixture(roles = ['rp'], override = {}, proven = () => true) {
 
 for (const [label, roles, changes, proof, code] of [
   ['наладчик', ['tech'], {}, true, 'FORBIDDEN'],
-  ['инженер', ['engineer'], {}, true, 'FORBIDDEN'],
+  ['инженер без подтверждений', ['engineer'], {}, false, 'BLOCKED'],
   ['внешний', ['dev', 'rp'], {}, true, 'FORBIDDEN'],
   ['чужой объект', ['admin'], { obj: 'other' }, true, 'NOT_FOUND'],
   ['отгружен', ['rp'], { shipped: true }, true, 'NOT_FOUND'],
@@ -71,7 +74,7 @@ for (const [label, roles, changes, proof, code] of [
   ['архив чужой квартиры', ['rp'], { readySnapshot: { rowId: 'x' } }, true, 'BLOCKED'],
   ['нет 5 этапов', ['admin'], {}, false, 'BLOCKED'],
   ['не завершено', ['admin'], { sealed: false }, true, 'BLOCKED'],
-  ['неизвестный результат', ['rp'], { pending: true }, true, 'BLOCKED'],
+  ['неизвестный результат', ['rp'], { checkInProgress: 'test-check' }, true, 'BLOCKED'],
   ['текущий сервис', ['rp'], { service: true }, true, 'BLOCKED'],
 ])
   test(label + ': без записи', async () => {
@@ -92,8 +95,9 @@ test('основание и свежая ревизия обязательны; 
   assert.equal(r.returnToWork.basis, 'Повторная упаковка');
   assert.deepEqual(r.readySnapshot, before.rows[0].readySnapshot);
   assert.equal(r.paused, true);
-  assert.equal(r.phase, 'packing');
-  assert.equal(r.packing, undefined);
+  assert.equal(r.phase, before.rows[0].phase);
+  assert.deepEqual(r.packing, before.rows[0].packing);
+  assert.equal(r.sealed, true);
   await assert.rejects(f.start({ expectedRevision: 2 }), { code: 'BLOCKED' });
 });
 test('отгрузка перепроверяет согласованный список и не может обойти RET', async () => {
@@ -108,5 +112,43 @@ test('отгрузка перепроверяет согласованный с�
   const corrupt = f.read();
   corrupt.rows[0].returnToWork.status = 'Завершён';
   f.save(corrupt);
-  assert.equal((await f.shipments.checkShipment(f.session, f.ship)).items[0].reason, 'NOT_SEALED');
+  assert.equal((await f.shipments.checkShipment(f.session, f.ship)).ok, true);
+});
+
+test('инженер назначает доработку: отмена до начала сохраняет пломбу, версию и снимок', async () => {
+  const f = fixture(['engineer']);
+  const before = f.read().rows[0];
+  await assert.rejects(f.start({ workerId: '' }), { code: 'VALIDATION' });
+  await f.start();
+  f.person.id = 'другой';
+  const cmd = () => f.api.updateManualReturn({ rowId: 'a', expectedRevision: 2, action: 'cancel' });
+  await assert.rejects(cmd(), { code: 'FORBIDDEN' });
+  f.person.id = 'p';
+  await cmd();
+  const row = f.read().rows[0];
+  assert.equal(row.returnToWork.status, 'Отменена');
+  assert.equal(row.sealed, true);
+  assert.deepEqual(row.packing, before.packing);
+  assert.deepEqual(row.readySnapshot, before.readySnapshot);
+  assert.equal(row.version, before.version);
+});
+
+test('новая версия блокирует старт, а деактивированного инициатора может заменить инженер при отмене', async () => {
+  const f = fixture();
+  await f.start();
+  const s = f.read();
+  s.templates.push({ ...s.templates[0], id: 't2', version: 2 });
+  s.people = [{ id: 'p', active: false, roles: ['rp'], objects: ['o'] }];
+  f.save(s);
+  Object.assign(f.person, { id: 'w', roles: ['tech'] });
+  const req = { rowId: 'a', expectedRevision: 2 };
+  await assert.rejects(
+    f.api.updateManualReturn({ ...req, action: 'begin' }),
+    /принять решение по версии/,
+  );
+  assert.deepEqual(f.read(), s);
+  Object.assign(f.person, { id: 'engineer', roles: ['engineer'] });
+  await f.api.updateManualReturn({ ...req, action: 'cancel' });
+  assert.equal(f.read().rows[0].returnToWork.finishedBy, 'engineer');
+  assert.deepEqual(f.read().rows[0].packing, s.rows[0].packing);
 });

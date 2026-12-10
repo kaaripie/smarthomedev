@@ -20,7 +20,7 @@ const qrLicense = (
   .map((line) => line.trim())
   .filter(Boolean);
 const markers = [
-  'Демоаккаунт наладчика',
+  'Демонстрационный аккаунт',
   'Сбросить демоданные',
   'Эмулировать нахождение устройства',
   'training-unit-',
@@ -122,7 +122,6 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
         'demo/application-api.mjs',
         'demo/horeca-transport.mjs',
         'demo/DemoControls.jsx',
-        'demo/DemoTechnicianSession.jsx',
         'demo/installer-examples.mjs',
         'demo/installer-tools.mjs',
         'api/demo.mjs',

@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 // Чистые правила сервисных заявок по отгруженным комплектам (UC-18).
 // Эталон – прототип v8.12: requestServiceBlocker, commitServiceRequest, canDecideService,
 // decideService, withdrawServiceRequest, startServiceWork, serviceCompletionBlocker,
@@ -20,11 +21,13 @@ export const isOpenServiceRequest = (request) =>
   Boolean(request) && !closedStatuses.includes(request.status);
 
 const statusLabels = {
-  'Работы начаты': 'В работе',
-  'На подтверждении': 'Ожидает подтверждения',
+  'Работы начаты': 'Исполняется',
+  Подтверждена: 'Одобрена',
+  'На подтверждении': 'Создана',
   Создано: 'Ожидает начала работ',
 };
-export const serviceStatusLabel = (status) => statusLabels[status] || status;
+export const serviceStatusLabel = (status, paused = false) =>
+  status === serviceStatuses.started && paused ? 'Пауза' : statusLabels[status] || status;
 
 export const developerRoles = Object.freeze(['dev', 'manager']);
 export const sideOf = (role) => (developerRoles.includes(role) ? 'developer' : 'integrator');
@@ -33,7 +36,8 @@ export const originOf = (role) => (sideOf(role) === 'developer' ? 'Застро�
 export const serviceTexts = Object.freeze({
   noAccess: 'Нет доступа',
   outOfScope: 'Квартира недоступна в вашей области просмотра.',
-  createForbidden: 'Передать в сервис могут администратор и РП застройщика или интегратора',
+  createForbidden:
+    'Передать в сервис могут администратор, инженер и РП застройщика или интегратора',
   noProblem: 'Укажите, что нужно сделать',
   noPlace: 'Выберите место выполнения работ',
   created: 'Заявка передана на подтверждение',
@@ -67,6 +71,7 @@ export const createBlockerTexts = Object.freeze({
 
 // serviceCompletionBlocker
 export const completionBlockerTexts = Object.freeze({
+  VERSION_PENDING: 'Сначала инженер должен принять решение по версии',
   SERVICE_NOT_IN_WORK: 'Сервис не в работе',
   NOT_ASSIGNED_WORKER: 'Завершить может назначенный наладчик',
   NOT_SAFE_POINT: 'Дождитесь безопасной остановки',
@@ -75,7 +80,7 @@ export const completionBlockerTexts = Object.freeze({
   EXTRA_DEVICES: 'Уберите лишние устройства',
 });
 
-export const canCreateServiceRole = (role) => ['admin', 'rp', 'dev'].includes(role);
+export const canCreateServiceRole = (role) => ['admin', 'rp', 'engineer', 'dev'].includes(role);
 export const canReadServiceRole = (role) =>
   ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'].includes(role);
 
@@ -133,7 +138,7 @@ export function syncServiceMirror(state, rowId) {
 export function serviceWorkerAssignmentReason(row, services = []) {
   const open = openRequestFor(row, services);
   if (!open || row.resident) return null;
-  if (row.pending) return 'Не достигнута безопасная точка';
+  if (safePointReason(null, row)) return safePointReason(null, row);
   if (open.status === serviceStatuses.started && row.started && !row.paused) {
     return 'Сначала безопасная пауза';
   }
@@ -173,9 +178,8 @@ export function kitFullyReady(row, { templates = [], services = [] } = {}) {
       !activeChange(row) &&
       !safePending(row, templates) &&
       !row.problem &&
-      !row.pending &&
+      !safePointReason(null, row) &&
       !(row.started && !row.paused) &&
-      !row.workflow?.busy &&
       !failures(row),
   );
 }
@@ -233,12 +237,13 @@ export function startServiceBlocker(request, row, session, context) {
     !request ||
     request.status !== serviceStatuses.approved ||
     !assignedWorker(row, session) ||
-    row.pending ||
-    row.workflow?.busy
+    safePointReason(context, row)
   ) {
     return { reason: 'NOT_STARTABLE', message: serviceTexts.notStartable };
   }
   if (request.workId) return { reason: 'LINKED_TO_UPDATE', message: serviceTexts.linkedToUpdate };
+  if (safePending(row, context.templates || []))
+    return { reason: 'VERSION_PENDING', message: completionBlockerTexts.VERSION_PENDING };
   const other = otherActiveApartment(context, row, session.actorId);
   if (other) {
     return {
@@ -279,7 +284,17 @@ export function completionBlocker(
     request.worker !== row.worker
   )
     return 'NOT_ASSIGNED_WORKER';
-  if (row.pending || row.workflow?.busy) return 'NOT_SAFE_POINT';
+  if (safePointReason(state, row)) return 'NOT_SAFE_POINT';
+  if (row.paused) return 'SERVICE_NOT_IN_WORK';
+  if (safePending(row, state?.templates || [])) return 'VERSION_PENDING';
+  if (
+    request.workId &&
+    (row.changeWork?.id !== request.workId ||
+      row.changeWork.status !== 'Применена' ||
+      !row.changeWork.technicalComplete ||
+      row.changeWork.nextTarget)
+  )
+    return 'STEPS_NOT_CONFIRMED';
   let reason;
   try {
     reason = assemblyBlocker(row, state, { request });

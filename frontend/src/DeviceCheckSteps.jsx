@@ -79,7 +79,7 @@ export function DeviceCheckSteps({
               <div className="flow-actions">
                 <Button
                   text="Обновить данные позиции"
-                  size="s"
+                  size="xs"
                   view="secondary"
                   disabled={busy}
                   onClick={() => model.refresh()}
@@ -99,7 +99,7 @@ export function DeviceCheckSteps({
               <Button
                 text={CHECK_TEXT.applySettings}
                 view="accent"
-                size="s"
+                size="xs"
                 disabled={busy || !check.settings.canApply}
                 title={check.bound ? '' : CHECK_TEXT.bindFirst}
                 onClick={() =>
@@ -127,7 +127,7 @@ export function DeviceCheckSteps({
         <div className="installer-mark-actions">
           <Button
             text={CHECK_TEXT.print}
-            size="s"
+            size="xs"
             view="secondary"
             disabled={busy || !enabled || !check.labels.canPrint}
             onClick={() => {
@@ -190,6 +190,7 @@ export function DeviceCheckSteps({
 
       <div className="actions">
         <Button
+          size="xs"
           text={CHECK_TEXT.print}
           view="secondary"
           disabled={busy}
@@ -208,7 +209,7 @@ export function DeviceCheckSteps({
             );
           }}
         />
-        <Button text="Отмена" view="secondary" onClick={() => setPrinting(false)} />
+        <Button size="xs" text="Отмена" view="secondary" onClick={() => setPrinting(false)} />
       </div>
     </section>
   );
@@ -241,7 +242,7 @@ export function DeviceCheckSteps({
                   <Button
                     key={command}
                     text={label}
-                    size="s"
+                    size="xs"
                     view="secondary"
                     disabled={busy || !check.canCommand}
                     onClick={() =>
@@ -297,7 +298,7 @@ export function DeviceCheckSteps({
                 <p>{ch.failure.observed}</p>
                 <Button
                   text={CHECK_TEXT.retry}
-                  size="s"
+                  size="xs"
                   view="secondary"
                   disabled={busy || !ch.canRetry}
                   onClick={() =>
@@ -318,7 +319,7 @@ export function DeviceCheckSteps({
                   <Button
                     key={command}
                     text={label}
-                    size="s"
+                    size="xs"
                     view="secondary"
                     disabled={busy || !ch.canCommand}
                     onClick={() =>
@@ -364,7 +365,7 @@ export function DeviceCheckSteps({
             </div>
             <Button
               text={CHECK_TEXT.mismatch}
-              size="s"
+              size="xs"
               view="clear"
               disabled={busy || !ch.canFail}
               onClick={() => {
@@ -385,6 +386,7 @@ export function DeviceCheckSteps({
                 />
                 <div className="actions">
                   <Button
+                    size="xs"
                     text="Зафиксировать"
                     view="critical"
                     disabled={busy || !observed.trim()}
@@ -400,7 +402,12 @@ export function DeviceCheckSteps({
                       );
                     }}
                   />
-                  <Button text="Отмена" view="secondary" onClick={() => setFailing(null)} />
+                  <Button
+                    size="xs"
+                    text="Отмена"
+                    view="secondary"
+                    onClick={() => setFailing(null)}
+                  />
                 </div>
               </section>
             )}

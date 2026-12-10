@@ -201,7 +201,7 @@ test('stage, problem, unsafe operation and missing manifest block assembly', asy
     { sealed: true },
     { started: true },
     { paused: true },
-    { pending: true },
+    { checkInProgress: 'test-check' },
     { problem: 'Не пройден тест' },
     { service: true },
     { rework: true },
@@ -223,18 +223,18 @@ test('stage, problem, unsafe operation and missing manifest block assembly', asy
   }
 });
 
-test('a newer undecided version blocks assembly', async () => {
+test('a newer undecided version leaves the assigned snapshot available for assembly', async () => {
   const state = fixture();
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...current, id: 't1-start-v3', version: 3 });
   const { api, request } = setup(state);
-  await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
+  await api.startAssembly(request);
 });
 
 test('active work, pending operations and active service block a second apartment', async () => {
   for (const patch of [
     { paused: false },
-    { paused: true, pending: true },
+    { paused: true, checkInProgress: 'test-check' },
     // Сервис в работе без паузы (эталон startServiceWork/startAssembly: started && !paused).
     { paused: false, shipped: true, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {

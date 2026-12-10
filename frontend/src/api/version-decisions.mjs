@@ -4,13 +4,14 @@ import {
   decideVersion,
   pendingVersionDecision,
   projectTemplateState,
+  serviceDecisionWait,
+  approvalWaitText,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
 import { engineerCapable } from '../users_object/rules.mjs';
-import { ChangeWorkError } from '../change_work/engine.mjs';
+import { ChangeWorkError, manualVersionEpisode, workCaseKind } from '../change_work/engine.mjs';
 
 const clone = (value) => structuredClone(value);
-const caseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
 
 function workPreview(row, proposed) {
   const action = applyAction(row, proposed);
@@ -19,7 +20,7 @@ function workPreview(row, proposed) {
     return { action, kind: null, status: null, requiresRepack: false };
   }
   const item = proposed.workCase?.workId === work.id ? proposed.workCase : null;
-  const kind = item?.kind || caseKind(row);
+  const kind = item?.kind || workCaseKind(row);
   return {
     action,
     kind,
@@ -27,7 +28,6 @@ function workPreview(row, proposed) {
     workStatus: work.status,
     continuation: action === 'continue' ? work.nextTarget.template.version : null,
     requiresRepack: kind === 'rework',
-    requiresDeveloperConfirmation: kind === 'service' && item?.status === 'На подтверждении',
   };
 }
 
@@ -39,6 +39,11 @@ function applyAction(row, proposed) {
       return proposed.changeWork.status === 'Завершена' ? 'replace-without-works' : 'replace';
     return 'continue';
   }
+  if (
+    proposed.changeWork?.id !== row.changeWork?.id &&
+    (row.service || row.returnToWork?.status === 'Активен')
+  )
+    return 'extend';
   return proposed.changeWork?.id && proposed.changeWork.id !== row.changeWork?.id
     ? 'create'
     : 'without-works';
@@ -83,6 +88,7 @@ export function createVersionDecisionMethods({
     if (!target || target.id !== targetId) {
       throw new ApiError('CONFLICT', 'Нет решения по указанной последней опубликованной версии');
     }
+    if (serviceDecisionWait(row, state.services)) throw new ApiError('BLOCKED', approvalWaitText);
     if (choice === 'apply' && activeChange(row)) {
       // Целостность контекста: workCase принадлежит этой работе, а неначатая работа ещё
       // исходит из фактической конфигурации (иначе сводная разница была бы ложной).
@@ -97,9 +103,9 @@ export function createVersionDecisionMethods({
       }
     }
     if (choice === 'apply' && !activeChange(row)) {
-      if (row.service || row.rework || row.workCase) {
+      if ((row.service || row.rework || row.workCase) && !manualVersionEpisode(state, row)) {
         throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
-      } else if (!(row.started || row.paused || row.sealed || row.shipped || row.pending)) {
+      } else if (!(row.started || row.paused || row.sealed || row.shipped)) {
         throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
       }
     }

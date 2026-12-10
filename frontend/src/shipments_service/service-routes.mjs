@@ -18,5 +18,5 @@ export const serviceRequestFields = Object.freeze({
   rejectServiceRequest: ['objectId', 'requestId', 'comment'],
   withdrawServiceRequest: ['objectId', 'requestId'],
   startServiceWork: ['objectId', 'requestId'],
-  completeServiceWork: ['objectId', 'requestId', 'completion'],
+  completeServiceWork: ['objectId', 'requestId', 'completion', 'workTypes'],
 });

@@ -220,13 +220,16 @@ export function usePublicResource(load, api, schedule) {
   }, [load, attempt]);
   useEffect(() => {
     let delay = null;
-    if (failure?.code === 'RATE_LIMITED') delay = (failure.retryAfter ?? 60) * 1000;
+    if (failure?.code === 'RATE_LIMITED') delay = (failure.retryAfter ?? 600) * 1000;
     else if (data && !failure) delay = schedule(data);
     if (delay == null) return undefined;
     const timer = setTimeout(reload, delay);
     return () => clearTimeout(timer);
   }, [data, failure, reload, schedule]);
   useEffect(() => {
+    // An unknown link will not become an invitation. Background cabinet writes must
+    // not spend more attempts on that link or restart a blocked client.
+    if (data?.state === 'NP-01' || failure?.code === 'RATE_LIMITED') return undefined;
     let key = null;
     let alive = true;
     Promise.resolve(api.storageKey?.()).then((value) => {
@@ -240,7 +243,7 @@ export function usePublicResource(load, api, schedule) {
       alive = false;
       window.removeEventListener('storage', onStorage);
     };
-  }, [api, reload]);
+  }, [api, reload, data?.state, failure?.code]);
   return { data, setData, failure, setFailure, reload };
 }
 
@@ -294,7 +297,7 @@ export function ResidentApp({ token, api = defaultApi }) {
   let offline = false;
   // Переходные экраны имеют смысл только в рабочих состояниях (как navWrongAsk прототипа).
   const working = page && WORKING.has(page.state);
-  if (failure?.code === 'RATE_LIMITED') screen = technicalScreen('NP-52');
+  if (failure?.code === 'RATE_LIMITED') screen = technicalScreen('NP-52', failure.retryAfter);
   else if (failure && page) {
     // Потеря связи во время работы: прежнее содержимое не скрывается, баннер поверх.
     screen = residentScreen(page);

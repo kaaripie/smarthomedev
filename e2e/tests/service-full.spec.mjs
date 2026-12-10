@@ -480,7 +480,8 @@ test('квартира из главной: параметры сохраняю�
   await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
   await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
   await button(rp, 'Подтвердить возврат').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Ожидает начала');
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
+  expect((await apartment(page)).packing).toEqual(sealed.packing);
   expect((await apartment(page)).readySnapshot).toEqual(old);
   await closeCard(rp);
   await find(page, NUMBER);
@@ -493,8 +494,29 @@ test('квартира из главной: параметры сохраняю�
   await expect(blocked).toContainText('доработке');
   await button(blocked, 'Отмена').click();
   const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await button(tech, 'Продолжить работу').click();
-  await button(tech, 'Подтвердить действие').click();
+  await button(tech, 'Начать доработку').click();
+  await tech.getByLabel('Список выполненных работ').fill('Проверены устройства и размещение');
+  await tech.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
+  await expect(tech.getByRole('checkbox', { name: 'Сервисные', exact: true })).toBeChecked();
+  await button(tech, 'Сохранить объём работ').click();
+  await expect
+    .poll(async () => (await apartment(page)).returnToWork.workList)
+    .toBe('Проверены устройства и размещение');
+  await stageTab(tech, 'Головные устройства').click();
+  const head = tech.getByRole('region', { name: 'Головная позиция H1', exact: true });
+  await button(head, 'Заменить устройство').click();
+  const confirmHead = page.getByRole('dialog', { name: 'Заменить устройство', exact: true });
+  await expect(button(confirmHead, 'Вернуть и начать заново')).toBeEnabled();
+  await button(confirmHead, 'Закрыть').click();
+  await stageTab(tech, 'Устройства').click();
+  const sensor = await select(tech, 'Ws1');
+  await button(sensor, 'Заменить устройство').click();
+  const confirmDevice = tech.getByRole('region', { name: 'Заменить устройство', exact: true });
+  await expect(button(confirmDevice, 'Отключить устройство')).toBeEnabled();
+  await button(confirmDevice, 'Отмена').click();
+  expect((await apartment(page)).bound).toEqual(sealed.bound);
+  await stageTab(tech, 'Проверка комплекта').click();
+  await passFinalChecks(tech, sealed.snapshot.positions.length);
   await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
   await packAndSeal(
     page,
@@ -517,6 +539,12 @@ test('UC12: новая квартира, обновление версии, по
 }, info) => {
   test.setTimeout(240000);
   const sealed = await assembleAndSeal(page);
+  const rp = await openApartment(page, 'РП интегратора');
+  await button(rp, 'Вернуть в работу').click();
+  await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
+  await button(rp, 'Подтвердить возврат').click();
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
+  await closeCard(rp);
   await actor(page, 'Инженер');
   await page.goto('/#/objects/o1/templates/t1');
   await button(page, 'Новая версия шаблона').click();
@@ -540,6 +568,12 @@ test('UC12: новая квартира, обновление версии, по
   await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Применена');
   const applied = await apartment(page);
   expect(applied).toMatchObject({ version: 3, sealed: false, bound: sealed.bound, phase: 'heads' });
+  await tech.getByLabel('Список выполненных работ').fill('Применено новое размещение');
+  await expect(tech.getByLabel('По шаблону', { exact: true })).toBeChecked();
+  await button(tech, 'Сохранить объём работ').click();
+  await expect
+    .poll(async () => (await apartment(page)).returnToWork.workList)
+    .toBe('Применено новое размещение');
   expect(applied.readySnapshot).toEqual(sealed.readySnapshot);
   const work = tech.getByRole('region', { name: 'Работа по смене шаблона' });
   expect(applied.changeWork.tasks.length).toBeGreaterThan(0);
@@ -578,9 +612,9 @@ async function replaceLeakSensor(page, drawer, sealed, finish) {
   expect(typeof previous).toBe('string');
   await stageTab(drawer, 'Устройства').click();
   const card = await select(drawer, code);
-  await button(card, 'Не то устройство').click();
+  await button(card, 'Заменить устройство').click();
   await button(
-    drawer.getByRole('region', { name: 'Не то устройство', exact: true }),
+    drawer.getByRole('region', { name: 'Заменить устройство', exact: true }),
     'Отключить устройство',
   ).click();
   await expect(finish).toBeDisabled();
@@ -650,7 +684,7 @@ async function scenario(page, context, info, replace) {
   // Внутренний статус (wire/хранилище) и подпись для пользователя — раздельно (serviceStatusLabel).
   expect(request.status).toBe('На подтверждении');
   await expect(banner(card)).toContainText(`${request.id}`);
-  await expect(banner(card)).toContainText('Ожидает подтверждения');
+  await expect(banner(card)).toContainText('Создана');
   await closeCard(card);
   await publicPage.reload();
   await residentState(publicPage, 'NP-20');
@@ -700,7 +734,7 @@ async function scenario(page, context, info, replace) {
   // Назначенный наладчик 2: начать → пауза → возобновить → завершить.
   card = await openApartment(page, 'Наладчик 2 · Наладчик');
   await button(banner(card), 'Начать работу по сервису').click();
-  await expect(banner(card)).toContainText('В работе');
+  await expect(banner(card)).toContainText('Исполняется');
   let saved = unpackStoredKitState(JSON.parse(await raw(page)));
   expect(saved.services.find((s) => s.id === request.id).status).toBe('Работы начаты');
   const started = saved.rows.find((r) => r.number === NUMBER);
@@ -715,7 +749,8 @@ async function scenario(page, context, info, replace) {
 
   await button(banner(card), 'Приостановить работу').click();
   form = modal(page, 'Приостановить работу');
-  await expect(form).toContainText('Поиск останавливается, результаты изменений сверяются.');
+  await expect(form).toContainText('Пауза доступна в безопасной точке.');
+  await pickSelect(form, 'Причина паузы', 'Нет оборудования');
   await button(form, 'Подтвердить').click();
   await expect(banner(card)).toContainText('Работа приостановлена');
   await button(banner(card), 'Продолжить работу').click();
@@ -724,6 +759,9 @@ async function scenario(page, context, info, replace) {
   const resumed = saved.rows.find((r) => r.number === NUMBER);
   expect(resumed.workSessionHistory.map((h) => h.action)).toEqual(['pause', 'resume']);
   expect(resumed.paused).toBe(false);
+  const pause = saved.services.find((s) => s.id === request.id).pauses.at(-1);
+  expect(pause).toMatchObject({ by: 'w2', reason: 'Нет оборудования' });
+  expect(pause.until).toBeTruthy();
 
   const finish = button(banner(card), 'Завершить сервис');
   if (replace) await replaceLeakSensor(page, card, sealed, finish);
@@ -738,6 +776,7 @@ async function scenario(page, context, info, replace) {
   await expect(finish).toBeEnabled();
   await finish.click();
   form = modal(page, `Завершить сервис ${request.id}`);
+  await form.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
   await button(form, 'Завершить сервис').click();
   await toast(page, 'Опишите выполненные работы');
   expect((await services(page)).find((s) => s.id === request.id).status).toBe('Работы начаты');
@@ -757,6 +796,8 @@ async function scenario(page, context, info, replace) {
   saved = unpackStoredKitState(JSON.parse(await raw(page)));
   const closed = saved.services.find((s) => s.id === request.id);
   expect(closed.status).toBe('Завершена');
+  expect(closed.workTypes).toEqual(['Сервисные']);
+  expect(closed.completedSnapshot.rowId).toBe(resumed.id);
   const done = saved.rows.find((r) => r.number === NUMBER);
   expect([done.sealed, done.shipped, done.resident ?? false]).toEqual([true, true, false]);
   expect(done.readySnapshot).toEqual(sealed.readySnapshot);

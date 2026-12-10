@@ -55,8 +55,8 @@ async function rejects(promise, code, message, reason) {
 }
 
 test('правила: статусы, открытость, валидация в порядке прототипа', () => {
-  assert.equal(serviceStatusLabel('Работы начаты'), 'В работе');
-  assert.equal(serviceStatusLabel('На подтверждении'), 'Ожидает подтверждения');
+  assert.equal(serviceStatusLabel('Работы начаты'), 'Исполняется');
+  assert.equal(serviceStatusLabel('На подтверждении'), 'Создана');
   assert.equal(serviceStatusLabel('Отклонена'), 'Отклонена');
   for (const status of ['Завершена', 'Отклонена', 'Отозвана', 'Закрыто', 'Отозвано']) {
     assert.equal(isOpenServiceRequest({ status }), false);
@@ -82,7 +82,7 @@ test('правила: блокеры создания по порядку', () =
   const ctx = { templates: state.templates, services: state.services, rows: state.rows };
   const row = (id) => state.rows.find((item) => item.id === id);
   assert.equal(createServiceBlocker(row('a030'), 'tech', ctx), 'FORBIDDEN');
-  assert.equal(createServiceBlocker(row('a030'), 'engineer', ctx), 'FORBIDDEN');
+  assert.equal(createServiceBlocker(row('a030'), 'engineer', ctx), '');
   assert.equal(createServiceBlocker(row('a030'), 'manager', ctx), 'FORBIDDEN');
   assert.equal(createServiceBlocker(row('a049'), 'rp', ctx), 'NOT_SHIPPED');
   assert.equal(createServiceBlocker(row('a017'), 'rp', ctx), 'RESIDENT_ACCEPTED');
@@ -182,7 +182,7 @@ test('создание: блокер раньше валидации, затем
       place: 'Стенд',
     }),
     'FORBIDDEN',
-    'Передать в сервис могут администратор и РП застройщика или интегратора',
+    'Передать в сервис могут администратор, инженер и РП застройщика или интегратора',
   );
   await rejects(
     service.createServiceRequest(dev, {
@@ -249,8 +249,13 @@ test('создание: SRV-106, origin по стороне автора, ауд
 });
 
 test('решение: вторая сторона, гонка даёт один переход, отклонение требует обоснования', async () => {
-  const { service, state, saves } = fixture();
+  const { service, state, saves } = fixture((s) => {
+    s.rows.find((r) => r.id === 'a033').worker = 'tech';
+  });
   const ref = { objectId: 'o1', requestId: 'SRV-103' };
+  const empty = fixture();
+  await rejects(empty.service.approveServiceRequest(rp, ref), 'VALIDATION', 'Укажите исполнителя');
+  assert.equal(empty.saves(), 0);
   await rejects(
     service.approveServiceRequest(dev, ref),
     'FORBIDDEN',
@@ -337,16 +342,27 @@ test('старт: назначенный наладчик, одна активн
   });
   const started = await free.service.startServiceWork(tech, ref);
   assert.equal(started.request.status, 'Работы начаты');
-  assert.equal(started.request.statusLabel, 'В работе');
+  assert.equal(started.request.statusLabel, 'Исполняется');
   const row = free.state().rows.find((item) => item.id === 'a034');
   assert.deepEqual([row.sealed, row.started, row.paused], [false, true, false]);
   assert.equal(free.state().audit[0].text, 'Начат сервис SRV-104 по квартире 034');
   assert.equal(state().services.find((item) => item.id === 'SRV-104').status, 'Подтверждена');
 });
 
-test('завершение: блокеры по порядку, пауза не мешает, комплект снова готов', async () => {
+test('завершение: после паузы нужно продолжить работы, указать объём и вид', async () => {
   const ref = { objectId: 'o1', requestId: 'SRV-105' };
-  const { service, state } = fixture();
+  await rejects(
+    fixture().service.completeServiceWork(tech, {
+      ...ref,
+      completion: 'Проверено',
+      workTypes: ['Сервисные'],
+    }),
+    'CONFLICT',
+    'Сервис не в работе',
+  );
+  const { service, state } = fixture((s) => {
+    s.rows.find((r) => r.id === 'a031').paused = false;
+  });
   await rejects(
     service.completeServiceWork(tech, { objectId: 'o1', requestId: 'SRV-104', completion: 'x' }),
     'CONFLICT',
@@ -367,13 +383,14 @@ test('завершение: блокеры по порядку, пауза не 
       fixture((s) =>
         Object.assign(
           s.rows.find((row) => row.id === 'a031'),
+          { paused: false },
           patch,
         ),
       ).service.completeServiceWork(tech, { ...ref, completion: 'x' }),
       'CONFLICT',
       message,
     );
-  await blocked({ pending: true }, 'Дождитесь безопасной остановки');
+  await blocked({ checkInProgress: 'test-check' }, 'Дождитесь безопасной остановки');
   await blocked(
     { testAssemblyBlocker: 'STEPS_NOT_CONFIRMED' },
     'Сначала повторно подтвердите затронутые шаги наладки',
@@ -385,14 +402,23 @@ test('завершение: блокеры по порядку, пауза не 
     'Сначала повторно подтвердите затронутые шаги наладки',
   );
   const view = await service.getApartmentService(tech, { objectId: 'o1', apartmentId: 'a031' });
-  assert.equal(view.open.paused, true);
+  assert.equal(view.open.paused, false);
   assert.deepEqual(view.open.allowedActions, ['complete']);
-  const done = await service.completeServiceWork(tech, { ...ref, completion: 'Датчик заменён' });
+  await rejects(
+    service.completeServiceWork(tech, { ...ref, completion: 'Проверено' }),
+    'VALIDATION',
+    'Укажите вид выполненных работ',
+  );
+  const done = await service.completeServiceWork(tech, {
+    ...ref,
+    completion: 'Датчик заменён',
+    workTypes: ['Сервисные'],
+  });
   assert.equal(done.message, 'Сервис завершён, комплект снова готов');
   const row = state().rows.find((item) => item.id === 'a031');
   assert.deepEqual(
     [row.sealed, row.started, row.paused, row.pending, row.service],
-    [true, false, false, false, undefined],
+    [true, false, false, undefined, undefined],
   );
   assert.equal(state().audit[0].text, 'Завершён сервис SRV-105 по квартире 031: Датчик заменён');
   const after = await service.getApartmentService(dev, { objectId: 'o1', apartmentId: 'a031' });
@@ -557,6 +583,7 @@ test('архив жителя: все мутации по заявке fail clos
 
 test('завершение fail closed: без подключённых проверок мастера закрыть сервис нельзя', async () => {
   let state = serviceHarnessState();
+  state.rows.find((r) => r.id === 'a031').paused = false;
   const make = (assemblyBlocker) =>
     createServiceRequestService({
       read: () => structuredClone(state),
@@ -566,7 +593,12 @@ test('завершение fail closed: без подключённых пров
       ApiError,
       ...(assemblyBlocker ? { assemblyBlocker } : {}),
     });
-  const ref = { objectId: 'o1', requestId: 'SRV-105', completion: 'Датчик заменён' };
+  const ref = {
+    objectId: 'o1',
+    requestId: 'SRV-105',
+    completion: 'Датчик заменён',
+    workTypes: ['Сервисные'],
+  };
   for (const service of [
     make(),
     make(() => {

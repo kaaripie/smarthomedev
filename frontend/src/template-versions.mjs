@@ -43,12 +43,29 @@ export function latestPublishedVersion(templates, obj, family) {
 function keptDecision(row, target) {
   return [...(row.versionDecisions || [])]
     .reverse()
-    .find((item) => item.family === target.family && item.version === target.version);
+    .find(
+      (item) => !item.canceled && item.family === target.family && item.version === target.version,
+    );
+}
+
+// К5/К9 не участвуют в публикации. У открытого эпизода пломба или отгрузка
+// могут сохраняться: именно эпизод, а не эти признаки, возвращает квартиру в очередь.
+export function outsideVersionQueue(row) {
+  if (!row.sealed && !row.shipped && !['K5', 'K9'].includes(row.kitStatus)) return false;
+  return (
+    !serviceOpenFor(row) &&
+    !row.rework &&
+    row.returnToWork?.status !== 'Активен' &&
+    !(
+      ['rework', 'service'].includes(row.workCase?.kind) &&
+      !closedService.includes(row.workCase.status)
+    )
+  );
 }
 
 export function pendingVersionDecision(row, templates) {
   const current = configuration(row, templates);
-  if (!current || row.resident) return null;
+  if (!current || row.resident || outsideVersionQueue(row)) return null;
   const work = activeChange(row) ? row.changeWork : null;
   // proto versionDecisionRequired: при активной замене шаблона решение по версии не требуется.
   if (work?.kind === 'replace') return null;
@@ -59,6 +76,15 @@ export function pendingVersionDecision(row, templates) {
   const kept = keptDecision(row, latest);
   return kept?.choice === 'keep' && kept.reason?.trim() ? null : latest;
 }
+
+export const serviceDecisionWait = (row, services = []) =>
+  services.some(
+    (s) => s.apt === row?.id && s.kind === 'request' && s.status === 'На подтверждении',
+  ) ||
+  (row?.workCase?.kind === 'service'
+    ? row.workCase.status === 'На подтверждении'
+    : row?.kitStatus === 'K10');
+export const approvalWaitText = 'Решение по версии доступно после одобрения сервисной заявки';
 
 export function projectTemplateState(row, templates) {
   const current = configuration(row, templates);
@@ -222,10 +248,12 @@ export function decideVersion(
   if (!row) throw new Error('Квартира не найдена');
   const target = pendingVersionDecision(row, next.templates);
   if (!target) throw new Error('Нет актуального решения по версии');
+  if (serviceDecisionWait(row, next.services)) throw new Error(approvalWaitText);
   if (!['apply', 'keep'].includes(choice)) throw new Error('Неизвестное решение');
   if (typeof reason !== 'string') throw new Error('Обоснование должно быть строкой');
   if (choice === 'keep' && !reason.trim()) throw new Error('Укажите обоснование сохранения версии');
   const entry = {
+    fromVersion: configuration(row, next.templates)?.version,
     family: target.family,
     version: target.version,
     target: target.id,
@@ -235,6 +263,21 @@ export function decideVersion(
     at,
   };
   row.versionDecisions = [...(row.versionDecisions || []), entry];
+  if (row.workCase?.kind === 'service') {
+    const request = next.services?.find((s) => s.id === row.workCase.serviceId && s.apt === row.id);
+    if (request) {
+      entry.episodeId = request.id;
+      if (choice === 'apply') request.byTemplate = true;
+    }
+  }
+  if (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен') {
+    const r = row.returnToWork;
+    entry.episodeId = r.id;
+    if (choice === 'apply') {
+      r.byTemplate = true;
+      r.workTypes = [...new Set([...(r.workTypes || []), 'По шаблону'])];
+    }
+  }
   if (choice === 'keep') {
     if (row.changeWork?.nextTarget?.template.id === target.id) delete row.changeWork.nextTarget;
     return next;

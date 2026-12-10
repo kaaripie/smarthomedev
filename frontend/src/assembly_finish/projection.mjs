@@ -149,14 +149,6 @@ export function currentResults(row, kit) {
 
 /** Тексты finalStageVersionBlock прототипа. */
 export function finalStageBlock(state, row) {
-  const pending = pendingVersionDecision(row, state.templates);
-  if (pending) {
-    return (
-      'Требуется решение инженера по v' +
-      pending.version +
-      ' — итоговая проверка комплекта и упаковка недоступны'
-    );
-  }
   if (activeChange(row)) {
     const work = row.changeWork;
     if (work.nextTarget) {
@@ -183,9 +175,10 @@ export function serviceWork(row) {
 }
 
 /** versionSealBlock прототипа. */
+export const PACKING_VERSION_WAIT = 'Упаковка недоступна: ожидается решение инженера по версии';
 export function versionSealBlock(state, row) {
   const pending = pendingVersionDecision(row, state.templates);
-  if (pending) return 'Требуется решение инженера по v' + pending.version;
+  if (pending) return PACKING_VERSION_WAIT;
   if (activeChange(row)) {
     const w = row.changeWork;
     if (w.nextTarget) return 'Есть согласованное продолжение до v' + w.nextTarget.template.version;
@@ -202,6 +195,13 @@ export function returnBoxBlock(row) {
   if (!row.shipped && activeChange(row) && w.kind === 'update' && !w.technicalComplete)
     return 'Сначала завершите работы по обновлению шаблона';
   const r = row.returnToWork;
+  if (
+    r?.kind === 'manual' &&
+    r.status === 'Активен' &&
+    r.newBox &&
+    !(r.workList?.trim() && r.workTypes?.length)
+  )
+    return 'Заполните список выполненных работ и вид работ';
   return r?.status === 'Активен' && !r.newBox
     ? 'Подтвердите новую коробку: прежняя коробка и пломба не используются'
     : '';
@@ -273,9 +273,11 @@ export function finishGate(
   const session = !row
     ? 'Квартира не найдена'
     : clientService
-      ? serviceSessionReason(state, row, actorId, 'pause')
-      : workSessionReason(state, row, actorId, 'pause');
+      ? serviceSessionReason(state, row, actorId, 'work')
+      : workSessionReason(state, row, actorId, 'work');
   const block = row ? finalStageBlock(state, row) : '';
+  const packingVersionWait =
+    row && !row.sealed && pendingVersionDecision(row, state.templates) ? PACKING_VERSION_WAIT : '';
   const sealed = Boolean(row?.sealed);
   const base =
     !session && !sealed && !row.problem && !block && !activeApartment(state, actorId, row.id);
@@ -332,7 +334,9 @@ export function finishGate(
     reason: !kit ? 'Назначьте опубликованный шаблон' : session || block || '',
     testsActive: Boolean(kit) && base && first === 'tests',
     gate: {
-      active: Boolean(kit) && base && first === 'packing',
+      active: Boolean(kit) && base && first === 'packing' && !packingVersionWait,
+      canRepeatTests: Boolean(kit) && base && first === 'packing',
+      packingVersionWait,
       sealed,
       validTemplate: Boolean(kit),
       stepsDone,
@@ -386,7 +390,7 @@ export function assemblyFinishView(
       active: g.testsActive,
       done: g.gate.stepsDone.tests,
       blockers: testsBlockers(g.gate),
-      canRepeat: !row.sealed && row.phase === 'packing' && g.gate.active,
+      canRepeat: !row.sealed && row.phase === 'packing' && g.gate.canRepeatTests,
       counts: {
         physicalPlanned: g.kit.positions.length,
         assigned: g.kit.positions.filter((p) => g.kit.bound[p.code]).length,
@@ -394,6 +398,7 @@ export function assemblyFinishView(
       },
     },
     packing: {
+      versionWait: g.gate.packingVersionWait,
       active: g.gate.active,
       checks: packing.checks,
       enabled: packingEnabled(packing, g.gate),

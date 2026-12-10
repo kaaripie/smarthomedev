@@ -115,7 +115,7 @@ test('speaker: three steps produce the confirmed binding read by identity check'
   );
 });
 
-test('speaker: «Не то устройство» on step 2 reopens the serial and stops waiting', async () => {
+test('speaker: «Заменить устройство» on step 2 reopens the serial and stops waiting', async () => {
   const f = fixture();
   await f.api.confirmSpeakerApp(req(f, { code: 'H1' }));
   await f.api.confirmSpeakerSerial(req(f, { code: 'H1', sn: 'SN-A' }));
@@ -275,7 +275,7 @@ test('assigned technician, role, revision, pause, handover and other active flat
   await assert.rejects(g.api.confirmSpeakerApp(req(g, { code: 'H1' })), /другая активная квартира/);
 });
 
-test('«Не то устройство» after binding resets checks and marking, keeps history, returns hub', async () => {
+test('«Заменить устройство» after binding resets checks and marking, keeps history, returns hub', async () => {
   const f = fixture();
   await f.api.useServiceHub(req(f, { code: 'H2', deviceId: 'HUB-STAND-201' }));
   const state = f.get();
@@ -318,6 +318,34 @@ test('speaker return goes to B2C and the flow starts again from step 1', async (
     waiting: false,
   });
   assert.equal(f.gateway.calls.at(-1)[0], 'returnSpeaker');
+});
+
+test('в активной доработке можно вернуть хаб с этапа проверок и выбрать этот экземпляр снова', async () => {
+  const f = fixture();
+  const hub = { code: 'H2', deviceId: 'HUB-STAND-201' };
+  await f.api.useServiceHub(req(f, hub));
+  const state = f.get();
+  Object.assign(rowOf(f), {
+    kitStatus: 'K8',
+    started: true,
+    paused: true,
+    phase: 'tests',
+    returnToWork: { kind: 'manual', status: 'Активен' },
+  });
+  f.save(state);
+  await assert.rejects(f.api.returnHeadDevice(req(f, hub)), { code: 'BLOCKED' });
+  const next = f.get();
+  Object.assign(rowOf(f), { kitStatus: 'K7', paused: false });
+  f.save(next);
+  await assert.rejects(f.api.returnHeadDevice(req(f, { ...hub, disposition: 'unsupported' })), {
+    code: 'VALIDATION',
+  });
+  assert.equal(rowOf(f).bound.H2, hub.deviceId);
+  await f.api.returnHeadDevice(req(f, hub));
+  assert.equal(rowOf(f).phase, 'heads');
+  assert.equal(rowOf(f).headStageHistory.at(-1).reason, 'rework-replace');
+  await f.api.useServiceHub(req(f, hub));
+  assert.equal(rowOf(f).bound.H2, hub.deviceId);
 });
 
 test('platform rejection or unknown outcome never shows success', async () => {

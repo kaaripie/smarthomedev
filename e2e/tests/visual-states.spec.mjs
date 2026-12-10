@@ -3,6 +3,7 @@ import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs'
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { versionWithWork } from '../helpers/version-with-work.mjs';
+import { seedVersionEpisodes } from '../../frontend/src/templates/fixtures/version-episodes.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 for (const [number, kind] of [
@@ -21,7 +22,7 @@ for (const [number, kind] of [
         snapshot: structuredClone(current),
       },
     );
-    const valid = migrateRegistryState(state);
+    const valid = migrateRegistryState(seedVersionEpisodes(state));
     await page.addInitScript(
       ({ key, value }) => {
         if (location.origin !== 'http://127.0.0.1:4173') return;

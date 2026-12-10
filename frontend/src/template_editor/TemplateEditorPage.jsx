@@ -103,7 +103,7 @@ function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onA
                   <li key={ep.key}>
                     <Button
                       type="button"
-                      size="m"
+                      size="s"
                       stretching="filled"
                       view={ep.key === selected ? 'secondary' : 'clear'}
                       className="te-device-action"
@@ -270,12 +270,13 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
   const saveline = readOnly ? null : (
     <div className="te-saveline">
       <Button
+        size="s"
         view="critical"
         className="te-danger"
         text="Удалить устройство"
         onClick={() => session.requestDelete(p.code)}
       />
-      <Button view="accent" text="Применить к черновику" onClick={() => session.apply()} />
+      <Button size="s" view="accent" text="Применить к черновику" onClick={() => session.apply()} />
     </div>
   );
   if (head)
@@ -542,12 +543,18 @@ export function TemplateEditorPage({
           </div>
           <div className="te-actions">
             <Button
+              size="s"
               view="accent"
               text={LAYOUT_TEXT.revPublish}
               disabled={state.busy}
               onClick={previewRevision}
             />
-            <Button view="secondary" text={LAYOUT_TEXT.revCancel} onClick={cancelRevision} />
+            <Button
+              size="s"
+              view="secondary"
+              text={LAYOUT_TEXT.revCancel}
+              onClick={cancelRevision}
+            />
           </div>
         </header>
         <div className="te-notice">{LAYOUT_TEXT.revNotice}</div>
@@ -625,6 +632,7 @@ export function TemplateEditorPage({
             <>
               {caps.layoutRevision ? (
                 <Button
+                  size="s"
                   view="secondary"
                   text="Правка размещения"
                   onClick={() => {
@@ -634,16 +642,23 @@ export function TemplateEditorPage({
               ) : null}
               {can('newVersion') ? (
                 <Button
+                  size="s"
                   view="accent"
                   text="Новая версия шаблона"
                   onClick={() => action('newVersion')}
                 />
               ) : null}
               {can('report') ? (
-                <Button view="secondary" text="Отчёт изменений" onClick={() => action('report')} />
+                <Button
+                  size="s"
+                  view="secondary"
+                  text="Отчёт изменений"
+                  onClick={() => action('report')}
+                />
               ) : null}
               {can('decisions') ? (
                 <Button
+                  size="s"
                   view="secondary"
                   text="Решения по квартирам"
                   onClick={() => action('decisions')}
@@ -653,16 +668,23 @@ export function TemplateEditorPage({
           ) : (
             <>
               <Button
+                size="s"
                 view="secondary"
                 text="Сохранить черновик"
                 disabled={state.busy}
                 onClick={() => session.save()}
               />
               {can('report') ? (
-                <Button view="secondary" text="Отчёт изменений" onClick={() => action('report')} />
+                <Button
+                  size="s"
+                  view="secondary"
+                  text="Отчёт изменений"
+                  onClick={() => action('report')}
+                />
               ) : null}
               {can('deleteDraft') ? (
                 <Button
+                  size="s"
                   view="critical"
                   className="te-danger"
                   text="Удалить черновик"
@@ -670,7 +692,13 @@ export function TemplateEditorPage({
                 />
               ) : null}
               {can('publish') ? (
-                <Button view="accent" text="Опубликовать" disabled={state.busy} onClick={publish} />
+                <Button
+                  size="s"
+                  view="accent"
+                  text="Опубликовать"
+                  disabled={state.busy}
+                  onClick={publish}
+                />
               ) : null}
             </>
           )}

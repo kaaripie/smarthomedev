@@ -113,7 +113,6 @@ export function attentionReasons(row) {
   const reasons = [];
   if (row.needsReassignment) reasons.push('Требует переназначения');
   if (row.problem) reasons.push(row.problem);
-  if (row.pending) reasons.push('Ожидает безопасной остановки');
   const state = templateStateOf(row);
   if (['decision', 'rework', 'replacement'].includes(state.key)) {
     reasons.push(state.label);

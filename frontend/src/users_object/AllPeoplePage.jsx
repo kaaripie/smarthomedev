@@ -135,6 +135,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
         actions={
           data.actions.includes('createEmployee') && (
             <Button
+              size="s"
               view="accent"
               text={teamUi.createEmployee}
               onClick={(e) => open('create', {}, e.currentTarget)}

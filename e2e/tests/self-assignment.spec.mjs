@@ -82,13 +82,13 @@ test('other roles and unknown demo actors cannot self-assign', async () => {
   expect(store.writes).toBe(0);
 });
 
-test('unsafe, assigned, unready and version-blocked apartments cannot be claimed', async () => {
+test('unsafe, assigned and unready apartments cannot be claimed; a pending version alone does not block', async () => {
   for (const patch of [
     { worker: 'w2' },
     { tpl: undefined, version: undefined, snapshot: undefined },
     { started: true },
     { paused: true },
-    { pending: true },
+    { checkInProgress: 'test-check' },
     { problem: 'Не пройден тест' },
     { sealed: true },
     { shipped: true },
@@ -115,8 +115,8 @@ test('unsafe, assigned, unready and version-blocked apartments cannot be claimed
     version: 3,
   });
   const { api, store } = setup(state);
-  await expect(api.takeAvailableApartment(command())).rejects.toMatchObject({ code: 'BLOCKED' });
-  expect(store.writes).toBe(0);
+  await api.takeAvailableApartment(command());
+  expect(store.writes).toBe(1);
 });
 
 test('a stale revision cannot claim a free apartment', async () => {

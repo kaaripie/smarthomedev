@@ -12,7 +12,7 @@ import {
 import { assemblyStages } from './assembly-route.mjs';
 import { channelShort, deviceModel } from './api/device-models.mjs';
 
-export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
+export function StagePicker({ index, openKey, confirmed, busy, packingBlocked, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width:620px)');
@@ -31,15 +31,20 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
         aria-label={stage.title}
         aria-controls="assembly-content"
         aria-selected={i === index}
-        disabled={busy}
-        tabIndex={i === index ? 0 : -1}
+        disabled={busy || (packingBlocked && stage.key === 'packing')}
+        tabIndex={
+          i === index ||
+          (packingBlocked && assemblyStages[index]?.key === 'packing' && stage.key === 'tests')
+            ? 0
+            : -1
+        }
         onKeyDown={(e) => {
-          const end = assemblyStages.length - 1;
+          const end = assemblyStages.length - (packingBlocked ? 2 : 1);
           const next = {
-            ArrowDown: (i + 1) % assemblyStages.length,
-            ArrowRight: (i + 1) % assemblyStages.length,
-            ArrowUp: (i + end) % assemblyStages.length,
-            ArrowLeft: (i + end) % assemblyStages.length,
+            ArrowDown: (i + 1) % (end + 1),
+            ArrowRight: (i + 1) % (end + 1),
+            ArrowUp: (i + end) % (end + 1),
+            ArrowLeft: (i + end) % (end + 1),
             Home: 0,
             End: end,
           }[e.key];

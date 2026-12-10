@@ -91,7 +91,7 @@ test('инженер: кнопки строк и блокировки как в 
   assert.equal(families.fB.blockers.newVersion, undefined);
 });
 
-test('admin и rp: только просмотр и «Открыть»; admin не наследует права инженера', () => {
+test('admin и rp: доступны просмотр версии и её квартир, но не права инженера', () => {
   for (const actor of ['u-adm', 'u-rp', 'u-rptech']) {
     const dto = list(templatesState(), actor);
     assert.equal(dto.mode, 'view');
@@ -102,7 +102,7 @@ test('admin и rp: только просмотр и «Открыть»; admin н
       assert.deepEqual(family.blockers, {});
       assert.equal(family.duplicateSource, null);
       for (const version of family.versions) {
-        assert.deepEqual(version.allowedActions, ['open']);
+        assert.deepEqual(version.allowedActions, ['open', 'showApplied']);
         assert.deepEqual(version.blockers, {});
       }
     }
@@ -151,6 +151,14 @@ test('решения по квартирам: keep по v2 не требует �
   const apartment = (id) => view.apartments.find((item) => item.id === id);
   assert.equal(versionDecisionRequired(view, apartment('a06'), tA2), false);
   assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), true);
+  for (const flags of [{ sealed: true }, { sealed: true, shipped: true }]) {
+    const ready = { ...apartment('a09'), ...flags };
+    assert.equal(versionDecisionRequired(view, ready, tA2), false);
+    ready.workCase = { kind: flags.shipped ? 'service' : 'rework', status: 'Завершена' };
+    assert.equal(versionDecisionRequired(view, ready, tA2), false);
+    ready.workCase.status = 'В работе';
+    assert.equal(versionDecisionRequired(view, ready, tA2), true);
+  }
   assert.equal(
     hasVersionDecisions(
       view,

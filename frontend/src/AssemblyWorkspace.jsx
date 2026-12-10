@@ -7,6 +7,7 @@ import { Button, Card } from '@salutejs/sdds-serv';
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
 import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
 import { configuration } from './template-versions.mjs';
+import { reworkInProgress } from './returns/episode.mjs';
 import { AssemblyFinishStage } from './assembly_finish/AssemblyFinishStage.jsx';
 import { finishFlowAdapterFrom } from './assembly_finish/projection.mjs';
 import { finishFlowAdapter } from './api/device-pairing.mjs';
@@ -35,7 +36,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
     !apartment.changeWork &&
     Object.keys(apartment.headBindings || {}).length > 0;
   const current = routed || (legacyHead ? 'heads' : null);
-  // Сервисная замена: «Не то устройство» эталона (pairingPanel → foundDeviceCard) доступно на
+  // Сервисная замена: «Заменить устройство» эталона (pairingPanel → foundDeviceCard) доступно на
   // любом этапе (canWork && !sealed), поэтому вкладка «Устройства» открывает панель позиций и
   // после перехода к проверкам/упаковке. Прочие действия панели закрыты причиной сервера.
   const service = Boolean(serviceAssemblyStage(apartment, model.registry, actorId));
@@ -95,6 +96,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const position = positions.find((p) => p.code === code);
   function select(i) {
     if (viewModel.busy || !assemblyStages[i] || i === index) return;
+    if (assemblyStages[i].key === 'packing' && proof.gate.packingVersionWait) return;
     model.invalidate();
     setSelected(assemblyStages[i].key);
     setCode(null);
@@ -117,6 +119,8 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const locked = {
     ...viewModel,
     busy: viewModel.busy || readonly,
+    replaceBusy:
+      viewModel.busy || (readonly && !(current && positionStep && reworkInProgress(apartment))),
     browsingStep: readonly && openKey && selected !== openKey,
   };
   const shared = { apartment, actorId, role, model: locked };
@@ -126,7 +130,11 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
         <h2>Настройка квартиры по шагам</h2>
         <span>Подтверждено {confirmed.filter(Boolean).length} из 5</span>
       </div>
+      {proof.gate.packingVersionWait && selected !== 'packing' && (
+        <p role="note">{proof.gate.packingVersionWait}</p>
+      )}
       <StagePicker
+        packingBlocked={Boolean(proof.gate.packingVersionWait)}
         index={index}
         openKey={openKey}
         confirmed={confirmed}

@@ -57,6 +57,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
       <BodyS>Прогресс сохраняется. Незавершённые операции нельзя остановить этой кнопкой.</BodyS>
       {reason && <BodyS>{reason}</BodyS>}
       <Button
+        size="s"
         view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
@@ -116,6 +117,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
               </BodyS>
             )}
             <Button
+              size="s"
               view="secondary"
               text="Совпадают"
               disabled={model.busy || Boolean(view.reason) || view.verified}
@@ -148,6 +150,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
           <BodyS>Фактический шаблон и привязки не изменятся.</BodyS>
           <div className="actions">
             <Button
+              size="s"
               view="accent"
               text="Подтвердить действие"
               disabled={model.busy}
@@ -159,6 +162,7 @@ export function WorkControls({ apartment, model, actorId, role }) {
               }}
             />
             <Button
+              size="s"
               view="secondary"
               text="Отменить действие"
               disabled={model.busy}

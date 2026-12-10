@@ -104,6 +104,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
         ))}
         {!completed && (
           <Button
+            size="s"
             view={preview ? 'secondary' : 'accent'}
             text="Начать работу"
             disabled={model.busy || Boolean(reason) || !complete}
@@ -118,6 +119,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
             </BodyS>
             <div className="actions">
               <Button
+                size="s"
                 view="accent"
                 text="Подтвердить начало сборки"
                 disabled={model.busy}
@@ -134,6 +136,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
                 }}
               />
               <Button
+                size="s"
                 view="secondary"
                 text="Отменить начало сборки"
                 disabled={model.busy}

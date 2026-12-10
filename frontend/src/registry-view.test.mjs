@@ -23,7 +23,7 @@ const rows = [
     kitKey: 'pause',
     worker: 'w1',
     workerLabel: 'Артём Иванов',
-    pending: true,
+    needsReassignment: true,
   },
   {
     id: 'c',

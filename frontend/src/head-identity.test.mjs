@@ -75,7 +75,7 @@ test('role, actor and manual confirmation cannot be bypassed', async () => {
 test('paused, pending, service and other stages block identity writes', async () => {
   for (const patch of [
     { paused: true },
-    { pending: true },
+    { checkInProgress: 'test-check' },
     { service: true },
     { phase: 'devices' },
     { headBindings: {} },

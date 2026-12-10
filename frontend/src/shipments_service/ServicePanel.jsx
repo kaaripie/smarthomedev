@@ -5,7 +5,8 @@
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, Modal, TextArea } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, Checkbox, H4, Modal, TextArea } from '@salutejs/sdds-serv';
+import { pauseReasons, workTypes } from '../returns/episode.mjs';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.mjs';
 import './shipments.css';
 import './service.css';
@@ -50,8 +51,9 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
         </H4>
         <div className="shipments-modal-body">{children}</div>
         <div className="shipments-modal-footer">
-          <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
+          <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           <Button
+            size="s"
             view={danger ? 'critical' : 'accent'}
             text={submit}
             disabled={busy}
@@ -339,22 +341,31 @@ export function ServicePanel({
   const submitComplete = () => {
     const completion = dialog.completion.trim();
     if (!completion) return notify(serviceTexts.noCompletion);
-    run('completeServiceWork', { requestId: open.id, completion });
+    if (!dialog.workTypes.length) return notify('Укажите вид выполненных работ');
+    run('completeServiceWork', { requestId: open.id, completion, workTypes: dialog.workTypes });
   };
   // Пауза/возобновление – рабочая команда сессии наладчика (changeWorkSession) с ревизией
   // реестра: устаревшая вкладка получает отказ без записи.
-  const session = (action) =>
-    run('changeWorkSession', { rowId: apartmentId, action, expectedRevision: revision });
+  const session = (action) => {
+    if (action === 'pause' && !pauseReasons.includes(dialog.reason))
+      return notify('Выберите причину паузы');
+    return run('changeWorkSession', {
+      rowId: apartmentId,
+      action,
+      expectedRevision: revision,
+      ...(action === 'pause' ? { pauseReason: dialog.reason } : {}),
+    });
+  };
   const actions = {
     busy,
     decide: (kind) => setDialog({ kind, comment: '' }),
     withdraw: () => setDialog({ kind: 'withdraw' }),
     start: () => run('startServiceWork', { requestId: open.id }, { close: false }),
-    pause: () => setDialog({ kind: 'pause' }),
+    pause: () => setDialog({ kind: 'pause', reason: '' }),
     resume: () => session('resume'),
     complete: () => {
       if (open.blockers?.complete) return notify(open.blockers.complete.message);
-      setDialog({ kind: 'complete', completion: '' });
+      setDialog({ kind: 'complete', completion: '', workTypes: open.workTypes || [] });
     },
   };
   const close = () => !busy && setDialog(null);
@@ -382,7 +393,7 @@ export function ServicePanel({
         <div className="service-request-action" role="group" aria-label="Действия с комплектом">
           {secondaryAction}
           {showRequestButton && request.allowed && (
-            <Button size="m" view="accent" text="Передать в сервис" onClick={openCreate} />
+            <Button size="s" view="accent" text="Передать в сервис" onClick={openCreate} />
           )}
         </div>
       )}
@@ -477,10 +488,13 @@ export function ServicePanel({
           onSubmit={() => session('pause')}
           onClose={close}
         >
-          <BodyS>
-            Поиск останавливается, результаты изменений сверяются. Текущие операции будут
-            остановлены.
-          </BodyS>
+          <BodyS>Пауза доступна в безопасной точке. Причина сохранится в истории сервиса.</BodyS>
+          <RegistrySelect
+            label="Причина паузы"
+            value={dialog.reason}
+            options={pauseReasons.map((value) => ({ value, label: value }))}
+            onChange={(reason) => setDialog({ ...dialog, reason })}
+          />
         </ServiceModal>
       )}
       {dialog?.kind === 'complete' && open && (
@@ -503,6 +517,23 @@ export function ServicePanel({
             value={dialog.completion}
             onChange={(event) => setDialog({ ...dialog, completion: event.target.value })}
           />
+          {workTypes.map((type) => (
+            <Checkbox
+              key={type}
+              label={type}
+              aria-label={type}
+              checked={dialog.workTypes.includes(type)}
+              disabled={open.workTypes?.includes(type)}
+              onChange={() =>
+                setDialog({
+                  ...dialog,
+                  workTypes: dialog.workTypes.includes(type)
+                    ? dialog.workTypes.filter((t) => t !== type)
+                    : [...dialog.workTypes, type],
+                })
+              }
+            />
+          ))}
         </ServiceModal>
       )}
       <div role="status" aria-live="polite" className={toast ? 'shipments-toast' : undefined}>

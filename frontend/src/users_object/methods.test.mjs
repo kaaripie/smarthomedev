@@ -53,15 +53,18 @@ const navOf = async (api, actorId, objectId) =>
 
 test('getWorkspace: меню разделов для всех ролей и двойной роли', async () => {
   const { api } = harness();
-  const full = 'Квартиры | Шаблоны | Отгрузки | Пользователи | Об объекте';
+  const full = 'Квартиры | Шаблоны | Отгрузки | Работы | Пользователи | Об объекте';
   assert.equal(await navOf(api, 'admin', 'o1'), full);
   assert.equal(await navOf(api, 'rp', 'o1'), full);
   assert.equal(await navOf(api, 'rp2', 'o1'), full);
   assert.equal(
     await navOf(api, 'engineer', 'o1'),
-    'Квартиры | Шаблоны | Пользователи | Об объекте',
+    'Квартиры | Шаблоны | Работы | Пользователи | Об объекте',
   );
-  assert.equal(await navOf(api, 'dev', 'o1'), 'Квартиры | Отгрузки | Пользователи | Об объекте');
+  assert.equal(
+    await navOf(api, 'dev', 'o1'),
+    'Квартиры | Отгрузки | Работы | Пользователи | Об объекте',
+  );
   assert.equal(await navOf(api, 'w1', 'o1'), 'Квартиры | Об объекте');
   assert.equal(await navOf(api, 'manager', 'o1'), 'Квартиры | Об объекте');
   assert.equal(await navOf(api, 'admin', 'o3'), 'Помещения | Пользователи | Об объекте');

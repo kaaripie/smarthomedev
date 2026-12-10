@@ -1,3 +1,4 @@
+import { collectWorkRecords } from '../archive/work-records.mjs';
 // В схеме 3 у квартиры хранится только kitStatus. Поля старого DTO являются
 // проекцией для существующих экранов и обработчиков команд, а не полями хранилища.
 export const kitStatuses = Object.freeze({
@@ -7,14 +8,14 @@ export const kitStatuses = Object.freeze({
   K4: 'Приостановлен',
   K4d: 'Приостановлен – долго',
   K5: 'Собран',
-  K6: 'Доработка – ожидает начала',
+  K6: 'Доработка – назначена',
   K7: 'Доработка – в работе',
-  K8: 'Доработка – приостановлена',
+  K8: 'Доработка – пауза',
   K9: 'Отгружен',
-  K10: 'Сервис – на подтверждении',
-  K11: 'Сервис – не начат',
-  K12: 'Сервис – в работе',
-  K13: 'Сервис – приостановлен',
+  K10: 'Сервис – создана',
+  K11: 'Сервис – одобрена',
+  K12: 'Сервис – исполняется',
+  K13: 'Сервис – пауза',
   K14: 'Передан жителю',
 });
 
@@ -89,6 +90,13 @@ export function projectKitFlags(row) {
     flags.started = false;
   if (flags.started) flags.paused = ['K4', 'K4d', 'K6', 'K8', 'K13'].includes(k);
   if (['K6', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.sealed = false;
+  if (
+    k === 'K6' &&
+    row.returnToWork?.kind === 'manual' &&
+    row.packing?.done &&
+    !row.returnToWork.startedAt
+  )
+    flags.sealed = true;
   if (['K5', 'K9', 'K10', 'K11', 'K14'].includes(k)) flags.sealed = true;
   // Ручной возврат проходит через обычную упаковку, без отдельной работы по изменению.
   if (['K6', 'K7', 'K8'].includes(k) && row.returnToWork?.kind !== 'manual') flags.rework = true;
@@ -145,6 +153,9 @@ export function packKitState(state, previous) {
 
 export function storeKitState(storage, key, state, { replace = false } = {}) {
   const previous = !replace && storage.getItem(key);
-  const next = packKitState(state, previous ? JSON.parse(previous) : null);
+  const prior = previous ? JSON.parse(previous) : null;
+  const next = packKitState(state, prior);
+  const records = collectWorkRecords(state, prior?.workArchive);
+  if (records.length) next.workArchive = records;
   storage.setItem(key, JSON.stringify(next));
 }

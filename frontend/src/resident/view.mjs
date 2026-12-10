@@ -45,7 +45,13 @@ export function invitationExpiryText(page) {
 
 function contacts(page, head) {
   return {
-    head: head || (page.manager ? 'Ответственный менеджер' : 'Нужна помощь?'),
+    head:
+      head ||
+      (page.manager?.kind === 'organization'
+        ? 'Контакты застройщика'
+        : page.manager
+          ? 'Ответственный менеджер'
+          : 'Нужна помощь?'),
     manager: page.manager,
   };
 }
@@ -81,7 +87,7 @@ const errorScreen = (page, title, text) => ({
 });
 
 // Технические состояния: квартира и контакты не показываются.
-export function technicalScreen(kind) {
+export function technicalScreen(kind, retryAfter = 600) {
   const screen = base({ state: kind }, '');
   if (kind === 'NP-50') {
     return {
@@ -95,7 +101,10 @@ export function technicalScreen(kind) {
     return {
       ...screen,
       title: 'Слишком много попыток',
-      notice: { kind: 'warning', text: 'Подождите несколько минут и попробуйте ещё раз.' },
+      notice: {
+        kind: 'warning',
+        text: 'Повторите через ' + Math.max(1, Math.ceil(retryAfter || 600)) + ' с.',
+      },
     };
   }
   return {

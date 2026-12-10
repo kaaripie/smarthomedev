@@ -8,6 +8,7 @@
  */
 import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
 import { formatCompactDate } from '../cabinet-dates.mjs';
+import { outsideVersionQueue } from '../template-versions.mjs';
 
 export const CLOSED_WORK_STATUSES = Object.freeze(['Завершена', 'Отменена']);
 
@@ -110,6 +111,7 @@ export function versionDecisionRequired(state, apartment, template) {
     !apartment ||
     !template ||
     apartment.resident ||
+    outsideVersionQueue(apartment) ||
     apartment.obj !== template.obj ||
     configurationOf(state, apartment)?.family !== template.family ||
     !hasBegun(apartment) ||
@@ -354,7 +356,7 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
         if (canManage) {
           if (template.version > 1) actions.push('report');
           if (hasVersionDecisions(state, template)) actions.push('decisions');
-          actions.push('delete', 'export', 'showApplied');
+          actions.push('delete', 'export');
           if (versionUse(state, template.id)) {
             blockers.delete = {
               reason: 'VERSION_IN_USE',
@@ -362,6 +364,7 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
             };
           }
         }
+        actions.push('showApplied');
         return {
           id: template.id,
           familyId,

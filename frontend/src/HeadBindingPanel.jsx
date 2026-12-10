@@ -114,8 +114,8 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
           <Button
             text={T.wrongDevice}
             view="clear"
-            size="s"
-            disabled={model.busy || Boolean(view.returnReason)}
+            size="xs"
+            disabled={(model.replaceBusy ?? model.busy) || Boolean(view.returnReason)}
             onClick={() => setWrong({ expectedRevision: revision })}
           />
         </div>
@@ -183,11 +183,12 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
           onClose={() => setWrong(null)}
           footer={
             <>
-              <Button text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
+              <Button size="s" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
               <Button
+                size="s"
                 text={T.wrongConfirm}
                 view="critical"
-                disabled={model.busy || wrong.expectedRevision !== revision}
+                disabled={(model.replaceBusy ?? model.busy) || wrong.expectedRevision !== revision}
                 onClick={() => {
                   const expectedRevision = wrong.expectedRevision;
                   setWrong(null);
@@ -234,7 +235,7 @@ function SpeakerSteps({
           {first ? (
             <span className="speaker-stage-done">{T.done}</span>
           ) : (
-            <Button view="secondary" text={T.done} size="s" disabled={!enabled} onClick={onApp} />
+            <Button view="secondary" text={T.done} size="xs" disabled={!enabled} onClick={onApp} />
           )}
         </div>
       </li>
@@ -261,7 +262,7 @@ function SpeakerSteps({
             <Button
               text={T.wrongDevice}
               view="clear"
-              size="s"
+              size="xs"
               disabled={!enabled && !busy}
               onClick={onReopen}
             />
@@ -269,7 +270,7 @@ function SpeakerSteps({
             <Button
               view="secondary"
               text={T.done}
-              size="s"
+              size="xs"
               disabled={!first || !enabled || !String(value).trim()}
               onClick={onSerial}
             />
@@ -299,7 +300,7 @@ function SpeakerSteps({
                 <Button
                   text={T.speakerEmulate}
                   view="clear"
-                  size="s"
+                  size="xs"
                   disabled={!enabled || busy}
                   onClick={onEmulate}
                 />
@@ -330,7 +331,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             <Button
               view="secondary"
               text={T.register}
-              size="s"
+              size="xs"
               disabled={!enabled}
               onClick={onRegister}
             />
@@ -348,7 +349,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             <Button
               view="secondary"
               text={T.createHome}
-              size="s"
+              size="xs"
               disabled={!enabled}
               onClick={onCreateHome}
             />
@@ -382,7 +383,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
                   <Button
                     view="secondary"
                     text={T.use}
-                    size="s"
+                    size="xs"
                     disabled={!enabled || busy || !item.compatible}
                     onClick={() => onUse(item.deviceId)}
                   />
@@ -396,7 +397,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
       {busy && (
         <div className="flow-row">
           <span role="status">{T.hubSearching}</span>
-          <Button text={T.stop} view="secondary" size="s" onClick={onStop} />
+          <Button text={T.stop} view="secondary" size="xs" onClick={onStop} />
         </div>
       )}
       {demoBuild && view.demo && (
@@ -405,7 +406,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             className="hub-emulation-action"
             text={busy ? T.hubEmulateBusy : T.hubEmulate}
             view="secondary"
-            size="s"
+            size="xs"
             disabled={!enabled || busy || !ready}
             onClick={onEmulate}
           />

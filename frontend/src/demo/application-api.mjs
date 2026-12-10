@@ -1,4 +1,5 @@
 import { createRegistryApi } from '../api/registry.mjs';
+import { workArchiveView } from '../archive/work-records.mjs';
 import { createHeadStageApi } from './head-stage-api.mjs';
 import { createDemoStore, ApiError } from '../api/demo.mjs';
 import { objectTechnicians } from '../api/object-technicians.mjs';
@@ -49,7 +50,6 @@ const RESIDENT_REPORT_KEYS = [
   'shipdate',
   'basis',
   'problem',
-  'pending',
   'workflow',
   'workCase',
   'attentionReasons',
@@ -205,6 +205,10 @@ export function createDemoApplicationApi(storage, options = {}) {
       proven: (state, row) => packingProof(state, row, finishFlowAdapterFrom(finishFlowAdapter)),
     }),
     mode: 'demo',
+    async getWorkArchive(input = {}) {
+      const { state, session, objectId } = resolve(input);
+      return workArchiveView(state, session, objectId, input.rowId, ApiError);
+    },
     async getApartmentArchive(input = {}) {
       const { state, session, objectId } = resolve(input);
       const row = state.rows.find((r) => r.obj === objectId && r.id === input.rowId);
@@ -403,6 +407,13 @@ export function createDemoApplicationApi(storage, options = {}) {
       )
         throw denied();
       if (workCommands.has(name)) {
+        if (
+          name === 'changeWorkSession' &&
+          input.action === 'pause' &&
+          ['rp', 'engineer'].includes(session.role) &&
+          state.rows.some((r) => r.id === input.rowId && r.shipped && r.service)
+        )
+          return method(request);
         if (
           name === 'startAssembly' &&
           Object.hasOwn(input, 'assigneeId') &&

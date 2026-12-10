@@ -42,6 +42,7 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
           'Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.'}
       </BodyS>
       <Button
+        size="s"
         view={preview ? 'secondary' : 'accent'}
         text="Взять квартиру себе"
         disabled={model.busy || Boolean(reason)}
@@ -62,6 +63,7 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
           </BodyS>
           <div className="actions">
             <Button
+              size="s"
               view="accent"
               text="Подтвердить самоназначение"
               disabled={model.busy || Boolean(reason)}
@@ -72,6 +74,7 @@ export function SelfAssignment({ apartment, model, role, actorId, quickClaim }) 
               }}
             />
             <Button
+              size="s"
               view="secondary"
               text="Отменить самоназначение"
               disabled={model.busy}

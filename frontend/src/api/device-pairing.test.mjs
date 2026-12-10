@@ -108,7 +108,8 @@ test('found device takes the expected position and the search stops automaticall
   assert.equal(devicePositionDone(t.storage.dump(), row, 'S1'), false);
 });
 
-test('pause stops the search; a late event is rejected and never binds', async () => {
+test('active search blocks pause until exactly three minutes; late results cannot bind', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const storage = memory(devicePairingDemoState(5));
   const api = createDemoApplicationApi(storage);
   await api.switchDemoAccount({ actorId: 'w1' });
@@ -122,17 +123,20 @@ test('pause stops the search; a late event is rejected and never binds', async (
   });
   const sessionId = storage.dump().pairingSearches.o1.id;
   const headDeviceId = storage.dump().pairingSearches.o1.headDeviceId;
-  await api.changeWorkSession({
-    role: 'tech',
-    actorId: 'w1',
-    rowId: 'a3',
-    action: 'pause',
-    expectedRevision: rev(),
-  });
-  let state = storage.dump();
-  assert.equal(state.pairingSearches.o1.active, false);
-  assert.equal(state.pairingSearches.o1.stopReason, 'pause');
-  assert.equal(state.pairingSearches.o1.cancel, 'emulated');
+  const pause = () =>
+    api.changeWorkSession({
+      role: 'tech',
+      actorId: 'w1',
+      rowId: 'a3',
+      action: 'pause',
+      expectedRevision: rev(),
+    });
+  t.mock.timers.tick(179999);
+  await assert.rejects(pause(), /Дождитесь завершения поиска или операции/);
+  t.mock.timers.tick(1);
+  await pause();
+  assert.equal((await api.getRegistry()).pairingSearches.o1.active, false);
+  let state;
   // запоздалое событие той же сессии
   const late = await api.demoDeliverPairingEvent({
     sessionId,
@@ -276,10 +280,20 @@ test('head change stops the search (head-unavailable)', async () => {
   assert.equal(t.session().stopReason, 'head-unavailable');
 });
 
-test('«Не то устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
+test('«Заменить устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');
+  const previous = t.row().deviceBindings.S1;
+  await assert.rejects(
+    t.api.rejectPairedDevice({
+      ...t.base,
+      code: 'S1',
+      disposition: 'unsupported',
+      expectedRevision: t.rev(),
+    }),
+    { code: 'VALIDATION' },
+  );
   await t.start('S2');
   await t.api.rejectPairedDevice({ ...t.base, code: 'S1', expectedRevision: t.rev() });
   const row = t.row();
@@ -287,6 +301,16 @@ test('«Не то устройство» unbinds, keeps the search; unknown deta
   assert.equal(row.deviceBindings.S1, undefined);
   assert.ok(row.pairingHistory.some((h) => h.text === PAIRING_TEXT.reset && h.detail === 'S1'));
   assert.equal(t.session().active, true);
+  await t.api.stopDevicePairing({ ...t.base, expectedRevision: t.rev() });
+  await t.start('S1');
+  const search = t.session();
+  const again = await t.api.demoDeliverPairingEvent({
+    ...previous,
+    sessionId: search.id,
+    headDeviceId: search.headDeviceId,
+  });
+  assert.equal(again.outcome, 'bound');
+  assert.equal(t.row().bound.S1, previous.deviceId);
 
   const u = setup({ detach: 'unknown' });
   await u.start('S1');
@@ -368,7 +392,7 @@ test('registry projection carries search sessions without actor and UD identifie
   assert.deepEqual(view.positions[0].searchElsewhere, { head: 'H1', number: '202' });
 });
 
-test('«Не то устройство» invalidates finish results; adapter exposes pure predicates', async () => {
+test('«Заменить устройство» invalidates finish results; adapter exposes pure predicates', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');

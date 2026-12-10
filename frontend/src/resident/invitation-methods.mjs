@@ -18,11 +18,13 @@ import {
   usableInvitation,
 } from './invitation-rules.mjs';
 import { residentDirectory } from './directory.mjs';
+import { organizationContact } from './organization-contact.mjs';
 import { serviceOpenInState } from '../shipments_service/service-rules.mjs';
 
 const TOKEN = /^[A-Za-z0-9_-]{32,128}$/;
 const RATE_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT = 20;
+const RATE_LIMIT = 3;
+const RATE_LOCK_MS = 10 * 60 * 1000;
 const POLL_AFTER = 60;
 
 const defaultRandom = (bytes) => globalThis.crypto.getRandomValues(bytes);
@@ -430,19 +432,29 @@ export function createResidentPublicMethods({
   now = Date.now,
   random = defaultRandom,
   receiptUrl = (token) => `#/receive/${token}`,
+  rateStore,
 }) {
   const rr = (state, row) => ruleRow(serviceOpenFor, state, row);
-  const misses = [];
+  let limiter = { misses: [], until: 0 };
+  const persist = () => rateStore?.set(limiter);
   function limited() {
     const at = now();
-    while (misses.length && at - misses[0] > RATE_WINDOW_MS) misses.shift();
-    if (misses.length >= RATE_LIMIT) {
+    if (rateStore) limiter = rateStore.get() || { misses: [], until: 0 };
+    limiter.misses = limiter.misses.filter((t) => at - t < RATE_WINDOW_MS);
+    if (limiter.until <= at && limiter.misses.length >= RATE_LIMIT) {
+      limiter = { misses: [], until: at + RATE_LOCK_MS };
+      persist();
+    }
+    if (limiter.until > at) {
       const error = new ApiError('RATE_LIMITED', 'Слишком много попыток');
-      error.retryAfter = Math.max(1, Math.ceil((misses[0] + RATE_WINDOW_MS - at) / 1000));
+      error.retryAfter = Math.ceil((limiter.until - at) / 1000);
       throw error;
     }
   }
-  const miss = () => misses.push(now());
+  const miss = () => {
+    limiter.misses.push(now());
+    persist();
+  };
 
   function byNavToken(state, token) {
     const invitation = invitations(state).find((item) => item.navToken === token);
@@ -474,6 +486,19 @@ export function createResidentPublicMethods({
 
   function contact(state, row) {
     const manager = managerOf(dirOf(state, row), row);
+    if (!manager) {
+      const object = state.objects?.find((o) => o.id === row.obj);
+      const c = organizationContact(state, object);
+      return c && (c.phone || c.email)
+        ? {
+            kind: 'organization',
+            name: object.customer,
+            phone: c.phone || '',
+            email: c.email || '',
+            hours: c.hours || '',
+          }
+        : null;
+    }
     const c = manager?.contact;
     if (!c || !(c.phone || c.email)) return null;
     return {

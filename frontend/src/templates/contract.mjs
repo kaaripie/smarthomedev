@@ -135,6 +135,7 @@ export const templateSchemas = Object.freeze({
   },
 });
 
+const readTemplates = ['admin', 'rp', 'engineer'];
 const write = ['engineer'];
 const writeErrors = [
   { code: 'FORBIDDEN', reason: 'TEMPLATES_WRITE_DENIED' },
@@ -161,7 +162,7 @@ export const templateOperations = Object.freeze([
     path: routes.listTemplateFamilies,
     tag: 'templates',
     summary: 'Страница «Шаблоны»: семейства и версии с правами на действия',
-    roles: ['admin', 'rp', 'engineer'],
+    roles: readTemplates,
     request: {
       body: {
         objectId: 'string',
@@ -476,7 +477,7 @@ export const templateOperations = Object.freeze([
     path: routes.getTemplateAppliedApartments,
     tag: 'templates',
     summary: 'Число в колонке «Квартиры» списка шаблонов (proto showApplied)',
-    roles: write,
+    roles: readTemplates,
     request: { body: { objectId: 'string', templateId: 'string' } },
     response: {
       200: {
@@ -490,12 +491,15 @@ export const templateOperations = Object.freeze([
       },
     },
     errors: [
-      { code: 'FORBIDDEN', reason: 'TEMPLATES_WRITE_DENIED' },
+      { code: 'FORBIDDEN', reason: 'TEMPLATES_READ_DENIED' },
+      { code: 'FORBIDDEN', reason: 'ACCOUNT_INACTIVE' },
+      { code: 'UNAUTHENTICATED', reason: 'UNKNOWN_ACTOR' },
       { code: 'NOT_FOUND', reason: 'OBJECT_NOT_FOUND' },
+      { code: 'NOT_FOUND', reason: 'TEMPLATES_NOT_SUPPORTED' },
       { code: 'NOT_FOUND', reason: 'TEMPLATE_NOT_FOUND' },
     ],
     rules: [
-      'Только инженер (как allow(engineer) 8.12); остальным число квартир показывается текстом (allowedActions без showApplied).',
+      'Список доступен на чтение всем, кто может просматривать шаблоны выбранного объекта. Операция не меняет данные.',
       'Строки – квартиры объекта с tpl = templateId (фактическое назначение), число совпадает с appliedCount списка.',
     ],
   },

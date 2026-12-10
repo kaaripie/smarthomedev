@@ -144,7 +144,7 @@ test('причины недоступности в порядке прототи
     [{ resident: true, shipped: true }, 'RESIDENT_ACCEPTED'],
     [{ shipped: true }, 'ALREADY_SHIPPED'],
     [{ sealed: false }, 'NOT_SEALED'],
-    [{ pending: true }, 'PROBLEM_OR_OPERATION'],
+    [{ checkInProgress: 'test-check' }, 'PROBLEM_OR_OPERATION'],
     [{ problem: 'Сбой' }, 'PROBLEM_OR_OPERATION'],
     [{ started: true }, 'PROBLEM_OR_OPERATION'],
     [{ started: true, paused: true }, ''],
@@ -161,7 +161,7 @@ test('причины недоступности в порядке прототи
   const closed = [{ apt: 'x', status: 'Отклонена' }];
   assert.equal(shipmentBlockerCode(packedRow('x', '1'), { ...c, services: closed }), '');
   const decision = { objectId: 'o1', templates: [t1, t1v3] };
-  assert.equal(shipmentBlockerCode(packedRow('x', '1'), decision), 'VERSION_DECISION_PENDING');
+  assert.equal(shipmentBlockerCode(packedRow('x', '1'), decision), '');
   assert.equal(shipmentReasons.NOT_SEALED, 'Нет подтверждённой упаковки и пломбы');
 });
 

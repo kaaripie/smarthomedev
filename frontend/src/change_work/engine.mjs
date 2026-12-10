@@ -10,6 +10,8 @@
  * истины — state.services, row.workCase/row.service — зеркало).
  */
 import { configuration } from '../template-versions.mjs';
+import { beginPhysicalRework } from '../returns/episode.mjs';
+import { openRequestFor } from '../shipments_service/service-rules.mjs';
 import { detachPlan, remainingDiff, successor } from './transition.mjs';
 import { configDiff } from '../templates/report.mjs';
 import { catalogV812 } from '../template_editor/catalog.mjs';
@@ -17,7 +19,6 @@ import { resetDeviceResults } from '../api/device-checks.mjs';
 import { stopPairingForPause } from '../api/pairing-pause.mjs';
 import {
   LinkedServiceError,
-  completeLinkedService,
   linkedServiceFor,
   mirrorLinkedService,
   openLinkedServiceRequest,
@@ -46,7 +47,19 @@ export const diffOf = (source, target) => configDiff((catalog ||= catalogV812())
 export const intervention = (diff) => diff.some((d) => d.type !== 'Описание');
 
 /** Вид контекста (совпадает с api/version-decisions caseKind). */
-export const workCaseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
+export const workCaseKind = (row) =>
+  row.shipped
+    ? 'service'
+    : row.sealed || row.returnToWork?.status === 'Активен'
+      ? 'rework'
+      : 'assembly';
+
+export const manualVersionEpisode = (state, row) =>
+  row.shipped
+    ? openRequestFor(row, state.services || [])
+    : row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'
+      ? row.returnToWork
+      : null;
 
 /** Истории этапов, по которым assembly_finish вычисляет stepsDone. */
 const STAGE_HISTORIES = ['headStageHistory', 'deviceStageHistory', 'finishHistory'];
@@ -153,6 +166,7 @@ function startAutoReturn(row, work, why, { actorId, actorName, at }) {
   const sequence = (row.returnHistory || []).length + 1;
   row.returnToWork = {
     id: `RET-${work.id}-${sequence}`,
+    initialWorker: row.worker || null,
     status: 'Активен',
     basis: why,
     by: actorId,
@@ -166,7 +180,7 @@ function startAutoReturn(row, work, why, { actorId, actorName, at }) {
   row.sealed = false;
   row.started = true;
   row.paused = true;
-  row.pending = false;
+  delete row.pending;
   row.problem = '';
   dropFinish(row, false);
 }
@@ -198,7 +212,14 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   row.changeWork = work;
   const caseKind = workCaseKind(row);
   const rework = caseKind === 'rework';
-  if (caseKind === 'service') {
+  const episode = kind === 'update' && manualVersionEpisode(state, row);
+  if (kind === 'update' && caseKind !== 'assembly' && !episode)
+    throw new ChangeWorkError('CONFLICT', 'Сначала откройте доработку или сервис');
+  if (episode && caseKind === 'service') {
+    episode.workId = id;
+    work.serviceId = episode.id;
+    mirrorLinkedService(state, episode);
+  } else if (caseKind === 'service') {
     linked(() =>
       openLinkedServiceRequest(state, {
         rowId: row.id,
@@ -225,7 +246,10 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   }
   row.templateDecision = 'rework';
   row.targetTpl = target.id;
-  if (rework) {
+  if (episode && rework) {
+    work.wasSealed = false;
+    episode.workId = id;
+  } else if (rework) {
     work.wasSealed = false;
     work.autoReturn = true;
     startAutoReturn(row, work, reason, { actorId, actorName, at });
@@ -256,6 +280,7 @@ export function startWork(state, row, { actorId, at }) {
   work.status = 'Работы начаты';
   work.startedAt = at;
   work.physicalStarted = true;
+  beginPhysicalRework(row, at);
   row.worker = actorId;
   row.started = true;
   row.paused = false;
@@ -421,7 +446,8 @@ function relinkService(state, row, fromId, toId, problem) {
   const request = linkedServiceFor(state, fromId);
   if (!request) return;
   request.workId = toId;
-  if (problem && request.status === 'На подтверждении') request.problem = problem;
+  if (problem && row.changeWork?.createdService && request.status === 'На подтверждении')
+    request.problem = problem;
   mirrorLinkedService(state, request);
 }
 
@@ -506,6 +532,10 @@ export function replacePlannedVersionWork(state, row, target, { actorId, at }) {
           comment: 'Сводное сравнение не требует работ; прежний план не начинался',
         }),
       );
+    if (request && !old.createdService) {
+      request.workId = null;
+      mirrorLinkedService(state, request);
+    }
     closeWorkCase(row, old.id, 'Отозвана', at);
     return row.changeWork;
   }
@@ -536,6 +566,13 @@ export function cancelWork(state, row, { at }) {
     linked(() =>
       withdrawLinkedService(state, { workId: work.id, at, comment: 'Отмена до начала изменений' }),
     );
+  else if (work.serviceId) {
+    const request = linkedServiceFor(state, work.id);
+    if (request) {
+      request.workId = null;
+      mirrorLinkedService(state, request);
+    }
+  }
   work.status = 'Отменена';
   work.canceledAt = at;
   delete row.targetTpl;
@@ -551,6 +588,8 @@ export function finalizeChangeWork(state, row, { at, gate, pending = false }) {
   const work = row.changeWork;
   if (!work || work.status !== 'Применена' || !work.technicalComplete || work.nextTarget)
     return false;
+  // Сервис закрывает только исполнитель с перечнем и видом работ, а не упаковка.
+  if (linkedServiceFor(state, work.id)) return false;
   if (!(row.sealed || row.shipped) || row.resident || pending) return false;
   if (row.tpl !== work.target.id || !gate?.positionsComplete || !gate.finalReady) return false;
   if (row.shipped && !row.sealed) {
@@ -562,18 +601,9 @@ export function finalizeChangeWork(state, row, { at, gate, pending = false }) {
   row.started = false;
   delete row.targetTpl;
   delete row.templateDecision;
-  if (linkedServiceFor(state, work.id))
-    linked(() =>
-      completeLinkedService(state, {
-        workId: work.id,
-        version: work.target.version,
-        at,
-        workerId: row.worker || null,
-      }),
-    );
   closeWorkCase(row, work.id, 'Завершена', at);
   const ret = row.returnToWork;
-  if (ret?.status === 'Активен' && row.sealed) {
+  if (ret?.status === 'Активен' && ret.kind !== 'manual' && row.sealed) {
     row.returnToWork = {
       ...ret,
       status: 'Завершён',

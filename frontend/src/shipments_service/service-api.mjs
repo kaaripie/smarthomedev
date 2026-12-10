@@ -28,7 +28,9 @@ import {
   canAssignServiceWorkerRole,
   serviceWorkerAssignmentReason,
 } from './service-rules.mjs';
-import { workSessionReason } from '../api/work-session.mjs';
+import { workSessionReason, serviceSessionReason } from '../api/work-session.mjs';
+import { workTypes } from '../returns/episode.mjs';
+import { captureReadyRecord } from '../archive/ready-record.mjs';
 
 const clone = (value) => structuredClone(value);
 
@@ -89,6 +91,7 @@ export function createServiceRequestService({
 
   const context = (state) => ({
     rows: state.rows,
+    pairingSearches: state.pairingSearches,
     templates: state.templates || [],
     services: state.services || [],
   });
@@ -118,19 +121,18 @@ export function createServiceRequestService({
     }
     if (startVisible) allowed.push('start');
     const completeVisible =
-      !locked &&
-      item.status === serviceStatuses.started &&
-      assignedWorker(row, session) &&
-      !item.workId;
+      !locked && item.status === serviceStatuses.started && assignedWorker(row, session);
     const complete = completeVisible
       ? completionBlocker(item, row, session, assemblyBlocker, state)
       : '';
     if (completeVisible) allowed.push('complete');
     // Безопасная пауза/возобновление сервиса: тот же серверный предикат, что у команды.
-    const inService = item.status === serviceStatuses.started && !locked && !item.workId;
+    const inService = item.status === serviceStatuses.started && !locked;
     const sessionAction = row.paused ? 'resume' : 'pause';
     const sessionReason = inService
-      ? workSessionReason(state, row, session.actorId, sessionAction)
+      ? sessionAction === 'pause' && ['rp', 'engineer'].includes(session.role)
+        ? serviceSessionReason(state, row, session.actorId, sessionAction)
+        : workSessionReason(state, row, session.actorId, sessionAction)
       : null;
     if (sessionReason === '') allowed.push(sessionAction);
     return {
@@ -139,7 +141,10 @@ export function createServiceRequestService({
       apartmentId: item.apt,
       apartmentNumber: row.number,
       status: item.status,
-      statusLabel: serviceStatusLabel(item.status),
+      statusLabel: serviceStatusLabel(
+        item.status,
+        row.paused && item.status === serviceStatuses.started,
+      ),
       origin: item.origin,
       author: personDto(state, item.by, item.byName),
       at: item.at,
@@ -157,6 +162,9 @@ export function createServiceRequestService({
         : null,
       startedAt: item.startedAt || null,
       completion: item.completion || null,
+      ...(item.byTemplate || item.workTypes?.length
+        ? { workTypes: item.workTypes || ['По шаблону'] }
+        : {}),
       completedAt: item.completedAt || null,
       withdrawnAt: item.withdrawnAt || null,
       paused: item.status === serviceStatuses.started && Boolean(row.paused),
@@ -295,6 +303,8 @@ export function createServiceRequestService({
         apt: row.id,
         status: serviceStatuses.pending,
         origin: originOf(session.role),
+        byRole: session.role,
+        initialWorker: row.worker || null,
         by: session.actorId,
         byName: session.displayName || person(state, session.actorId)?.name || session.actorId,
         at: now(),
@@ -328,6 +338,9 @@ export function createServiceRequestService({
       }
       const comment = typeof input.comment === 'string' ? input.comment.trim() : '';
       if (comment.length > 4000) throw fail(ApiError, 'VALIDATION', serviceTexts.tooLong);
+      if (!row.worker || row.needsReassignment)
+        throw fail(ApiError, 'VALIDATION', 'Укажите исполнителя');
+      found.worker = row.worker;
       found.decision = {
         result: serviceStatuses.approved,
         by: session.actorId,
@@ -436,20 +449,40 @@ export function createServiceRequestService({
       if (blocker) {
         throw fail(ApiError, 'CONFLICT', completionBlockerTexts[blocker], { reason: blocker });
       }
-      if (found.workId)
-        throw fail(ApiError, 'CONFLICT', serviceTexts.unavailable, { reason: 'LINKED_TO_UPDATE' });
       const invalid = validateText(input.completion, serviceTexts.noCompletion);
       if (invalid)
         throw fail(ApiError, 'VALIDATION', invalid, { details: { field: 'completion' } });
+      if (
+        !Array.isArray(input.workTypes) ||
+        !input.workTypes.length ||
+        input.workTypes.some((t) => !workTypes.includes(t))
+      )
+        throw fail(ApiError, 'VALIDATION', 'Укажите вид выполненных работ');
+      found.workTypes = [
+        ...new Set([...(found.byTemplate ? ['По шаблону'] : []), ...input.workTypes]),
+      ];
+      if (found.workId && row.changeWork?.id === found.workId) {
+        row.changeWork.status = 'Завершена';
+        row.changeWork.finishedAt = now();
+        delete row.targetTpl;
+        delete row.templateDecision;
+      }
       const completion = input.completion.trim();
       found.completion = completion;
       found.completedAt = now();
       found.completedBy = session.actorId;
       found.status = serviceStatuses.done;
+      found.completedSnapshot = captureReadyRecord({
+        row,
+        at: found.completedAt,
+        workerName: session.displayName || session.actorId,
+        document: row.readySnapshot?.document,
+        seal: row.readySnapshot?.seal,
+      });
       row.sealed = true;
       row.started = false;
       row.paused = false;
-      row.pending = false;
+      delete row.pending;
       syncServiceMirror(state, row.id);
       audit(state, session, `Завершён сервис ${found.id} по квартире ${row.number}: ${completion}`);
       commit(state);

@@ -100,6 +100,15 @@ export function useRegistry(api = applicationApi) {
   }, [reader, invalidate]);
   syncRef.current = sync;
   useEffect(() => {
+    const deadlines = Object.values(registry?.pairingSearches || {})
+      .filter((s) => s.active)
+      .map((s) => Date.parse(s.expiresAt))
+      .filter(Number.isFinite);
+    if (!deadlines.length) return;
+    const timer = setTimeout(sync, Math.max(0, Math.min(...deadlines) - Date.now()) + 10);
+    return () => clearTimeout(timer);
+  }, [registry, sync]);
+  useEffect(() => {
     active.current = true;
     run(reload, true);
     return () => {

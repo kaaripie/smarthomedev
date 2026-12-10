@@ -4,5 +4,13 @@ import { createDemoStore } from '../../api/demo.mjs';
 import { createResidentPublicMethods } from '../invitation-methods.mjs';
 
 export function createDemoPublicLk(storage, options = {}) {
-  return createResidentPublicMethods({ ...createDemoStore(storage), ...options });
+  const key = 'smarthome-resident-attempts-v1';
+  return createResidentPublicMethods({
+    ...createDemoStore(storage),
+    rateStore: {
+      get: () => JSON.parse(storage.getItem(key) || 'null'),
+      set: (value) => storage.setItem(key, JSON.stringify(value)),
+    },
+    ...options,
+  });
 }

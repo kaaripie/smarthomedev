@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, H5, TextField } from '@salutejs/sdds-serv';
 import { decisionTarget } from './decision-view.mjs';
+import { serviceDecisionWait, approvalWaitText } from './template-versions.mjs';
 
 const workLabel = (kind) =>
   kind === 'service' ? 'Сервис' : kind === 'rework' ? 'Доработка' : 'Работы по сборке';
@@ -17,6 +18,8 @@ function existingNote(work) {
 
 function workText(work, target) {
   switch (work.action) {
+    case 'extend':
+      return 'Изменения по шаблону войдут в текущие работы. Новый эпизод не создаётся.';
     case 'without-works':
       return 'Версия будет применена без работ: вмешательство наладчика не требуется.';
     case 'replace-without-works':
@@ -96,20 +99,23 @@ export function VersionDecision({ model, apartment, role }) {
           </p>
           <div className="actions">
             <Button
+              size="s"
               text="Оставить прежнюю"
               view="secondary"
               aria-pressed={choice === 'keep'}
-              disabled={model.busy}
+              disabled={model.busy || serviceDecisionWait(apartment)}
               onClick={() => choose('keep')}
             />
             <Button
+              size="s"
               text="Применить новую"
               view="secondary"
               aria-pressed={choice === 'apply'}
-              disabled={model.busy}
+              disabled={model.busy || serviceDecisionWait(apartment)}
               onClick={() => choose('apply')}
             />
           </div>
+          {serviceDecisionWait(apartment) && <p>{approvalWaitText}</p>}
           {choice === 'keep' && (
             <div className="decision-reason">
               <span className="field-label">Обоснование сохранения прежней версии</span>
@@ -126,6 +132,7 @@ export function VersionDecision({ model, apartment, role }) {
           )}
           {choice && (
             <Button
+              size="s"
               view={preview ? 'secondary' : 'accent'}
               text="Проверить последствия решения"
               disabled={model.busy || (choice === 'keep' && !reason.trim())}
@@ -155,12 +162,6 @@ export function VersionDecision({ model, apartment, role }) {
                   {preview.work.requiresRepack && (
                     <p>Обязательны повторная упаковка и новая коробка.</p>
                   )}
-                  {preview.work.requiresDeveloperConfirmation && (
-                    <p>
-                      Сервис требует подтверждения РП застройщика. Этот шаг не подтверждает заявку и
-                      не разрешает начать работы.
-                    </p>
-                  )}
                 </>
               ) : (
                 <p>Будет сохранена прежняя версия с указанным обоснованием.</p>
@@ -172,6 +173,7 @@ export function VersionDecision({ model, apartment, role }) {
                   : 'Фактическая конфигурация при сохранении решения не изменится.'}
               </p>
               <Button
+                size="s"
                 view="accent"
                 text="Подтвердить решение"
                 disabled={model.busy}
@@ -181,6 +183,7 @@ export function VersionDecision({ model, apartment, role }) {
           )}
           {choice && (
             <Button
+              size="s"
               className="decision-cancel"
               view="secondary"
               text="Отменить решение"

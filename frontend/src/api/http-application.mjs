@@ -1,4 +1,5 @@
 import { usersObjectRoutes } from '../users_object/routes.mjs';
+import { archiveResponseMatches } from '../archive/work-records.mjs';
 import { engineerCapable } from '../users_object/rules.mjs';
 import { returnViewMatches } from '../returns/contract.mjs';
 import { shipmentRoutes } from '../shipments_service/shipment-routes.mjs';
@@ -24,6 +25,7 @@ const revision = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export const applicationRoutes = Object.freeze({
   getApartmentArchive: '/archive/apartment',
+  getWorkArchive: '/archive/work',
   ...usersObjectRoutes,
   ...shipmentRoutes,
   ...serviceRequestRoutes,
@@ -47,6 +49,7 @@ export const applicationRoutes = Object.freeze({
   previewApartmentImport: '/previews/apartment-import',
   getManualReturn: '/previews/manual-return',
   startManualReturn: '/commands/start-manual-return',
+  updateManualReturn: '/commands/update-manual-return',
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
   updateApartmentParams: '/commands/update-apartment-params',
@@ -465,6 +468,8 @@ export function createHttpApplicationApi({
       const mutation = path.startsWith('/commands/');
       try {
         const result = await request(path, { payload, mutation });
+        if (name === 'getWorkArchive' && !archiveResponseMatches(result, payload, session))
+          throw contractError();
         if (name === 'getApartmentArchive' && !archiveMatches(result, payload, session))
           throw contractError();
         if (name === 'getApartmentService' && !serviceViewMatches(result, payload, session))
@@ -482,7 +487,7 @@ export function createHttpApplicationApi({
         if (name === 'getManualReturn' && !returnViewMatches(result, payload, session))
           throw contractError();
         if (
-          name === 'startManualReturn' &&
+          ['startManualReturn', 'updateManualReturn'].includes(name) &&
           (!text(payload.rowId) ||
             result.rowId !== payload.rowId ||
             result.revision !== payload.expectedRevision + 1 ||

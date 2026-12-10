@@ -42,6 +42,20 @@ const PNG = Buffer.from(
 const image = (name) => ({ name, mimeType: 'image/png', buffer: PNG });
 const item = (dialog, key) => dialog.locator(`[data-final="${key}"]`);
 
+test('pending template version blocks only the packing tab, not the running kit or final tests', async ({
+  page,
+}) => {
+  const state = await seed();
+  const row = state.rows.find((r) => r.id === 'a3');
+  const current = state.templates.find((t) => t.id === row.tpl);
+  state.templates.push({ ...current, id: 'waiting-next', version: current.version + 1 });
+  const dialog = await open(page, state);
+  await expect(dialog.getByRole('tab', { name: 'Упаковка', exact: true })).toBeDisabled();
+  await expect(dialog).toContainText('Упаковка недоступна: ожидается решение инженера по версии');
+  await expect(dialog.getByRole('tab', { name: 'Проверка комплекта', exact: true })).toBeEnabled();
+  expect((await apartment(page)).paused).not.toBe(true);
+});
+
 async function tick(scope, name) {
   const box = scope.getByRole('checkbox', { name, exact: true });
   await expect(box).toBeEnabled();

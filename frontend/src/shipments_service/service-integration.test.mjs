@@ -135,7 +135,7 @@ test('передать → решить → назначить → начать 
   assert.equal(storage.state().revision, revision);
   await api.changeWorkSession({ ...o1, rowId: 'a3', action: 'pause', expectedRevision: revision });
   const started = await api.startServiceWork({ ...o1, requestId: 'SRV-104' });
-  assert.equal(started.request.statusLabel, 'В работе');
+  assert.equal(started.request.statusLabel, 'Исполняется');
   const row = storage.state().rows.find((item) => item.id === 'a6');
   assert.deepEqual(
     [row.sealed, row.started, row.paused, row.workCase.status],
@@ -220,7 +220,7 @@ test('повреждённая схема state.services – демоданны�
   assert.throws(() => store.read(), { code: 'CORRUPT' });
 });
 
-test('решение инженера по версии для отгруженного комплекта открывает связанную заявку', async () => {
+test('К10 ожидает одобрения без записи решения; в К11 инженер дополняет эту же заявку', async () => {
   const state = initialRegistryState();
   state.templates.push({
     ...extraWs(state.templates.find((t) => t.id === 't1')),
@@ -229,7 +229,48 @@ test('решение инженера по версии для отгружен�
   });
   const { api, as, storage } = await setup(state);
   await as('engineer');
+  await api.createServiceRequest({
+    ...o1,
+    apartmentId: 'a6',
+    place: 'Стенд',
+    problem: 'Проверка комплекта',
+    idempotencyKey: 'manual-service',
+  });
+  await as('engineer');
+  const pending = await api.getRegistry(o1);
+  assert.equal(pending.rows.find((r) => r.id === 'a6').templateState.key, 'decision');
+  const raw = storage.state();
+  for (const choice of ['apply', 'keep'])
+    for (const command of ['previewTemplateVersionDecision', 'decideTemplateVersion'])
+      await assert.rejects(
+        api[command]({
+          ...o1,
+          rowId: 'a6',
+          targetId: 't1-v3',
+          choice,
+          reason: 'Согласовано',
+          expectedRevision: pending.revision,
+        }),
+        { code: 'BLOCKED' },
+      );
+  assert.deepEqual(storage.state(), raw);
+  await as('dev');
+  await api.approveServiceRequest({ ...o1, requestId: 'SRV-104' });
+  await as(storage.state().rows.find((r) => r.id === 'a6').worker);
+  await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-104' }), {
+    code: 'CONFLICT',
+    reason: 'VERSION_PENDING',
+  });
+  await as('engineer');
   const registry = await api.getRegistry(o1);
+  await api.previewTemplateVersionDecision({
+    ...o1,
+    rowId: 'a6',
+    targetId: 't1-v3',
+    choice: 'keep',
+    reason: 'Согласовано',
+    expectedRevision: registry.revision,
+  });
   const result = await api.decideTemplateVersion({
     ...o1,
     rowId: 'a6',
@@ -241,18 +282,64 @@ test('решение инженера по версии для отгружен�
   const request = saved.services.find((item) => item.workId === result.workId);
   assert.deepEqual(
     [request.id, request.origin, request.place, request.status, request.by, request.problem],
-    ['SRV-104', 'Интегратор', 'Стенд', 'На подтверждении', 'engineer', 'Применение версии v3'],
+    ['SRV-104', 'Интегратор', 'Стенд', 'Подтверждена', 'engineer', 'Проверка комплекта'],
   );
   const a6 = saved.rows.find((row) => row.id === 'a6');
   assert.deepEqual(
     [a6.workCase.serviceId, a6.workCase.status, a6.service, result.workCaseId],
-    ['SRV-104', 'На подтверждении', true, a6.workCase.id],
+    ['SRV-104', 'Подтверждена', true, a6.workCase.id],
   );
   await as('dev');
   const linked = await view(api, 'a6');
   assert.equal(linked.open.linkedWorkId, result.workId);
-  assert.deepEqual(linked.open.allowedActions, ['approve', 'reject']);
+  assert.deepEqual(linked.open.allowedActions, []);
 });
+
+for (const command of ['rejectServiceRequest', 'withdrawServiceRequest']) {
+  test(`К10: ${command} снимает ожидание, сохраняя конфигурацию и срок приглашения`, async () => {
+    const state = initialRegistryState();
+    state.templates.push({
+      ...extraWs(state.templates.find((t) => t.id === 't1')),
+      id: 't1-v3',
+      version: 3,
+    });
+    state.residentInvitations = [
+      {
+        id: 'inv-service',
+        rowId: 'a6',
+        navToken: 'demo-inv-service',
+        lifetime: 'month',
+        expiresAt: Date.UTC(2027, 0, 1),
+        revokedAt: null,
+        replacedAt: null,
+      },
+    ];
+    const { api, as, storage } = await setup(state);
+    await as('engineer');
+    const card = async () => (await api.getRegistry(o1)).rows.find((r) => r.id === 'a6');
+    const original = await card();
+    const request = await api.createServiceRequest({
+      ...o1,
+      apartmentId: 'a6',
+      place: 'Стенд',
+      problem: 'Проверить связь',
+    });
+    assert.equal((await card()).templateState.key, 'decision');
+    if (command === 'rejectServiceRequest') await as('dev');
+    await api[command]({
+      ...o1,
+      requestId: request.request.id,
+      ...(command === 'rejectServiceRequest' ? { comment: 'Связь восстановлена' } : {}),
+    });
+    await as('engineer');
+    assert.deepEqual((await card()).templateState, original.templateState);
+    const row = storage.state().rows.find((r) => r.id === 'a6');
+    const initial = state.rows.find((r) => r.id === 'a6');
+    for (const key of ['tpl', 'version', 'snapshot', 'packing', 'versionDecisions'])
+      assert.deepEqual(row[key], initial[key]);
+    assert.deepEqual(storage.state().residentInvitations, state.residentInvitations);
+  });
+}
 
 test('проекция приглашений застройщика: заявка → «Сервис» сразу после ACK, отзыв/отклонение → обратно', async () => {
   const { api, as } = await setup();
@@ -415,7 +502,12 @@ test('пломба → отгрузка → сервис: исходная уп�
   });
   const conflict = await splitService.getApartmentService(w1, { ...o1, apartmentId: 'a3' });
   assert.equal(conflict.open.blockers.complete.reason, 'NOT_ASSIGNED_WORKER');
-  await service.completeServiceWork(w1, { ...o1, requestId, completion: 'Датчик проверен' });
+  await service.completeServiceWork(w1, {
+    ...o1,
+    requestId,
+    completion: 'Датчик проверен',
+    workTypes: ['Сервисные'],
+  });
   const done = storage.state().services.find((item) => item.id === requestId);
   assert.equal(done.status, 'Завершена');
   assert.deepEqual([a3().sealed, a3().started], [true, false]);
@@ -489,10 +581,18 @@ test('исполнитель заявки: упаковщик A, переназ�
   const B = { role: 'tech', actorId: 'w2', objectIds: ['o1'] };
   // Исторический упаковщик A не исполнитель: отказ без записи.
   const before = storage.getItem(KEY);
-  await assert.rejects(service.completeServiceWork(A, { ...o1, requestId, completion: 'Готово' }), {
-    code: 'CONFLICT',
-    reason: 'NOT_ASSIGNED_WORKER',
-  });
+  await assert.rejects(
+    service.completeServiceWork(A, {
+      ...o1,
+      requestId,
+      completion: 'Готово',
+      workTypes: ['Сервисные'],
+    }),
+    {
+      code: 'CONFLICT',
+      reason: 'NOT_ASSIGNED_WORKER',
+    },
+  );
   assert.equal(storage.getItem(KEY), before);
   // Исполнитель начатой заявки обязателен: отсутствие, null или чужой — fail closed, без записи
   // и без исправления на чтении.
@@ -512,7 +612,12 @@ test('исполнитель заявки: упаковщик A, переназ�
     const split = await corruptService.getApartmentService(B, { ...o1, apartmentId: 'a3' });
     assert.equal(split.open.blockers.complete.reason, 'NOT_ASSIGNED_WORKER', label);
     await assert.rejects(
-      corruptService.completeServiceWork(B, { ...o1, requestId, completion: 'Готово' }),
+      corruptService.completeServiceWork(B, {
+        ...o1,
+        requestId,
+        completion: 'Готово',
+        workTypes: ['Сервисные'],
+      }),
       { code: 'CONFLICT', reason: 'NOT_ASSIGNED_WORKER' },
       label,
     );
@@ -525,6 +630,7 @@ test('исполнитель заявки: упаковщик A, переназ�
       ...o1,
       rowId: 'a3',
       action: 'pause',
+      pauseReason: 'Неисправность',
       expectedRevision: fixed.storage.state().revision,
     });
     assert.equal(
@@ -556,7 +662,19 @@ test('исполнитель заявки: упаковщик A, переназ�
       () => unpackStoredKitState(JSON.parse(fixed.storage.getItem(KEY))),
       (next) => fixed.storage.setItem(KEY, JSON.stringify(next)),
     );
-    await fixedService.completeServiceWork(B, { ...o1, requestId, completion: 'Готово' });
+    await fixed.as('w2');
+    await fixed.api.changeWorkSession({
+      ...o1,
+      rowId: 'a3',
+      action: 'resume',
+      expectedRevision: fixed.storage.state().revision,
+    });
+    await fixedService.completeServiceWork(B, {
+      ...o1,
+      requestId,
+      completion: 'Готово',
+      workTypes: ['Сервисные'],
+    });
     assert.equal(
       fixed.storage.state().services.find((item) => item.id === requestId).status,
       'Завершена',
@@ -572,6 +690,7 @@ test('исполнитель заявки: упаковщик A, переназ�
     ...o1,
     rowId: 'a3',
     action: 'pause',
+    pauseReason: 'Неисправность',
     expectedRevision: fork.storage.state().revision,
   });
   await fork.as('rp');
@@ -593,10 +712,27 @@ test('исполнитель заявки: упаковщик A, переназ�
     (next) => fork.storage.setItem(KEY, JSON.stringify(next)),
   );
   await assert.rejects(
-    forkService.completeServiceWork(B, { ...o1, requestId, completion: 'Готово' }),
+    forkService.completeServiceWork(B, {
+      ...o1,
+      requestId,
+      completion: 'Готово',
+      workTypes: ['Сервисные'],
+    }),
     { code: 'CONFLICT', reason: 'NOT_ASSIGNED_WORKER' },
   );
-  await forkService.completeServiceWork(A, { ...o1, requestId, completion: 'Готово' });
+  await fork.as('w1');
+  await fork.api.changeWorkSession({
+    ...o1,
+    rowId: 'a3',
+    action: 'resume',
+    expectedRevision: fork.storage.state().revision,
+  });
+  await forkService.completeServiceWork(A, {
+    ...o1,
+    requestId,
+    completion: 'Готово',
+    workTypes: ['Сервисные'],
+  });
   assert.equal(
     fork.storage.state().services.find((item) => item.id === requestId).status,
     'Завершена',
@@ -604,7 +740,12 @@ test('исполнитель заявки: упаковщик A, переназ�
   // B — текущий исполнитель: завершает без новой упаковки; снимок неизменен.
   const ok = await service.getApartmentService(B, { ...o1, apartmentId: 'a3' });
   assert.equal(ok.open.blockers.complete ?? null, null);
-  await service.completeServiceWork(B, { ...o1, requestId, completion: 'Выключатель проверен' });
+  await service.completeServiceWork(B, {
+    ...o1,
+    requestId,
+    completion: 'Выключатель проверен',
+    workTypes: ['Сервисные'],
+  });
   assert.equal(request().status, 'Завершена');
   assert.equal(JSON.stringify(a3().readySnapshot), ready);
 });

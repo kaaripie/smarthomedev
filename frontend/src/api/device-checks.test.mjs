@@ -144,6 +144,33 @@ function workSession(t) {
   return (action) => api.changeWorkSession({ ...t.base, action, expectedRevision: t.rev() });
 }
 
+test('a second session cannot pause or replace a worker during a real device check', async () => {
+  const t = setup();
+  await t.bind('S2');
+  await t.apply('S2');
+  let finish;
+  t.gateway.sendCommand = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const sending = t.call('sendDeviceCommand', { code: 'S2', command: 'on' });
+  try {
+    assert.ok(t.row().checkInProgress);
+    await assert.rejects(workSession(t)('pause'), /Дождитесь завершения поиска или операции/);
+    const preview = await createDemoApi(t.storage).previewAssignment({
+      role: 'rp',
+      kind: 'worker',
+      ids: ['a3'],
+    });
+    assert.equal(preview.items[0].reason, 'Дождитесь завершения поиска или операции');
+  } finally {
+    finish({ status: 'sent' });
+    await sending;
+  }
+  assert.equal(t.row().checkInProgress, undefined);
+  await workSession(t)('pause');
+});
+
 test('settings run as a server operation: running blocks commands of this apartment only', async () => {
   const t = setup();
   await t.bind('S2');
@@ -187,17 +214,17 @@ test('settings run as a server operation: running blocks commands of this apartm
   assert.ok(t.row().pairingHistory.some((h) => h.text === 'Применение настроек начато'));
 });
 
-test('pause during running settings: answer not counted, resume waits for a safe state', async () => {
+test('running settings block voluntary pause; forced access pause still discards the late answer', async () => {
   const t = setup();
   await t.bind('S2');
   const gate = deferred(t);
   const change = workSession(t);
   const { operation } = await t.call('applyDeviceSettings', { code: 'S2' });
-  await change('pause');
-  assert.equal(t.row().paused, true);
-  assert.equal(t.row().deviceOperation.pauseRequested, true);
-  await assert.rejects(change('pause'), /уже приостановлена/);
-  await assert.rejects(change('resume'), (e) => e.message === DEVICE_OPERATION_WAIT);
+  await assert.rejects(change('pause'), /Дождитесь завершения поиска или операции/);
+  const forced = t.storage.dump();
+  forced.rows.find((r) => r.id === 'a3').paused = true;
+  t.storage.put(forced);
+  await assert.rejects(change('resume'), /Дождитесь завершения поиска или операции/);
   const calls = t.gateway.calls.length;
 
   await gate.answer('applied');
@@ -296,8 +323,9 @@ test('unknown outcome is a per-position debt: no second settings call to УД, o
   await paused.bind('S2');
   const gate = deferred(paused);
   await paused.call('applyDeviceSettings', { code: 'S2' });
-  await workSession(paused)('pause');
+  await assert.rejects(workSession(paused)('pause'), /Дождитесь завершения поиска или операции/);
   await gate.answer('timeout');
+  await workSession(paused)('pause');
   assert.equal(paused.row().deviceOperation.status, 'unknown');
   assert.equal(paused.view('S2').settings.unresolved, true);
 });

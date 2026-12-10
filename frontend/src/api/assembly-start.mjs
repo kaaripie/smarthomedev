@@ -1,3 +1,4 @@
+import { safePointReason } from './pairing-pause.mjs';
 import { configuration } from '../template-versions.mjs';
 import { OWNER_REQUIRED, ownerRequiredText, recordOwner } from './assembly-owner.mjs';
 import { activeApartment, createWorkSessionMethods, knownWorker } from './work-session.mjs';
@@ -97,7 +98,7 @@ export function assemblyStartReason(state, row, actorId) {
   if (changeContextBlocksAssembly(row)) {
     return 'Работы по изменению и сервису выполняются в отдельном контексте';
   }
-  if (row.pending) return 'Есть незавершённые операции';
+  if (safePointReason(state, row)) return safePointReason(state, row);
   if (row.paused) return 'Для приостановленной квартиры требуется отдельное продолжение работ';
   if (row.started) return 'Работа уже начата';
   if (row.assemblyStart) return 'Контекст начала работ уже существует';

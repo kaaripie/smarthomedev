@@ -101,7 +101,7 @@ test('templates: apartment count opens apartments, kit stage and delivery of the
   await expect(rows.filter({ hasText: '102' })).toContainText('Не отгружен');
 });
 
-test('templates: administrator has no import and sees the apartment count as text', async ({
+test('templates: administrator has no import but can read the apartments of a version', async ({
   page,
 }) => {
   await page.goto('/#/objects/o1/templates');
@@ -109,7 +109,27 @@ test('templates: administrator has no import and sees the apartment count as tex
   await page.goto('/#/objects/o1/templates');
   await expect(page.getByText('Однокомнатная').first()).toBeVisible();
   await expect(button(page, 'Импорт файлов')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Квартиры с версией/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Квартиры с версией v2: 5', exact: true }),
+  ).toBeVisible();
+});
+
+test('РП интегратора: число квартир версии совпадает со списком только для чтения', async ({
+  page,
+}) => {
+  await page.goto('/#/objects/o1/templates');
+  await switchRole(page, 'РП интегратора');
+  await page.goto('/#/objects/o1/templates');
+  const count = page.getByRole('button', { name: /^Квартиры с версией v2: \d+$/ }).first();
+  const n = Number(await count.innerText());
+  expect(n).toBeGreaterThan(0);
+  await count.click();
+  const applied = dialog(page);
+  await expect(applied.getByRole('heading', { name: 'Однокомнатная · v2' })).toBeVisible();
+  await expect(applied.locator('tbody tr')).toHaveCount(n);
+  await expect(applied.locator('tbody').getByRole('button')).toHaveCount(0);
+  await button(applied, 'Закрыть').click();
+  await expect(applied).toHaveCount(0);
 });
 
 test('templates import and apartments fit a 375 px screen', async ({ page }) => {

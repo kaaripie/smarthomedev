@@ -56,19 +56,24 @@ test('UC-07: search on H1 stops the other apartment search, finds one device and
   expect(state.pairingSearches.o1.stopReason).toBe('found');
   await page.screenshot({ path: 'test-results/device-pairing-found.png', fullPage: true });
 
-  await card.getByRole('button', { name: 'Не то устройство', exact: true }).click();
-  const confirm = dialog.getByRole('region', { name: 'Не то устройство', exact: true });
+  await card.getByRole('button', { name: 'Заменить устройство', exact: true }).click();
+  const confirm = dialog.getByRole('region', { name: 'Заменить устройство', exact: true });
   await expect(confirm).toContainText('Устройство будет отключено от головного устройства.');
   await confirm.getByRole('button', { name: 'Отключить устройство', exact: true }).click();
   await expect(card).toContainText('Не назначен');
   expect((await apartment(page)).bound.S1).toBeUndefined();
 });
 
-test('UC-07/UC-11: pause stops the search and forbids starting a new one', async ({ page }) => {
+test('UC-07/UC-11: search blocks pause until stopped, and the paused kit cannot start a new search', async ({
+  page,
+}) => {
   const dialog = await open(page);
   const card = dialog.getByRole('region', { name: 'Позиция S1', exact: true });
   await card.getByRole('button', { name: 'Запустить поиск', exact: true }).click();
   await expect(card).toContainText('Поиск запущен · до нахождения одного устройства');
+  await expect(dialog.getByRole('button', { name: 'Приостановить', exact: true })).toBeDisabled();
+  await expect(dialog).toContainText('Дождитесь завершения поиска или операции');
+  await card.getByRole('button', { name: 'Остановить поиск', exact: true }).click();
   await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByRole('region', { name: 'Подключение устройств' })).toContainText(
@@ -81,7 +86,7 @@ test('UC-07/UC-11: pause stops the search and forbids starting a new one', async
   );
   const state = await stored(page);
   expect(state.pairingSearches.o1.active).toBe(false);
-  expect(state.pairingSearches.o1.stopReason).toBe('pause');
+  expect(state.pairingSearches.o1.stopReason).toBe('manual');
   await page.screenshot({ path: 'test-results/device-pairing-paused.png', fullPage: true });
 });
 

@@ -96,12 +96,12 @@ function NameField({ label, value, onChange, placeholder }) {
   );
 }
 
-function ActionButton({ subject, action, text, onClick, view = 'secondary' }) {
+function ActionButton({ subject, action, text, onClick, view = 'secondary', size = 'xs' }) {
   if (!subject.allowedActions.includes(action) || !onClick) return null;
   // Как в 8.12: недоступная кнопка просто disabled, без подсказки.
   return (
     <Button
-      size="s"
+      size={size}
       view={action === 'delete' ? 'clear' : view}
       className={action === 'delete' ? 'templates-delete-action' : undefined}
       text={text}
@@ -180,24 +180,28 @@ function FamilyBlock({ family, manage, act, external }) {
         <div className="templates-actions templates-version-actions">
           <ActionButton
             subject={row}
+            size="xxs"
             action="open"
             text="Открыть"
             onClick={external.onOpen && (() => external.onOpen(row.id))}
           />
           <ActionButton
             subject={row}
+            size="xxs"
             action="report"
             text="Отчёт"
             onClick={external.onReport && (() => external.onReport(row.id))}
           />
           <ActionButton
             subject={row}
+            size="xxs"
             action="decisions"
             text="Решения по квартирам"
             onClick={external.onDecisions && (() => external.onDecisions(row.id))}
           />
           <ActionButton
             subject={row}
+            size="xxs"
             action="delete"
             text="Удалить"
             onClick={() => act.deleteVersion(family, row)}

@@ -72,7 +72,7 @@ test('передать → решить → назначить → начать;
   await toast(page, 'Заявка передана на подтверждение');
   const banner = card.getByRole('status', { name: 'Сервис' });
   await expect(banner).toContainText('SRV-104');
-  await expect(banner).toContainText('Ожидает подтверждения');
+  await expect(banner).toContainText('Создана');
   await expect(banner).toContainText('Ожидается решение: РП или администратор интегратора');
   await expect(button(banner, 'Подтвердить')).toHaveCount(0);
   await expect(button(banner, 'Отозвать заявку')).toBeVisible();
@@ -87,7 +87,7 @@ test('передать → решить → назначить → начать;
     registry.getByRole('columnheader', { name: 'Обращение', exact: true }),
   ).toBeVisible();
   await expect(registry.getByRole('row').filter({ hasText: '302' })).toContainText(
-    'SRV-104 · Ожидает подтверждения',
+    'SRV-104 · Создана',
   );
 
   await actor(page, 'РП интегратора');
@@ -126,7 +126,7 @@ test('передать → решить → назначить → начать;
   card = await openApartment(page, '302');
   await button(card, 'Начать работу по сервису').click();
   const active = card.getByRole('status', { name: 'Сервис' });
-  await expect(active).toContainText('В работе');
+  await expect(active).toContainText('Исполняется');
   await expect(active).toContainText('работа начата');
   // Отдельная сервисная заявка не выдаётся за работу по изменению версии.
   await expect(card.getByText('Назначенные работы', { exact: true })).toHaveCount(0);

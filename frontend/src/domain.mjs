@@ -1,3 +1,4 @@
+import { safePointReason } from './api/pairing-pause.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { projectKitFlags } from './api/kit-lifecycle.mjs';
 
@@ -153,7 +154,7 @@ export function reason(a, kind) {
   if (a.service || a.changeWork) return 'Назначение в сервисе/изменении пока не перенесено';
   if (a.shipped) return 'Назначение через сервисное обращение';
   if (a.sealed) return 'Комплект уже собран';
-  if (a.pending) return 'Не достигнута безопасная точка';
+  if (safePointReason(null, a)) return safePointReason(null, a);
   if (a.started && !a.paused) return 'Сначала безопасная пауза';
   return '';
 }

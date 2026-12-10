@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -27,10 +28,7 @@ async function open(page, patch = {}, otherActive = false) {
   );
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Приостановить', exact: true })).toHaveCount(0);
-  const role = page.locator('.role').getByRole('combobox');
-  await role.click();
-  await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
-  await expect(role).toHaveValue('Наладчик');
+  await selectDemoActor(page, 'w1');
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('201');
   await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   return settledDrawer(page);
@@ -101,7 +99,7 @@ test('head identity confirmation preserves the binding and does not finish the s
 });
 
 test('pending operations block pause and identity confirmation', async ({ page }) => {
-  const dialog = await open(page, { pending: true });
+  const dialog = await open(page, { checkInProgress: 'test-check' });
   const before = await raw(page);
   await expect(button(dialog, 'Приостановить')).toBeDisabled();
   await expect(dialog.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();

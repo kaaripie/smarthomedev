@@ -25,6 +25,7 @@ export const SECTION_LABELS = Object.freeze({
   apartments: 'Квартиры',
   templates: 'Шаблоны',
   shipments: 'Отгрузки',
+  works: 'Работы',
   users: 'Пользователи',
   info: 'Об объекте',
   hotel: 'Помещения',
@@ -183,6 +184,9 @@ export function sections(ctx) {
           'apartments',
           ...(canViewTemplates(ctx) ? ['templates'] : []),
           ...(hasRole(ctx, 'rp') || hasRole(ctx, 'dev') ? ['shipments'] : []),
+          ...(['admin', 'rp', 'engineer', 'dev'].some((role) => ownsRole(ctx, role))
+            ? ['works']
+            : []),
           ...(canReadUsers(ctx) ? ['users'] : []),
           'info',
         ];
@@ -207,6 +211,8 @@ export function screenFor(ctx, page) {
     return { screen: 'hotel' };
   if (page === 'users' && !canReadUsers(ctx))
     return { screen: 'empty', title: texts.usersForbiddenTitle, hint: texts.usersForbiddenHint };
+  if (page === 'works' && !sections(ctx).some((s) => s.id === 'works'))
+    return { screen: 'empty', title: texts.noAccessTitle, hint: texts.noAccessHint };
   if (page === 'allpeople' && !canUseRegistry(ctx))
     return {
       screen: 'empty',

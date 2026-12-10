@@ -14,11 +14,11 @@ const login = (api, actorId) => api.switchDemoAccount({ actorId });
 test('all six roles get their own session, section navigation and registry projection', async () => {
   const api = await setup();
   const byActor = {
-    admin: ['apartments', 'templates', 'shipments', 'users', 'info'],
-    rp: ['apartments', 'templates', 'shipments', 'users', 'info'],
-    engineer: ['apartments', 'templates', 'users', 'info'],
+    admin: ['apartments', 'templates', 'shipments', 'works', 'users', 'info'],
+    rp: ['apartments', 'templates', 'shipments', 'works', 'users', 'info'],
+    engineer: ['apartments', 'templates', 'works', 'users', 'info'],
     w1: ['apartments', 'info'],
-    dev: ['apartments', 'shipments', 'users', 'info'],
+    dev: ['apartments', 'shipments', 'works', 'users', 'info'],
     manager: ['apartments', 'info'],
   };
   for (const [actorId, sections] of Object.entries(byActor)) {

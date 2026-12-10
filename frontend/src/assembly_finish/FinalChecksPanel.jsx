@@ -113,6 +113,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
         <h2>Проверка комплекта на стенде</h2>
         {tests.done ? (
           <Button
+            size="s"
             text="Повторить итоговые проверки"
             view="secondary"
             disabled={model.busy || !tests.canRepeat}
@@ -133,6 +134,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
           </BodyS>
           <div className="actions">
             <Button
+              size="s"
               view="critical"
               text="Снять результаты и повторить"
               disabled={model.busy}
@@ -141,7 +143,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                 run((api) => api.repeatFinalChecks(base()));
               }}
             />
-            <Button text="Отмена" view="secondary" onClick={() => setRepeat(false)} />
+            <Button size="s" text="Отмена" view="secondary" onClick={() => setRepeat(false)} />
           </div>
         </section>
       )}
@@ -211,6 +213,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
               <div className="flow-quality-actions">
                 {row.kind === 'scenario' && (
                   <Button
+                    size="s"
                     view="secondary"
                     text={running === row.key ? 'Запускается…' : 'Запустить'}
                     disabled={
@@ -251,6 +254,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                   </div>
                 ) : (
                   <Button
+                    size="s"
                     text={yes ? '✓ Подтверждено' : 'Подтвердить'}
                     view={
                       row ===
@@ -270,6 +274,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                   />
                 )}
                 <Button
+                  size="s"
                   text="Не соответствует"
                   view={f ? 'critical' : 'secondary'}
                   disabled={!row.allowed || model.busy}
@@ -286,6 +291,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     <Stamp registry={model.registry} item={f} />
                     <div className="actions">
                       <Button
+                        size="s"
                         view="secondary"
                         text="Причина устранена — повторить"
                         disabled={model.busy}
@@ -294,7 +300,12 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                           run((api) => api.retryFinalCheck({ ...base(), key: row.key }));
                         }}
                       />
-                      <Button text="Отмена" view="secondary" onClick={() => setNegative(null)} />
+                      <Button
+                        size="s"
+                        text="Отмена"
+                        view="secondary"
+                        onClick={() => setNegative(null)}
+                      />
                     </div>
                   </>
                 ) : (
@@ -308,6 +319,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     />
                     <div className="actions">
                       <Button
+                        size="s"
                         view="secondary"
                         text="Зафиксировать"
                         disabled={model.busy || !negative.text.trim()}
@@ -317,7 +329,12 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                           run((api) => api.failFinalCheck({ ...base(), key: row.key, detail }));
                         }}
                       />
-                      <Button text="Отмена" view="secondary" onClick={() => setNegative(null)} />
+                      <Button
+                        size="s"
+                        text="Отмена"
+                        view="secondary"
+                        onClick={() => setNegative(null)}
+                      />
                     </div>
                   </>
                 )}

@@ -101,6 +101,7 @@ function manager(value) {
   const email = line(value.email, LIMITS.email);
   const result = {
     name,
+    ...(value.kind === 'organization' ? { kind: 'organization' } : {}),
     phone: phone && phoneOk(phone) ? phone : '',
     email: email && EMAIL.test(email) ? email : '',
     hours: line(value.hours, LIMITS.hours),
@@ -203,5 +204,5 @@ export function projectResidentReceipt(body) {
 }
 
 export function retryAfterSeconds(value) {
-  return seconds(typeof value === 'string' ? Number(value) : value, 1, 3600) ?? 60;
+  return seconds(typeof value === 'string' ? Number(value) : value, 1, 3600) ?? 600;
 }

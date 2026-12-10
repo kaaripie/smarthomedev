@@ -17,13 +17,29 @@ export function returnViewMatches(v, request, session) {
     typeof v.canReturn !== 'boolean'
   )
     return false;
-  if (v.canReturn && (!['admin', 'rp'].includes(session.role) || v.active !== null)) return false;
+  if (v.canReturn && (!['admin', 'rp', 'engineer'].includes(session.role) || v.active !== null))
+    return false;
   const a = v.active;
   return (
     a === null ||
-    (shape(a, ['id', 'basis', 'author', 'at', 'state']) &&
+    (shape(a, [
+      'id',
+      'basis',
+      'author',
+      'at',
+      'state',
+      'canCancel',
+      'canPerform',
+      'canPause',
+      'workList',
+      'workTypes',
+    ]) &&
       [a.id, a.basis, a.author, a.at].every(text) &&
       Number.isFinite(Date.parse(a.at)) &&
-      ['Ожидает начала', 'В работе', 'Приостановлена'].includes(a.state))
+      ['Назначена', 'В работе', 'Пауза'].includes(a.state) &&
+      [a.canCancel, a.canPerform, a.canPause].every((value) => typeof value === 'boolean') &&
+      typeof a.workList === 'string' &&
+      Array.isArray(a.workTypes) &&
+      a.workTypes.every((t) => ['По шаблону', 'Сервисные'].includes(t)))
   );
 }

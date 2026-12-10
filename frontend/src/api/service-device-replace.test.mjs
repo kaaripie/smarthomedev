@@ -2,7 +2,7 @@
 // Весь путь — штатные команды application API ЛК (демо-сервер) без подстановки работы в сид:
 // подготовка → Hn → устройства → проверка комплекта → упаковка и пломба → отгрузка (РП) →
 // заявка застройщика → решение и назначение (РП) → начало сервиса (наладчик) →
-// «Не то устройство» → повторная наладка и проверки → завершение сервиса без повторной упаковки.
+// «Заменить устройство» → повторная наладка и проверки → завершение сервиса без повторной упаковки.
 // Отрицательные проверки единого предиката — на копии реального состояния после начала сервиса.
 import { unpackStoredKitState } from './kit-lifecycle.mjs';
 import assert from 'node:assert/strict';
@@ -270,9 +270,9 @@ async function fork(mutate) {
   await h.enter('w1');
   return h;
 }
-const completion = { completion: 'Заменён датчик протечки' };
+const completion = { completion: 'Заменён датчик протечки', workTypes: ['Сервисные'] };
 
-test('сервис в работе: UI ведёт к «Не то устройство» на любом этапе, прочие команды закрыты', async () => {
+test('сервис в работе: UI ведёт к «Заменить устройство» на любом этапе, прочие команды закрыты', async () => {
   const h = await fork();
   const r = await h.registry();
   const row = r.rows.find((x) => x.id === ID);
@@ -394,7 +394,12 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
   const cases = [
     ['другой наладчик квартиры', null, 'w2'],
     // pending — общая причина сессии (serviceSessionReason), не часть контекста.
-    ['pending', (s, row) => Object.assign(row, { pending: true }), 'w1', 'session'],
+    [
+      'running check',
+      (s, row) => Object.assign(row, { checkInProgress: 'test-check' }),
+      'w1',
+      'session',
+    ],
     [
       'заявка связана с работой по изменению',
       (s, row) => {
@@ -522,7 +527,11 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
 
 test('пауза штатной командой закрывает замену и итоговые проверки до «Продолжить»', async () => {
   const h = await fork();
-  await h.call('changeWorkSession', { action: 'pause' });
+  await assert.rejects(h.call('changeWorkSession', { action: 'pause' }), {
+    code: 'VALIDATION',
+    message: 'Выберите причину паузы',
+  });
+  await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
   assert.equal(h.row().paused, true);
   const view = await h.pairing();
   assert.match(view.resetReason, /приостановлена/);
@@ -730,12 +739,12 @@ async function rebindSpeaker(h, code, sn) {
 const prefix = (after, before, name) =>
   assert.deepEqual((after || []).slice(0, (before || []).length), before || [], name);
 
-test('Hn в сервисе: «Не то устройство» колонки → сброс зависимых, повторная привязка и наладка, завершение без повторной упаковки', async () => {
+test('Hn в сервисе: «Заменить устройство» колонки → сброс зависимых, повторная привязка и наладка, завершение без повторной упаковки', async () => {
   const h = await fork();
   const before = h.row();
   const oldHead = before.bound.H1;
   const dependents = ['S1', 'Ws1', 'Ms1', 'S2'];
-  // UI: панель Hn (getHeadBinding — серверная проекция) открывает «Не то устройство» в сервисе.
+  // UI: панель Hn (getHeadBinding — серверная проекция) открывает «Заменить устройство» в сервисе.
   let r = await h.registry();
   assert.equal(
     assemblyStage(
@@ -833,7 +842,7 @@ test('Hn в сервисе: «Не то устройство» колонки �
 
 test('Hn в сервисе fail closed: без начатого сервиса, на паузе, при поиске, другой наладчик', async () => {
   const source = await started();
-  // До начала сервиса (отгружена) — ни «Не то устройство», ни записи.
+  // До начала сервиса (отгружена) — ни «Заменить устройство», ни записи.
   {
     const h = await harness(source.beforeStart);
     await h.enter('w1');
@@ -844,7 +853,7 @@ test('Hn в сервисе fail closed: без начатого сервиса, 
   // Пауза сервиса — штатная причина паузы; после «Продолжить» доступно.
   {
     const h = await fork();
-    await h.call('changeWorkSession', { action: 'pause' });
+    await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
     const { view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' });
     assert.notEqual(view.returnReason, '');
     const revision = h.state().revision;
@@ -906,7 +915,7 @@ test('Hn-сверка в сервисе: пауза и pending закрываю�
     });
   };
   // Пауза сервиса: серверная причина — правило паузы сервиса, без записи.
-  await h.call('changeWorkSession', { action: 'pause' });
+  await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
   let state = h.state();
   let row = state.rows.find((x) => x.id === ID);
   assert.equal(headIdentityState(state, row, 'w1', 'H1').reason, 'Работа уже приостановлена');
@@ -916,11 +925,11 @@ test('Hn-сверка в сервисе: пауза и pending закрываю�
   await h.call('changeWorkSession', { action: 'resume' });
   // pending — общая причина сессии, без записи.
   state = h.state();
-  state.rows.find((x) => x.id === ID).pending = true;
+  state.rows.find((x) => x.id === ID).checkInProgress = 'test-check';
   const p = await harness(state);
   await p.enter('w1');
   row = state.rows.find((x) => x.id === ID);
-  assert.match(headIdentityState(state, row, 'w1', 'H1').reason, /фактический результат/);
+  assert.match(headIdentityState(state, row, 'w1', 'H1').reason, /завершения поиска или операции/);
   revision = p.state().revision;
   const r = await p.registry();
   await assert.rejects(

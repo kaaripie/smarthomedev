@@ -231,7 +231,7 @@ test('UC-08/UC-11: на паузе проверки и маркировка не
   expect((await apartment(page)).deviceEvidence).toEqual(before);
 });
 
-test('UC-08: пауза во время применения настроек — ответ не засчитан, продолжение ждёт безопасного состояния', async ({
+test('UC-08: пауза ждёт завершения применения настроек, затем работа продолжается', async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -242,37 +242,17 @@ test('UC-08: пауза во время применения настроек �
   await expect(
     card.getByRole('progressbar', { name: 'Применение настроек к устройству' }),
   ).toBeVisible();
-  // Во время активного применения пауза доступна в основном UI.
   const pause = dialog.getByRole('button', { name: 'Приостановить', exact: true });
-  await expect(pause).toBeEnabled();
+  await expect(pause).toBeDisabled();
+  await expect(dialog).toContainText('Дождитесь завершения поиска или операции');
+  await card.screenshot({ path: 'test-results/device-settings-pause-running-card.png' });
+  await expect(pause).toBeEnabled({ timeout: 12000 });
   await pause.click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog).toContainText('Работа приостановлена.');
-  let row = await apartment(page);
-  expect(row.kitStatus).toBe('K4');
-  expect(row.deviceOperation).toMatchObject({ status: 'running', pauseRequested: true });
-  // Продолжить нельзя, пока сервер не получил ответ устройства.
-  await expect(dialog).toContainText('Дождитесь завершения операции на устройстве');
-  await expect(
-    dialog.getByRole('button', { name: 'Продолжить работу', exact: true }),
-  ).toBeDisabled();
-  await page.screenshot({ path: 'test-results/device-settings-pause-running.png', fullPage: true });
-  await card.screenshot({ path: 'test-results/device-settings-pause-running-card.png' });
-  // Ответ пришёл после паузы: сервер фиксирует interrupted, настройки не засчитаны.
-  await expect
-    .poll(async () => (await apartment(page)).deviceOperation.status, { timeout: 12000 })
-    .toBe('interrupted');
-  row = await apartment(page);
-  expect(row.deviceSettingsApplied?.S2).toBeUndefined();
-  const resume = dialog.getByRole('button', { name: 'Продолжить работу', exact: true });
-  await expect(resume).toBeEnabled({ timeout: 5000 });
-  await resume.click();
+  expect((await apartment(page)).kitStatus).toBe('K4');
+  await dialog.getByRole('button', { name: 'Продолжить работу', exact: true }).click();
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
-  await expect(card).toContainText(
-    'Применение настроек прервано паузой. Ответ устройства не засчитан',
-  );
-  await card.screenshot({ path: 'test-results/device-settings-interrupted-card.png' });
-  await applySettings(card);
   await expect(card.getByRole('button', { name: 'Включить', exact: true })).toBeEnabled();
 });
 
@@ -313,7 +293,7 @@ test('UC-08: неизвестный исход применения настро
   await card.getByRole('button', { name: 'Обновить данные позиции', exact: true }).click();
   await expect(card).toContainText('Не опрашивает устройство');
   await expect(card).toContainText(
-    'Для продолжения можно выбрать другой экземпляр через «Не то устройство».',
+    'Для продолжения можно выбрать другой экземпляр через «Заменить устройство».',
   );
   expect((await stored(page)).revision).toBe(before);
   await expect(card.getByRole('button', { name: 'Включить', exact: true })).toBeDisabled();

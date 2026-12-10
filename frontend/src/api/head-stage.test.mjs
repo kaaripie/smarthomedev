@@ -172,8 +172,8 @@ const blockedCases = {
   pause: (s, r) => {
     r.paused = true;
   },
-  pending: (s, r) => {
-    r.pending = true;
+  'running check': (s, r) => {
+    r.checkInProgress = 'test-check';
   },
   problem: (s, r) => {
     r.problem = 'Ошибка';
@@ -241,9 +241,6 @@ const blockedCases = {
   corruptStageHistory: (s, r) => {
     r.headStageHistory = {};
   },
-  newVersion: (s, r) => {
-    s.templates.push({ ...r.snapshot, id: 't1v3', version: 3 });
-  },
   overflow: (s) => {
     s.revision = Number.MAX_SAFE_INTEGER;
   },
@@ -258,6 +255,12 @@ for (const [name, mutate] of Object.entries(blockedCases)) {
     assert.equal(h.writes(), 0);
   });
 }
+test('a newly published version leaves the head check on the current snapshot writable', async () => {
+  const h = await fixture();
+  h.mutate((s, r) => s.templates.push({ ...r.snapshot, id: 't1v3', version: 3 }));
+  await h.api.recordHeadCheck(h.request());
+  assert.equal(h.writes(), 1);
+});
 test('unverified head cannot be checked', async () => {
   const h = await fixture({ marked: false, verified: false });
   await assert.rejects(h.api.recordHeadCheck(h.request()));

@@ -486,11 +486,11 @@ export function ScenarioEditorDialog({
   const disabled = E.addMenuDisabled(t);
 
   const footer = ro ? (
-    <Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
+    <Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
   ) : (
     <>
-      <Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
-      <Button view="accent" text={EDITOR_TEXT.save} onClick={commit} />
+      <Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
+      <Button size="s" view="accent" text={EDITOR_TEXT.save} onClick={commit} />
     </>
   );
 

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { freshCabinetState, initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { packKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -64,12 +65,13 @@ test('changing demo role is read-only and clears pending assignment', async ({ p
     await expect(confirmation).toBeVisible();
     expect(await raw(page)).toBe(before);
   });
-  const role = page.locator('.role').getByRole('combobox');
-  await role.click();
-  await page.getByRole('tree').getByText('Наладчик', { exact: true }).click();
-  await expect(role).toHaveValue('Наладчик');
+  await selectDemoActor(page, 'w1');
   await expect(confirmation).toHaveCount(0);
   expect(await raw(page)).toBe(before);
+  for (const actorId of ['w2', 'rp']) {
+    await selectDemoActor(page, actorId);
+    expect(await raw(page)).toBe(before);
+  }
 });
 
 test('cancelled demo reset preserves stored data', async ({ page }) => {

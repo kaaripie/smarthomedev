@@ -1,8 +1,17 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 import { shipmentBlockerCode } from '../shipments_service/shipment-rules.mjs';
 import { side } from '../users_object/rules.mjs';
+import { objectTechnicians } from '../api/object-technicians.mjs';
+import { activeApartment } from '../api/work-session.mjs';
+import { pendingVersionDecision } from '../template-versions.mjs';
+import { cancelWork } from '../change_work/engine.mjs';
+import { beginPhysicalRework, pauseReasons, reportReady, workTypes } from './episode.mjs';
 
 const active = (r) => r?.kind === 'manual' && r.status === 'Активен';
-const manager = (p) => side(p) === 'integrator' && p.roles.some((r) => ['admin', 'rp'].includes(r));
+const manager = (p) =>
+  side(p) === 'integrator' && p.roles.some((r) => ['admin', 'rp', 'engineer'].includes(r));
+const cancelAllowed = (state, r, p) =>
+  r.by === p.id || (manager(p) && state.people?.some((u) => u.id === r.by && !u.active));
 export function returnEligible(state, row, person, proven) {
   if (
     !person.active ||
@@ -10,7 +19,7 @@ export function returnEligible(state, row, person, proven) {
     !row.readySnapshot ||
     row.readySnapshot.objectId !== row.obj ||
     row.readySnapshot.rowId !== row.id ||
-    row.workflow?.busy ||
+    safePointReason(state, row) ||
     Object.keys(row.workflow?.failures || {}).length ||
     Object.keys(row.finalChecks?.results?.failures || {}).length ||
     shipmentBlockerCode(row, {
@@ -54,7 +63,17 @@ export function createManualReturns({
               basis: r.basis,
               author: r.byName,
               at: r.at,
-              state: row.paused ? (r.startedAt ? 'Приостановлена' : 'Ожидает начала') : 'В работе',
+              state: !r.startedAt ? 'Назначена' : row.paused ? 'Пауза' : 'В работе',
+              canCancel: !r.startedAt && cancelAllowed(state, r, person),
+              canPerform:
+                person.id === row.worker && person.roles.includes('tech') && !row.needsReassignment,
+              canPause:
+                !!r.startedAt &&
+                !row.paused &&
+                (person.id === row.worker ||
+                  person.roles.some((role) => ['rp', 'engineer'].includes(role))),
+              workList: r.workList || '',
+              workTypes: r.workTypes || [],
             }
           : null,
       };
@@ -62,7 +81,10 @@ export function createManualReturns({
     async startManualReturn(input = {}) {
       const { state, person, row } = context(input);
       if (!manager(person))
-        throw new ApiError('FORBIDDEN', 'Вернуть комплект может администратор или РП интегратора');
+        throw new ApiError(
+          'FORBIDDEN',
+          'Вернуть комплект может администратор, РП интегратора или инженер',
+        );
       if (input.expectedRevision !== state.revision || !Number.isSafeInteger(state.revision + 1))
         throw new ApiError('CONFLICT', 'Состояние изменилось. Обновите карточку.');
       if (!returnEligible(state, row, person, proven))
@@ -72,12 +94,23 @@ export function createManualReturns({
         );
       const basis = typeof input.basis === 'string' ? input.basis.trim() : '';
       if (!basis) throw new ApiError('VALIDATION', 'Укажите основание возврата в работу');
+      const worker = input.workerId;
+      if (!objectTechnicians(state, row.obj).some((p) => p.id === worker))
+        throw new ApiError('VALIDATION', 'Укажите активного исполнителя объекта');
       const at = now();
       const r = {
         id: 'RET-' + ++state.revision,
         kind: 'manual',
+        byRole: person.roles[0],
+        initialWorker: worker,
         status: 'Активен',
         basis,
+        worker,
+        previousConfig: {
+          tpl: row.tpl,
+          version: row.version,
+          snapshot: structuredClone(row.snapshot),
+        },
         by: person.id,
         byName: person.name,
         at,
@@ -85,18 +118,98 @@ export function createManualReturns({
         previousReadyAt: row.readySnapshot.at,
       };
       row.returnToWork = r;
-      Object.assign(row, { sealed: false, started: true, paused: true, phase: 'packing' });
-      delete row.packing;
+      if (row.worker !== worker)
+        row.assignmentHistory = [
+          ...(row.assignmentHistory || []),
+          {
+            action: 'replace',
+            previousWorkerId: row.worker,
+            workerId: worker,
+            actorId: person.id,
+            revision: state.revision,
+            at,
+          },
+        ];
+      Object.assign(row, { worker, started: true, paused: true });
       row.finishJournal = [
         ...(row.finishJournal || []),
         {
           key: 'return-start',
-          text: 'Комплект возвращён на стенд',
+          text: 'Назначена доработка комплекта',
           by: person.id,
           at,
           revision: state.revision,
         },
       ];
+      save(state);
+      return { rowId: row.id, revision: state.revision };
+    },
+    async updateManualReturn(input = {}) {
+      const { state, person, row } = context(input);
+      if (input.expectedRevision !== state.revision || !Number.isSafeInteger(state.revision + 1))
+        throw new ApiError('CONFLICT', 'Состояние изменилось. Обновите карточку.');
+      const r = row.returnToWork;
+      if (!active(r)) throw new ApiError('BLOCKED', 'Нет открытой доработки');
+      const own =
+        person.id === row.worker && person.roles.includes('tech') && !row.needsReassignment;
+      const at = now();
+      if (input.action === 'cancel') {
+        if (r.startedAt || (row.changeWork?.physicalStarted && row.changeWork.id === r.workId))
+          throw new ApiError('BLOCKED', 'Работы уже начаты');
+        if (!cancelAllowed(state, r, person))
+          throw new ApiError('FORBIDDEN', 'Отменить может инициатор доработки');
+        if (r.workId && row.changeWork?.id === r.workId) cancelWork(state, row, { at });
+        for (const d of row.versionDecisions || []) if (d.episodeId === r.id) d.canceled = true;
+        if (r.previousConfig) Object.assign(row, r.previousConfig);
+        if (!row.packing?.done || !row.sealed)
+          throw new ApiError('BLOCKED', 'Нет действующей пломбы');
+        Object.assign(row, { started: false, paused: false });
+        delete row.rework;
+        Object.assign(r, { status: 'Отменена', finishedAt: at, finishedBy: person.id });
+        row.returnHistory = [...(row.returnHistory || []), structuredClone(r)];
+      } else if (input.action === 'begin' || input.action === 'resume') {
+        if (!own) throw new ApiError('FORBIDDEN', 'Доступно назначенному наладчику');
+        if (input.action === 'begin' ? r.startedAt : !r.startedAt || !row.paused)
+          throw new ApiError('BLOCKED', 'Действие недоступно');
+        if (!r.startedAt && pendingVersionDecision(row, state.templates))
+          throw new ApiError('BLOCKED', 'Сначала инженер должен принять решение по версии');
+        if (activeApartment(state, person.id, row.id) || safePointReason(state, row))
+          throw new ApiError('BLOCKED', 'У исполнителя уже есть активная квартира или операция');
+        if (
+          !r.startedAt &&
+          row.changeWork?.id &&
+          row.changeWork.id === r.workId &&
+          row.changeWork.status === 'Назначена'
+        )
+          throw new ApiError('BLOCKED', 'Начните работу по изменению шаблона');
+        beginPhysicalRework(row, at);
+        row.paused = false;
+        if (r.pauses?.at(-1) && !r.pauses.at(-1).until) r.pauses.at(-1).until = at;
+      } else if (input.action === 'pause') {
+        if (!own && !person.roles.some((role) => ['rp', 'engineer'].includes(role)))
+          throw new ApiError('FORBIDDEN', 'Нет права приостановить доработку');
+        if (!r.startedAt || row.paused || safePointReason(state, row))
+          throw new ApiError('BLOCKED', 'Нет безопасной точки для паузы');
+        if (!pauseReasons.includes(input.reason))
+          throw new ApiError('VALIDATION', 'Выберите причину паузы');
+        row.paused = true;
+        r.pauses = [...(r.pauses || []), { at, by: person.id, reason: input.reason }];
+      } else if (input.action === 'report') {
+        if (!own) throw new ApiError('FORBIDDEN', 'Доступно назначенному наладчику');
+        if (!r.startedAt || row.paused) throw new ApiError('BLOCKED', 'Доработка не в работе');
+        const list = typeof input.workList === 'string' && input.workList.trim();
+        if (
+          !list ||
+          list.length > 4000 ||
+          !Array.isArray(input.workTypes) ||
+          !input.workTypes.length ||
+          input.workTypes.some((t) => !workTypes.includes(t))
+        )
+          throw new ApiError('VALIDATION', 'Заполните список выполненных работ и вид работ');
+        r.workList = list;
+        r.workTypes = [...new Set([...(r.byTemplate ? ['По шаблону'] : []), ...input.workTypes])];
+      } else throw new ApiError('VALIDATION', 'Неизвестное действие');
+      state.revision++;
       save(state);
       return { rowId: row.id, revision: state.revision };
     },
@@ -107,6 +220,8 @@ export function createManualReturns({
 export function finalizeManualReturn(row, actorId, at, revision) {
   const r = row.returnToWork;
   if (!active(r)) return false;
+  if (!r.startedAt || !reportReady(r))
+    throw new Error('Заполните список выполненных работ и вид работ');
   if (!row.sealed || !r.newBox || !row.packing?.done || row.worker !== actorId)
     throw new Error('Возврат нельзя закрыть без новой упаковки назначенным наладчиком');
   row.returnToWork = { ...r, status: 'Завершён', finishedAt: at, finishedBy: actorId };

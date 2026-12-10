@@ -45,7 +45,7 @@ export function PwaReceive({ token, api = defaultApi }) {
   }
 
   let screen;
-  if (failure?.code === 'RATE_LIMITED') screen = technicalScreen('NP-52');
+  if (failure?.code === 'RATE_LIMITED') screen = technicalScreen('NP-52', failure.retryAfter);
   else if (failure) screen = technicalScreen('NP-51');
   else if (!data) screen = technicalScreen('NP-50');
   else screen = receiptScreen(data);

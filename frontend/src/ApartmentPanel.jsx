@@ -9,6 +9,7 @@ import { templateStateLabel } from './presentation.mjs';
 import { LayoutNotices } from './templates/LayoutNotices.jsx';
 import './templates/layout-notices.css';
 import { ServicePanel } from './shipments_service/ServicePanel.jsx';
+import { WorkArchiveLink } from './archive/WorkArchive.jsx';
 import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
 import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
@@ -81,7 +82,7 @@ export function ApartmentPanel({
     !apartment.resident && apartment.hasReadySnapshot ? (
       <Button
         view="secondary"
-        size="m"
+        size="s"
         text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
         onClick={() => setPrevious(!previous)}
       />
@@ -149,6 +150,7 @@ export function ApartmentPanel({
             )}
           </div>
           <div className="actions">
+            <WorkArchiveLink model={model} role={role} row={apartment} />
             {technician && (
               <div className="installer-status">
                 <div>
@@ -170,6 +172,7 @@ export function ApartmentPanel({
             {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
             {editable && (
               <Button
+                size="s"
                 view="secondary"
                 text="Параметры квартиры"
                 disabled={model.busy}
@@ -194,7 +197,7 @@ export function ApartmentPanel({
         {!apartment.resident &&
           !apartment.shipped &&
           !['dev', 'manager'].includes(role) &&
-          ((apartment.sealed && ['admin', 'rp'].includes(role)) ||
+          ((apartment.sealed && ['admin', 'rp', 'engineer'].includes(role)) ||
             apartment.manualReturnActive) && (
             <ReturnPanel key={apartment.id} apartment={apartment} model={model} />
           )}

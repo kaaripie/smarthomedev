@@ -1,3 +1,4 @@
+import { duringCheck } from './pairing-pause.mjs';
 // UC-08: настройки, проверка и маркировка конечных приборов этапа «Устройства»
 // (flowPositionPanelBase, channelPanel, settingsStepHTML, flowSetCheck, channel*, flowPrint*,
 // flowAutoComplete, flowBlockersV64 прототипа v8.12). Сервер ЛК — источник истины: UI только
@@ -312,7 +313,7 @@ export const OPERATION_TEXT = Object.freeze({
     'Устройство могло принять настройки. Результат не подтверждён, поэтому повторное применение заблокировано. Кабинет пока не может сверить результат с устройством.',
   unknownRefresh: 'Не опрашивает устройство',
   // Долг привязан к экземпляру: другой проверенный экземпляр того же слота работать может.
-  unknownReplace: 'Для продолжения можно выбрать другой экземпляр через «Не то устройство».',
+  unknownReplace: 'Для продолжения можно выбрать другой экземпляр через «Заменить устройство».',
 });
 
 function operationView(state, row, code) {
@@ -854,12 +855,14 @@ export function createDeviceCheckMethods({
         throw new ApiError('BLOCKED', 'Канал недоступен для проверки');
       }
       const deviceId = row.bound[p.code];
-      const result = await gateway.sendCommand({
-        deviceId,
-        code: p.code,
-        channel: n,
-        on: request.command === 'on',
-      });
+      const result = await duringCheck({ read, save }, state, row, () =>
+        gateway.sendCommand({
+          deviceId,
+          code: p.code,
+          channel: n,
+          on: request.command === 'on',
+        }),
+      );
       if (result?.status !== 'sent') {
         throw new ApiError(
           'OUTCOME_UNKNOWN',

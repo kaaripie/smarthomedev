@@ -1,3 +1,4 @@
+import { duringCheck } from '../api/pairing-pause.mjs';
 // Команды API ЛК шагов «Проверка комплекта» и «Упаковка» (демо-сервер в браузере и эталон для Go).
 // Форма как у createAssemblyStartMethods: { role, actorId, rowId, expectedRevision, contextToken, … }.
 // Каждая команда заново строит проекцию из текущего состояния; браузерные флаги не используются.
@@ -289,8 +290,14 @@ export function createAssemblyFinishMethods({
     });
   }
 
-  function packingCommand(request, apply) {
+  function packingContext(request) {
     const ctx = load(request);
+    if (ctx.g.gate.packingVersionWait)
+      throw fail('BLOCKED', ctx.g.gate.packingVersionWait, 'VERSION_DECISION_PENDING');
+    return ctx;
+  }
+  function packingCommand(request, apply) {
+    const ctx = packingContext(request);
     const { row, g } = ctx;
     return commit(ctx, (c) => {
       const out = apply(currentPacking(row, g.gate), g.gate, c, row);
@@ -364,7 +371,9 @@ export function createAssemblyFinishMethods({
       } catch (error) {
         rethrow(error);
       }
-      const dispatch = await scenarioRunner.run({ rowId: request.rowId, key: request.key });
+      const dispatch = await duringCheck({ read, save }, first.state, first.row, () =>
+        scenarioRunner.run({ rowId: request.rowId, key: request.key }),
+      );
       const ctx = load(request);
       const { row, g } = ctx;
       return {
@@ -390,7 +399,7 @@ export function createAssemblyFinishMethods({
         const out = repeatFinalChecks(c, {
           testsDone: row.phase === 'packing',
           sealed: Boolean(row.sealed),
-          canWork: g.gate.active,
+          canWork: g.gate.canRepeatTests,
         });
         writeResults(row, g.kit, out.results);
         row.packing = invalidatePacking(currentPacking(row, g.gate), {
@@ -417,7 +426,7 @@ export function createAssemblyFinishMethods({
       if (!PHOTO_KINDS.includes(kind))
         throw fail('VALIDATION', 'Некорректный вид фото', 'PHOTO_KIND');
       if (!isBlob(file)) throw fail('VALIDATION', 'Файл фото не передан', 'PHOTO_FILE');
-      const ctx = load(request);
+      const ctx = packingContext(request);
       const meta = {
         name: String(file.name || request.name || '').slice(0, 200),
         size: file.size,
@@ -520,7 +529,7 @@ export function createAssemblyFinishMethods({
     async setReturnNewBox(request = {}) {
       if (typeof request.value !== 'boolean')
         throw fail('VALIDATION', 'Некорректная команда', 'VALUE');
-      const ctx = load(request);
+      const ctx = packingContext(request);
       const { row, g } = ctx;
       if (row.returnToWork?.status !== 'Активен')
         throw fail('BLOCKED', 'Комплект не возвращён в работу', 'RETURN_NOT_ACTIVE');

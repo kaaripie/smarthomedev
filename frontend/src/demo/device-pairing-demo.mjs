@@ -81,7 +81,7 @@ export function createDevicePairingDemoMethods({ read, save, ApiError = DevicePa
 
 // Эмулятор внутреннего адаптера УД для поиска. Реальных ручек старта/остановки zigbee-поиска
 // на головном устройстве в ручки.txt нет; DELETE /v2/horeca/device/{device_id} — кандидат
-// для «Не то устройство», не подтверждён. Параметры позволяют тестам моделировать сбои.
+// для «Заменить устройство», не подтверждён. Параметры позволяют тестам моделировать сбои.
 export function createDemoPairingGateway({
   cancel = 'cancelled',
   start = 'started',
@@ -260,7 +260,7 @@ export function devicePairingDemoState(revision) {
       targetCode: 'S1',
       actorId: other.worker,
       active: true,
-      startedAt: '2026-12-08T09:05:00.000Z',
+      startedAt: new Date().toISOString(),
     },
   };
   other.pairingHistory = [

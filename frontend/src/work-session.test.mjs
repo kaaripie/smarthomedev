@@ -117,7 +117,10 @@ test('invalid stages and contexts block ordinary pause', async () => {
 
 test('pending operations block pause and resume', async () => {
   for (const action of ['pause', 'resume']) {
-    const { api, store, request } = setup({ pending: true, paused: action === 'resume' });
+    const { api, store, request } = setup({
+      checkInProgress: 'test-check',
+      paused: action === 'resume',
+    });
     const before = store.value;
     await assert.rejects(api.changeWorkSession({ ...request, action }), { code: 'BLOCKED' });
     assert.equal(store.value, before);
@@ -125,10 +128,17 @@ test('pending operations block pause and resume', async () => {
   }
 });
 
+test('a legacy pending flag does not require a supervisor to allow pause or resume', async () => {
+  for (const action of ['pause', 'resume']) {
+    const { api, request } = setup({ pending: true, paused: action === 'resume' });
+    await api.changeWorkSession({ ...request, action });
+  }
+});
+
 test('resume enforces one active apartment including service', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
-    { worker: 'w1', pending: true },
+    { worker: 'w1', checkInProgress: 'test-check' },
     // Сервис отгруженного комплекта в работе (эталон: started && !paused).
     { paused: false, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {
@@ -195,15 +205,18 @@ test('storage failure does not persist a pause', async () => {
   assert.equal(store.value, before);
 });
 
-test('pending version allows pause but blocks resume', async () => {
+test('pending version allows pause and resume without changing the assigned snapshot', async () => {
   const { api, store, request } = setup();
   const state = unpackStoredKitState(JSON.parse(store.value));
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...current, id: 't1-v3', version: 3 });
   store.value = JSON.stringify(state);
   await api.changeWorkSession(request);
-  const paused = store.value;
   const command = { ...request, action: 'resume', expectedRevision: 1 };
-  await assert.rejects(api.changeWorkSession(command), { code: 'BLOCKED' });
-  assert.equal(store.value, paused);
+  await api.changeWorkSession(command);
+  const row = unpackStoredKitState(JSON.parse(store.value)).rows.find(
+    (r) => r.id === request.rowId,
+  );
+  assert.equal(row.paused, false);
+  assert.equal(row.version, current.version);
 });

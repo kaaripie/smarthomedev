@@ -130,7 +130,7 @@ test('roles, actors, unsafe state and separate contexts cannot mark a head', asy
   }
   for (const patch of [
     { paused: true },
-    { pending: true },
+    { checkInProgress: 'test-check' },
     { started: false },
     { phase: 'devices' },
     { problem: 'error' },

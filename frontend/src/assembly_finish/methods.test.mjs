@@ -9,7 +9,6 @@ import { assemblyCompletionBlocker } from './completion.mjs';
 import { createManualReturns } from '../returns/manual-return.mjs';
 import { packingProof } from '../returns/packing-proof.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
-import { createWorkSessionMethods } from '../api/work-session.mjs';
 
 class ApiError extends Error {
   constructor(code, message) {
@@ -84,13 +83,47 @@ async function passTests(f) {
   }
 }
 
+test('pending version allows all final checks, blocks packing commands even after entry, and keep restores packing', async () => {
+  for (const publishedBeforeChecks of [true, false]) {
+    const f = fixture();
+    const publish = () => {
+      const current = f.state.templates.find((t) => t.id === f.row().tpl);
+      f.state.templates.push({ ...current, id: 'waiting-next', version: current.version + 1 });
+    };
+    if (publishedBeforeChecks) publish();
+    assert.equal(f.view().tests.active, true);
+    await passTests(f);
+    if (!publishedBeforeChecks) publish();
+    const original = structuredClone(f.row());
+    const reason = 'Упаковка недоступна: ожидается решение инженера по версии';
+    assert.equal(f.view().tests.done, true);
+    assert.equal(f.view().packing.versionWait, reason);
+    assert.equal(f.view().packing.active, false);
+    await assert.rejects(f.api.setPackingCheck(f.base({ key: 'box', value: true })), {
+      code: 'BLOCKED',
+      message: reason,
+    });
+    assert.deepEqual(f.row(), original);
+    const next = f.state.templates.find((t) => t.id === 'waiting-next');
+    f.row().versionDecisions = [
+      {
+        family: next.family,
+        version: next.version,
+        choice: 'keep',
+        reason: 'Сохранить собранную конфигурацию',
+      },
+    ];
+    assert.equal(f.view().packing.active, true);
+    assert.equal(f.row().paused, false);
+  }
+});
+
 test('ручной возврат готового комплекта: сохранённый снимок → та же квартира на стенде → новая упаковка/пломба → разрешена отгрузка', async () => {
   const f = fixture();
   const rowId = 'a3',
     objectId = f.row().obj;
-  const sessions = createWorkSessionMethods(f.deps),
-    ship = createShipmentService(f.deps);
-  const person = { active: true, roles: ['admin'], id: 'admin', name: 'Администратор' };
+  const ship = createShipmentService(f.deps);
+  let person = { active: true, roles: ['admin'], id: 'admin', name: 'Администратор' };
   const session = { actorId: person.id, role: 'admin', objectIds: [objectId] };
   const dispatch = {
     objectId,
@@ -103,15 +136,16 @@ test('ручной возврат готового комплекта: сохр�
     resolve: () => ({ state: f.deps.read(), objectId, person }),
     proven: packingProof,
   });
-  const request = () => ({ rowId, expectedRevision: f.state.revision, basis: 'Повторная наладка' });
-  const work = (actorId) =>
-    sessions.changeWorkSession({
-      rowId,
-      role: 'tech',
-      actorId,
-      action: 'resume',
-      expectedRevision: f.state.revision,
-    });
+  const request = () => ({
+    rowId,
+    expectedRevision: f.state.revision,
+    basis: 'Повторная наладка',
+    workerId: 'w1',
+  });
+  const work = (actorId) => {
+    person = { id: actorId, active: true, roles: ['tech'] };
+    return ret.updateManualReturn({ ...request(), action: 'begin' });
+  };
   const pack = async () => {
     for (const p of f.view().packing.positions) await f.upload({ kind: 'devices', code: p.code });
     const check = (key) => f.api.setPackingCheck(f.base({ key, value: true }));
@@ -145,17 +179,32 @@ test('ручной возврат готового комплекта: сохр�
   }
   await ret.startManualReturn(request());
   assert.deepEqual(f.row().readySnapshot, original);
-  assert.equal(f.row().packing, undefined);
+  assert.ok(f.row().packing.done);
   assert.equal((await ship.checkShipment(session, dispatch)).items[0].reason, 'KIT_IN_REWORK');
   await assert.rejects(ship.createShipment(session, dispatch), { code: 'CONFLICT' });
-  await assert.rejects(work('w2'), { code: 'BLOCKED' });
+  await assert.rejects(work('w2'), { code: 'FORBIDDEN' });
   await assert.rejects(f.api.setReturnNewBox(f.base({ value: true })));
   await work('w1');
   assert.ok(f.row().returnToWork.startedAt);
+  assert.equal(f.row().packing, undefined);
+  await assert.rejects(ret.updateManualReturn({ ...request(), action: 'pause', reason: '' }), {
+    code: 'VALIDATION',
+  });
+  await ret.updateManualReturn({ ...request(), action: 'pause', reason: 'Нет оборудования' });
+  await ret.updateManualReturn({ ...request(), action: 'resume' });
+  assert.ok(f.row().returnToWork.pauses[0].until);
+  await passTests(f);
   assert.equal(f.view().packing.active, true);
   assert.match(f.view().packing.blockers.join(' '), /новую коробку/);
   assert.deepEqual(f.row().readySnapshot, original);
   await f.api.setReturnNewBox(f.base({ value: true }));
+  assert.match(f.view().packing.blockers.join(' '), /список выполненных работ/);
+  await ret.updateManualReturn({
+    ...request(),
+    action: 'report',
+    workList: 'Проверено размещение',
+    workTypes: ['Сервисные'],
+  });
   await pack();
   assert.deepEqual(originalRecord, original);
   assert.notDeepEqual(f.row().readySnapshot, original);

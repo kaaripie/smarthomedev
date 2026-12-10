@@ -81,7 +81,7 @@ function PhotoCard({ ctx, kind, code, title, sub }) {
             <Button
               text={item ? 'Заменить фото' : 'Выбрать фото'}
               view="secondary"
-              size="m"
+              size="s"
               disabled={model.busy}
               onClick={() => input.current?.click()}
             />
@@ -151,6 +151,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
     return paintSeal(JSON.parse(sealKey)).toDataURL('image/png');
   }, [sealKey]);
   if (!view.packing) return <Reason text={view.reason} />;
+  if (view.packing.versionWait) return <Reason text={view.packing.versionWait} />;
   const p = view.packing;
   const active = p.active;
   const base = () => ({ ...commandBase({ role, actorId, apartment, model, view }) });
@@ -288,13 +289,13 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
               <Button
                 text={docs ? 'Сформировать PDF повторно' : 'Сформировать PDF'}
                 view="secondary"
-                size="m"
+                size="s"
                 disabled={model.busy || !active}
                 onClick={buildDocument}
               />
               {docs && (
                 <Button
-                  size="m"
+                  size="s"
                   text="Открыть PDF / печать"
                   view="secondary"
                   onClick={openDocument}
@@ -338,7 +339,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
               <Button
                 text={sealDone ? 'Скачать PDF повторно' : 'Скачать PDF'}
                 view="secondary"
-                size="m"
+                size="s"
                 disabled={model.busy || !active}
                 onClick={downloadSeal}
               />
@@ -346,7 +347,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 <Button
                   text="Открыть PDF / печать"
                   view="secondary"
-                  size="m"
+                  size="s"
                   disabled={model.busy || !active}
                   onClick={openSeal}
                 />
