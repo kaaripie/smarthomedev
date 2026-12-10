@@ -1,18 +1,20 @@
-main .table-wrap table,
-.apartment-panel table {
+:is(.table-wrap, .apartment-panel, .cabinet-data-table, .compact-sdds-table) table {
   border-spacing: 0;
 }
-main .table-wrap table :is(th, td, tr),
-.apartment-panel table :is(th, td, tr),
-.cabinet-data-table table :is(th, td, tr) {
+:is(.table-wrap, .apartment-panel, .cabinet-data-table, .compact-sdds-table) table :is(th, td, tr) {
   border: 0;
   box-shadow: none;
+}
+:is(.table-wrap, .apartment-panel, .cabinet-data-table, .compact-sdds-table) table thead th {
+  background-color: var(--surface-solid-card);
+  background-image: linear-gradient(var(--surface-transparent-secondary) 0 100%);
 }
 .apartment-panel table {
   border: 1px solid var(--surface-transparent-tertiary);
   border-radius: 12px;
 }
 main .table-wrap table,
+.apartment-panel :is(.compact-sdds-table, .table-wrap, .uo-table-wrap, .shipments-table-wrap) table,
 .compact-sdds-table table {
   border: 0;
 }
