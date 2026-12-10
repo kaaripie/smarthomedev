@@ -108,7 +108,7 @@ test('keep: validation, read-only preview, confirmation and reload', async ({ pa
 for (const [id, number, kind, status] of [
   ['a3', '201', 'assembly', 'Ожидает начала'],
   ['a5', '301', 'rework', 'Ожидает начала'],
-  ['a6', '302', 'service', 'На подтверждении'],
+  ['a6', '302', 'service', 'Подтверждена'],
 ]) {
   test(`apply: ${kind} preserves actual configuration and persists`, async ({ page }) => {
     await openApartment(page, number);

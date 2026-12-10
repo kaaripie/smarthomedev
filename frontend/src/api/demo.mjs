@@ -99,7 +99,7 @@ function assignmentReason(row, kind, state) {
 // serviceRowLabel прототипа для вкладки «Сервис и доработки».
 function serviceRowLabel(row, services = []) {
   const open = openRequestFor(row, services);
-  if (open) return `${open.id} · ${serviceStatusLabel(open.status)}`;
+  if (open) return `${open.id} · ${serviceStatusLabel(open.status, row.paused)}`;
   if (row.service) return 'Сервис';
   if (row.rework || row.workCase?.kind === 'rework' || row.returnToWork?.status === 'Активен') {
     const work = row.workCase,

@@ -72,7 +72,7 @@ test('versions: keep requires reason and only resolves that release', () => {
 test('versions: apply schedules real work without changing configuration or kit flags', () => {
   const original = {
     ...state(apartment({ sealed: true, shipped: true, service: true })),
-    services: [{ id: 'SRV-1', apt: 'a1', kind: 'request', status: 'На подтверждении' }],
+    services: [{ id: 'SRV-1', apt: 'a1', kind: 'request', status: 'Подтверждена' }],
   };
   const before = structuredClone(original);
   const next = decide(original, 'apply');

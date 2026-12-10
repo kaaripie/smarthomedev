@@ -4,6 +4,8 @@ import {
   decideVersion,
   pendingVersionDecision,
   projectTemplateState,
+  serviceDecisionWait,
+  approvalWaitText,
 } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
 import { engineerCapable } from '../users_object/rules.mjs';
@@ -86,6 +88,7 @@ export function createVersionDecisionMethods({
     if (!target || target.id !== targetId) {
       throw new ApiError('CONFLICT', 'Нет решения по указанной последней опубликованной версии');
     }
+    if (serviceDecisionWait(row, state.services)) throw new ApiError('BLOCKED', approvalWaitText);
     if (choice === 'apply' && activeChange(row)) {
       // Целостность контекста: workCase принадлежит этой работе, а неначатая работа ещё
       // исходит из фактической конфигурации (иначе сводная разница была бы ложной).

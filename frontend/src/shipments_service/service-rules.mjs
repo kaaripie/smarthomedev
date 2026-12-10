@@ -21,11 +21,13 @@ export const isOpenServiceRequest = (request) =>
   Boolean(request) && !closedStatuses.includes(request.status);
 
 const statusLabels = {
-  'Работы начаты': 'В работе',
-  'На подтверждении': 'Ожидает подтверждения',
+  'Работы начаты': 'Исполняется',
+  Подтверждена: 'Одобрена',
+  'На подтверждении': 'Создана',
   Создано: 'Ожидает начала работ',
 };
-export const serviceStatusLabel = (status) => statusLabels[status] || status;
+export const serviceStatusLabel = (status, paused = false) =>
+  status === serviceStatuses.started && paused ? 'Пауза' : statusLabels[status] || status;
 
 export const developerRoles = Object.freeze(['dev', 'manager']);
 export const sideOf = (role) => (developerRoles.includes(role) ? 'developer' : 'integrator');
@@ -34,7 +36,8 @@ export const originOf = (role) => (sideOf(role) === 'developer' ? 'Застро�
 export const serviceTexts = Object.freeze({
   noAccess: 'Нет доступа',
   outOfScope: 'Квартира недоступна в вашей области просмотра.',
-  createForbidden: 'Передать в сервис могут администратор и РП застройщика или интегратора',
+  createForbidden:
+    'Передать в сервис могут администратор, инженер и РП застройщика или интегратора',
   noProblem: 'Укажите, что нужно сделать',
   noPlace: 'Выберите место выполнения работ',
   created: 'Заявка передана на подтверждение',
@@ -68,6 +71,7 @@ export const createBlockerTexts = Object.freeze({
 
 // serviceCompletionBlocker
 export const completionBlockerTexts = Object.freeze({
+  VERSION_PENDING: 'Сначала инженер должен принять решение по версии',
   SERVICE_NOT_IN_WORK: 'Сервис не в работе',
   NOT_ASSIGNED_WORKER: 'Завершить может назначенный наладчик',
   NOT_SAFE_POINT: 'Дождитесь безопасной остановки',
@@ -76,7 +80,7 @@ export const completionBlockerTexts = Object.freeze({
   EXTRA_DEVICES: 'Уберите лишние устройства',
 });
 
-export const canCreateServiceRole = (role) => ['admin', 'rp', 'dev'].includes(role);
+export const canCreateServiceRole = (role) => ['admin', 'rp', 'engineer', 'dev'].includes(role);
 export const canReadServiceRole = (role) =>
   ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'].includes(role);
 
@@ -238,6 +242,8 @@ export function startServiceBlocker(request, row, session, context) {
     return { reason: 'NOT_STARTABLE', message: serviceTexts.notStartable };
   }
   if (request.workId) return { reason: 'LINKED_TO_UPDATE', message: serviceTexts.linkedToUpdate };
+  if (safePending(row, context.templates || []))
+    return { reason: 'VERSION_PENDING', message: completionBlockerTexts.VERSION_PENDING };
   const other = otherActiveApartment(context, row, session.actorId);
   if (other) {
     return {
@@ -279,6 +285,16 @@ export function completionBlocker(
   )
     return 'NOT_ASSIGNED_WORKER';
   if (safePointReason(state, row)) return 'NOT_SAFE_POINT';
+  if (row.paused) return 'SERVICE_NOT_IN_WORK';
+  if (safePending(row, state?.templates || [])) return 'VERSION_PENDING';
+  if (
+    request.workId &&
+    (row.changeWork?.id !== request.workId ||
+      row.changeWork.status !== 'Применена' ||
+      !row.changeWork.technicalComplete ||
+      row.changeWork.nextTarget)
+  )
+    return 'STEPS_NOT_CONFIRMED';
   let reason;
   try {
     reason = assemblyBlocker(row, state, { request });

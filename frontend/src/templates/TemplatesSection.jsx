@@ -528,14 +528,16 @@ export function TemplatesSection({
                         size="s"
                         view="accent"
                         text={DECISION_TEXTS.apply}
-                        disabled={busy}
+                        disabled={busy || Boolean(row.decisionBlocker)}
+                        title={row.decisionBlocker}
                         onClick={() => decide(row, 'apply')}
                       />
                       <Button
                         size="s"
                         view="secondary"
                         text={DECISION_TEXTS.keep}
-                        disabled={busy}
+                        disabled={busy || Boolean(row.decisionBlocker)}
+                        title={row.decisionBlocker}
                         onClick={() => setKeep({ row, reason: '' })}
                       />
                     </div>

@@ -270,7 +270,7 @@ async function fork(mutate) {
   await h.enter('w1');
   return h;
 }
-const completion = { completion: 'Заменён датчик протечки' };
+const completion = { completion: 'Заменён датчик протечки', workTypes: ['Сервисные'] };
 
 test('сервис в работе: UI ведёт к «Не то устройство» на любом этапе, прочие команды закрыты', async () => {
   const h = await fork();
@@ -527,7 +527,11 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
 
 test('пауза штатной командой закрывает замену и итоговые проверки до «Продолжить»', async () => {
   const h = await fork();
-  await h.call('changeWorkSession', { action: 'pause' });
+  await assert.rejects(h.call('changeWorkSession', { action: 'pause' }), {
+    code: 'VALIDATION',
+    message: 'Выберите причину паузы',
+  });
+  await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
   assert.equal(h.row().paused, true);
   const view = await h.pairing();
   assert.match(view.resetReason, /приостановлена/);
@@ -849,7 +853,7 @@ test('Hn в сервисе fail closed: без начатого сервиса, 
   // Пауза сервиса — штатная причина паузы; после «Продолжить» доступно.
   {
     const h = await fork();
-    await h.call('changeWorkSession', { action: 'pause' });
+    await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
     const { view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' });
     assert.notEqual(view.returnReason, '');
     const revision = h.state().revision;
@@ -911,7 +915,7 @@ test('Hn-сверка в сервисе: пауза и pending закрываю�
     });
   };
   // Пауза сервиса: серверная причина — правило паузы сервиса, без записи.
-  await h.call('changeWorkSession', { action: 'pause' });
+  await h.call('changeWorkSession', { action: 'pause', pauseReason: 'Нет оборудования' });
   let state = h.state();
   let row = state.rows.find((x) => x.id === ID);
   assert.equal(headIdentityState(state, row, 'w1', 'H1').reason, 'Работа уже приостановлена');

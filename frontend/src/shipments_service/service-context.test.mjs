@@ -40,7 +40,13 @@ async function started() {
   await api.startServiceWork({ ...o1, requestId: created.request.id });
   const revision = async () => (await api.getRegistry(o1)).revision;
   const session = async (action, rowId = 'a6') =>
-    api.changeWorkSession({ ...o1, rowId, action, expectedRevision: await revision() });
+    api.changeWorkSession({
+      ...o1,
+      rowId,
+      action,
+      pauseReason: 'Неисправность',
+      expectedRevision: await revision(),
+    });
   return { api, as, storage, id: created.request.id, session, revision };
 }
 

@@ -19,7 +19,6 @@ import { resetDeviceResults } from '../api/device-checks.mjs';
 import { stopPairingForPause } from '../api/pairing-pause.mjs';
 import {
   LinkedServiceError,
-  completeLinkedService,
   linkedServiceFor,
   mirrorLinkedService,
   openLinkedServiceRequest,
@@ -588,6 +587,8 @@ export function finalizeChangeWork(state, row, { at, gate, pending = false }) {
   const work = row.changeWork;
   if (!work || work.status !== 'Применена' || !work.technicalComplete || work.nextTarget)
     return false;
+  // Сервис закрывает только исполнитель с перечнем и видом работ, а не упаковка.
+  if (linkedServiceFor(state, work.id)) return false;
   if (!(row.sealed || row.shipped) || row.resident || pending) return false;
   if (row.tpl !== work.target.id || !gate?.positionsComplete || !gate.finalReady) return false;
   if (row.shipped && !row.sealed) {
@@ -599,15 +600,6 @@ export function finalizeChangeWork(state, row, { at, gate, pending = false }) {
   row.started = false;
   delete row.targetTpl;
   delete row.templateDecision;
-  if (linkedServiceFor(state, work.id))
-    linked(() =>
-      completeLinkedService(state, {
-        workId: work.id,
-        version: work.target.version,
-        at,
-        workerId: row.worker || null,
-      }),
-    );
   closeWorkCase(row, work.id, 'Завершена', at);
   const ret = row.returnToWork;
   if (ret?.status === 'Активен' && ret.kind !== 'manual' && row.sealed) {

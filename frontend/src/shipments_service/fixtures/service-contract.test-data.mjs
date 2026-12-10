@@ -11,7 +11,7 @@ export const serviceRequestDto = (overrides = {}) => ({
   apartmentId: serviceScope.apartmentId,
   apartmentNumber: '101',
   status: 'Подтверждена',
-  statusLabel: 'Подтверждена',
+  statusLabel: 'Одобрена',
   origin: 'Интегратор',
   author: { id: 'author-1', name: 'Тестовый автор' },
   at: '2026-12-08T10:00:00.000Z',

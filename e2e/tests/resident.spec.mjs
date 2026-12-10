@@ -291,7 +291,7 @@ async function scenario(browser, info) {
   await pickSelect(serviceForm, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(serviceForm, 'Передать в сервис').click();
   const banner = devCard.getByRole('status', { name: 'Сервис' });
-  await expect(banner).toContainText('Ожидает подтверждения');
+  await expect(banner).toContainText('Создана');
   await npState(resident, 'NP-20');
   await npState(receive, 'NP-20');
   await expect(receive.getByRole('button', { name: /Авторизоваться|Получить дом/ })).toHaveCount(0);

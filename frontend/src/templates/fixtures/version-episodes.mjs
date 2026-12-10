@@ -1,4 +1,7 @@
-import { openLinkedServiceRequest } from '../../shipments_service/service-linked.mjs';
+import {
+  openLinkedServiceRequest,
+  mirrorLinkedService,
+} from '../../shipments_service/service-linked.mjs';
 
 // Состояние перед решением: оба эпизода уже открыты отдельными командами.
 export function seedVersionEpisodes(state) {
@@ -26,6 +29,8 @@ export function seedVersionEpisodes(state) {
     at,
     problem: 'Проверка комплекта',
   });
-  state.rows.find((item) => item.id === request.apt).kitStatus = 'K10';
+  request.status = 'Подтверждена';
+  mirrorLinkedService(state, request);
+  state.rows.find((item) => item.id === request.apt).kitStatus = 'K11';
   return state;
 }

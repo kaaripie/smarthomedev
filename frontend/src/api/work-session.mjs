@@ -1,4 +1,5 @@
 import { objectTechnicians } from './object-technicians.mjs';
+import { pauseReasons } from '../returns/episode.mjs';
 import { configuration } from '../template-versions.mjs';
 import { safePointReason } from './pairing-pause.mjs';
 import {
@@ -144,10 +145,10 @@ export function headIdentityState(state, row, actorId, code, { client = false } 
 
 export function createWorkSessionMethods({ read, save, ApiError }) {
   return {
-    async changeWorkSession({ role, actorId, rowId, action, expectedRevision } = {}) {
+    async changeWorkSession({ role, actorId, rowId, action, expectedRevision, pauseReason } = {}) {
       if (!['pause', 'resume'].includes(action))
         throw new ApiError('BLOCKED', 'Неизвестное действие');
-      if (role !== 'tech') {
+      if (role !== 'tech' && !(action === 'pause' && ['rp', 'engineer'].includes(role))) {
         throw new ApiError('FORBIDDEN', 'Рабочее действие доступно только наладчику');
       }
       const state = read();
@@ -155,8 +156,22 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
         throw new ApiError('CONFLICT', 'Данные изменились. Повторите рабочее действие.');
       }
       const row = state.rows.find((item) => item.id === rowId);
-      const reason = workSessionReason(state, row, actorId, action);
+      const service = state.services?.find(
+        (s) =>
+          s.apt === rowId &&
+          s.kind === 'request' &&
+          s.status === 'Работы начаты' &&
+          s.id === row?.workCase?.serviceId,
+      );
+      if (role !== 'tech' && !service)
+        throw new ApiError('FORBIDDEN', 'Нет права приостановить эту квартиру');
+      const reason =
+        service && role !== 'tech'
+          ? serviceSessionReason(state, row, actorId, action)
+          : workSessionReason(state, row, actorId, action);
       if (reason) throw new ApiError('BLOCKED', reason);
+      if (service && action === 'pause' && !pauseReasons.includes(pauseReason))
+        throw new ApiError('VALIDATION', 'Выберите причину паузы');
       if (row.workSessionHistory !== undefined && !Array.isArray(row.workSessionHistory)) {
         throw new ApiError('CORRUPT', 'Повреждена история рабочих действий');
       }
@@ -165,6 +180,15 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       }
       state.revision++;
       row.paused = action === 'pause';
+      if (service) {
+        if (row.paused)
+          service.pauses = [
+            ...(service.pauses || []),
+            { at: new Date().toISOString(), by: actorId, reason: pauseReason },
+          ];
+        else if (service.pauses?.at(-1) && !service.pauses.at(-1).until)
+          service.pauses.at(-1).until = new Date().toISOString();
+      }
       if (
         !row.paused &&
         row.returnToWork?.kind === 'manual' &&

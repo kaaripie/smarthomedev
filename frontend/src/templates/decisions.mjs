@@ -2,7 +2,7 @@
  * «Решения по квартирам · vN» в списке шаблонов (proto.js v8.12: versionDecisions, keepVersionReason).
  * Только чтение: сами решения выполняет существующая команда decideTemplateVersion (UC-04).
  */
-import { activeChange } from '../template-versions.mjs';
+import { activeChange, serviceDecisionWait, approvalWaitText } from '../template-versions.mjs';
 import {
   isDecisionVersion,
   resolveTemplatesWriteScope,
@@ -51,6 +51,7 @@ export function templateVersionDecisions(view, person, input) {
       version: row.version,
       keepVersion: activeChange(row) ? row.changeWork.target.version : row.version,
       state: stateLabel(row),
+      ...(serviceDecisionWait(row) ? { decisionBlocker: approvalWaitText } : {}),
     }));
   return {
     title: DECISION_TEXTS.title(t.version),

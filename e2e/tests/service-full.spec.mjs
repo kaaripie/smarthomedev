@@ -670,7 +670,7 @@ async function scenario(page, context, info, replace) {
   // Внутренний статус (wire/хранилище) и подпись для пользователя — раздельно (serviceStatusLabel).
   expect(request.status).toBe('На подтверждении');
   await expect(banner(card)).toContainText(`${request.id}`);
-  await expect(banner(card)).toContainText('Ожидает подтверждения');
+  await expect(banner(card)).toContainText('Создана');
   await closeCard(card);
   await publicPage.reload();
   await residentState(publicPage, 'NP-20');
@@ -720,7 +720,7 @@ async function scenario(page, context, info, replace) {
   // Назначенный наладчик 2: начать → пауза → возобновить → завершить.
   card = await openApartment(page, 'Наладчик 2 · Наладчик');
   await button(banner(card), 'Начать работу по сервису').click();
-  await expect(banner(card)).toContainText('В работе');
+  await expect(banner(card)).toContainText('Исполняется');
   let saved = unpackStoredKitState(JSON.parse(await raw(page)));
   expect(saved.services.find((s) => s.id === request.id).status).toBe('Работы начаты');
   const started = saved.rows.find((r) => r.number === NUMBER);
@@ -735,7 +735,8 @@ async function scenario(page, context, info, replace) {
 
   await button(banner(card), 'Приостановить работу').click();
   form = modal(page, 'Приостановить работу');
-  await expect(form).toContainText('Поиск останавливается, результаты изменений сверяются.');
+  await expect(form).toContainText('Пауза доступна в безопасной точке.');
+  await pickSelect(form, 'Причина паузы', 'Нет оборудования');
   await button(form, 'Подтвердить').click();
   await expect(banner(card)).toContainText('Работа приостановлена');
   await button(banner(card), 'Продолжить работу').click();
@@ -744,6 +745,9 @@ async function scenario(page, context, info, replace) {
   const resumed = saved.rows.find((r) => r.number === NUMBER);
   expect(resumed.workSessionHistory.map((h) => h.action)).toEqual(['pause', 'resume']);
   expect(resumed.paused).toBe(false);
+  const pause = saved.services.find((s) => s.id === request.id).pauses.at(-1);
+  expect(pause).toMatchObject({ by: 'w2', reason: 'Нет оборудования' });
+  expect(pause.until).toBeTruthy();
 
   const finish = button(banner(card), 'Завершить сервис');
   if (replace) await replaceLeakSensor(page, card, sealed, finish);
@@ -758,6 +762,7 @@ async function scenario(page, context, info, replace) {
   await expect(finish).toBeEnabled();
   await finish.click();
   form = modal(page, `Завершить сервис ${request.id}`);
+  await form.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
   await button(form, 'Завершить сервис').click();
   await toast(page, 'Опишите выполненные работы');
   expect((await services(page)).find((s) => s.id === request.id).status).toBe('Работы начаты');
@@ -777,6 +782,8 @@ async function scenario(page, context, info, replace) {
   saved = unpackStoredKitState(JSON.parse(await raw(page)));
   const closed = saved.services.find((s) => s.id === request.id);
   expect(closed.status).toBe('Завершена');
+  expect(closed.workTypes).toEqual(['Сервисные']);
+  expect(closed.completedSnapshot.rowId).toBe(resumed.id);
   const done = saved.rows.find((r) => r.number === NUMBER);
   expect([done.sealed, done.shipped, done.resident ?? false]).toEqual([true, true, false]);
   expect(done.readySnapshot).toEqual(sealed.readySnapshot);

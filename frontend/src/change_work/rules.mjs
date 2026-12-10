@@ -205,7 +205,10 @@ const serviceCaseStatus = (row) =>
 export function startReason(state, row, role, actorId) {
   const work = row?.changeWork;
   if (!work || work.status !== STATUS.assigned) return TEXT.startBlocked;
-  if (manualRework(row) && pendingVersionDecision(row, state.templates))
+  if (
+    (manualRework(row) || row.workCase?.kind === 'service') &&
+    pendingVersionDecision(row, state.templates)
+  )
     return 'Сначала инженер должен принять решение по версии';
   const actor = changeActorReason(state, row, role, actorId);
   if (actor)

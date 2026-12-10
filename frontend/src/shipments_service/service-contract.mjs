@@ -75,7 +75,12 @@ const ACTIONS = [
 ];
 const STATUSES = [...Object.values(serviceStatuses), 'Закрыто', 'Отозвано'];
 const ORIGINS = ['Застройщик', 'Интегратор'];
-const START_REASONS = ['NOT_STARTABLE', 'LINKED_TO_UPDATE', 'WORKER_HAS_ACTIVE_APARTMENT'];
+const START_REASONS = [
+  'NOT_STARTABLE',
+  'LINKED_TO_UPDATE',
+  'WORKER_HAS_ACTIVE_APARTMENT',
+  'VERSION_PENDING',
+];
 const COMMAND_RESULT_KEYS = ['revision', 'actorId', 'role', 'request', 'message'];
 
 const person = (value) =>
@@ -124,13 +129,12 @@ function actionAllowedFor(action, item, session) {
     case 'start':
       return item.status === serviceStatuses.approved && ownWorker && item.linkedWorkId === null;
     case 'complete':
-      return item.status === serviceStatuses.started && ownWorker && item.linkedWorkId === null;
+      return item.status === serviceStatuses.started && ownWorker;
     case 'pause':
     case 'resume':
       return (
         item.status === serviceStatuses.started &&
-        ownWorker &&
-        item.linkedWorkId === null &&
+        (ownWorker || (action === 'pause' && ['rp', 'engineer'].includes(session.role))) &&
         item.paused === (action === 'resume')
       );
     default:
@@ -139,7 +143,22 @@ function actionAllowedFor(action, item, session) {
 }
 
 export function serviceRequestMatches(item, expected, session) {
-  if (!exactKeys(item, SERVICE_REQUEST_KEYS)) return false;
+  if (
+    !exactKeys(
+      item,
+      item && Object.hasOwn(item, 'workTypes')
+        ? [...SERVICE_REQUEST_KEYS, 'workTypes']
+        : SERVICE_REQUEST_KEYS,
+    )
+  )
+    return false;
+  if (
+    item.workTypes !== undefined &&
+    (!Array.isArray(item.workTypes) ||
+      !item.workTypes.length ||
+      item.workTypes.some((t) => !['По шаблону', 'Сервисные'].includes(t)))
+  )
+    return false;
   if (
     !text(item.id) ||
     item.objectId !== expected.objectId ||
@@ -148,7 +167,7 @@ export function serviceRequestMatches(item, expected, session) {
     (expected.apartmentNumber !== undefined && item.apartmentNumber !== expected.apartmentNumber) ||
     !number(item.apartmentNumber) ||
     !STATUSES.includes(item.status) ||
-    item.statusLabel !== serviceStatusLabel(item.status) ||
+    item.statusLabel !== serviceStatusLabel(item.status, item.paused) ||
     !ORIGINS.includes(item.origin) ||
     !person(item.author) ||
     !text(item.at) ||
@@ -259,7 +278,8 @@ export function serviceViewMatches(body, payload, session) {
   if (!exactKeys(request, ['allowed', 'blocker']) || typeof request.allowed !== 'boolean')
     return false;
   if (request.allowed) {
-    if (request.blocker !== null || !['admin', 'rp', 'dev'].includes(session.role)) return false;
+    if (request.blocker !== null || !['admin', 'rp', 'dev', 'engineer'].includes(session.role))
+      return false;
     if (body.open !== null || body.legacyServiceOpen || !body.shipped) return false;
   } else if (
     !exactKeys(request.blocker, ['reason', 'message']) ||

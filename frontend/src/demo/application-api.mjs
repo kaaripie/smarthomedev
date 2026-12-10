@@ -403,6 +403,13 @@ export function createDemoApplicationApi(storage, options = {}) {
         throw denied();
       if (workCommands.has(name)) {
         if (
+          name === 'changeWorkSession' &&
+          input.action === 'pause' &&
+          ['rp', 'engineer'].includes(session.role) &&
+          state.rows.some((r) => r.id === input.rowId && r.shipped && r.service)
+        )
+          return method(request);
+        if (
           name === 'startAssembly' &&
           Object.hasOwn(input, 'assigneeId') &&
           person.roles.some((r) => ['rp', 'admin'].includes(r))
