@@ -268,10 +268,12 @@ export function ShipmentsPage({
           </H3>
           <Button size="s" view="secondary" text="Обновить данные" onClick={onRefresh} />
         </div>
-        <BodyS className="shipments-muted">
-          {objectName} ·{' '}
-          {writable ? `${candidates.length} собранных неотгруженных комплектов` : 'История передач'}
-        </BodyS>
+        {loaded && !loadError && (
+          <BodyS className="shipments-muted">
+            {objectName} · Отгружено комплектов:{' '}
+            {history.reduce((n, row) => n + (row.items?.length ?? 0), 0)}
+          </BodyS>
+        )}
       </header>
       {loadError && (
         <BodyS role="alert" className="shipments-error">

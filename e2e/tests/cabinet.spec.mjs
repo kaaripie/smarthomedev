@@ -65,6 +65,10 @@ test('main registry: mixed selection reviews, exact handover, history and develo
   const shipments = page.getByRole('region', { name: 'Отгрузки', exact: true });
   const refresh = shipments.getByRole('button', { name: 'Обновить данные' });
   const title = shipments.getByRole('heading', { name: 'Отгрузки', exact: true });
+  const subtitle = shipments.locator('header').getByText(/^Объект 1 · Отгружено комплектов: \d+$/);
+  await expect(subtitle).toBeVisible();
+  const before = Number((await subtitle.innerText()).split(': ').at(-1));
+  const after = `Объект 1 · Отгружено комплектов: ${before + 1}`;
   const headingBox = await title.boundingBox(),
     refreshBox = await refresh.boundingBox();
   expect(refreshBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
@@ -97,8 +101,10 @@ test('main registry: mixed selection reviews, exact handover, history and develo
       .getByRole('row')
       .filter({ hasText: 'Демоакт №4' }),
   ).toContainText('29.02.2028');
+  await expect(subtitle).toHaveText(after);
   await actor(page, 'РП застройщика');
   await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
+  await expect(subtitle).toHaveText(after);
   await expect(button(page, 'Оформить отгрузку')).toHaveCount(0);
   await section(page, 'Квартиры').click();
   const table = page.getByRole('region', { name: 'Реестр квартир' }).getByRole('table');

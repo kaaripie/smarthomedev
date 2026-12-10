@@ -39,11 +39,8 @@ for (const width of [375, 768, 1440]) {
       await expect(field).toHaveValue(/\S/);
     }
     await expect(page.getByText('Многоквартирный объект', { exact: true })).toHaveCount(0);
-    for (const text of [
-      info,
-      form.locator('.uo-field-label').first(),
-      page.locator('.cab-crumb'),
-    ]) {
+    await expect(page.locator('.cab-crumb')).toHaveCount(0);
+    for (const text of [info, form.locator('.uo-field-label').first()]) {
       expect(await text.evaluate(contrastOnSurface)).toBeGreaterThanOrEqual(4.5);
     }
     const coordinates = await form.locator(':scope > label').evaluateAll((fields) =>
