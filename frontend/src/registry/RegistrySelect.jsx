@@ -7,6 +7,7 @@ export function RegistrySelect({
   options,
   onChange,
   compact = false,
+  showLabel = !compact,
   placeholder,
   disabled = false,
 }) {
@@ -14,7 +15,7 @@ export function RegistrySelect({
     <div>
       <Select
         disabled={disabled}
-        label={compact ? undefined : label}
+        label={showLabel ? label : undefined}
         aria-label={label}
         placeholder={placeholder ?? (compact ? label : undefined)}
         size={compact ? 's' : undefined}

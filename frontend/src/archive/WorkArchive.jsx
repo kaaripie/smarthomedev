@@ -32,7 +32,7 @@ function stamp(value) {
     </time>
   );
 }
-export function WorkArchivePage({ api, identity, objectId }) {
+export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const [params, setParams] = useState(query),
     [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -97,6 +97,7 @@ export function WorkArchivePage({ api, identity, objectId }) {
     return (
       <RegistrySelect
         compact
+        showLabel
         label={label}
         value={(k === 'type' ? type : val(k)) || 'all'}
         disabled={external && k === 'type'}
@@ -123,7 +124,7 @@ export function WorkArchivePage({ api, identity, objectId }) {
       label: 'Квартира',
       renderCell: (_, r) => (
         <Button
-          size="s"
+          size="xxs"
           view="clear"
           text={r.number}
           aria-label={'Раскрыть ' + r.id + ' · квартира ' + r.number}
@@ -162,12 +163,22 @@ export function WorkArchivePage({ api, identity, objectId }) {
     <section className="work-archive" aria-label="Архив работ">
       <header className="page-heading">
         <H3 as="h1">Работы</H3>
-        <Button view="secondary" text="Скачать XLSX" disabled={!data || !!invalid} onClick={save} />
+        <div className="actions">
+          <Button size="s" view="secondary" text="Обновить данные" onClick={onRefresh} />
+          <Button
+            size="s"
+            view="secondary"
+            text="Скачать XLSX"
+            disabled={!data || !!invalid}
+            onClick={save}
+          />
+        </div>
       </header>
       <div className="work-filter-grid">
         <TextField
           size="s"
           label="Номер квартиры"
+          labelPlacement="outer"
           value={val('apartment')}
           onChange={(e) => change('apartment', e.target.value)}
         />

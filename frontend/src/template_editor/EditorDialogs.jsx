@@ -118,8 +118,9 @@ export function AddDeviceDialog({ cat, draft, busy, onToast, onSubmit, onClose }
       onClose={onClose}
       footer={
         <>
-          <Button view="clear" text="Закрыть" onClick={onClose} />
+          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
           <Button
+            size="s"
             view="accent"
             text="Добавить устройство"
             disabled={busy || view.primaryDisabled}
@@ -223,8 +224,8 @@ export function AddRoomDialog({ onSubmit, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="clear" text="Закрыть" onClick={onClose} />
-          <Button view="accent" text="Добавить" onClick={() => onSubmit(name)} />
+          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
+          <Button size="s" view="accent" text="Добавить" onClick={() => onSubmit(name)} />
         </>
       }
     >
@@ -255,7 +256,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
         id="te-room"
         title={room.name}
         onClose={onClose}
-        footer={<Button view="clear" text="Закрыть" onClick={onClose} />}
+        footer={<Button size="s" view="clear" text="Закрыть" onClick={onClose} />}
       >
         <BodyS>
           {roomId === 'r0'
@@ -275,7 +276,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
         id="te-room"
         title="Без комнаты"
         onClose={onClose}
-        footer={<Button view="clear" text="Закрыть" onClick={onClose} />}
+        footer={<Button size="s" view="clear" text="Закрыть" onClick={onClose} />}
       >
         <BodyS>
           Системная группа для устройств без назначенной комнаты. Её нельзя переименовать или
@@ -291,8 +292,9 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
         onClose={onClose}
         footer={
           <>
-            <Button view="clear" text="Закрыть" onClick={onClose} />
+            <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
             <Button
+              size="s"
               view="critical"
               className="te-danger"
               text="Удалить комнату"
@@ -315,13 +317,14 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
       footer={
         <>
           <Button
+            size="s"
             view="critical"
             className="te-danger"
             text="Удалить комнату"
             onClick={() => setConfirmRemove(true)}
           />
-          <Button view="clear" text="Закрыть" onClick={onClose} />
-          <Button view="accent" text="Сохранить" onClick={() => onRename(roomId, name)} />
+          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
+          <Button size="s" view="accent" text="Сохранить" onClick={() => onRename(roomId, name)} />
         </>
       }
     >
@@ -343,8 +346,8 @@ export function ConfirmDialog({ id, text, onConfirm, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="clear" text="Отмена" onClick={onClose} />
-          <Button view="accent" text="ОК" onClick={onConfirm} />
+          <Button size="s" view="clear" text="Отмена" onClick={onClose} />
+          <Button size="s" view="accent" text="ОК" onClick={onConfirm} />
         </>
       }
     >

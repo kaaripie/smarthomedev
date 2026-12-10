@@ -60,7 +60,7 @@ test('из главной: администратор создаёт сотру�
   await section(page, 'Пользователи').click();
   const editTeam = button(page, 'Состав команды');
   await expect(editTeam).toBeVisible();
-  expect(Math.abs((await editTeam.boundingBox()).height - 32)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await editTeam.boundingBox()).height - 40)).toBeLessThanOrEqual(1);
   await editTeam.click();
   const team = dialog(page, 'Состав команды · Объект 1');
   await button(team, 'Нет нужного сотрудника? Создать в реестре').click();

@@ -157,12 +157,19 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
     footer = (
       <>
         <Button
+          size="s"
           view="critical"
           text={ask === 'revoke' ? 'Отозвать' : 'Перевыпустить'}
           disabled={busy}
           onClick={() => command(ask)}
         />
-        <Button view="secondary" text="Отмена" disabled={busy} onClick={() => setAsk(null)} />
+        <Button
+          size="s"
+          view="secondary"
+          text="Отмена"
+          disabled={busy}
+          onClick={() => setAsk(null)}
+        />
       </>
     );
   } else {
@@ -182,6 +189,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
               />
             </div>
             <Button
+              size="s"
               view="accent"
               text={view.invitation ? 'Перевыпустить' : 'Сформировать'}
               disabled={busy}
@@ -191,13 +199,14 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
         )}
         {view?.canRevoke && (
           <Button
+            size="s"
             view="critical"
             text="Отозвать"
             disabled={busy}
             onClick={() => setAsk('revoke')}
           />
         )}
-        <Button view="secondary" text="Закрыть" onClick={onClose} />
+        <Button size="s" view="secondary" text="Закрыть" onClick={onClose} />
       </>
     );
   }
@@ -299,6 +308,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
               {share && (
                 <div className="invite-preview">
                   <Button
+                    size="s"
                     view="secondary"
                     text="Посмотреть страницу жителя"
                     onClick={() =>

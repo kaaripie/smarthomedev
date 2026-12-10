@@ -62,8 +62,8 @@ function CheckDialog({ t, index, nextId, onToast, onSave, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
-          <Button view="accent" text={CHECKS_TEXT.save} onClick={save} />
+          <Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
+          <Button size="s" view="accent" text={CHECKS_TEXT.save} onClick={save} />
         </>
       }
     >

@@ -51,8 +51,9 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
         </H4>
         <div className="shipments-modal-body">{children}</div>
         <div className="shipments-modal-footer">
-          <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
+          <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           <Button
+            size="s"
             view={danger ? 'critical' : 'accent'}
             text={submit}
             disabled={busy}
@@ -392,7 +393,7 @@ export function ServicePanel({
         <div className="service-request-action" role="group" aria-label="Действия с комплектом">
           {secondaryAction}
           {showRequestButton && request.allowed && (
-            <Button size="m" view="accent" text="Передать в сервис" onClick={openCreate} />
+            <Button size="s" view="accent" text="Передать в сервис" onClick={openCreate} />
           )}
         </div>
       )}

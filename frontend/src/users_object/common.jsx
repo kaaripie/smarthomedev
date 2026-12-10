@@ -101,9 +101,10 @@ export function Dialog({ id, title, children, onClose, confirm, extra, wide = fa
         <div className="uo-modal-body">{children}</div>
         <div className="uo-modal-footer">
           {extra}
-          <Button view="secondary" text={ui.close} onClick={onClose} />
+          <Button size="s" view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
             <Button
+              size="s"
               view={confirm.danger ? 'critical' : 'accent'}
               text={confirm.label}
               disabled={confirm.disabled}

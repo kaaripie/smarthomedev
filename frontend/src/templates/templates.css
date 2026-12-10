@@ -102,12 +102,6 @@
   --plasma-button-color: var(--text-negative);
   --plasma-button-text-color: var(--text-negative);
 }
-/* Размер действий берётся из той же Table S, а не из общей шкалы кнопок кабинета. */
-.templates-page .templates-family .templates-table .templates-version-actions button {
-  --plasma-button-height: var(--plasma-table-button-height);
-  --plasma-button-font-size: var(--plasma-table-button-font-size);
-  --plasma-button-line-height: var(--plasma-table-button-line-height);
-}
 .templates-head-actions {
   flex-wrap: nowrap;
 }

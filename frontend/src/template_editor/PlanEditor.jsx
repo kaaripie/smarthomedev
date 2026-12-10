@@ -178,6 +178,7 @@ function PinNotesPanel({ cat, draft, edit, session, confirm }) {
             onChange={setPick}
           />
           <Button
+            size="s"
             view="secondary"
             text={T.noteAdd}
             onClick={() => {
@@ -235,7 +236,7 @@ export function PlanEditor({ cat, draft, readOnly, session, confirm }) {
       <div className="te-card-head">
         <H4>{T.title}</H4>
         {edit ? (
-          <Button view="secondary" text={T.upload} onClick={() => file.current?.click()} />
+          <Button size="s" view="secondary" text={T.upload} onClick={() => file.current?.click()} />
         ) : null}
       </div>
       <BodyS className="te-muted">{edit ? T.intro : T.readonlyIntro}</BodyS>
@@ -319,8 +320,9 @@ export function LayoutRevisionDialog({ template, preview, busy, onPublish, onClo
       onClose={onClose}
       footer={
         <>
-          <Button view="clear" text="Закрыть" onClick={onClose} />
+          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
           <Button
+            size="s"
             view="accent"
             text={T.revConfirm}
             disabled={busy}

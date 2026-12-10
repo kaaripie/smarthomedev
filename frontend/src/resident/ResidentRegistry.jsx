@@ -96,9 +96,15 @@ function TakeDialog({ rows, contactsMissing, busy, onCommit, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
+          <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           {free > 0 && (
-            <Button view="secondary" text="Взять себе" disabled={busy} onClick={onCommit} />
+            <Button
+              size="s"
+              view="secondary"
+              text="Взять себе"
+              disabled={busy}
+              onClick={onCommit}
+            />
           )}
         </>
       }
@@ -133,8 +139,9 @@ function AssignDialog({ rows, managers, busy, onCommit, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
+          <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           <Button
+            size="s"
             view="accent"
             text="Назначить"
             disabled={busy}
@@ -365,12 +372,14 @@ export function useResidentRegistry({ api, workspace }) {
     if (!rows.length) return null;
     return role === 'dev' ? (
       <Button
+        size="s"
         view="secondary"
         text="Назначить ответственного"
         onClick={() => setBatch({ kind: 'assign', rows, onDone })}
       />
     ) : (
       <Button
+        size="s"
         view="secondary"
         text="Взять себе"
         onClick={() => setBatch({ kind: 'take', rows, onDone })}

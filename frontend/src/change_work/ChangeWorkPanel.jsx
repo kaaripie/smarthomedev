@@ -47,6 +47,7 @@ function Action({ id, text, action, busy, onClick, view = 'secondary' }) {
   return (
     <div className="cw-action">
       <Button
+        size="s"
         text={text}
         view={action.available ? view : 'secondary'}
         disabled={busy || !action.available}
@@ -69,8 +70,8 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
           {failed ? 'Не удалось загрузить отчёт об изменениях.' : 'Загружаем изменения…'}
         </BodyS>
         <div className="actions">
-          {failed && <Button text="Повторить загрузку" view="secondary" onClick={retry} />}
-          <Button text="Закрыть" view="secondary" onClick={onDone} />
+          {failed && <Button size="s" text="Повторить загрузку" view="secondary" onClick={retry} />}
+          <Button size="s" text="Закрыть" view="secondary" onClick={onDone} />
         </div>
       </section>
     );
@@ -107,6 +108,7 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
       <DiffReport rows={preview.diff} />
       <div className="actions">
         <Button
+          size="s"
           text={preview.submit}
           view="accent"
           disabled={model.busy || !reason.trim()}
@@ -117,7 +119,7 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
             if (ok) onDone();
           }}
         />
-        <Button text="Закрыть" view="secondary" disabled={model.busy} onClick={onDone} />
+        <Button size="s" text="Закрыть" view="secondary" disabled={model.busy} onClick={onDone} />
       </div>
     </section>
   );

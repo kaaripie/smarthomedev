@@ -98,7 +98,7 @@ function TransferStub({ direction, onClose }) {
       id="scenario-transfer"
       title={text.title}
       onClose={onClose}
-      footer={<Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />}
+      footer={<Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />}
     >
       <div className="sc-transfer-stub sc-dialog">
         <BodyS>{text.lead}</BodyS>
@@ -119,9 +119,9 @@ function RemovalDialog({ prompt, onConfirm, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
+          <Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
           {prompt.kind === 'confirm' ? (
-            <Button view="critical" text={prompt.confirmLabel} onClick={onConfirm} />
+            <Button size="s" view="critical" text={prompt.confirmLabel} onClick={onConfirm} />
           ) : null}
         </>
       }

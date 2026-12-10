@@ -98,9 +98,8 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
           <>
             {data.actions.includes('openTeamEditor') && (
               <Button
-                size="xs"
+                size="s"
                 view="accent"
-                className="uo-team-editor"
                 text={teamUi.teamEditor}
                 onClick={(e) => {
                   opener.current = e.currentTarget;
@@ -110,7 +109,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
               />
             )}
             {data.actions.includes('openAllPeople') && onOpenAllPeople && (
-              <Button view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
+              <Button size="s" view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
             )}
           </>
         }

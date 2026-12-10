@@ -82,7 +82,7 @@ export function ApartmentPanel({
     !apartment.resident && apartment.hasReadySnapshot ? (
       <Button
         view="secondary"
-        size="m"
+        size="s"
         text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
         onClick={() => setPrevious(!previous)}
       />
@@ -172,6 +172,7 @@ export function ApartmentPanel({
             {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
             {editable && (
               <Button
+                size="s"
                 view="secondary"
                 text="Параметры квартиры"
                 disabled={model.busy}

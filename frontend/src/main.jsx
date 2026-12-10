@@ -184,7 +184,7 @@ function RegistryScreen({
   const controls = (
     <Button
       view="secondary"
-      size="m"
+      size="s"
       text="Обновить данные"
       disabled={model.busy}
       onClick={() => {
@@ -402,7 +402,7 @@ function RegistryScreen({
         <span className="registry-row-actions">
           <Button
             view="secondary"
-            size="s"
+            size="xxs"
             text="Открыть"
             onClick={(event) => {
               opener.current = event.currentTarget;
@@ -480,12 +480,14 @@ function RegistryScreen({
               {apartmentsAllowed && (
                 <>
                   <Button
+                    size="s"
                     view="secondary"
                     text="Добавить квартиру"
                     disabled={model.busy}
                     onClick={() => setDialog({ kind: 'add', context: dialogContext })}
                   />
                   <Button
+                    size="s"
                     view={selected.length || dialog ? 'secondary' : 'accent'}
                     text="Импортировать список квартир"
                     disabled={model.busy}
@@ -630,6 +632,7 @@ function RegistryScreen({
               <strong>Выбрано: {selected.length}</strong>
               {permissions.template && (
                 <Button
+                  size="s"
                   view={!preview && !transfer ? 'accent' : 'secondary'}
                   text="Назначить шаблон"
                   onClick={() => prepare('template')}
@@ -637,6 +640,7 @@ function RegistryScreen({
               )}
               {permissions.worker && (
                 <Button
+                  size="s"
                   view={!permissions.template && !preview && !transfer ? 'accent' : 'secondary'}
                   text={
                     selected.every((id) =>
@@ -657,6 +661,7 @@ function RegistryScreen({
                   ),
                 ) && (
                   <Button
+                    size="s"
                     view="secondary"
                     text="Снять назначение"
                     onClick={() => prepare('release-worker')}
@@ -667,6 +672,7 @@ function RegistryScreen({
                   filtered.some((r) => r.id === id && r.kitStatus === 'K2'),
                 ) && (
                   <Button
+                    size="s"
                     view="secondary"
                     text="Снять шаблон"
                     onClick={() => prepare('clear-template')}
@@ -675,12 +681,13 @@ function RegistryScreen({
               {tab !== 'archive' && resident?.batchButtons(selected, () => setSelected([]))}
               {onTransfer && (
                 <Button
+                  size="s"
                   view="secondary"
                   text="Подготовить передачу застройщику"
                   onClick={prepareTransfer}
                 />
               )}
-              <Button view="secondary" text="Снять выбор" onClick={clear} />
+              <Button size="s" view="secondary" text="Снять выбор" onClick={clear} />
             </div>
           )}
           {transfer && (
@@ -701,6 +708,7 @@ function RegistryScreen({
               <div className="actions">
                 {transfer.some((item) => item.ok) && (
                   <Button
+                    size="s"
                     view="secondary"
                     text={`К отгрузке (${transfer.filter((item) => item.ok).length})`}
                     onClick={() =>
@@ -708,7 +716,7 @@ function RegistryScreen({
                     }
                   />
                 )}
-                <Button view="secondary" text="Отмена" onClick={() => setTransfer(null)} />
+                <Button size="s" view="secondary" text="Отмена" onClick={() => setTransfer(null)} />
               </div>
             </section>
           )}
@@ -751,6 +759,7 @@ function RegistryScreen({
               </p>
               <div className="actions">
                 <Button
+                  size="s"
                   view="accent"
                   text={
                     ['release-worker', 'clear-template'].includes(preview.kind)
@@ -763,7 +772,7 @@ function RegistryScreen({
                   }
                   onClick={commit}
                 />
-                <Button view="secondary" text="Отмена" onClick={model.invalidate} />
+                <Button size="s" view="secondary" text="Отмена" onClick={model.invalidate} />
               </div>
             </section>
           )}
@@ -801,7 +810,7 @@ function RegistryScreen({
       {detail && !apartment && (
         <section aria-label="Карточка квартиры">
           <p role="status">Квартира недоступна в этом объекте.</p>
-          <Button view="secondary" text="Вернуться в реестр" onClick={closeDetails} />
+          <Button size="s" view="secondary" text="Вернуться в реестр" onClick={closeDetails} />
         </section>
       )}
       {apartment && (

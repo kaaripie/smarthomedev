@@ -292,6 +292,7 @@ export function ShipmentsPage({
                 Выбрано: {selectedCount}
               </BodyS>
               <Button
+                size="s"
                 view={dialog ? 'secondary' : 'accent'}
                 text="Оформить отгрузку"
                 disabled={!selectedCount || busy}
@@ -432,8 +433,14 @@ export function ShipmentsPage({
           onClose={close}
           footer={
             <>
-              <Button view="secondary" text="Закрыть" disabled={busy} onClick={close} />
-              <Button view="accent" text="Проверить список" disabled={busy} onClick={reviewList} />
+              <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={close} />
+              <Button
+                size="s"
+                view="accent"
+                text="Проверить список"
+                disabled={busy}
+                onClick={reviewList}
+              />
             </>
           }
         >
@@ -477,13 +484,20 @@ export function ShipmentsPage({
           footer={
             <>
               <Button
+                size="s"
                 view="secondary"
                 text="Назад"
                 disabled={busy}
                 onClick={() => openForm(true)}
               />
-              <Button view="secondary" text="Закрыть" disabled={busy} onClick={close} />
-              <Button view="accent" text="Подтвердить передачу" disabled={busy} onClick={confirm} />
+              <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={close} />
+              <Button
+                size="s"
+                view="accent"
+                text="Подтвердить передачу"
+                disabled={busy}
+                onClick={confirm}
+              />
             </>
           }
         >
@@ -520,7 +534,7 @@ export function ShipmentsPage({
           id="shipment-changed"
           title={shipmentTexts.listChanged}
           onClose={close}
-          footer={<Button view="secondary" text="Закрыть" onClick={close} />}
+          footer={<Button size="s" view="secondary" text="Закрыть" onClick={close} />}
         >
           <BodyS>{shipmentTexts.listChangedHint}</BodyS>
           <CabinetTable

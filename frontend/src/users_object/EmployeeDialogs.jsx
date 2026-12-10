@@ -124,7 +124,9 @@ export function EmployeeFormDialog({
       title={data.title}
       onClose={onClose}
       extra={
-        fromTeam ? <Button view="secondary" text={teamUi.backToTeam} onClick={onBack} /> : null
+        fromTeam ? (
+          <Button size="s" view="secondary" text={teamUi.backToTeam} onClick={onBack} />
+        ) : null
       }
       confirm={{ label: data.submitLabel, disabled: busy, onClick: submit }}
     >

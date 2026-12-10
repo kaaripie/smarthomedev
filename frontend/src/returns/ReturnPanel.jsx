@@ -62,6 +62,7 @@ export function ReturnPanel({ apartment, model }) {
         </p>
         {view.active.canCancel && (
           <Button
+            size="s"
             view="secondary"
             text="Отменить доработку"
             disabled={model.busy}
@@ -72,6 +73,7 @@ export function ReturnPanel({ apartment, model }) {
           view.active.canPerform &&
           apartment.changeWork?.status !== 'Назначена' && (
             <Button
+              size="s"
               text="Начать доработку"
               disabled={model.busy || apartment.templateState?.key === 'decision'}
               onClick={() => update('begin')}
@@ -82,6 +84,7 @@ export function ReturnPanel({ apartment, model }) {
         )}
         {view.active.state === 'Пауза' && view.active.canPerform && (
           <Button
+            size="s"
             text="Продолжить доработку"
             disabled={model.busy}
             onClick={() => update('resume')}
@@ -96,6 +99,7 @@ export function ReturnPanel({ apartment, model }) {
               onChange={setPauseReason}
             />
             <Button
+              size="s"
               text="Приостановить доработку"
               disabled={!pauseReason || model.busy}
               onClick={() => update('pause', { reason: pauseReason })}
@@ -154,6 +158,7 @@ export function ReturnPanel({ apartment, model }) {
                 ))}
                 {view.active.canPerform && (
                   <Button
+                    size="s"
                     view="secondary"
                     text="Сохранить объём работ"
                     disabled={
@@ -234,6 +239,7 @@ export function ReturnPanel({ apartment, model }) {
     </form>
   ) : (
     <Button
+      size="s"
       view="secondary"
       text="Вернуть в работу"
       onClick={() => setOpen(true)}

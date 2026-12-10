@@ -48,7 +48,7 @@ export function ProfilePage({ api, identity = {}, objectId, onOpenAllPeople, onR
           </div>
           {profile.data.actions?.includes('openAllPeople') && onOpenAllPeople && (
             <div>
-              <Button view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
+              <Button size="s" view="secondary" text={teamUi.allPeople} onClick={onOpenAllPeople} />
             </div>
           )}
         </section>
@@ -160,7 +160,7 @@ function ContactCard({ api, identity, account, contact, revision, onSaved }) {
         />
       </div>
       <div className="uo-actions">
-        <Button view="accent" text={ui.contactSave} disabled={busy} onClick={save} />
+        <Button size="s" view="accent" text={ui.contactSave} disabled={busy} onClick={save} />
       </div>
       <ErrorNote error={error} />
       <h3 className="uo-subtitle">{ui.contactPreview}</h3>

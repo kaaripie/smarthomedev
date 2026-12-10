@@ -82,7 +82,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                   <Button
                     text="Не то устройство"
                     view="clear"
-                    size="s"
+                    size="xs"
                     disabled={!resetEnabled}
                     onClick={() => {
                       model.invalidate();
@@ -115,7 +115,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     {position.searchHere ? (
                       <Button
                         text="Остановить поиск"
-                        size="s"
+                        size="xs"
                         view="secondary"
                         disabled={model.busy}
                         onClick={() =>
@@ -127,7 +127,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     ) : (
                       <Button
                         text="Запустить поиск"
-                        size="s"
+                        size="xs"
                         view="secondary"
                         disabled={!enabled || !position.parentReady}
                         onClick={() =>
@@ -150,7 +150,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                     <div className="proto-test" role="group" aria-label="Поиск на стенде">
                       <Button
                         text="Эмулировать нахождение устройства"
-                        size="s"
+                        size="xs"
                         view="secondary"
                         disabled={model.busy}
                         onClick={() =>
@@ -176,6 +176,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           <h5>Не то устройство</h5>
           <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
           <Button
+            size="xs"
             text="Отключить устройство"
             view="critical"
             disabled={model.busy}
@@ -185,7 +186,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               )
             }
           />
-          <Button text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
+          <Button size="xs" text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
         </section>
       )}
       {view.extras.length > 0 && (
@@ -198,7 +199,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               </span>
               <Button
                 text="Убрать из комплекта"
-                size="s"
+                size="xs"
                 view="critical"
                 disabled={!enabled}
                 onClick={() => {
@@ -215,6 +216,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           <h5>Исключить лишнее устройство</h5>
           <BodyS>{PAIRING_TEXT.removeExtra}</BodyS>
           <Button
+            size="xs"
             text="Прибор убран, исключить"
             view="critical"
             disabled={model.busy}
@@ -228,14 +230,14 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               )
             }
           />
-          <Button text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
+          <Button size="xs" text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
         </section>
       )}
       {demoBuild && model.isDemo && !view.reason && (
         <div className="proto-test">
           <Button
             text="Смоделировать лишнее устройство"
-            size="s"
+            size="xs"
             view="secondary"
             disabled={model.busy}
             onClick={() =>

@@ -125,9 +125,10 @@ export function ApartmentImportDialog({
       }}
       footer={
         <>
-          <Button view="secondary" text="Закрыть" onClick={onClose} />
+          <Button size="s" view="secondary" text="Закрыть" onClick={onClose} />
           {counts && (
             <Button
+              size="s"
               view="accent"
               text="Импортировать выбранные"
               disabled={!counts.new}

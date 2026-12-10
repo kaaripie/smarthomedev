@@ -4,8 +4,6 @@
   --cab-type-secondary: var(--plasma-typo-body-xs-font-size);
   --cab-type-section: var(--plasma-typo-body-l-font-size);
   --cab-type-page: var(--plasma-typo-h2-font-size);
-  --cab-control-s: 32px;
-  --cab-control-m: 38px;
   --cab-work-border: var(--outline-solid-tertiary);
   --cab-step-ink: var(--text-info-active);
   --cab-step-fill: var(--surface-transparent-info);
@@ -21,12 +19,6 @@ body {
 :is(main, .apartment-panel, .uo-modal) :is(h2, h3, [role='heading'][aria-level='3']) {
   font-size: var(--cab-type-section);
   line-height: 1.3;
-}
-/* Явные размеры SDDS в таблице и шапке «Пользователей» не перебиваются; специфичность прежняя. */
-:is(main, .apartment-panel, .uo-modal)
-  button:not([role='tab']):not([aria-pressed]):where(:not(.uo-users-table *, .uo-team-editor)) {
-  --plasma-button-height: var(--cab-control-m);
-  --plasma-button-font-size: var(--cab-type-body);
 }
 .installer-dialog {
   background: var(--background-primary) !important;
@@ -228,12 +220,6 @@ main .apartment-panel:not(:has(.assembly-layout)) {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--cab-control-space);
-}
-.installer-dialog .installer-position button:not([role='tab']) {
-  --plasma-button-height: var(--cab-control-s);
-  block-size: var(--cab-control-s);
-  min-block-size: var(--cab-control-s);
-  max-block-size: var(--cab-control-s);
 }
 .installer-position .pairing-head button {
   inline-size: 19ch;

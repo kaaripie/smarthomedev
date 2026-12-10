@@ -376,7 +376,7 @@ export function Cabinet({ RegistrySection }) {
           {error ? (
             <>
               <Note role="alert" text={error} view="negative" />
-              <Button view="secondary" text="Обновить данные" onClick={refresh} />
+              <Button size="s" view="secondary" text="Обновить данные" onClick={refresh} />
             </>
           ) : (
             <p role="status">Загрузка кабинета…</p>
@@ -415,7 +415,7 @@ export function Cabinet({ RegistrySection }) {
       ) : (
         <main key={routeKey} className="cab-section">
           {!templateList &&
-            !(sectionAllowed && ['shipments', 'info', 'users'].includes(page)) &&
+            !(sectionAllowed && ['shipments', 'works', 'info', 'users'].includes(page)) &&
             !(allPeopleAllowed && page === 'allpeople') && (
               <div className="page-toolbar">
                 <BodyS className="cab-crumb">

@@ -169,7 +169,12 @@ export function TeamEditorDialog({ api, identity = {}, objectId, onApplied, onCl
         title={preview.title}
         onClose={onClose}
         extra={
-          <Button view="secondary" text={teamUi.backToChoice} onClick={() => setStep('edit')} />
+          <Button
+            size="s"
+            view="secondary"
+            text={teamUi.backToChoice}
+            onClick={() => setStep('edit')}
+          />
         }
         confirm={{ label: teamUi.apply, disabled: busy, onClick: commit }}
       >

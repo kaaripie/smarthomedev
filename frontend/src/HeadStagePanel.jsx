@@ -28,7 +28,7 @@ export function StageSessionControls({
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
       {reason && <BodyS>{reason}</BodyS>}
       <Button
-        size="s"
+        size="xs"
         view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
@@ -49,6 +49,7 @@ export function StageSessionControls({
             {label}: квартира {apartment.number}
           </BodyS>
           <Button
+            size="xs"
             view="accent"
             text="Подтвердить действие"
             disabled={model.busy}
@@ -59,6 +60,7 @@ export function StageSessionControls({
             }}
           />
           <Button
+            size="xs"
             text="Отменить действие"
             view="secondary"
             disabled={model.busy}
@@ -187,6 +189,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
                     <div className="actions">
                       {[true, false].map((passed) => (
                         <Button
+                          size="xs"
                           key={String(passed)}
                           text={passed ? 'Проверка пройдена' : 'Проверка не пройдена'}
                           view="secondary"
@@ -221,6 +224,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
               : `${preview.request.passed ? 'Пройдено' : 'Не пройдено'}: ${preview.request.observed}`}
           </BodyS>
           <Button
+            size="xs"
             view="accent"
             text={
               preview.kind === 'identity' ? 'Подтвердить действие' : 'Сохранить результат проверки'
@@ -234,6 +238,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code, commands
             }}
           />
           <Button
+            size="xs"
             text="Отменить действие"
             view="secondary"
             disabled={model.busy}
