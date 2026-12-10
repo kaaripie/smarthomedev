@@ -217,7 +217,6 @@ export function ChangeWorkPanel({ apartment, model, role }) {
           )}
           {work.returns.length > 0 && (
             <div className="cw-returns">
-              <BodyS className="notice warn">{TEXT.demoReturn}</BodyS>
               <ol>
                 {TEXT.returnSteps.map((step) => (
                   <li key={step}>
@@ -250,7 +249,7 @@ export function ChangeWorkPanel({ apartment, model, role }) {
           )}
           {work.returned.length > 0 && (
             <BodyS className="muted">
-              Подтверждён возврат (демо): {work.returned.map((x) => x.code).join(', ')}
+              Подтверждён возврат: {work.returned.map((x) => x.code).join(', ')}
             </BodyS>
           )}
           {work.finishDisassembly.visible && (
