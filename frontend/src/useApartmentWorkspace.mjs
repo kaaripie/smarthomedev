@@ -8,6 +8,7 @@ export function useApartmentWorkspace(model, rowId, previous) {
     session: { actorId, role },
   } = model.registry;
   const read = model.readWorkspace;
+  const card = JSON.stringify([objectId, rowId, actorId, role, previous]);
   const scope = JSON.stringify([objectId, rowId, actorId, role, revision, previous]);
   const [last, setLast] = useState(null);
   useEffect(() => {
@@ -18,7 +19,7 @@ export function useApartmentWorkspace(model, rowId, previous) {
         if (!active) return;
         if (data.revision !== revision || !workspaceMatches(data, request, { actorId, role }))
           throw Error('Данные квартиры изменились. Обновите карточку.');
-        setLast({ scope, data });
+        setLast({ scope, card, data });
       })
       .catch((error) => {
         if (active) setLast({ scope, error: error.message });
@@ -26,6 +27,11 @@ export function useApartmentWorkspace(model, rowId, previous) {
     return () => {
       active = false;
     };
-  }, [read, objectId, rowId, actorId, role, revision, previous, scope]);
-  return last?.scope === scope ? last : { scope };
+  }, [read, objectId, rowId, actorId, role, revision, previous, scope, card]);
+  // При обновлении той же карточки не размонтируем сервисные диалоги и уведомления.
+  // Между ревизиями сохраняется только признак разметки, не данные и не разрешения.
+  return {
+    ...(last?.scope === scope ? last : { scope }),
+    hasComposition: last?.card === card ? last.data.hasComposition : undefined,
+  };
 }

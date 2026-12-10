@@ -116,6 +116,7 @@ const envelope = shape({
   role: string,
   revision: (v) => Number.isSafeInteger(v) && v >= 0,
   source: (v) => ['live', 'snapshot', 'missing'].includes(v),
+  hasComposition: bool,
   template: string,
   version: string,
   worker: string,
@@ -179,6 +180,8 @@ export function workspaceMatches(dto, request, session) {
   )
     return false;
   if (request.previous && dto.source === 'live') return false;
+  if (dto.source !== 'missing' && dto.hasComposition !== Boolean(dto.positions.length))
+    return false;
   if (
     (request.previous || dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) &&
     dto.photos.length

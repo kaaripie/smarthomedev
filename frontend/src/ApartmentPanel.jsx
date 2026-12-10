@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
+import { emptyCompositionText } from './api/assembly-start.mjs';
 import { useApartmentWorkspace } from './useApartmentWorkspace.mjs';
 import { NegativeNotice } from './notify.jsx';
 import { ReturnPanel } from './returns/ReturnPanel.jsx';
@@ -37,7 +38,12 @@ export function ApartmentPanel({
   const heading = useRef(null);
   const [previous, setPrevious] = useState(false);
   const [params, setParams] = useState(false);
-  const { data: workspace, error, scope } = useApartmentWorkspace(model, apartment.id, previous);
+  const {
+    data: workspace,
+    error,
+    scope,
+    hasComposition,
+  } = useApartmentWorkspace(model, apartment.id, previous);
   const actorId = model.registry.session.actorId;
   const editable = workspace?.allowedActions.includes('editParameters');
   const sessionAction = apartment.paused ? 'resume' : 'pause';
@@ -146,78 +152,85 @@ export function ApartmentPanel({
             <Button size="s" view="secondary" text="Вернуться в реестр" onClick={onClose} />
           </div>
         </div>
-        {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
-        {!apartment.resident && !previous && responsibleStrip}
-        {workspace?.returnPanel && <ReturnPanel key={scope} apartment={apartment} model={model} />}
-        {!sharesServiceBar && snapshotAction}
-        {!apartment.resident && !previous && (
-          <>
-            <LayoutNotices
-              notices={apartment.layoutNotices}
-              busy={model.busy}
-              onDismiss={model.dismissLayoutNote}
-            />
-            {service && apartment.shipped && (
-              <ServicePanel
-                key={`${service.actorId}:${apartment.id}`}
-                secondaryAction={snapshotAction}
-                api={service.api}
-                role={role}
-                actorId={service.actorId}
-                displayName={service.displayName}
-                objectId={service.objectId}
-                apartmentId={apartment.id}
-                revision={model.registry.revision}
-                onChanged={() => {
-                  model.refresh();
-                  // Вкладки/счётчики застройщика зависят от проекции приглашений (handoff).
-                  onServiceChanged?.();
-                }}
-                renderAssignWorker={() => (
-                  <ServiceAssignWorker
-                    model={model}
-                    role={role}
-                    apartment={apartment}
-                    workers={model.registry.workers}
-                  />
-                )}
-              />
-            )}
-            {(changeCase(apartment) ||
-              apartment.changeWork ||
-              apartment.templateState?.key === 'decision') && (
-              <section className="planned-work" aria-label="Состояние изменений">
-                <H5 role="heading" aria-level={3}>
-                  {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
-                </H5>
-                <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
-                {target && (
-                  <BodyS className="muted target-summary">
-                    Целевая конфигурация: {target.name} · v{target.version}
-                  </BodyS>
-                )}
-                <VersionDecision
-                  key={`${role}:${apartment.id}:${model.registry.revision}`}
-                  model={model}
-                  apartment={apartment}
-                  role={role}
-                />
-                <ChangeWorkPanel model={model} apartment={apartment} role={role} />
-              </section>
-            )}
-          </>
-        )}
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
-        {workspace && (
-          <AssemblyWorkspace
-            key={scope}
-            workspace={workspace}
-            apartment={apartment}
-            model={model}
-            role={role}
-            actorId={actorId}
-          />
+        {workspace && !hasComposition && <BodyS>{emptyCompositionText}</BodyS>}
+        {hasComposition && (
+          <>
+            {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
+            {!apartment.resident && !previous && responsibleStrip}
+            {workspace?.returnPanel && (
+              <ReturnPanel key={scope} apartment={apartment} model={model} />
+            )}
+            {!sharesServiceBar && snapshotAction}
+            {!apartment.resident && !previous && (
+              <>
+                <LayoutNotices
+                  notices={apartment.layoutNotices}
+                  busy={model.busy}
+                  onDismiss={model.dismissLayoutNote}
+                />
+                {service && apartment.shipped && (
+                  <ServicePanel
+                    key={`${service.actorId}:${apartment.id}`}
+                    secondaryAction={snapshotAction}
+                    api={service.api}
+                    role={role}
+                    actorId={service.actorId}
+                    displayName={service.displayName}
+                    objectId={service.objectId}
+                    apartmentId={apartment.id}
+                    revision={model.registry.revision}
+                    onChanged={() => {
+                      model.refresh();
+                      // Вкладки/счётчики застройщика зависят от проекции приглашений (handoff).
+                      onServiceChanged?.();
+                    }}
+                    renderAssignWorker={() => (
+                      <ServiceAssignWorker
+                        model={model}
+                        role={role}
+                        apartment={apartment}
+                        workers={model.registry.workers}
+                      />
+                    )}
+                  />
+                )}
+                {(changeCase(apartment) ||
+                  apartment.changeWork ||
+                  apartment.templateState?.key === 'decision') && (
+                  <section className="planned-work" aria-label="Состояние изменений">
+                    <H5 role="heading" aria-level={3}>
+                      {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
+                    </H5>
+                    <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
+                    {target && (
+                      <BodyS className="muted target-summary">
+                        Целевая конфигурация: {target.name} · v{target.version}
+                      </BodyS>
+                    )}
+                    <VersionDecision
+                      key={`${role}:${apartment.id}:${model.registry.revision}`}
+                      model={model}
+                      apartment={apartment}
+                      role={role}
+                    />
+                    <ChangeWorkPanel model={model} apartment={apartment} role={role} />
+                  </section>
+                )}
+              </>
+            )}
+            {workspace && (
+              <AssemblyWorkspace
+                key={scope}
+                workspace={workspace}
+                apartment={apartment}
+                model={model}
+                role={role}
+                actorId={actorId}
+              />
+            )}
+          </>
         )}
       </div>
       {params && editable && (

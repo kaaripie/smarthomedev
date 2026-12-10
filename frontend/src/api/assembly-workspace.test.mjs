@@ -72,6 +72,15 @@ test('Карточка: прежняя готовность не читает ж
   delete row.readySnapshot;
   const missing = assemblyWorkspace(state, row, session, req);
   assert.equal(missing.source, 'missing');
+  assert.equal(missing.hasComposition, false);
   assert.deepEqual(missing.positions, []);
   assert.deepEqual(missing.stages.packing.allowedActions, []);
+});
+test('Отсутствие архивной записи не стирает факт выбранного состава и не достраивает архив', async () => {
+  const { api } = setup();
+  await api.switchDemoAccount({ actorId: 'manager' });
+  const dto = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a9' });
+  assert.equal(dto.source, 'missing');
+  assert.equal(dto.hasComposition, true);
+  assert.deepEqual(dto.positions, []);
 });

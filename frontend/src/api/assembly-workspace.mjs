@@ -56,6 +56,7 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
     role,
     revision: state.revision,
     source: frozen ? (saved ? 'snapshot' : 'missing') : 'live',
+    hasComposition: Boolean((frozen && saved ? saved : template)?.positions?.length),
     template: frozen ? saved?.template || '' : template?.name || '',
     version: String(frozen ? saved?.version || '' : (template?.version ?? row.version ?? '')),
     worker: frozen

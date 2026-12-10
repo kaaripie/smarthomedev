@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const stages = [
   'Подготовка',
@@ -8,6 +10,43 @@ const stages = [
   'Упаковка',
 ];
 const saved = (page) => page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'));
+for (const [number, fixture] of [
+  ['101', null],
+  ['102', 'snapshot'],
+  ['401', 'readySnapshot'],
+]) {
+  test(
+    'Администратор: только шапка и одна строка при пустом составе квартиры ' + number,
+    async ({ page }) => {
+      if (fixture) {
+        const state = initialRegistryState();
+        state.rows.find((row) => row.number === number)[fixture].positions = [];
+        await page.addInitScript((seed) => {
+          const key = 'smarthome-sdds-registry-v1';
+          if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(seed));
+        }, state);
+      }
+      await page.goto('/');
+      await selectDemoActor(page, 'admin');
+      await page.getByRole('tab', { name: /^Все \(/ }).click();
+      await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
+      const before = await saved(page);
+      await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+      const panel = page.getByRole('region', { name: 'Квартира ' + number, exact: true });
+      await expect(
+        panel.getByRole('heading', { name: 'Квартира ' + number, exact: true }),
+      ).toBeVisible();
+      const body = panel.locator('.panel-heading ~ *');
+      await expect(body).toHaveText([
+        'В снимке шаблона нет состава устройств. Начало сборки недоступно',
+      ]);
+      await expect(body).toBeVisible();
+      await expect(panel.getByRole('tab')).toHaveCount(0);
+      await expect(body.locator('button, input')).toHaveCount(0);
+      expect(await saved(page)).toBe(before);
+    },
+  );
+}
 for (const [role, id, foreign] of [
   ['Инженер', 'a2', true],
   ['Администратор', 'a3', true],

@@ -18,6 +18,8 @@ export const preparationChecks = [
 
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ items: [], total: null, token: null, reason });
+export const emptyCompositionText =
+  'В снимке шаблона нет состава устройств. Начало сборки недоступно';
 
 // UC-06: системный минимум v8.12 для Hn (flowPositionReadyBase): привязка, сверка модели и S/N
 // с корпусом («Совпадают») и маркировка (печать, «Напечатаны», наклейки на устройство и слот).
@@ -44,7 +46,7 @@ export function headSystemPlan(snapshot) {
 export function assemblyManifest(row, templates) {
   const snapshot = row && configuration(row, templates);
   if (!Array.isArray(snapshot?.positions) || !snapshot.positions.length) {
-    return unavailable('В снимке шаблона нет состава устройств. Начало сборки недоступно.');
+    return unavailable(emptyCompositionText);
   }
   const codes = new Set();
   const groups = new Map();
