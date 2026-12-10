@@ -435,9 +435,6 @@ function RegistryScreen({
   return (
     <main aria-busy={model.busy}>
       <div hidden={Boolean(detail)}>
-        <div className="page-toolbar">
-          <BodyXS className="muted">{model.registry.objectLabel} / Квартиры</BodyXS>
-        </div>
         {model.busy && <p role="status">Выполняется операция…</p>}
         {!apartment && model.error && (
           <div className="feedback">

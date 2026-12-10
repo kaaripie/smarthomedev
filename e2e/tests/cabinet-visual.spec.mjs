@@ -33,6 +33,12 @@ for (const width of [375, 768, 1440]) {
     await expect(info).toBeFocused();
     await expect(info).toHaveAttribute('aria-current', 'page');
     const form = page.locator('.uo-object-card .uo-fields');
+    for (const name of ['Интегратор (юрлицо)', 'Уникальный идентификатор объекта']) {
+      const field = form.getByRole('textbox', { name, exact: true });
+      await expect(field).toBeDisabled();
+      await expect(field).toHaveValue(/\S/);
+    }
+    await expect(page.getByText('Многоквартирный объект', { exact: true })).toHaveCount(0);
     for (const text of [
       info,
       form.locator('.uo-field-label').first(),
@@ -79,6 +85,7 @@ for (const width of [375, 768, 1440]) {
     await registry.focus();
     await registry.press('Enter');
     await expect(page.getByRole('region', { name: 'Реестр квартир' })).toBeVisible();
+    await expect(page.locator('.page-toolbar').filter({ hasText: /\/ Квартиры/ })).toHaveCount(0);
     await expect(registry).toBeFocused();
     await expect(registry).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
