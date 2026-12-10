@@ -6,15 +6,14 @@ import { Dialog, EmptyState, ErrorNote, Field, Heading, Loading, useApiQuery } f
 import { ui } from './texts.mjs';
 import './users-object.css';
 
-const subtitleOf = (type) => (type === 'hotel' ? ui.hotelSubtitle : ui.aptSubtitle);
-
-function Input({ label, value, onChange, maxLength, readOnly }) {
+function Input({ label, value, onChange, maxLength, readOnly, disabled }) {
   return (
     <Field label={label}>
       <TextField
         aria-label={label}
         value={value}
         maxLength={maxLength}
+        disabled={disabled}
         readOnly={readOnly}
         aria-readonly={readOnly || undefined}
         onChange={onChange ? (e) => onChange(e.target.value) : undefined}
@@ -76,7 +75,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
 
   return (
     <div className="uo-page" aria-busy={info.loading || busy}>
-      <Heading title={object.name} subtitle={subtitleOf(object.type)} onRefresh={onRefresh} />
+      <Heading title={object.name} onRefresh={onRefresh} />
       <section className="uo-card uo-object-card">
         <div className="uo-fields">
           <Input
@@ -100,8 +99,8 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
             readOnly={!editable}
             onChange={editable ? set('customer') : undefined}
           />
-          <Input label={ui.fieldIntegrator} value={object.integrator} readOnly />
-          <Input label={ui.fieldId} value={object.id} readOnly />
+          <Input label={ui.fieldIntegrator} value={object.integrator} disabled />
+          <Input label={ui.fieldId} value={object.id} disabled />
         </div>
         {editable && (
           <div className="uo-saveline">
