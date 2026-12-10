@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { listenNotices } from './notice-channel.mjs';
 import { useNotifications } from '@salutejs/sdds-serv';
 import CloseOutline from '@salutejs/sdds-icons/16/CloseOutline';
 import DoneCircleFill from '@salutejs/sdds-icons/16/DoneCircleFill';
@@ -63,6 +64,7 @@ export function CabinetNotifyScope({ children }) {
     },
     [addNotification, closeNotification],
   );
+  useEffect(() => listenNotices(notify), [notify]);
   return <Notify.Provider value={notify}>{children}</Notify.Provider>;
 }
 

@@ -57,6 +57,37 @@ test('encoded status changes only along allowed edges; errors leave the input un
     );
 });
 
+test('наладчик обязателен для изменённой квартиры, а не для неизменённой соседней записи', () => {
+  for (const schema of [2, 3]) {
+    const previous = {
+      schema,
+      rows: [
+        {
+          id: 'old',
+          number: '9',
+          tpl: 't',
+          ...(schema === 2 ? { started: true } : { kitStatus: 'K3' }),
+        },
+        {
+          id: 'ok',
+          number: '8',
+          tpl: 't',
+          worker: 'w2',
+          ...(schema === 2 ? {} : { kitStatus: 'K2' }),
+        },
+      ],
+    };
+    const state = {
+      ...previous,
+      rows: previous.rows.map((r) => (schema === 3 ? projectKitFlags(r) : { ...r })),
+    };
+    state.rows[1].started = true;
+    assert.equal(packKitState(state, previous).rows[1].kitStatus, 'K3');
+    state.rows[0].number = '10';
+    assert.throws(() => packKitState(state, previous), /необходим наладчик/);
+  }
+});
+
 test('manual return keeps its own workflow across waiting, resuming, pausing and resealing', () => {
   let state = { schema: 3, rows: [{ id: 'a', tpl: 't', worker: 'w', kitStatus: 'K5' }] };
   function write(update, target) {

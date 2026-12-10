@@ -8,6 +8,7 @@ import { seedArchiveRecords } from '../archive/demo-fixtures.mjs';
 import { migrateRegistryState, objectId } from '../api/registry-state.mjs';
 import { demoCodeLedger, demoTemplateContent } from '../api/demo-templates.mjs';
 import { seedInstallerExamples } from './installer-examples.mjs';
+import { demoSeedVersion } from './seed-version.mjs';
 
 const clone = (value) => structuredClone(value);
 
@@ -23,6 +24,7 @@ export function initialRegistryState() {
     { schema: 1, revision: 0, rows: seed },
     { templateContent: demoTemplateContent },
   );
+  state.demoSeedVersion = demoSeedVersion;
   state.codeLedger = clone(demoCodeLedger);
   for (const row of state.rows) {
     const alreadyAssembled = row.sealed || row.kitStatus === 'K6';

@@ -14,9 +14,13 @@ export async function createApplicationApi(options = {}) {
   if (!demoBuild || mode !== 'demo')
     throw new ApplicationApiError('CONFIG', 'Неизвестный режим API');
   const { createDemoApplicationApi } = await import('../demo/application-api.mjs');
-  return createDemoApplicationApi(options.storage || globalThis.localStorage, {
-    tabSession: options.storage ? undefined : globalThis.sessionStorage,
-  });
+  const { versionedDemoStorage } = await import('../demo/versioned-storage.mjs');
+  return createDemoApplicationApi(
+    versionedDemoStorage(options.storage || globalThis.localStorage, options.notify),
+    {
+      tabSession: options.storage ? undefined : globalThis.sessionStorage,
+    },
+  );
 }
 
 export function createLazyApplicationApi(options = {}) {

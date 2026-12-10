@@ -39,8 +39,8 @@ const edges = {
 export const mayTransition = (from, to) =>
   Object.hasOwn(edges, from) && (from === to || edges[from].includes(to));
 const oldFields = ['started', 'paused', 'sealed', 'rework', 'shipped', 'service', 'resident'];
-const invalid = (message) => {
-  throw Object.assign(new Error(message), { code: 'INVALID_KIT_STATUS' });
+const invalid = (message, reason) => {
+  throw Object.assign(new Error(message), { code: 'INVALID_KIT_STATUS', reason });
 };
 
 // Данные заявки и возврата сохраняются отдельно: это история работ, а не дополнительные
@@ -121,31 +121,45 @@ export function unpackStoredKitState(state) {
   };
 }
 
+export function validKitWorker(row, status) {
+  return (
+    ['K1', 'K2'].includes(status) || Boolean(typeof row.worker === 'string' && row.worker.trim())
+  );
+}
+
 function requireKitWorker(row, status) {
-  if (!['K1', 'K2'].includes(status) && !(typeof row.worker === 'string' && row.worker.trim()))
-    invalid('Для этого статуса необходим наладчик');
+  if (!validKitWorker(row, status))
+    invalid('Для этого статуса необходим наладчик', 'KIT_OWNER_REQUIRED');
+}
+
+function storedKitRow(row, kitStatus) {
+  const stored = { ...row, kitStatus };
+  for (const key of oldFields) delete stored[key];
+  return stored;
 }
 
 // Родительский статус берётся из предыдущей записи хранилища, не из тела запроса.
 export function packKitState(state, previous) {
-  const before = new Map(
-    previous?.rows.map((row) => [
-      row.id,
-      previous.schema === 3 ? row.kitStatus : statusAfterCommand(row, previous.services),
-    ]) || [],
-  );
+  const before = new Map(previous?.rows.map((row) => [row.id, row]) || []);
   const rows = state.rows.map((row) => {
-    const prior = before.get(row.id);
+    const old = before.get(row.id);
+    const prior =
+      old && (previous.schema === 3 ? old.kitStatus : statusAfterCommand(old, previous.services));
     if (previous?.schema === 3 && row.kitStatus && prior && row.kitStatus !== prior)
       invalid('Прямая запись статуса комплекта запрещена');
     const kitStatus = statusAfterCommand(row, state.services);
-    requireKitWorker(row, kitStatus);
+    const stored = storedKitRow(row, kitStatus);
+    // Новая/изменённая строка проверяется независимо от соседей. Сравнение требуется
+    // лишь для строки без исполнителя; операции над сервисом могут менять статус косвенно.
+    if (
+      !validKitWorker(row, kitStatus) &&
+      (!old || JSON.stringify(storedKitRow(old, prior)) !== JSON.stringify(stored))
+    )
+      requireKitWorker(row, kitStatus);
     if (previous && !prior && !['K1', 'K2'].includes(kitStatus))
       invalid('Начальный статус новой квартиры недопустим');
     if (prior && !mayTransition(prior, kitStatus))
       invalid(`Переход статуса комплекта ${prior} → ${kitStatus} запрещён`);
-    const stored = { ...row, kitStatus };
-    for (const key of oldFields) delete stored[key];
     return stored;
   });
   return { ...state, schema: 3, rows };
