@@ -45,7 +45,7 @@ const spec = {
     roles: ['admin', 'rp', 'engineer', 'dev'],
     response: {
       objectName: 'string',
-      summary: '«<объект> · В команде N[ · РП a · Инженеры b · Наладчики c]»',
+      summary: '«<объект> · Пользователей в объекте: N»',
       actions: "Array<'editTeam'|'openAllPeople'> – выдаются только реализованные",
       manageableRoles: 'Role[]',
       roleFilterOptions: 'Array<{ id: "" | Role, label }>',
@@ -159,7 +159,7 @@ const spec = {
     roles: ['admin', 'rp', 'dev'],
     response: {
       title: 'string',
-      subtitle: '«Общий реестр организации» | «Пул сотрудников вашей стороны»',
+      subtitle: '«Всего сотрудников: N» – размер пула по стороне',
       actions: "['createEmployee']",
       roleFilterOptions: 'Array<{ id, label }>',
       stateOptions: "Array<{ id: 'active'|'inactive'|'all', label }>",

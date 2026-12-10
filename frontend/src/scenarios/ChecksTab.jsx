@@ -15,7 +15,7 @@ import {
   saveEngineerCheck,
 } from './checks.mjs';
 import { CHECKS_TEXT, EDITOR_TEXT, OPTIONS, engineerCheckBadge } from './texts.mjs';
-import { useLocalToast } from './useLocalToast.mjs';
+import { notifyFailure } from '../notice-channel.mjs';
 import './scenarios.css';
 
 function AutoChecksHint({ t }) {
@@ -104,10 +104,9 @@ function CheckDialog({ t, index, nextId, onToast, onSave, onClose }) {
 
 /**
  * @param {{ draft: object, readOnly: boolean, onChange: (next: object) => void,
- *           nextId: (prefix: string) => string, toast?: (text: string) => void, onToast?: (text: string) => void }} props
+ *           nextId: (prefix: string) => string }} props
  */
-export function ChecksTab({ draft: t, readOnly, onChange, nextId, toast: ctxToast, onToast }) {
-  const { toast, message } = useLocalToast(ctxToast || onToast);
+export function ChecksTab({ draft: t, readOnly, onChange, nextId }) {
   const [dialog, setDialog] = useState(null);
   const checks = engineerChecks(t);
   const apply = (patch) => onChange({ ...t, ...patch });
@@ -167,18 +166,13 @@ export function ChecksTab({ draft: t, readOnly, onChange, nextId, toast: ctxToas
           t={t}
           index={dialog.index}
           nextId={nextId}
-          onToast={toast}
+          onToast={notifyFailure}
           onClose={() => setDialog(null)}
           onSave={(patch) => {
             apply(patch);
             setDialog(null);
           }}
         />
-      ) : null}
-      {message ? (
-        <div className="sc-toast" role="status">
-          {message}
-        </div>
       ) : null}
     </div>
   );

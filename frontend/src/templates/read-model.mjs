@@ -394,10 +394,13 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
       versions,
     };
   });
+  const familyCount = new Set(
+    state.templates.filter((item) => item.obj === objectId).map((item) => item.family),
+  ).size;
   return {
     object: { id: object.id, name: object.name },
     mode: canManage ? 'manage' : 'view',
-    subtitle: `${object.name} · ${canManage ? 'Независимые версии конфигурации' : 'Только просмотр'}`,
+    subtitle: `${object.name} · Шаблонов: ${familyCount}`,
     // export: операция есть в контракте, но в UI 8.12 недостижима (нет чекбоксов) – решение /root.
     capabilities: { create: canManage, import: canManage, export: canManage },
     query: q,

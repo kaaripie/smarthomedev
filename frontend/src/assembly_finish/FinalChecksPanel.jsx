@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
 import { configuration } from '../template-versions.mjs';
@@ -19,7 +20,7 @@ function ScenarioRecipe({ snapshot, scenario }) {
   );
   return (
     <>
-      {r.issuesText && <p className="scenario-config-error">{r.issuesText}</p>}
+      {r.issuesText && <NegativeNotice text={r.issuesText} />}
       <div className="scenario-recipe">
         <div>
           <strong>ЕСЛИ</strong>

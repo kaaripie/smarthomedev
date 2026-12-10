@@ -98,10 +98,6 @@
   flex-wrap: nowrap;
   gap: 0.375rem;
 }
-.templates-family .templates-delete-action {
-  --plasma-button-color: var(--text-negative);
-  --plasma-button-text-color: var(--text-negative);
-}
 .templates-head-actions {
   flex-wrap: nowrap;
 }

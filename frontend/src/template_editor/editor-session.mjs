@@ -55,7 +55,7 @@ export function createEditorSession({
     state = { ...state, ...patch };
     for (const fn of listeners) fn(state);
   };
-  const toast = (text) => (text ? { text, id: ++toastSeq } : state.toast);
+  const toast = (text, view = 'positive') => (text ? { text, id: ++toastSeq, view } : state.toast);
   const editable = () => state.view?.mode === 'edit';
   const edit = (draft, extra = {}) => set({ draft, dirty: true, ...extra });
   // Слой размещения правится в черновике и в режиме редакции опубликованной версии.
@@ -64,7 +64,7 @@ export function createEditorSession({
     if (!layoutEditable() || next === state.draft) return;
     if (JSON.stringify(next) !== JSON.stringify(state.draft)) edit(next);
   };
-  const say = (text) => set({ toast: toast(text) });
+  const say = (text, view = 'negative') => set({ toast: toast(text, view) });
 
   const session = {
     get state() {
@@ -108,14 +108,14 @@ export function createEditorSession({
       if (!editable()) return { ok: false };
       const r = addRoom(state.draft, name, session.nextId('room'));
       if (r.ok) edit(r.draft, { toast: toast(r.message) });
-      else set({ toast: toast(r.message) });
+      else set({ toast: toast(r.message, 'negative') });
       return r;
     },
 
     renameRoom(id, name) {
       if (!editable()) return { ok: false };
       const r = renameRoom(state.draft, id, name);
-      if (!r.ok) set({ toast: toast(r.message) });
+      if (!r.ok) set({ toast: toast(r.message, 'negative') });
       else if (!r.noop) edit(r.draft);
       return r;
     },
@@ -137,14 +137,14 @@ export function createEditorSession({
       if (!editable()) return { ok: false };
       const r = changeModel(cat, state.draft, code, modelId);
       if (r.ok) edit(r.draft, { toast: toast(r.message) });
-      else set({ toast: toast(r.message) });
+      else set({ toast: toast(r.message, 'negative') });
       return r;
     },
 
     changeParent(code, headCode) {
       if (!editable()) return { ok: false };
       const r = changeParent(cat, state.draft, code, headCode, hasScenarioHint);
-      if (!r.ok) set({ toast: toast(r.message) });
+      if (!r.ok) set({ toast: toast(r.message, 'negative') });
       else if (!r.noop) edit(r.draft, { toast: toast(r.message) });
       return r;
     },
@@ -162,7 +162,7 @@ export function createEditorSession({
       }
       const all = validateTemplate(cat, state.draft, { scenarioErrors });
       const text = all.length ? DRAFT_TEXT.appliedCheckScenarios : DRAFT_TEXT.applied;
-      say(text);
+      say(text, all.length ? 'negative' : 'positive');
       return { ok: true, message: text };
     },
 
@@ -253,7 +253,7 @@ export function createEditorSession({
         set({ busy: false });
         return { ok: true, preview };
       } catch (error) {
-        set({ busy: false, toast: toast(error.message) });
+        set({ busy: false, toast: toast(error.message, 'negative') });
         return { ok: false, error };
       }
     },
@@ -286,7 +286,7 @@ export function createEditorSession({
         });
         return { ok: true, result: out.result };
       } catch (error) {
-        set({ busy: false, toast: toast(error.message) });
+        set({ busy: false, toast: toast(error.message, 'negative') });
         return { ok: false, error };
       }
     },
@@ -295,7 +295,7 @@ export function createEditorSession({
     planDelete(code) {
       if (!editable()) return { ok: false };
       const r = planDeletePosition(cat, state.draft, code, scenariosUsing);
-      if (!r.ok) set({ toast: toast(r.message) });
+      if (!r.ok) set({ toast: toast(r.message, 'negative') });
       return r;
     },
     confirmDelete(plan) {
@@ -312,7 +312,7 @@ export function createEditorSession({
       if (!editable()) return { ok: false };
       const checked = validateNewPosition(cat, state.draft, input);
       if (!checked.ok) {
-        set({ toast: toast(checked.message) });
+        set({ toast: toast(checked.message, 'negative') });
         return checked;
       }
       set({ busy: true });
@@ -336,7 +336,7 @@ export function createEditorSession({
         });
         return { ok: true, code };
       } catch (error) {
-        set({ busy: false, toast: toast(error.message) });
+        set({ busy: false, toast: toast(error.message, 'negative') });
         return { ok: false, message: error.message, error };
       }
     },
@@ -368,7 +368,7 @@ export function createEditorSession({
             dirty: true,
             busy: false,
             selected,
-            toast: toast('Новые изменения ещё не сохранены'),
+            toast: toast('Новые изменения ещё не сохранены', 'negative'),
           });
           return { ok: true };
         }
@@ -382,7 +382,7 @@ export function createEditorSession({
         });
         return { ok: true };
       } catch (error) {
-        set({ busy: false, toast: toast(error.message) });
+        set({ busy: false, toast: toast(error.message, 'negative') });
         return { ok: false, error };
       }
     },

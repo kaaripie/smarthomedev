@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H5 } from '@salutejs/sdds-serv';
 import { CabinetTable } from '../CabinetData.jsx';
@@ -40,7 +41,6 @@ export function ApartmentImportDialog({
   objectLabel,
   query,
   run,
-  error,
   toast,
   onClose,
   onDone,
@@ -157,16 +157,7 @@ export function ApartmentImportDialog({
       </label>
       <div aria-live="polite">
         {state.phase === 'reading' && <p className="muted">Проверка файла…</p>}
-        {state.phase === 'failed' && (
-          <div role="alert" className="registry-notice-warn">
-            {state.message}
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="registry-notice-warn">
-            {error}
-          </div>
-        )}
+        {state.phase === 'failed' && <NegativeNotice text={state.message} />}
         {counts && (
           <section aria-label="Результаты проверки">
             <H5 role="heading" aria-level={3}>

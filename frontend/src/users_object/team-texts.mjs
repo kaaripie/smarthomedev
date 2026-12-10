@@ -20,8 +20,6 @@ export const teamMessages = Object.freeze({
 export const teamUi = Object.freeze({
   allPeople: 'Все сотрудники',
   allPeopleTitle: 'Все сотрудники',
-  allPeopleAdmin: 'Общий реестр организации',
-  allPeopleSide: 'Пул сотрудников вашей стороны',
   createEmployee: 'Создать сотрудника',
   rosterSearch: 'Поиск в реестре',
   stateFilter: 'Активность сотрудников',

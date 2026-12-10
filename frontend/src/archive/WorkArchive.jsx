@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState, useId } from 'react';
 import { BodyS, Button, H3, TextField } from '@salutejs/sdds-serv';
 import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
@@ -199,8 +200,8 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           {select('workType', 'Вид работ', choices('types'))}
         </div>
       </CabinetDisclosure>
-      {error && <p role="alert">{error}</p>}
-      {invalid && <p role="alert">Дата окончания раньше даты начала</p>}
+      {error && <NegativeNotice text={error} />}
+      {invalid && <NegativeNotice text="Дата окончания раньше даты начала" />}
       {!error && !data && <p role="status">Загрузка архива…</p>}
       {data && !invalid && (
         <>

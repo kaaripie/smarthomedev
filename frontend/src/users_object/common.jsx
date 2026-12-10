@@ -1,6 +1,7 @@
 // Общие элементы предметных страниц UC-01. Данные – только из applicationApi (props.api).
+import { NegativeNotice } from '../notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
 import { ui } from './texts.mjs';
 
 // Чтение через API: устаревшие ответы отбрасываются, ошибки показываются, reload() – повтор.
@@ -58,7 +59,7 @@ export function EmptyState({ title, hint }) {
 
 export function ErrorNote({ error }) {
   if (!error) return null;
-  return <Note role="alert" view="negative" size="s" text={error.message || String(error)} />;
+  return <NegativeNotice text={error.message || String(error)} />;
 }
 
 export function StatusNote({ text }) {
@@ -121,9 +122,7 @@ export function RoleBadges({ labels }) {
   return (
     <span className="uo-badges">
       {labels.map((label) => (
-        <span key={label} className="uo-badge">
-          {label}
-        </span>
+        <Badge key={label} size="m" appearance="transparent" text={label} />
       ))}
     </span>
   );

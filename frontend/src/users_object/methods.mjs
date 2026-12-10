@@ -231,18 +231,13 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
         const team = ctx.state.people.filter(
           (p) => p.active && p.objects.includes(ctx.objectId) && canSee(ctx, p),
         );
-        const count = (role) => team.filter((p) => p.roles.includes(role)).length;
         const q = text(input.q).toLocaleLowerCase('ru-RU');
         const role = typeof input.filterRole === 'string' ? input.filterRole : '';
         const admin = ctx.me.roles.includes('admin');
         return {
           objectId: object.id,
           objectName: object.name,
-          summary:
-            `${object.name} · В команде ${team.length}` +
-            (side(ctx.me) === 'integrator'
-              ? ` · РП ${count('rp')} · Инженеры ${count('engineer')} · Наладчики ${count('tech')}`
-              : ''),
+          summary: `${object.name} · Пользователей в объекте: ${team.length}`,
           // Кнопки заголовка прототипа: при праве записи – «Состав команды» и «Все сотрудники».
           actions: edit && canUseRegistry(ctx) ? ['openTeamEditor', 'openAllPeople'] : [],
           manageableRoles: manageableRoles(ctx),

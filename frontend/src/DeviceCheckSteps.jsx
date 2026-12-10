@@ -1,4 +1,6 @@
-import React, { useRef, useState } from 'react';
+import { NegativeNotice } from './notify.jsx';
+import { notifyFailure } from './notice-channel.mjs';
+import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
 import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.mjs';
 import { createDeviceLabelHtml } from './device-label-document.mjs';
@@ -17,6 +19,16 @@ export function DeviceCheckSteps({
   children,
 }) {
   const check = position.check;
+  const submitted = useRef(false);
+  const status = check.operation?.status;
+  const operationText = check.operation?.text;
+  useEffect(() => {
+    if (!submitted.current) return;
+    if (status === 'unknown' || status === 'interrupted') {
+      submitted.current = false;
+      notifyFailure(operationText);
+    } else if (check.settings.done) submitted.current = false;
+  }, [status, operationText, check.settings.done]);
   const known = (n) => check.channels?.some((ch) => ch.index === n);
   const channel = known(chosen)
     ? chosen
@@ -70,11 +82,6 @@ export function DeviceCheckSteps({
           </div>
         ) : (
           <>
-            {check.operation && (
-              <BodyS role="note" className="notice-warn">
-                {check.operation.text}
-              </BodyS>
-            )}
             {check.operation?.status === 'unknown' && (
               <div className="flow-actions">
                 <Button
@@ -90,11 +97,7 @@ export function DeviceCheckSteps({
             {check.operation?.status === 'unknown' && (
               <BodyS>{OPERATION_TEXT.unknownReplace}</BodyS>
             )}
-            {check.settings.stale && (
-              <BodyS role="note" className="notice-warn">
-                {CHECK_TEXT.staleSettings}
-              </BodyS>
-            )}
+            {check.settings.stale && <NegativeNotice text={CHECK_TEXT.staleSettings} />}
             {!check.settings.unresolved && (
               <Button
                 text={CHECK_TEXT.applySettings}
@@ -102,11 +105,13 @@ export function DeviceCheckSteps({
                 size="xs"
                 disabled={busy || !check.settings.canApply}
                 title={check.bound ? '' : CHECK_TEXT.bindFirst}
-                onClick={() =>
-                  run((api, expectedRevision) =>
+                onClick={async () => {
+                  submitted.current = true;
+                  const accepted = await run((api, expectedRevision) =>
                     api.applyDeviceSettings({ ...base, expectedRevision }),
-                  )
-                }
+                  );
+                  if (!accepted) submitted.current = false;
+                }}
               />
             )}
           </>

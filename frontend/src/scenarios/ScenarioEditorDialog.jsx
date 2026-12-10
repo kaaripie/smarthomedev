@@ -1,8 +1,9 @@
 // Диалог «Новый сценарий» / «Редактирование сценария» / «Сценарий · только чтение» на SDDS.
 // Перенос showScenarioEditor/openScenarioReadonly эталона v8.12. Вся логика — в editor.mjs:
-// компонент держит только буфер, блок ошибок и открытое меню добавления.
+// Компонент держит буфер и открытое меню добавления.
 // Сохранение отдаёт новый список сценариев наружу (onCommit), запись черновика — у template_editor.
 import React, { useEffect, useRef, useState } from 'react';
+import { notifyFailure } from '../notice-channel.mjs';
 import { BodyS, Button, H5, Select, TextField } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
 import { scenarioEditor as E, scenarioModel as M } from './v8_12.mjs';
@@ -418,7 +419,6 @@ export function ScenarioEditorDialog({
   onClose,
 }) {
   const [buffer, setBuffer] = useState(opened.buffer);
-  const [errors, setErrors] = useState([]);
   const [menu, setMenu] = useState(null);
   const [focusAt, setFocusAt] = useState(null);
   const bodyRef = useRef(null);
@@ -448,8 +448,7 @@ export function ScenarioEditorDialog({
   const commit = () => {
     const r = E.commitScenario(t, buffer, opened.index, nextId);
     if (r.errors) {
-      setErrors(r.errors);
-      bodyRef.current?.closest('.te-modal')?.scrollTo({ top: 0 });
+      notifyFailure(r.errors.join('\n'));
       return;
     }
     onCommit(r.scenarios);
@@ -502,13 +501,6 @@ export function ScenarioEditorDialog({
       onClose={onClose}
     >
       <div className="sc-editor sc-dialog" ref={bodyRef}>
-        {errors.length && !ro ? (
-          <div id="scenarioErrors" className="sc-errors" role="alert">
-            {errors.map((e) => (
-              <BodyS key={e}>{e}</BodyS>
-            ))}
-          </div>
-        ) : null}
         <div className="sc-meta">
           <Field
             id="scName"

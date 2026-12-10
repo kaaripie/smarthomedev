@@ -1,3 +1,4 @@
+import { notifyFailure } from '../notice-channel.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, TextArea, TextField } from '@salutejs/sdds-serv';
 import { RegistryModal } from './RegistryModal.jsx';
@@ -14,16 +15,13 @@ function Field({ label, children }) {
 
 // v8.12 openApartmentParams/saveApartmentParams. Форма помнит ревизию, на которой открыта; при её
 // смене сервер отвечает CONFLICT и ничего не записывает. run — useRegistry.runApi.
-export function ApartmentParamsDialog({ apartment, revision, role, run, error, onClose, onDone }) {
+export function ApartmentParamsDialog({ apartment, revision, role, run, onClose, onDone }) {
   const [form, setForm] = useState({
     floor: apartment.floor == null ? '' : String(apartment.floor),
     section: apartment.section == null ? '' : String(apartment.section),
     extra: apartment.extra || '',
   });
   const [snapshot, setSnapshot] = useState(revision);
-  const [message, setMessage] = useState('');
-  // Ошибка модели показывается только после отправки этой формы, а не прежняя ошибка карточки.
-  const [tried, setTried] = useState(false);
   const floor = useRef(null);
   useEffect(() => {
     const timer = setTimeout(() => floor.current?.focus(), 0);
@@ -32,9 +30,7 @@ export function ApartmentParamsDialog({ apartment, revision, role, run, error, o
   const set = (key) => (event) => setForm((value) => ({ ...value, [key]: event.target.value }));
   async function submit() {
     const local = apartmentParamsError(form);
-    if (local) return setMessage(local);
-    setMessage('');
-    setTried(true);
+    if (local) return notifyFailure(local);
     const result = await run(async (api) => {
       try {
         return await api.updateApartmentParams({
@@ -51,7 +47,6 @@ export function ApartmentParamsDialog({ apartment, revision, role, run, error, o
     });
     if (result) onDone(result.message);
   }
-  const shown = message || (tried ? error : '');
   return (
     <RegistryModal
       id="apartment-params"
@@ -122,11 +117,6 @@ export function ApartmentParamsDialog({ apartment, revision, role, run, error, o
           />
         </Field>
       </div>
-      {shown && (
-        <div role="alert" className="registry-notice-warn">
-          {shown}
-        </div>
-      )}
     </RegistryModal>
   );
 }

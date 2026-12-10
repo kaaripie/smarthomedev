@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { listenNotices } from './notice-channel.mjs';
 import { useNotifications } from '@salutejs/sdds-serv';
 import CloseOutline from '@salutejs/sdds-icons/16/CloseOutline';
 import DoneCircleFill from '@salutejs/sdds-icons/16/DoneCircleFill';
@@ -63,7 +64,17 @@ export function CabinetNotifyScope({ children }) {
     },
     [addNotification, closeNotification],
   );
+  useEffect(() => listenNotices(notify), [notify]);
   return <Notify.Provider value={notify}>{children}</Notify.Provider>;
 }
 
 export const useCabinetNotify = () => useContext(Notify);
+
+// Ошибка приходит из уже загруженной модели. В дереве страницы её не дублируем.
+export function NegativeNotice({ text }) {
+  const notify = useCabinetNotify();
+  useEffect(() => {
+    if (text) notify(text, { view: 'negative' });
+  }, [notify, text]);
+  return null;
+}

@@ -90,7 +90,11 @@ test('HTTP: передать → отозвать → история → пер�
   card = await openApartment(page, '302');
   const before = await standState(page.request);
   await button(card, 'Начать работу по сервису').click();
-  await toast(page, 'Сначала приостановите квартиру 201');
+  await expect(
+    page
+      .getByRole('alert', { name: 'Уведомление' })
+      .filter({ hasText: 'Сначала приостановите квартиру 201' }),
+  ).toBeVisible();
   expect((await standState(page.request)).revision).toBe(before.revision);
   await page.screenshot({ path: info.outputPath('http-service-blocked.png') });
 

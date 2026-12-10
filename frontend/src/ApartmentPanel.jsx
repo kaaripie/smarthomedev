@@ -189,11 +189,6 @@ export function ApartmentPanel({
         </div>
         {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
         {!apartment.resident && !previous && responsibleStrip}
-        {model.error && (
-          <BodyS role="alert" className="feedback problem">
-            {model.error}
-          </BodyS>
-        )}
         {!apartment.resident &&
           !apartment.shipped &&
           !['dev', 'manager'].includes(role) &&
@@ -315,7 +310,6 @@ export function ApartmentPanel({
           revision={model.registry.revision}
           role={role}
           run={model.runApi}
-          error={model.error}
           onClose={() => setParams(false)}
           onDone={(message) => {
             setParams(false);

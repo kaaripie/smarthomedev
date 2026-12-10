@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { CabinetSegments } from '../CabinetSegments.jsx';
 import { Badge, Button, Tabs, TabItem } from '@salutejs/sdds-serv';
@@ -96,7 +97,7 @@ export function ArchiveCard({ id, readArchive, revision }) {
   }
   return (
     <section className="handoff-archive" aria-label="Архивный снимок">
-      {error && <p role="alert">{error}</p>}
+      {error && <NegativeNotice text={error} />}
       {!data && !error && <p role="status">Загрузка архивного снимка…</p>}
       {data && (
         <>

@@ -1,3 +1,5 @@
+import { notifyFailure } from '../notice-channel.mjs';
+import { NegativeNotice } from '../notify.jsx';
 // Сервисная заявка в карточке квартиры (UC-18). Эталон – прототип v8.12: serviceBannerHTML,
 // serviceHistory, requestService, decideService, withdrawServiceRequest, startServiceWork,
 // completeServicePrompt. Права, блокеры и доступные действия вычисляет сервер ЛК
@@ -288,7 +290,7 @@ export function ServicePanel({
       onChanged?.(done);
       await load();
     } catch (failure) {
-      notify(failure.message);
+      notifyFailure(failure.message);
       if (
         failure.code === 'CONFLICT' ||
         failure.code === 'FORBIDDEN' ||
@@ -307,7 +309,7 @@ export function ServicePanel({
     return (
       <section className="service-panel" aria-label="Сервис">
         {secondaryAction}
-        <BodyS className="shipments-error">{error}</BodyS>
+        <NegativeNotice text={error} />
       </section>
     );
   }
@@ -316,13 +318,13 @@ export function ServicePanel({
   const request = view.actions.requestService;
 
   const openCreate = () => {
-    if (!request.allowed) return notify(request.blocker?.message);
+    if (!request.allowed) return notifyFailure(request.blocker?.message);
     setDialog({ kind: 'create', problem: '', place: '', key: newKey() });
   };
   const submitCreate = () => {
     const problem = dialog.problem.trim();
-    if (!problem) return notify(serviceTexts.noProblem);
-    if (!servicePlaces.includes(dialog.place)) return notify(serviceTexts.noPlace);
+    if (!problem) return notifyFailure(serviceTexts.noProblem);
+    if (!servicePlaces.includes(dialog.place)) return notifyFailure(serviceTexts.noPlace);
     run('createServiceRequest', {
       apartmentId,
       problem,
@@ -332,7 +334,7 @@ export function ServicePanel({
   };
   const submitDecision = () => {
     const comment = dialog.comment.trim();
-    if (dialog.kind === 'reject' && !comment) return notify(serviceTexts.noRejectReason);
+    if (dialog.kind === 'reject' && !comment) return notifyFailure(serviceTexts.noRejectReason);
     run(dialog.kind === 'reject' ? 'rejectServiceRequest' : 'approveServiceRequest', {
       requestId: open.id,
       comment,
@@ -340,15 +342,15 @@ export function ServicePanel({
   };
   const submitComplete = () => {
     const completion = dialog.completion.trim();
-    if (!completion) return notify(serviceTexts.noCompletion);
-    if (!dialog.workTypes.length) return notify('Укажите вид выполненных работ');
+    if (!completion) return notifyFailure(serviceTexts.noCompletion);
+    if (!dialog.workTypes.length) return notifyFailure('Укажите вид выполненных работ');
     run('completeServiceWork', { requestId: open.id, completion, workTypes: dialog.workTypes });
   };
   // Пауза/возобновление – рабочая команда сессии наладчика (changeWorkSession) с ревизией
   // реестра: устаревшая вкладка получает отказ без записи.
   const session = (action) => {
     if (action === 'pause' && !pauseReasons.includes(dialog.reason))
-      return notify('Выберите причину паузы');
+      return notifyFailure('Выберите причину паузы');
     return run('changeWorkSession', {
       rowId: apartmentId,
       action,
@@ -364,7 +366,7 @@ export function ServicePanel({
     pause: () => setDialog({ kind: 'pause', reason: '' }),
     resume: () => session('resume'),
     complete: () => {
-      if (open.blockers?.complete) return notify(open.blockers.complete.message);
+      if (open.blockers?.complete) return notifyFailure(open.blockers.complete.message);
       setDialog({ kind: 'complete', completion: '', workTypes: open.workTypes || [] });
     },
   };

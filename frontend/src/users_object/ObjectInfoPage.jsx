@@ -2,7 +2,7 @@
 // Эталон – прототип v8.12: info(), saveObjectInfo(), hotel(), newObject().
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
-import { Dialog, EmptyState, ErrorNote, Field, Heading, Loading, useApiQuery } from './common.jsx';
+import { Dialog, ErrorNote, Field, Heading, Loading, useApiQuery } from './common.jsx';
 import { ui } from './texts.mjs';
 import './users-object.css';
 
@@ -46,12 +46,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
     }
   }, [info.data]);
 
-  if (info.error && !info.data)
-    return info.error.code === 'FORBIDDEN' ? (
-      <EmptyState title="Нет доступа" hint={info.error.message} />
-    ) : (
-      <ErrorNote error={info.error} />
-    );
+  if (info.error && !info.data) return <ErrorNote error={info.error} />;
   if (!info.data || !draft) return <Loading />;
   const { object, editable } = info.data;
   const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));

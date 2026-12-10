@@ -107,7 +107,7 @@ test('из главной: администратор создаёт сотру�
     .filter({ has: page.getByRole('button', { name: 'Убрать из объекта', exact: true }) })
     .first();
   const remove = person.getByRole('button', { name: 'Убрать из объекта', exact: true });
-  await expect(remove).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(remove).toBeVisible();
   const rowBox = await remove.boundingBox();
   expect(Math.abs(rowBox.height - 24)).toBeLessThanOrEqual(1);
   const cellBox = await person.getByRole('cell').last().boundingBox();

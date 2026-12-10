@@ -103,19 +103,26 @@ function ReceiptQr({ url }) {
   return src ? <img className="resident-qr" src={src} alt="QR ссылки получения дома" /> : null;
 }
 
-export function ResidentScreen({ screen, onAction, busyAction, offline, onRetry }) {
+export function ResidentScreen({ screen, onAction, busyAction, offline, onRetry, onNotice }) {
+  const negative = ['error', 'warning'].includes(screen.notice?.kind);
+  const notice = negative ? screen.notice.text : '';
+  useEffect(() => {
+    if (notice) onNotice(notice);
+  }, [notice, onNotice]);
+  useEffect(() => {
+    if (offline)
+      onNotice(
+        'Не удаётся загрузить страницу. Проверьте подключение к интернету и обновите страницу. Ваше приглашение при этом не пострадало.',
+      );
+  }, [offline, onNotice]);
   const live = screen.busy ? { 'aria-busy': true, role: 'status' } : {};
   return (
     <main className="resident-page">
       <div className="resident-brand">Салют · Умный дом</div>
       {offline && (
-        <div className="resident-offline" role="alert">
-          Не удаётся загрузить страницу. Проверьте подключение к интернету и обновите страницу. Ваше
-          приглашение при этом не пострадало.{' '}
-          <Button size="s" view="clear" type="button" onClick={onRetry}>
-            Обновить страницу
-          </Button>
-        </div>
+        <Button size="s" view="clear" type="button" onClick={onRetry}>
+          Обновить страницу
+        </Button>
       )}
       <section className="resident-card" data-state={screen.state} {...live}>
         <h1>{screen.title}</h1>
@@ -130,13 +137,8 @@ export function ResidentScreen({ screen, onAction, busyAction, offline, onRetry 
             )}
           </div>
         )}
-        {screen.notice && (
-          <div
-            className={`resident-${screen.notice.kind}`}
-            role={screen.notice.kind === 'error' ? 'alert' : undefined}
-          >
-            {screen.notice.text}
-          </div>
+        {screen.notice && !negative && (
+          <div className={`resident-${screen.notice.kind}`}>{screen.notice.text}</div>
         )}
         {screen.heading && <h2>{screen.heading}</h2>}
         {screen.paragraphs.map((text) => (
@@ -252,7 +254,7 @@ export const failureOf = (error) => ({
   retryAfter: error?.retryAfter ?? null,
 });
 
-export function ResidentApp({ token, api = defaultApi }) {
+export function ResidentApp({ token, api = defaultApi, onNotice }) {
   useSecretPageHead();
   const load = useCallback(() => api.getResidentPage(token), [api, token]);
   const {
@@ -312,6 +314,7 @@ export function ResidentApp({ token, api = defaultApi }) {
   return (
     <ResidentScreen
       screen={screen}
+      onNotice={onNotice}
       onAction={onAction}
       busyAction={busyAction}
       offline={offline}

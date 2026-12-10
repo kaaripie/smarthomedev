@@ -283,9 +283,12 @@ test('UC-08: неизвестный исход применения настро
   // Перезагрузка страницы: демо-сервер читает состояние заново (сид не повторяется).
   dialog = await open(page);
   card = await select(dialog, 'S2');
-  await expect(card).toContainText(
-    'Устройство могло принять настройки. Результат не подтверждён, поэтому повторное применение заблокировано.',
-  );
+  const previousFailure = 'повторное применение заблокировано';
+  const warning = page
+    .getByRole('alert', { name: 'Уведомление' })
+    .filter({ hasText: previousFailure });
+  await expect(warning).toHaveCount(0);
+  await expect(card).not.toContainText(previousFailure);
   await expect(
     card.getByRole('button', { name: 'Применить настройки к устройству', exact: true }),
   ).toHaveCount(0);
@@ -296,6 +299,8 @@ test('UC-08: неизвестный исход применения настро
     'Для продолжения можно выбрать другой экземпляр через «Заменить устройство».',
   );
   expect((await stored(page)).revision).toBe(before);
+  await expect(warning).toHaveCount(0);
+  await expect(card).not.toContainText(previousFailure);
   await expect(card.getByRole('button', { name: 'Включить', exact: true })).toBeDisabled();
   await card.screenshot({ path: 'test-results/device-settings-unknown-card.png' });
   // Другой экземпляр в том же слоте не наследует долг, возврат прежнего — снова блок (после reload).
@@ -318,10 +323,13 @@ test('UC-08: неизвестный исход применения настро
     card.getByRole('button', { name: 'Применить настройки к устройству', exact: true }),
   ).toHaveCount(1);
   await swap(original);
+  const beforeReopen = await stored(page);
   dialog = await open(page);
   card = await select(dialog, 'S2');
-  await expect(card).toContainText('повторное применение заблокировано');
+  await expect(warning).toHaveCount(0);
+  await expect(card).not.toContainText(previousFailure);
   await expect(
     card.getByRole('button', { name: 'Применить настройки к устройству', exact: true }),
   ).toHaveCount(0);
+  expect(await stored(page)).toEqual(beforeReopen);
 });

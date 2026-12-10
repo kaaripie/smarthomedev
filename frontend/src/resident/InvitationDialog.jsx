@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, Modal, TextArea, TextField } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
@@ -231,11 +232,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
         </H4>
         <div className="invite-modal-body">
           {!view && !error && <BodyS>Загружаем приглашение…</BodyS>}
-          {error && (
-            <p className="invite-notice warn" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <NegativeNotice text={error} />}
           {view && (
             <>
               <div className="invite-status">
@@ -250,11 +247,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
               </div>
               <p className="invite-muted">Ответственный менеджер: {responsibleText(view)}</p>
               {view.blocker && <p className="invite-notice warn">{view.blocker.message}</p>}
-              {ask && (
-                <p className="invite-notice warn" role="alert">
-                  {CONFIRMS[ask](n)}
-                </p>
-              )}
+              {ask && <p>{CONFIRMS[ask](n)}</p>}
               {share && (
                 <div className="invite-columns">
                   <section>

@@ -1,3 +1,5 @@
+import { notifyFailure } from '../notice-channel.mjs';
+import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import RefreshOutline from '@salutejs/sdds-icons/16/RefreshOutline';
 import {
@@ -102,8 +104,7 @@ function ActionButton({ subject, action, text, onClick, view = 'secondary', size
   return (
     <Button
       size={size}
-      view={action === 'delete' ? 'clear' : view}
-      className={action === 'delete' ? 'templates-delete-action' : undefined}
+      view={action === 'delete' ? 'critical' : view}
       text={text}
       disabled={Boolean(subject.blockers[action])}
       onClick={onClick}
@@ -129,7 +130,7 @@ function FamilyBlock({ family, manage, act, external }) {
       width: 128,
       renderCell: (_, row) => (
         <Badge
-          size="s"
+          size="m"
           appearance="transparent"
           text={row.statusLabel}
           view={statusView[row.status]}
@@ -311,7 +312,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
       reload();
       onDone?.(result);
     } catch (failure) {
-      setToast(failure.message || 'Операция не выполнена');
+      notifyFailure(failure.message || 'Операция не выполнена');
       if (failure.code === 'CONFLICT' || failure.code === 'REFRESH_REQUIRED') reload();
     } finally {
       setBusy(false);
@@ -364,9 +365,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
   if (error) {
     return (
       <div>
-        <p role="alert" className="templates-error">
-          {error.message || 'API кабинета недоступен'}
-        </p>
+        <NegativeNotice text={error.message || 'API кабинета недоступен'} />
         {refresh}
       </div>
     );

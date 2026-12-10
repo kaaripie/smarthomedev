@@ -47,7 +47,7 @@ export function ServiceAssignWorker({ model, role, apartment, workers }) {
             </H4>
             <div className="shipments-modal-body">
               {!ready ? (
-                <BodyS role="status">{model.error || 'Проверка доступности…'}</BodyS>
+                !model.error && <BodyS role="status">Проверка доступности…</BodyS>
               ) : (
                 <>
                   <BodyS>

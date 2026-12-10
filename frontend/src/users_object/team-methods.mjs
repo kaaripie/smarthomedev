@@ -188,14 +188,15 @@ export function createTeamMethods({ fail, query, command, mutate, audit, markPen
         const q = text(input.q).toLocaleLowerCase('ru-RU');
         const role = typeof input.filterRole === 'string' ? input.filterRole : '';
         const state = ['active', 'inactive', 'all'].includes(input.state) ? input.state : 'active';
+        const employees = pool(ctx);
         return {
           title: teamUi.allPeopleTitle,
-          subtitle: isAdmin(ctx) ? teamUi.allPeopleAdmin : teamUi.allPeopleSide,
+          subtitle: `Всего сотрудников: ${employees.length}`,
           actions: ['createEmployee'],
           roleFilterOptions: roleFilterOptions(ctx),
           stateOptions: teamUi.stateOptions,
           objectOptions: availableObjects(ctx).map((o) => ({ id: o.id, name: o.name })),
-          items: pool(ctx)
+          items: employees
             .filter(
               (p) =>
                 matches(p, q, role) &&

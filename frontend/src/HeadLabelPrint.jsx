@@ -1,3 +1,4 @@
+import { NegativeNotice } from './notify.jsx';
 import React, { useRef, useState } from 'react';
 import { BodyS, Button } from '@salutejs/sdds-serv';
 import { headMarkingState } from './api/head-marking.mjs';
@@ -91,7 +92,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code }) {
           </BodyS>
         </section>
       )}
-      {error && <BodyS role="alert">{error}</BodyS>}
+      {error && <NegativeNotice text={error} />}
     </section>
   );
 }

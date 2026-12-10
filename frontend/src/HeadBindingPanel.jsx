@@ -1,3 +1,4 @@
+import { NegativeNotice } from './notify.jsx';
 import { demoBuild } from './build-mode.mjs';
 import { installerTools } from './installer-tools.mjs';
 // UC-06: первичная привязка Hn на этапе «Головные устройства» (эталон v8.12: flowHeadPanel,
@@ -71,7 +72,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
     field.current.focus();
     field.current.select?.();
   }, [editable, rowId, code]);
-  if (failure) return <BodyS role="alert">{failure}</BodyS>;
+  if (failure) return <NegativeNotice text={failure} />;
   if (!view) return <BodyS>Загрузка состояния привязки…</BodyS>;
   if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;
 
@@ -203,7 +204,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
             <div className="notice warn">{dependentsReset(view.dependents)}</div>
           )}
           {wrong.expectedRevision !== revision && (
-            <BodyS role="alert">Данные изменились. Закройте форму и откройте её снова.</BodyS>
+            <NegativeNotice text="Данные изменились. Закройте форму и откройте её снова." />
           )}
         </RegistryModal>
       )}

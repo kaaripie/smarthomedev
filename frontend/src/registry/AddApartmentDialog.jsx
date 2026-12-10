@@ -1,3 +1,4 @@
+import { notifyFailure } from '../notice-channel.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, TextField } from '@salutejs/sdds-serv';
 import { RegistryModal } from './RegistryModal.jsx';
@@ -14,20 +15,10 @@ function Field({ label, children }) {
 
 // «Добавить квартиру» (v8.12 openAddApartment/commitAddApartment). query — чтение API ЛК,
 // run — команда через useRegistry.runApi (возвращает undefined при ошибке).
-export function AddApartmentDialog({
-  role,
-  objectLabel,
-  rows,
-  query,
-  run,
-  error,
-  onClose,
-  onDone,
-}) {
+export function AddApartmentDialog({ role, objectLabel, rows, query, run, onClose, onDone }) {
   const [form, setForm] = useState({ number: '', floor: '', section: '1', extra: '' });
   const [externalId, setExternalId] = useState('');
   const [revision, setRevision] = useState(null);
-  const [message, setMessage] = useState('');
   const number = useRef(null);
   useEffect(() => {
     let live = true;
@@ -37,7 +28,7 @@ export function AddApartmentDialog({
         setRevision(result.revision);
         setExternalId(result.externalId);
       })
-      .catch((e) => live && setMessage(e.message || 'Ошибка операции'));
+      .catch((e) => live && notifyFailure(e.message || 'Ошибка операции'));
     setTimeout(() => number.current?.focus(), 0);
     return () => {
       live = false;
@@ -46,8 +37,7 @@ export function AddApartmentDialog({
   const set = (key) => (event) => setForm((value) => ({ ...value, [key]: event.target.value }));
   async function submit() {
     const local = addApartmentError(form, new Set(rows.map((row) => String(row.number))));
-    if (local) return setMessage(local);
-    setMessage('');
+    if (local) return notifyFailure(local);
     const result = await run(async (api) => {
       try {
         return await api.createApartment({ role, ...form, externalId, expectedRevision: revision });
@@ -62,7 +52,6 @@ export function AddApartmentDialog({
     });
     if (result) onDone(result.message);
   }
-  const shown = message || error;
   return (
     <RegistryModal
       id="registry-add-apartment"
@@ -130,11 +119,6 @@ export function AddApartmentDialog({
           <TextField aria-label="Внешний ID" value={externalId} readOnly aria-readonly="true" />
         </Field>
       </div>
-      {shown && (
-        <div role="alert" className="registry-notice-warn">
-          {shown}
-        </div>
-      )}
     </RegistryModal>
   );
 }

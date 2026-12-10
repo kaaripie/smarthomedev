@@ -1,6 +1,6 @@
-import { useCabinetNotify } from './notify.jsx';
+import { useCabinetNotify, NegativeNotice } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Avatar, BodyS, Button, Dropdown, H3, Note, Select } from '@salutejs/sdds-serv';
+import { Avatar, BodyS, Button, Dropdown, H3, Select } from '@salutejs/sdds-serv';
 import { applicationApi } from './api/application.mjs';
 import { demoBuild } from './build-mode.mjs';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
@@ -353,11 +353,7 @@ export function Cabinet({ RegistrySection }) {
           </div>
         </header>
       )}
-      {workspace && error && (
-        <div className="cab-limit">
-          <Note role="alert" text={error} view="negative" />
-        </div>
-      )}
+      {workspace && <NegativeNotice text={error} />}
       {workspace?.canCreateObject && newObjectRevision !== null && (
         <AddObjectDialog
           api={api}
@@ -375,7 +371,7 @@ export function Cabinet({ RegistrySection }) {
           <H3 as="h1">Кабинет объекта</H3>
           {error ? (
             <>
-              <Note role="alert" text={error} view="negative" />
+              <NegativeNotice text={error} />
               <Button size="s" view="secondary" text="Обновить данные" onClick={refresh} />
             </>
           ) : (

@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 // Вкладка «Сценарии · N» редактора шаблона (scenarios(t, edit) эталона v8.12).
 // Слот TemplateEditorPage.renderTab: ctx = { draft, readOnly, onChange(nextDraft), nextId(prefix) }.
 // Все изменения уходят одним путём — onChange(новый draft); сохранение черновика — у template_editor.
@@ -9,7 +10,7 @@ import { scenarioEditor as E, scenarioModel as M } from './v8_12.mjs';
 import { EDITOR_TEXT, LIST_TEXT, TRANSFER_STUB } from './texts.mjs';
 import { ModeBadge } from './ModeBadge.jsx';
 import { ScenarioEditorDialog } from './ScenarioEditorDialog.jsx';
-import { useLocalToast } from './useLocalToast.mjs';
+import { notifyFailure } from '../notice-channel.mjs';
 import './scenarios.css';
 
 function DeviceRef({ label }) {
@@ -33,11 +34,7 @@ export function ScenarioRecipe({ t, scenario }) {
   const v = M.scenarioRecipeView(t, scenario);
   return (
     <>
-      {v.issuesText ? (
-        <BodyS className="sc-config-error" role="note">
-          {v.issuesText}
-        </BodyS>
-      ) : null}
+      {v.issuesText ? <NegativeNotice text={v.issuesText} /> : null}
       <div className="sc-recipe">
         <div>
           <strong>{EDITOR_TEXT.ifTitle}</strong>
@@ -135,10 +132,9 @@ function RemovalDialog({ prompt, onConfirm, onClose }) {
 
 /**
  * @param {{ draft: object, readOnly: boolean, onChange: (next: object) => void,
- *           nextId: (prefix: string) => string, toast?: (text: string) => void, onToast?: (text: string) => void }} props
+ *           nextId: (prefix: string) => string }} props
  */
-export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxToast, onToast }) {
-  const { toast, message } = useLocalToast(ctxToast || onToast);
+export function ScenariosTab({ draft: t, readOnly, onChange, nextId }) {
   const [dialog, setDialog] = useState(null);
   const edit = !readOnly;
   const examples = edit ? M.scenarioExampleLibrary(t) : [];
@@ -146,7 +142,7 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxT
 
   const openEditor = (options) => {
     const r = E.openBuffer(t, options);
-    if (r.error) return toast(r.error);
+    if (r.error) return notifyFailure(r.error);
     setDialog({ kind: 'editor', opened: r });
   };
   const openReadonly = (index) => {
@@ -270,11 +266,6 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId, toast: ctxT
       ) : null}
       {dialog?.kind === 'remove' ? (
         <RemovalDialog prompt={dialog.prompt} onConfirm={confirmRemove} onClose={close} />
-      ) : null}
-      {message ? (
-        <div className="sc-toast" role="status">
-          {message}
-        </div>
       ) : null}
     </div>
   );

@@ -2,16 +2,8 @@
 // Список, фильтры и разрешённые действия – из listEmployees; страница права не вычисляет.
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
-import {
-  EmptyState,
-  ErrorNote,
-  FilterSelect,
-  Heading,
-  Loading,
-  RoleBadges,
-  useApiQuery,
-} from './common.jsx';
+import { Badge, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { ErrorNote, FilterSelect, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import {
   DeactivateDialog,
   EmployeeAccessDialog,
@@ -74,12 +66,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
       setSelection((list) => list.filter((id) => allowed.has(id)));
   }, [roster.data, state, q, filterRole]);
 
-  if (roster.error && !roster.data)
-    return roster.error.code === 'FORBIDDEN' ? (
-      <EmptyState title="Нет доступа" hint={roster.error.message} />
-    ) : (
-      <ErrorNote error={roster.error} />
-    );
+  if (roster.error && !roster.data) return <ErrorNote error={roster.error} />;
   if (!roster.data) return <Loading />;
   const data = roster.data;
   const shown = data.items.filter((p) => p.selectable).map((p) => p.id);
@@ -256,9 +243,12 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                 label: teamUi.rosterColumns[3],
                 renderCell: (_, p) => (
                   <>
-                    <span className={`uo-badge ${p.active ? 'uo-badge-green' : ''}`}>
-                      {p.active ? teamUi.active : teamUi.inactive}
-                    </span>
+                    <Badge
+                      size="m"
+                      appearance="transparent"
+                      view={p.active ? 'positive' : 'default'}
+                      text={p.active ? teamUi.active : teamUi.inactive}
+                    />
                   </>
                 ),
               },
@@ -270,7 +260,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                     <div className="uo-actions">
                       {p.actions.includes('editEmployee') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="secondary"
                           text={teamUi.edit}
                           onClick={(e) => open('edit', { person: p }, e.currentTarget)}
@@ -278,7 +268,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                       )}
                       {p.actions.includes('viewAccountRoles') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="secondary"
                           text={ui.viewAccountRoles}
                           onClick={(e) => openRoles(p, e.currentTarget)}
@@ -286,7 +276,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                       )}
                       {p.actions.includes('editEmployeeAccess') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="secondary"
                           text={teamUi.objectAccess}
                           onClick={(e) => open('access', { person: p }, e.currentTarget)}
@@ -294,7 +284,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                       )}
                       {p.actions.includes('deactivateEmployee') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="critical"
                           text={teamUi.deactivate}
                           onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
@@ -302,7 +292,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                       )}
                       {p.actions.includes('restoreEmployee') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="secondary"
                           text={teamUi.restore}
                           onClick={(e) => open('restore', { person: p }, e.currentTarget)}

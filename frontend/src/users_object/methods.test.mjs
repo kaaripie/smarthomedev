@@ -213,13 +213,13 @@ const actionsOf = (team) => Object.fromEntries(team.items.map((p) => [p.id, p.ac
 test('listObjectTeam: Администратор, РП, двойная роль, Инженер, застройщик', async () => {
   const { api } = harness();
   const admin = await api.listObjectTeam({ actorId: 'admin', objectId: 'o1' });
-  assert.equal(admin.summary, 'Объект 1 · В команде 9 · РП 2 · Инженеры 1 · Наладчики 3');
+  assert.equal(admin.summary, 'Объект 1 · Пользователей в объекте: 9');
   assert.ok(admin.items.every((p) => p.actions.join() === 'viewAccountRoles,revokeObjectAccess'));
   assert.deepEqual(admin.actions, ['openTeamEditor', 'openAllPeople']);
   assert.equal(admin.roleFilterOptions[1].label, 'Администратор');
 
   const rp = await api.listObjectTeam({ actorId: 'rp', objectId: 'o1' });
-  assert.equal(rp.summary, 'Объект 1 · В команде 5 · РП 2 · Инженеры 1 · Наладчики 3');
+  assert.equal(rp.summary, 'Объект 1 · Пользователей в объекте: 5');
   assert.deepEqual(actionsOf(rp), {
     rp: 'viewAccountRoles',
     engineer: 'viewAccountRoles,revokeObjectAccess',
@@ -239,7 +239,7 @@ test('listObjectTeam: Администратор, РП, двойная роль,
   assert.deepEqual(eng.manageableRoles, []);
 
   const dev = await api.listObjectTeam({ actorId: 'dev', objectId: 'o1' });
-  assert.equal(dev.summary, 'Объект 1 · В команде 3');
+  assert.equal(dev.summary, 'Объект 1 · Пользователей в объекте: 3');
   assert.deepEqual(actionsOf(dev), {
     dev: 'viewAccountRoles',
     manager: 'viewAccountRoles,revokeObjectAccess',
@@ -264,7 +264,7 @@ test('listObjectTeam: Администратор, РП, двойная роль,
   await rejects(api.listObjectTeam({ actorId: 'w1', objectId: 'o1' }), 'FORBIDDEN');
   await rejects(api.listObjectTeam({ actorId: 'manager', objectId: 'o1' }), 'FORBIDDEN');
   const hotel = await api.listObjectTeam({ actorId: 'admin', objectId: 'o3' });
-  assert.equal(hotel.summary, 'Отель 1 · В команде 1 · РП 0 · Инженеры 0 · Наладчики 0');
+  assert.equal(hotel.summary, 'Отель 1 · Пользователей в объекте: 1');
 });
 
 test('getAccountRoles: только чтение и объекты в области видимости', async () => {

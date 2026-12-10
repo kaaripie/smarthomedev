@@ -1,3 +1,4 @@
+import { NegativeNotice } from './notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { finishGate } from './assembly_finish/projection.mjs';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
@@ -159,7 +160,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
           <h2>{stage.title}</h2>
           <p>{stage.description}</p>
         </header>
-        {commands.error && <p role="alert">{commands.error}</p>}
+        {commands.error && <NegativeNotice text={commands.error} />}
         {selected === 'preparation' && <AssemblyPreparation {...shared} completed={flags.prep} />}
         {positionStep && (
           <div className="installer-columns">

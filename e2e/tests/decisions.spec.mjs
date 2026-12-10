@@ -200,7 +200,9 @@ test('stale revision rejects confirmation without a success notice', async ({ pa
   }, KEY);
   const before = await raw(page);
   await button(page, 'Подтвердить решение').click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
+  ).toBeVisible();
   await expect(confirmation(page)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Решение сохранено.' })).toHaveCount(0);
   expect(await raw(page)).toBe(before);
@@ -219,7 +221,9 @@ test('storage write failure rejects confirmation without persisting', async ({ p
     };
   }, KEY);
   await button(page, 'Подтвердить решение').click();
-  await expect(page.getByRole('alert')).toContainText('Изменения не сохранены');
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Изменения не сохранены' }),
+  ).toBeVisible();
   await expect(confirmation(page)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Решение сохранено.' })).toHaveCount(0);
   expect(await raw(page)).toBe(before);

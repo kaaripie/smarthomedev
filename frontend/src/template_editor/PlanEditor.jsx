@@ -1,3 +1,4 @@
+import { NegativeNotice } from '../notify.jsx';
 /**
  * Вкладка «Размещение» (planEditor / plan / pinSizePanel / pinNotesPanel прототипа v8.12)
  * и окно «Выпуск редакции vN.M». Состояние — в сеансе редактора; здесь только разметка и ввод.
@@ -282,11 +283,7 @@ export function PlanEditor({ cat, draft, readOnly, session, confirm }) {
             ))}
           </div>
           {free.length ? null : <BodyS className="te-muted">{T.allRooms}</BodyS>}
-          {draft.layoutBehind ? (
-            <div className="te-notice warn" role="status">
-              {T.behind(draft)}
-            </div>
-          ) : null}
+          {draft.layoutBehind ? <NegativeNotice text={T.behind(draft)} /> : null}
         </>
       ) : null}
       <PlanBoard draft={draft} interactive={edit} session={session} />
@@ -342,11 +339,7 @@ export function LayoutRevisionDialog({ template, preview, busy, onPublish, onClo
         комплекты не изменяются: <b>{preview.counts.ready}</b> — в карточке появится пометка.
         Отгружено: <b>{preview.counts.shipped}</b>.
       </BodyS>
-      {preview.documentWarning ? (
-        <div className="te-notice warn" role="status">
-          {T.revDocWarning}
-        </div>
-      ) : null}
+      {preview.documentWarning ? <NegativeNotice text={T.revDocWarning} /> : null}
       <div className="te-field">
         <TextArea
           label={T.revReason}
