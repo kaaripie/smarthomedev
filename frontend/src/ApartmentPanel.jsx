@@ -194,7 +194,7 @@ export function ApartmentPanel({
         {!apartment.resident &&
           !apartment.shipped &&
           !['dev', 'manager'].includes(role) &&
-          ((apartment.sealed && ['admin', 'rp'].includes(role)) ||
+          ((apartment.sealed && ['admin', 'rp', 'engineer'].includes(role)) ||
             apartment.manualReturnActive) && (
             <ReturnPanel key={apartment.id} apartment={apartment} model={model} />
           )}

@@ -47,6 +47,7 @@ export const applicationRoutes = Object.freeze({
   previewApartmentImport: '/previews/apartment-import',
   getManualReturn: '/previews/manual-return',
   startManualReturn: '/commands/start-manual-return',
+  updateManualReturn: '/commands/update-manual-return',
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
   updateApartmentParams: '/commands/update-apartment-params',
@@ -482,7 +483,7 @@ export function createHttpApplicationApi({
         if (name === 'getManualReturn' && !returnViewMatches(result, payload, session))
           throw contractError();
         if (
-          name === 'startManualReturn' &&
+          ['startManualReturn', 'updateManualReturn'].includes(name) &&
           (!text(payload.rowId) ||
             result.rowId !== payload.rowId ||
             result.revision !== payload.expectedRevision + 1 ||

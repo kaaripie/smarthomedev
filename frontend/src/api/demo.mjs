@@ -190,7 +190,7 @@ export function createDemoApi(storage) {
           templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
           ...(config?.family ? { templateFamily: config.family } : {}),
           ...(config?.rev ? { templateLayoutRevision: config.rev } : {}),
-          templateState: projectTemplateState(row, state.templates),
+          templateState: projectTemplateState(stored, state.templates),
           manualReturnActive: returnToWork?.kind === 'manual' && returnToWork.status === 'Активен',
           ...(returnToWork?.status === 'Активен'
             ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }

@@ -11,6 +11,8 @@ import { safePointReason } from '../api/pairing-pause.mjs';
  */
 import { engineerCapable } from '../users_object/rules.mjs';
 import { activeChange, hasBegun } from '../templates/read-model.mjs';
+import { pendingVersionDecision } from '../template-versions.mjs';
+import { manualRework } from '../returns/episode.mjs';
 import { reportRows } from '../templates/report.mjs';
 import { diffOf, intervention, isHeadPosition, workCaseKind } from './engine.mjs';
 import { activeApartment } from '../api/work-session.mjs';
@@ -133,6 +135,7 @@ export function changeActorReason(state, row, role, actorId) {
   if (role !== 'tech') return 'Рабочее действие доступно только наладчику';
   if (!row || row.resident) return TEXT.startBlocked;
   if (row.needsReassignment) return 'Требует переназначения';
+  if (manualRework(row) && row.returnToWork.startedAt && row.paused) return 'Доработка на паузе';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (safePointReason(state, row)) return safePointReason(state, row);
   if (state.workers && !state.workers.some((w) => w.id === actorId))
@@ -202,6 +205,8 @@ const serviceCaseStatus = (row) =>
 export function startReason(state, row, role, actorId) {
   const work = row?.changeWork;
   if (!work || work.status !== STATUS.assigned) return TEXT.startBlocked;
+  if (manualRework(row) && pendingVersionDecision(row, state.templates))
+    return 'Сначала инженер должен принять решение по версии';
   const actor = changeActorReason(state, row, role, actorId);
   if (actor)
     return actor === 'Действие доступно только назначенному наладчику' ? TEXT.startBlocked : actor;

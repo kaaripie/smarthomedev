@@ -104,6 +104,7 @@ export function registryForWorkspace(api, workspace) {
     'completeServiceWork',
     'getManualReturn',
     'startManualReturn',
+    'updateManualReturn',
     ...changeWorkMethodNames,
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.

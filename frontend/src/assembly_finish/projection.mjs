@@ -195,6 +195,13 @@ export function returnBoxBlock(row) {
   if (!row.shipped && activeChange(row) && w.kind === 'update' && !w.technicalComplete)
     return 'Сначала завершите работы по обновлению шаблона';
   const r = row.returnToWork;
+  if (
+    r?.kind === 'manual' &&
+    r.status === 'Активен' &&
+    r.newBox &&
+    !(r.workList?.trim() && r.workTypes?.length)
+  )
+    return 'Заполните список выполненных работ и вид работ';
   return r?.status === 'Активен' && !r.newBox
     ? 'Подтвердите новую коробку: прежняя коробка и пломба не используются'
     : '';

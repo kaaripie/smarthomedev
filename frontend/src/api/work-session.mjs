@@ -36,6 +36,12 @@ export function workSessionReason(state, row, actorId, action) {
   if (!row) return 'Квартира не найдена';
   if (row.needsReassignment) return 'Требует переназначения';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
+  if (
+    action !== 'work' &&
+    (row.manualReturnActive ||
+      (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'))
+  )
+    return 'Управляйте доработкой на вкладке «Доработка»';
   if (!['pause', 'resume', 'work'].includes(action)) return 'Неизвестное действие';
   // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
   if (activeServiceContext(state, row, actorId))

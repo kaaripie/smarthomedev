@@ -85,7 +85,12 @@ test('HTTP factory does not read storage and sanitizes the public session', asyn
 test('all routes use cookies and CSRF without trusting client identity', async () => {
   for (const [name, path] of Object.entries(applicationRoutes)) {
     const service = Object.hasOwn(serviceRequestRoutes, name);
-    const scope = ['getApartmentArchive', 'getManualReturn', 'startManualReturn'].includes(name)
+    const scope = [
+      'getApartmentArchive',
+      'getManualReturn',
+      'startManualReturn',
+      'updateManualReturn',
+    ].includes(name)
       ? { objectId: 'object', rowId: 'row' }
       : service
         ? { ...serviceScope }
@@ -112,7 +117,7 @@ test('all routes use cookies and CSRF without trusting client identity', async (
                   }
                 : name === 'getManualReturn'
                   ? { ...scope, revision: 8, canReturn: false, active: null }
-                  : name === 'startManualReturn'
+                  : ['startManualReturn', 'updateManualReturn'].includes(name)
                     ? { rowId: scope.rowId, revision: 8 }
                     : { revision: 8 },
       ),

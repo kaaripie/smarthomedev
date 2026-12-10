@@ -10,6 +10,7 @@
  * истины — state.services, row.workCase/row.service — зеркало).
  */
 import { configuration } from '../template-versions.mjs';
+import { beginPhysicalRework } from '../returns/episode.mjs';
 import { openRequestFor } from '../shipments_service/service-rules.mjs';
 import { detachPlan, remainingDiff, successor } from './transition.mjs';
 import { configDiff } from '../templates/report.mjs';
@@ -246,6 +247,7 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   row.templateDecision = 'rework';
   row.targetTpl = target.id;
   if (episode && rework) {
+    work.wasSealed = false;
     episode.workId = id;
   } else if (rework) {
     work.wasSealed = false;
@@ -278,6 +280,7 @@ export function startWork(state, row, { actorId, at }) {
   work.status = 'Работы начаты';
   work.startedAt = at;
   work.physicalStarted = true;
+  beginPhysicalRework(row, at);
   row.worker = actorId;
   row.started = true;
   row.paused = false;
@@ -607,7 +610,7 @@ export function finalizeChangeWork(state, row, { at, gate, pending = false }) {
     );
   closeWorkCase(row, work.id, 'Завершена', at);
   const ret = row.returnToWork;
-  if (ret?.status === 'Активен' && row.sealed) {
+  if (ret?.status === 'Активен' && ret.kind !== 'manual' && row.sealed) {
     row.returnToWork = {
       ...ret,
       status: 'Завершён',

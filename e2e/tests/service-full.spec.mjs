@@ -480,7 +480,8 @@ test('квартира из главной: параметры сохраняю�
   await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
   await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
   await button(rp, 'Подтвердить возврат').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Ожидает начала');
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
+  expect((await apartment(page)).packing).toEqual(sealed.packing);
   expect((await apartment(page)).readySnapshot).toEqual(old);
   await closeCard(rp);
   await find(page, NUMBER);
@@ -493,8 +494,15 @@ test('квартира из главной: параметры сохраняю�
   await expect(blocked).toContainText('доработке');
   await button(blocked, 'Отмена').click();
   const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await button(tech, 'Продолжить работу').click();
-  await button(tech, 'Подтвердить действие').click();
+  await button(tech, 'Начать доработку').click();
+  await tech.getByLabel('Список выполненных работ').fill('Проверены устройства и размещение');
+  await tech.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
+  await expect(tech.getByRole('checkbox', { name: 'Сервисные', exact: true })).toBeChecked();
+  await button(tech, 'Сохранить объём работ').click();
+  await expect
+    .poll(async () => (await apartment(page)).returnToWork.workList)
+    .toBe('Проверены устройства и размещение');
+  await passFinalChecks(tech, sealed.snapshot.positions.length);
   await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
   await packAndSeal(
     page,
@@ -521,7 +529,7 @@ test('UC12: новая квартира, обновление версии, по
   await button(rp, 'Вернуть в работу').click();
   await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
   await button(rp, 'Подтвердить возврат').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Ожидает начала');
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
   await closeCard(rp);
   await actor(page, 'Инженер');
   await page.goto('/#/objects/o1/templates/t1');
@@ -546,6 +554,12 @@ test('UC12: новая квартира, обновление версии, по
   await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Применена');
   const applied = await apartment(page);
   expect(applied).toMatchObject({ version: 3, sealed: false, bound: sealed.bound, phase: 'heads' });
+  await tech.getByLabel('Список выполненных работ').fill('Применено новое размещение');
+  await expect(tech.getByLabel('По шаблону', { exact: true })).toBeChecked();
+  await button(tech, 'Сохранить объём работ').click();
+  await expect
+    .poll(async () => (await apartment(page)).returnToWork.workList)
+    .toBe('Применено новое размещение');
   expect(applied.readySnapshot).toEqual(sealed.readySnapshot);
   const work = tech.getByRole('region', { name: 'Работа по смене шаблона' });
   expect(applied.changeWork.tasks.length).toBeGreaterThan(0);

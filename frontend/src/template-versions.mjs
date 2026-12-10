@@ -252,6 +252,14 @@ export function decideVersion(
     at,
   };
   row.versionDecisions = [...(row.versionDecisions || []), entry];
+  if (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен') {
+    const r = row.returnToWork;
+    entry.episodeId = r.id;
+    if (choice === 'apply') {
+      r.byTemplate = true;
+      r.workTypes = [...new Set([...(r.workTypes || []), 'По шаблону'])];
+    }
+  }
   if (choice === 'keep') {
     if (row.changeWork?.nextTarget?.template.id === target.id) delete row.changeWork.nextTarget;
     return next;
