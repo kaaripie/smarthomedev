@@ -149,8 +149,10 @@ export function publicPairingSearches(state) {
 }
 
 // Проекция UI: состояние — реестр клиента (клиентский контекст сервиса).
-export function devicePairingView(state, row, actorId) {
-  const reason = devicePairingReason(state, row, actorId, { client: true });
+export function devicePairingView(state, row, actorId, workspace) {
+  const reason = workspace
+    ? workspace.stages.devices.blockers.deviceWork || ''
+    : devicePairingReason(state, row, actorId, { client: true });
   const session = row ? pairingSession(state, row) : null;
   const active = session?.active === true ? session : null;
   const positions = row
@@ -170,7 +172,11 @@ export function devicePairingView(state, row, actorId) {
             : binding
               ? 'Назначен'
               : 'Не назначен',
-          check: deviceCheckView(state, row, actorId, p),
+          check: deviceCheckView(state, row, actorId, p, {
+            rules:
+              workspace &&
+              (workspace.deviceControls.find((v) => v.code === p.code) || { channels: [] }),
+          }),
           parentReady: Boolean(p.parent) && headReady(row, p.parent),
           searchHere: here,
           searchElsewhere: other ? { head: active.head, number: other.number } : null,
@@ -179,9 +185,11 @@ export function devicePairingView(state, row, actorId) {
     : [];
   return {
     reason,
-    resetReason: row
-      ? devicePairingReason(state, row, actorId, { reset: true, client: true })
-      : reason,
+    resetReason: workspace
+      ? ''
+      : row
+        ? devicePairingReason(state, row, actorId, { reset: true, client: true })
+        : reason,
     service: Boolean(row && clientServiceAssemblyContext(state, row, actorId)),
     session: active,
     positions,

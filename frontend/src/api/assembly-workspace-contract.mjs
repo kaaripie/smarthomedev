@@ -8,6 +8,16 @@ const shape = (fields) => (v) =>
   Object.entries(fields).every(([key, test]) => Object.hasOwn(v, key) && test(v[key]));
 const stageKeys = ['preparation', 'heads', 'devices', 'tests', 'packing'];
 const stageKey = (v) => stageKeys.includes(v);
+const device = (v) => v === null || shape({ name: string, room: string })(v);
+const recipe = (v) =>
+  v === null ||
+  shape({
+    issuesText: string,
+    orBetweenBlocks: bool,
+    nonDevice: array(shape({ label: string, value: string })),
+    groups: array(array(shape({ device, event: string }))),
+    actions: array(shape({ target: device, detail: string })),
+  })(v);
 const access = (names) => ({
   allowedActions: (v) =>
     Array.isArray(v) && new Set(v).size === v.length && v.every((k) => names.includes(k)),
@@ -23,6 +33,7 @@ const positionAccess = [
   'confirmHeadMarking',
   'printHeadLabels',
   'startDevicePairing',
+  'stopDevicePairing',
   'rejectPairedDevice',
   'applyDeviceSettings',
   'recordDeviceLabelPrint',
@@ -34,11 +45,71 @@ const positionAccess = [
 const stageAccess = {
   preparation: ['takeAvailableApartment', 'startAssembly'],
   heads: ['recordHeadCheck'],
-  devices: [],
+  devices: ['deviceWork', 'removeExtraDevice'],
   tests: ['checkKit', 'repeatFinalChecks'],
   packing: ['packKit', 'downloadKit', 'downloadSeal'],
 };
 const envelope = shape({
+  photos: array(
+    shape({
+      kind: (v) => ['devices', 'box', 'sealed'].includes(v),
+      code: string,
+      uploadedAt: string,
+    }),
+  ),
+  accessNote: string,
+  headControls: array(
+    shape({
+      code: string,
+      model: string,
+      token: string,
+      verified: bool,
+      marked: bool,
+      reason: string,
+      markReason: string,
+      checks: array(
+        shape({
+          id: string,
+          title: string,
+          instruction: string,
+          expected: string,
+          reason: string,
+          passed: bool,
+          token: string,
+          result: (v) => v === null || shape({ actorId: string, at: string, observed: string })(v),
+        }),
+      ),
+    }),
+  ),
+  deviceControls: array(
+    shape({
+      code: string,
+      enabled: bool,
+      canCommand: bool,
+      canVerify: bool,
+      canApply: bool,
+      canPrint: bool,
+      canPrinted: bool,
+      canStick: bool,
+      channels: array(
+        shape({
+          index: string,
+          canCommand: bool,
+          canCheckCommands: bool,
+          canCheckEvent: bool,
+          canFail: bool,
+          canRetry: bool,
+        }),
+      ),
+    }),
+  ),
+  finishControls: (v) =>
+    v === null ||
+    shape({
+      rows: array(shape({ key: string, allowed: bool, requirementMet: bool })),
+      flags: shape({ pack0: bool, pack1: bool, pack3: bool, sealreceived: bool, sealglue: bool }),
+      photos: shape({ devices: bool, box: bool, sealed: bool }),
+    })(v),
   objectId: string,
   rowId: string,
   actorId: string,
@@ -75,6 +146,7 @@ const envelope = shape({
       name: string,
       description: string,
       scenario: bool,
+      recipe,
       status: (v) => ['passed', 'failed', 'pending'].includes(v),
     }),
   ),
@@ -106,13 +178,25 @@ export function workspaceMatches(dto, request, session) {
   )
     return false;
   if (request.previous && dto.source === 'live') return false;
+  if (
+    (request.previous || dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) &&
+    dto.photos.length
+  )
+    return false;
   const readonly = dto.source !== 'live' || ['dev', 'manager'].includes(session.role);
   if (
     ['dev', 'manager'].includes(session.role) &&
     (dto.externalId || dto.history.length || dto.returnPanel)
   )
     return false;
-  if (readonly && dto.pauseOther !== null) return false;
+  if (
+    readonly &&
+    (dto.pauseOther !== null ||
+      dto.headControls.length ||
+      dto.deviceControls.length ||
+      dto.finishControls)
+  )
+    return false;
   if (
     readonly &&
     (dto.positions.some((p) => p.allowedActions.length) ||

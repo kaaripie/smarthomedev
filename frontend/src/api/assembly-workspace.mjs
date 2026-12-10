@@ -13,7 +13,14 @@ import { headMarkingState } from './head-marking.mjs';
 import { headBindingView } from './head-binding.mjs';
 import { headStageState } from './head-stage.mjs';
 import { deviceCheckView, deviceStageView } from './device-checks.mjs';
-import { devicePairingReason, finishFlowAdapter, headReady } from './device-pairing.mjs';
+import {
+  devicePairingReason,
+  finishFlowAdapter,
+  headReady,
+  pairingSession,
+  devicePositions,
+} from './device-pairing.mjs';
+import { headControls, finishControls, deviceControls } from './workspace-controls.mjs';
 import { serviceAssemblyContext } from './service-assembly.mjs';
 import { canEditApartmentParams } from '../registry/apartment-params.mjs';
 import { workerAssignCapable } from '../users_object/rules.mjs';
@@ -75,7 +82,12 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
       (row.returnToWork?.status === 'Активен' ||
         returnEligible(state, row, person, (s, r) => packingProof(s, r, flow))),
     pauseOther: null,
+    photos: [],
+    accessNote: '',
     nodes: [],
+    headControls: [],
+    deviceControls: [],
+    finishControls: null,
   };
   if (
     !previous &&
@@ -95,7 +107,10 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
       const doc = saved.document?.codes?.rows.find((r) => r[0] === p.code);
       return { ...p, sn: p.sn || doc?.[4] || '', mac: p.mac || '', ...policy() };
     });
-    dto.checks = row.readySnapshot.facts?.checks || [];
+    dto.checks = (row.readySnapshot.facts?.checks || []).map((c) => ({
+      ...c,
+      recipe: c.recipe || null,
+    }));
     dto.packing = row.readySnapshot.facts?.packing || [];
     dto.nodes = dto.positions.flatMap((p) =>
       (p.channels.length ? p.channels : [null]).map((c) => ({
@@ -110,6 +125,19 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
     );
     if (saved.document) permit(byStage.packing, 'downloadKit');
     if (saved.seal) permit(byStage.packing, 'downloadSeal');
+    if (
+      !previous &&
+      !row.resident &&
+      row.sealed &&
+      row.packing?.done?.at === saved.at &&
+      canWork(state, row, actorId, role) &&
+      (row.workCase?.workerId || row.worker) === actorId
+    )
+      dto.photos = (row.readySnapshot.facts?.photos || []).filter((photo) => {
+        const items = row.packing.photos;
+        const item = photo.kind === 'devices' ? items?.devices?.[photo.code] : items?.[photo.kind];
+        return item?.ref && item.uploadedAt === photo.uploadedAt;
+      });
     return dto;
   }
   const definition = template || {};
@@ -145,7 +173,16 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
       'takeAvailableApartment',
       selfAssignmentReason(row, state.templates, actorId, objectTechnicians(state, row.obj)),
     );
-  if (row.worker !== actorId) return dto;
+  if (row.worker !== actorId) {
+    if (row.worker)
+      dto.accessNote =
+        'Квартира назначена другому наладчику: ' +
+        dto.worker +
+        '. Начать или продолжить наладку может только назначенный исполнитель.';
+    return dto;
+  }
+  if (row.needsReassignment) dto.accessNote = 'Требует переназначения';
+  else if (row.paused) dto.accessNote = 'Работа приостановлена.';
   if (row.started && !row.shipped && !row.sealed) {
     const action = row.paused ? 'resume' : 'pause';
     permit(access, action, workSessionReason(state, row, actorId, action));
@@ -158,40 +195,56 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
   }
   if (!activeStage || row.needsReassignment) return dto;
   const heads = headStageState(state, row, actorId);
-  if (!heads.reason && heads.checks.some((c) => !c.passed))
+  if (!heads.reason && heads.checks.some((c) => !c.reason))
     permit(byStage.heads, 'recordHeadCheck');
+  const reason = devicePairingReason(state, row, actorId);
+  permit(byStage.devices, 'deviceWork', reason);
+  const search = pairingSession(state, row);
+  if (row.pairingExtras?.length) permit(byStage.devices, 'removeExtraDevice', reason);
+  const specs = devicePositions(row, state.templates);
+  dto.finishControls = finishControls(row, g);
   for (const p of dto.positions) {
     if (p.head) {
       const bind = headBindingView(state, row, actorId, p.code);
+      const id = headIdentityState(state, row, actorId, p.code),
+        mark = headMarkingState(state, row, actorId, p.code);
+      dto.headControls.push(headControls(p, id, mark, heads.checks));
       if (!bind.binding) permit(p, 'bindHead', bind.reason);
       else {
         permit(p, 'returnHeadDevice', bind.returnReason);
-        const id = headIdentityState(state, row, actorId, p.code);
         if (!id.verified) permit(p, 'confirmHeadIdentity', id.reason);
-        const mark = headMarkingState(state, row, actorId, p.code);
         permit(p, 'printHeadLabels', mark.reason);
         if (!mark.marked) permit(p, 'confirmHeadMarking', mark.reason);
       }
     } else {
-      const spec = definition.positions.find((entry) => entry.code === p.code);
-      const reason = devicePairingReason(state, row, actorId);
+      const spec = specs.find((entry) => entry.code === p.code);
+      const here = search?.active && search.rowId === row.id && search.head === p.parent;
+      if (here) permit(p, 'stopDevicePairing');
       const bound = Boolean(row.bound?.[p.code]);
       if (!bound)
         permit(
           p,
           'startDevicePairing',
-          reason || (!headReady(row, p.parent) ? 'Сначала подготовьте головное устройство' : ''),
+          reason ||
+            (here
+              ? 'Поиск уже запущен'
+              : !headReady(row, p.parent)
+                ? 'Сначала привяжите ' + p.parent
+                : ''),
         );
       else
         permit(p, 'rejectPairedDevice', devicePairingReason(state, row, actorId, { reset: true }));
-      if (reason || !spec || !bound) continue;
+      if (!spec) continue;
       const check = deviceCheckView(state, row, actorId, spec, { client: false });
+      dto.deviceControls.push(deviceControls(check));
+      if (reason || !bound) continue;
       if (check.settings.canApply) permit(p, 'applyDeviceSettings');
       if (check.labels.canPrint) permit(p, 'recordDeviceLabelPrint');
       if (
         check.labels.canPrinted ||
         check.labels.canStick ||
         check.canVerify ||
+        (check.enabled && check.functional) ||
         check.channels?.some((c) => c.canCheckEvent || c.canCheckCommands)
       )
         permit(p, 'setDeviceCheck');
@@ -201,9 +254,16 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
       if (check.channels?.some((c) => c.canRetry)) permit(p, 'retryChannel');
     }
   }
-  if (g.testsActive) permit(byStage.tests, 'checkKit');
+  permit(
+    byStage.tests,
+    'checkKit',
+    g.testsActive ? '' : g.reason || 'Этап проверки сейчас недоступен',
+  );
   if (g.gate.canRepeatTests) permit(byStage.tests, 'repeatFinalChecks');
-  if (g.gate.active) permit(byStage.packing, 'packKit');
-  else if (g.gate.packingVersionWait) byStage.packing.blockers.packKit = g.gate.packingVersionWait;
+  permit(
+    byStage.packing,
+    'packKit',
+    g.gate.active ? '' : g.gate.packingVersionWait || g.reason || 'Этап упаковки сейчас недоступен',
+  );
   return dto;
 }
