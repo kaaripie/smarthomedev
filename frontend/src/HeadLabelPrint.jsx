@@ -1,17 +1,15 @@
 import { NegativeNotice } from './notify.jsx';
 import React, { useRef, useState } from 'react';
 import { BodyS, Button } from '@salutejs/sdds-serv';
-import { headMarkingState } from './api/head-marking.mjs';
 import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.mjs';
 
-export function HeadLabelPrint({ apartment, model, actorId, code }) {
+export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
   const frame = useRef(null);
   const [draft, setDraft] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
-  const view = headMarkingState(model.registry, apartment, actorId, code);
   const context = {
-    canWork: model.registry.technician?.work,
+    canWork: model.positionPolicy.allowedActions.includes('printHeadLabels'),
     actorId,
     rowId: apartment.id,
     code,
@@ -19,8 +17,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code }) {
     view,
   };
   const current = isCurrentHeadLabelDraft(draft, context);
-  const blocked = model.busy || Boolean(view.reason) || !view.verified;
-  if (!context.canWork) return null;
+  const blocked = model.busy || !context.canWork;
   return (
     <section aria-label={`Печать этикеток ${code}`}>
       <Button

@@ -20,7 +20,7 @@ function pickPosition(positions, code) {
 export function DevicePairingPanel({ apartment, model, actorId, role, code, channel }) {
   const [confirm, setConfirm] = useState(null);
   useDeviceOperationPoll(model, { apartment, actorId, role });
-  const view = devicePairingView(model.registry, apartment, actorId);
+  const view = devicePairingView(model.registry, apartment, actorId, model.workspace);
   const snapshot = configuration(apartment, model.registry.templates);
   const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
   // Выбор {code, channel} хранит AssemblyWorkspace (дерево), сбрасывая его при смене квартиры/этапа.
@@ -31,9 +31,10 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
     setConfirm(null);
     model.runApi(operation);
   };
-  const enabled = !view.reason && !model.busy;
+  const actions = model.positionPolicy.allowedActions;
+  const enabled = actions.includes('startDevicePairing') && !model.busy;
   // «Заменить устройство» (flowWrongPeripheral): в сервисной замене доступно и после этапа.
-  const resetEnabled = !view.resetReason && !(model.replaceBusy ?? model.busy);
+  const resetEnabled = actions.includes('rejectPairedDevice') && !model.replaceBusy;
   const current = confirm?.revision === revision ? confirm : null;
   return (
     <section aria-label="Подключение устройств" className="device-pairing">
@@ -117,7 +118,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                         text="Остановить поиск"
                         size="xs"
                         view="secondary"
-                        disabled={model.busy}
+                        disabled={model.busy || !actions.includes('stopDevicePairing')}
                         onClick={() =>
                           run((api) =>
                             api.stopDevicePairing({ ...base, expectedRevision: revision }),
@@ -129,7 +130,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                         text="Запустить поиск"
                         size="xs"
                         view="secondary"
-                        disabled={!enabled || !position.parentReady}
+                        disabled={!enabled}
                         onClick={() =>
                           run((api) =>
                             api.startDevicePairing({
@@ -201,7 +202,10 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                 text="Убрать из комплекта"
                 size="xs"
                 view="critical"
-                disabled={!enabled}
+                disabled={
+                  model.busy ||
+                  !model.workspace.stages.devices.allowedActions.includes('removeExtraDevice')
+                }
                 onClick={() => {
                   model.invalidate();
                   setConfirm({ kind: 'extra', deviceId: extra.deviceId, revision });

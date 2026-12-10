@@ -1,76 +1,12 @@
-import { NegativeNotice } from '../notify.jsx';
+import { ScenarioRecipe } from './ScenarioRecipe.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
-import { configuration } from '../template-versions.mjs';
 import { FINAL_TEXT } from '../scenarios/texts.mjs';
-import { scenarioModel } from './projection.mjs';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 
 const RUN_TEXT = {
   unavailable: 'Запуск сценария из кабинета пока недоступен: в API умного дома нет такой операции',
 };
-
-function ScenarioRecipe({ snapshot, scenario }) {
-  const r = scenarioModel().scenarioRecipeView(snapshot, scenario);
-  const device = (d) => (
-    <span className="scenario-device">
-      {d?.name}
-      {d?.room ? ' (' + d.room + ')' : ''}
-    </span>
-  );
-  return (
-    <>
-      {r.issuesText && <NegativeNotice text={r.issuesText} />}
-      <div className="scenario-recipe">
-        <div>
-          <strong>ЕСЛИ</strong>
-          <div className="scenario-condition-stack">
-            {r.nonDevice.map((c, i) => (
-              <React.Fragment key={'n' + i}>
-                {i > 0 && <div className="scenario-phrase-or">ИЛИ</div>}
-                <div className="scenario-view-phrase">
-                  <span className="scenario-phrase-label">{c.label}</span> {c.value}
-                </div>
-              </React.Fragment>
-            ))}
-            {r.orBetweenBlocks && <div className="scenario-phrase-or">ИЛИ</div>}
-            {r.groups.map((g, k) => (
-              <React.Fragment key={'g' + k}>
-                {k > 0 && <div className="scenario-link-view">ИЛИ</div>}
-                <div className={g.length > 1 ? 'scenario-and-group' : 'scenario-single-group'}>
-                  {g.map((o, j) => (
-                    <React.Fragment key={j}>
-                      {j > 0 && <div className="scenario-link-view">И</div>}
-                      <div className="scenario-view-condition">
-                        {device(o.device)} · <span>{o.event}</span>
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
-              </React.Fragment>
-            ))}
-          </div>
-        </div>
-        <div>
-          <strong>ТОГДА</strong>
-          <ol>
-            {r.actions.map((x, i) => (
-              <li key={i}>
-                {x.target ? (
-                  <>
-                    {device(x.target)} · <span>{x.detail}</span>
-                  </>
-                ) : (
-                  <span>{x.detail}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-    </>
-  );
-}
 
 function sectionHeading(rows, i, view) {
   const row = rows[i];
@@ -102,7 +38,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
   const [repeat, setRepeat] = useState(false);
   const [running, setRunning] = useState('');
   if (!view.tests) return <Reason text={view.reason} />;
-  const t = configuration(apartment, model.registry.templates);
+
   const tests = view.tests;
   const base = () => commandBase({ role, actorId, apartment, model, view });
   const run = (op) => model.runApi(op);
@@ -154,6 +90,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
       )}
       {tests.noScenarios && <p className="muted">{FINAL_TEXT.noScenarios}</p>}
       {tests.rows.map((row, i) => {
+        const recipe = model.workspace.checks.find((c) => c.key === row.key)?.recipe;
         const f = row.failure;
         const yes = row.checked;
         const canConfirm = row.allowed && row.requirementMet && !f && !model.busy;
@@ -200,7 +137,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     </div>
                   </div>
                 )}
-                {row.scenario && t && <ScenarioRecipe snapshot={t} scenario={row.scenario} />}
+                {recipe && <ScenarioRecipe recipe={recipe} />}
                 {row.run && (
                   <small className="final-run">
                     Запуск отмечен {new Date(row.run.at).toLocaleString('ru-RU')}. Подтвердите

@@ -12,7 +12,7 @@ import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.js
 const cat = catalogV812();
 
 /** Миниатюра читается через API ЛК; object URL отзывается при смене ссылки и размонтировании. */
-function PhotoThumb({ item, title, model, rowId }) {
+export function PhotoThumb({ item, title, model, rowId }) {
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState('');
   const ref = item?.ref || '';

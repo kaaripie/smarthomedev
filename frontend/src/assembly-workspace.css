@@ -2,48 +2,8 @@
   max-width: 1600px;
   margin-inline: auto;
 }
-.apartment-panel .facts dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-}
-.apartment-panel .facts dl > div {
-  gap: 8px;
-}
 .apartment-panel .confirmation {
   background: var(--surface-solid-card);
-}
-.assembly-layout {
-  display: grid;
-  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
-  gap: 20px;
-  margin-block: 20px;
-  align-items: start;
-}
-.assembly-layout aside {
-  padding: 16px;
-  border: 1px solid var(--surface-transparent-tertiary);
-  border-radius: 12px;
-}
-.assembly-layout h3 {
-  margin: 0 0 8px;
-}
-.assembly-layout aside button {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.assembly-layout aside button[aria-pressed='true'] {
-  background: var(--surface-transparent-secondary);
-}
-.assembly-stage {
-  min-width: 0;
 }
 .assembly-manifest-scroll {
   max-inline-size: 100%;
@@ -60,15 +20,6 @@
 .assembly-manifest-scroll td:nth-child(2),
 .assembly-manifest-scroll td:nth-child(2) * {
   overflow-wrap: anywhere;
-}
-.assembly-tabs {
-  max-width: 100%;
-  overflow-x: auto;
-}
-@media (max-width: 700px) {
-  .assembly-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .device-card-head {
   display: flex;

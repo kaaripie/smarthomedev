@@ -2,18 +2,18 @@ import { Breadcrumbs } from '@salutejs/sdds-serv';
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
-import { SelfAssignment } from './SelfAssignment.jsx';
+import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
+import { useApartmentWorkspace } from './useApartmentWorkspace.mjs';
+import { NegativeNotice } from './notify.jsx';
 import { ReturnPanel } from './returns/ReturnPanel.jsx';
-import { TechnicianSession } from './TechnicianSession.jsx';
 import { templateStateLabel } from './presentation.mjs';
 import { LayoutNotices } from './templates/LayoutNotices.jsx';
 import './templates/layout-notices.css';
 import { ServicePanel } from './shipments_service/ServicePanel.jsx';
 import { WorkArchiveLink } from './archive/WorkArchive.jsx';
 import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
-import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
+import { apartmentMeta } from './registry/apartment-params.mjs';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
-import { ArchiveCard } from './archive/ArchiveCard.jsx';
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 
@@ -37,28 +37,13 @@ export function ApartmentPanel({
   const heading = useRef(null);
   const [previous, setPrevious] = useState(false);
   const [params, setParams] = useState(false);
-  const [about, setAbout] = useState(false);
-  const technician = role === 'tech' && !apartment.resident && !previous;
-  const actorId = model.registry.session?.actorId;
+  const { data: workspace, error, scope } = useApartmentWorkspace(model, apartment.id, previous);
+  const actorId = model.registry.session.actorId;
+  const editable = workspace?.allowedActions.includes('editParameters');
+  const sessionAction = apartment.paused ? 'resume' : 'pause';
   const canPause =
-    !previous &&
-    !apartment.resident &&
-    !apartment.shipped &&
-    !apartment.sealed &&
-    actorId &&
-    model.registry.technician?.work &&
-    apartment.worker === actorId &&
-    apartment.started;
-  // Право инженера сервер считает по всем ролям аккаунта (capabilities.apartments); основная роль
-  // клиента права не расширяет. proto has('engineer'): внешний ID видят инженер и администратор.
-  // Архивный снимок (proto readySnapshotView) — только чтение.
-  const engineer =
-    model.registry.capabilities?.[role]?.apartments === true &&
-    engineerCapable(model.registry.session);
-  const developer = role === 'dev' || role === 'manager';
-  const editable =
-    !developer && !previous && engineer && !apartment.resident && apartment.paramsEditable === true;
-  const showExternalId = !developer && (engineer || role === 'admin');
+    workspace &&
+    (workspace.allowedActions.includes(sessionAction) || workspace.blockers[sessionAction]);
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
@@ -79,7 +64,9 @@ export function ApartmentPanel({
   }, [onClose]);
   const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
   const snapshotAction =
-    !apartment.resident && apartment.hasReadySnapshot ? (
+    !apartment.resident &&
+    apartment.hasReadySnapshot &&
+    (previous || workspace?.source === 'live') ? (
       <Button
         view="secondary"
         size="s"
@@ -89,10 +76,7 @@ export function ApartmentPanel({
     ) : null;
   const sharesServiceBar = service && apartment.shipped && !apartment.resident && !previous;
   return (
-    <section
-      aria-labelledby="apartment-heading"
-      className={technician ? 'installer-dialog' : undefined}
-    >
+    <section aria-labelledby="apartment-heading" className="installer-dialog">
       <div
         key={apartment.id}
         className="apartment-panel"
@@ -100,76 +84,47 @@ export function ApartmentPanel({
       >
         <div className="panel-heading">
           <div className="apartment-intro">
-            {technician ? (
-              <Breadcrumbs
-                aria-label="Путь квартиры"
-                size="s"
-                separator="/"
-                items={[
-                  { title: model.object?.name || 'Объект', onClick: onClose },
-                  { title: 'Квартира ' + apartment.number },
-                ]}
-              />
-            ) : (
-              <BodyS className="muted">
-                {apartment.resident || previous ? 'Архивный снимок' : 'Карточка квартиры и наладки'}
-              </BodyS>
-            )}
+            <Breadcrumbs
+              aria-label="Путь квартиры"
+              size="s"
+              separator="/"
+              items={[
+                { title: model.object?.name || 'Объект', onClick: onClose },
+                { title: 'Квартира ' + apartment.number },
+              ]}
+            />
+
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
             <BodyS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyS>
             <BodyS className="muted">
               KIT-{apartment.number}
-              {technician && apartment.tpl && (
-                <>
-                  {' '}
-                  · {apartment.templateLabel}{' '}
-                  <Button
-                    size="s"
-                    view="clear"
-                    type="button"
-                    aria-expanded={about}
-                    onClick={() => setAbout(!about)}
-                  >
-                    О шаблоне
-                  </Button>
-                </>
-              )}
-              {showExternalId && apartment.externalId ? ' · ID ' + apartment.externalId : ''}
+              {workspace?.template
+                ? ' · ' + workspace.template + (workspace.version ? ' · v' + workspace.version : '')
+                : ''}
+              {workspace?.externalId ? ' · ID ' + workspace.externalId : ''}
             </BodyS>
-            {about && technician && (
-              <div className="installer-template">
-                <strong>{apartment.templateLabel}</strong> · Версия {apartment.version}
-                <ul>
-                  {(apartment.snapshot?.rooms || []).map((r) => (
-                    <li key={r.id}>{r.name}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
           <div className="actions">
             <WorkArchiveLink model={model} role={role} row={apartment} />
-            {technician && (
-              <div className="installer-status">
-                <div>
-                  <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
-                  <Badge text={apartment.deliveryLabel} view="secondary" size="s" />
-                </div>
-                <small>Наладчик: {apartment.workerLabel || 'Не назначен'}</small>
+            <div className="installer-status">
+              <div>
+                <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
+                <Badge text={apartment.deliveryLabel} view="secondary" size="s" />
               </div>
-            )}
+              <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>
+            </div>
             {canPause && (
               <StageSessionControls
                 key={actorId + apartment.id}
                 apartment={apartment}
                 model={model}
                 role={role}
+                reason={workspace.blockers[sessionAction] || ''}
                 actorId={actorId}
               />
             )}
-            {/* proto canEditApartmentParams: только решение сервера (paramsEditable). */}
             {editable && (
               <Button
                 size="s"
@@ -179,31 +134,14 @@ export function ApartmentPanel({
                 onClick={() => setParams(true)}
               />
             )}
-            <Button
-              size="s"
-              view={technician ? 'clear' : 'secondary'}
-              text="Вернуться в реестр"
-              onClick={onClose}
-            />
+            <Button size="s" view="secondary" text="Вернуться в реестр" onClick={onClose} />
           </div>
         </div>
         {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
         {!apartment.resident && !previous && responsibleStrip}
-        {!apartment.resident &&
-          !apartment.shipped &&
-          !['dev', 'manager'].includes(role) &&
-          ((apartment.sealed && ['admin', 'rp', 'engineer'].includes(role)) ||
-            apartment.manualReturnActive) && (
-            <ReturnPanel key={apartment.id} apartment={apartment} model={model} />
-          )}
+        {workspace?.returnPanel && <ReturnPanel key={scope} apartment={apartment} model={model} />}
         {!sharesServiceBar && snapshotAction}
-        {apartment.resident || previous ? (
-          <ArchiveCard
-            id={apartment.id}
-            readArchive={model.readArchive}
-            revision={model.registry.revision}
-          />
-        ) : (
+        {!apartment.resident && !previous && (
           <>
             <LayoutNotices
               notices={apartment.layoutNotices}
@@ -236,33 +174,9 @@ export function ApartmentPanel({
                 )}
               />
             )}
-            {!technician && (
-              <section className="facts" aria-label="Фактический комплект">
-                <H5 role="heading" aria-level={3}>
-                  Фактический комплект
-                </H5>
-                <BodyS className="kit-template-name">{apartment.templateLabel}</BodyS>
-                <dl>
-                  <div>
-                    <dt>Версия</dt>
-                    <dd>{apartment.tpl ? `v${apartment.version}` : 'Не назначена'}</dd>
-                  </div>
-                  <div>
-                    <dt>Комплект</dt>
-                    <dd>{apartment.kitLabel}</dd>
-                  </div>
-                  <div>
-                    <dt>Отгрузка</dt>
-                    <dd>{apartment.deliveryLabel}</dd>
-                  </div>
-                  <div>
-                    <dt>Исполнитель</dt>
-                    <dd>{apartment.workerLabel}</dd>
-                  </div>
-                </dl>
-              </section>
-            )}
-            {(!technician || apartment.changeWork) && (
+            {(changeCase(apartment) ||
+              apartment.changeWork ||
+              apartment.templateState?.key === 'decision') && (
               <section className="planned-work" aria-label="Состояние изменений">
                 <H5 role="heading" aria-level={3}>
                   {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
@@ -282,25 +196,19 @@ export function ApartmentPanel({
                 <ChangeWorkPanel model={model} apartment={apartment} role={role} />
               </section>
             )}
-            <TechnicianSession
-              model={model}
-              role={role}
-              workers={model.registry.workers}
-              busy={model.busy}
-              onChange={model.invalidate}
-            >
-              {(actorId) => (
-                <SelfAssignment
-                  key={`self:${role}:${actorId}:${apartment.id}:${model.registry.revision}`}
-                  model={model}
-                  apartment={apartment}
-                  role={role}
-                  quickClaim={model.registry.technician.quickClaim}
-                  actorId={actorId}
-                />
-              )}
-            </TechnicianSession>
           </>
+        )}
+        {error && <NegativeNotice text={error} />}
+        {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
+        {workspace && (
+          <AssemblyWorkspace
+            key={scope}
+            workspace={workspace}
+            apartment={apartment}
+            model={model}
+            role={role}
+            actorId={actorId}
+          />
         )}
       </div>
       {params && editable && (

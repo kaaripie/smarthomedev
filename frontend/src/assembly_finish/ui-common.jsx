@@ -21,7 +21,37 @@ export function finishView(model, apartment, actorId, flow) {
   const capabilities = {
     scenarioRun: model.isDemo ? 'emulated' : declared === 'real' ? 'real' : 'unavailable',
   };
-  return assemblyFinishView(model.registry, apartment, actorId, flow, capabilities);
+  const view = assemblyFinishView(model.registry, apartment, actorId, flow, capabilities);
+  const { stages, finishControls: rules } = model.workspace;
+  if (!view.tests || !view.packing) return view;
+  return {
+    ...view,
+    reason: stages[model.stage].blockers[model.stage === 'tests' ? 'checkKit' : 'packKit'] || '',
+    tests: {
+      ...view.tests,
+      active: stages.tests.allowedActions.includes('checkKit'),
+      canRepeat: stages.tests.allowedActions.includes('repeatFinalChecks'),
+      rows: view.tests.rows.map((row) => {
+        const rule = rules?.rows.find((r) => r.key === row.key);
+        return {
+          ...row,
+          allowed: rule?.allowed === true,
+          requirementMet: rule?.requirementMet === true,
+        };
+      }),
+    },
+    packing: {
+      ...view.packing,
+      active: stages.packing.allowedActions.includes('packKit'),
+      enabled: rules?.flags || {},
+      windows: Object.fromEntries(
+        Object.entries(view.packing.windows).map(([k, v]) => [
+          k,
+          { ...v, open: rules?.photos[k] === true },
+        ]),
+      ),
+    },
+  };
 }
 
 /** Базовая часть команды: ревизия и контекст, по которым пользователь видел экран. */

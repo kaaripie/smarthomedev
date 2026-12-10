@@ -10,9 +10,8 @@ import {
   Steps,
 } from '@salutejs/sdds-serv';
 import { assemblyStages } from './assembly-route.mjs';
-import { channelShort, deviceModel } from './api/device-models.mjs';
 
-export function StagePicker({ index, openKey, confirmed, busy, packingBlocked, onSelect }) {
+export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width:620px)');
@@ -31,15 +30,10 @@ export function StagePicker({ index, openKey, confirmed, busy, packingBlocked, o
         aria-label={stage.title}
         aria-controls="assembly-content"
         aria-selected={i === index}
-        disabled={busy || (packingBlocked && stage.key === 'packing')}
-        tabIndex={
-          i === index ||
-          (packingBlocked && assemblyStages[index]?.key === 'packing' && stage.key === 'tests')
-            ? 0
-            : -1
-        }
+        disabled={busy}
+        tabIndex={i === index ? 0 : -1}
         onKeyDown={(e) => {
-          const end = assemblyStages.length - (packingBlocked ? 2 : 1);
+          const end = assemblyStages.length - 1;
           const next = {
             ArrowDown: (i + 1) % (end + 1),
             ArrowRight: (i + 1) % (end + 1),
@@ -84,17 +78,7 @@ export function StagePicker({ index, openKey, confirmed, busy, packingBlocked, o
   );
 }
 
-export function PositionTree({
-  groups,
-  rooms,
-  positions,
-  chosen,
-  channel,
-  counters,
-  apartment,
-  busy,
-  onChoose,
-}) {
+export function PositionTree({ groups, positions, chosen, channel, counters, busy, onChoose }) {
   const sections = Array.from(groups).filter(([, nodes]) => nodes.length);
   return (
     <aside aria-label="Комнаты и устройства">
@@ -111,22 +95,15 @@ export function PositionTree({
             <AccordionItem
               key={id ?? 'other'}
               eventKey={i}
-              title={rooms.find((r) => r?.id === id)?.name || 'Без комнаты'}
+              title={id || 'Без комнаты'}
               defaultIconPlacement="left"
             >
               {nodes.map((node) => {
                 const p = positions.find((item) => item.code === node.code) || {};
-                const head = p.type?.startsWith('head-');
-                const sn =
-                  node.sn ||
-                  apartment.headBindings?.[p.code]?.sn ||
-                  apartment.deviceBindings?.[p.code]?.sn;
+                const head = p.head;
+                const sn = p.sn;
                 const title = node.name || p.name || p.model;
-                const type = head
-                  ? 'Головное устройство'
-                  : node.channel && deviceModel(p.model).channels > 1
-                    ? channelShort(p, node.channel)
-                    : deviceModel(p.model).typeName || node.label;
+                const type = node.label;
                 const detail = sn
                   ? 'S/N: ' + sn
                   : node.bound
@@ -137,7 +114,7 @@ export function PositionTree({
                 };
                 return (
                   <Cell
-                    key={node.key}
+                    key={node.code + ':' + node.channel}
                     role="button"
                     aria-label={
                       node.code +

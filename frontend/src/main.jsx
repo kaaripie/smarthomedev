@@ -808,6 +808,11 @@ function RegistryScreen({
       )}
       {apartment && (
         <ApartmentPanel
+          key={JSON.stringify([
+            model.registry.objectId,
+            model.registry.session.actorId,
+            apartment.id,
+          ])}
           apartment={apartment}
           model={model}
           role={role}

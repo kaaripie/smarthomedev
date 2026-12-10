@@ -1,13 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { BodyS, Checkbox } from '@salutejs/sdds-serv';
-import { headMarkingState } from './api/head-marking.mjs';
 import { HeadLabelPrint } from './HeadLabelPrint.jsx';
 
-export function HeadMarking({ apartment, model, actorId, role, code }) {
+export function HeadMarking({ apartment, model, actorId, role, code, view }) {
   const [marks, setMarks] = useState({ printed: false, deviceLabel: false, slotLabel: false });
   const submitting = useRef(false);
-  const view = headMarkingState(model.registry, apartment, actorId, code);
-  const disabled = model.busy || Boolean(view.reason) || view.marked;
+  const disabled =
+    model.busy || !model.positionPolicy.allowedActions.includes('confirmHeadMarking');
   async function toggle(kind) {
     if (disabled || submitting.current || (kind !== 'printed' && !marks.printed)) return;
     const next = { ...marks, [kind]: !marks[kind] };
@@ -43,7 +42,7 @@ export function HeadMarking({ apartment, model, actorId, role, code }) {
         </small>
       </div>
       <div className="installer-mark-actions">
-        <HeadLabelPrint {...{ apartment, model, actorId, code }} />
+        <HeadLabelPrint {...{ apartment, model, actorId, code, view }} />
         {[
           ['printed', 'Напечатаны'],
           ['deviceLabel', 'Наклеена на устройство'],

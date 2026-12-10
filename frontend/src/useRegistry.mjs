@@ -135,6 +135,7 @@ export function useRegistry(api = applicationApi) {
     registry,
     sync,
     readArchive: api.getApartmentArchive,
+    readWorkspace: api.getApartmentWorkspace,
     readManualReturn: api.getManualReturn,
     isDemo: api.mode === 'demo',
     apiMode: api.mode,
