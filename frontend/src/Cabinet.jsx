@@ -406,20 +406,21 @@ export function Cabinet({ RegistrySection }) {
         />
       ) : (
         <main key={routeKey} className="cab-section">
-          <div className="page-toolbar">
-            <BodyS className="cab-crumb">
-              {object?.name || 'Кабинет'} /{' '}
-              {sections.find((item) => item.id === page)?.label ||
-                workspace.profileMenu.find((item) => item.id === page)?.label ||
-                'Раздел'}
-            </BodyS>
-            {!templateList &&
-              !(sectionAllowed && ['shipments', 'info', 'users'].includes(page)) &&
-              !(profileAllowed && page === 'profile') &&
-              !(allPeopleAllowed && page === 'allpeople') && (
-                <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
-              )}
-          </div>
+          {!templateList &&
+            !(sectionAllowed && ['shipments', 'info', 'users'].includes(page)) &&
+            !(allPeopleAllowed && page === 'allpeople') && (
+              <div className="page-toolbar">
+                <BodyS className="cab-crumb">
+                  {object?.name || 'Кабинет'} /{' '}
+                  {sections.find((item) => item.id === page)?.label ||
+                    workspace.profileMenu.find((item) => item.id === page)?.label ||
+                    'Раздел'}
+                </BodyS>
+                {!(profileAllowed && page === 'profile') && (
+                  <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
+                )}
+              </div>
+            )}
           {page === 'profile' && profileAllowed ? (
             <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
           ) : page === 'allpeople' && allPeopleAllowed ? (
