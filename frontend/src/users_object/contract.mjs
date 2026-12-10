@@ -57,7 +57,7 @@ const spec = {
       'Список: активные, назначенные на объект, canSee.',
       'filterRole и q (ФИО или email, без учёта регистра) фильтруют список; счётчики – по всей команде.',
       'Счётчики ролей – только для стороны интегратора.',
-      'revokeObjectAccess: object_users = изменение и canManage.',
+      'revokeObjectAccess: object_users = изменение и canManage; свою строку убрать нельзя.',
     ],
   },
   getAccountRoles: {

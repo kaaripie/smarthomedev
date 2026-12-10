@@ -163,7 +163,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                       {p.actions.includes('revokeObjectAccess') && (
                         <Button
                           size="xxs"
-                          view="critical"
+                          view="secondary"
                           text={ui.revoke}
                           onClick={(e) => {
                             opener.current = e.currentTarget;

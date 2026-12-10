@@ -285,7 +285,7 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                       {p.actions.includes('deactivateEmployee') && (
                         <Button
                           size="xxs"
-                          view="critical"
+                          view="secondary"
                           text={teamUi.deactivate}
                           onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
                         />
@@ -307,7 +307,6 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
           {!data.items.length && <p className="uo-muted">{ui.tableEmpty}</p>}
         </>
       </div>
-      <p className="uo-muted">{teamUi.rosterNote}</p>
 
       {dialog?.kind === 'roles' && <AccountRolesDialog roles={dialog.roles} onClose={close} />}
       {(dialog?.kind === 'create' || dialog?.kind === 'edit') && (

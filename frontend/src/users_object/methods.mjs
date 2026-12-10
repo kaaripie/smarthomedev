@@ -260,7 +260,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
               roleLabels: roleLabels(p.roles),
               actions: [
                 ...(canReadAccount(ctx, p) ? ['viewAccountRoles'] : []),
-                ...(edit && canManage(ctx, p) ? ['revokeObjectAccess'] : []),
+                ...(edit && p.id !== ctx.me.id && canManage(ctx, p) ? ['revokeObjectAccess'] : []),
               ].filter((action) => IMPLEMENTED.has(action)),
             })),
         };
@@ -294,6 +294,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
           const person = ctx.state.people.find((p) => p.id === input.personId);
           if (
             !person ||
+            person.id === ctx.me.id ||
             !canWrite(ctx, 'object_users') ||
             !canManage(ctx, person) ||
             !person.objects.includes(ctx.objectId)
