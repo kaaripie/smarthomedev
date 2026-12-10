@@ -587,7 +587,7 @@ test('перебор токенов ограничен (NP-52), неизвест
   const token = tokenOf(await issued(w));
   const resident = await w.resident();
   assert.deepEqual(await resident.getResidentPage('ABC234'), { state: 'NP-01' });
-  for (let i = 0; i < 19; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
     assert.deepEqual(
       await resident.getResidentPage(`${String(i).padStart(2, '0')}${'0'.repeat(34)}`),
       {
@@ -597,10 +597,43 @@ test('перебор токенов ограничен (NP-52), неизвест
   }
   await assert.rejects(
     resident.getResidentPage(token),
-    (e) => e.code === 'RATE_LIMITED' && e.retryAfter === 60,
+    (e) => e.code === 'RATE_LIMITED' && e.retryAfter === 600,
   );
   w.tick(60001);
+  const reopened = await w.resident();
+  await assert.rejects(
+    reopened.getResidentPage(token),
+    (e) => e.code === 'RATE_LIMITED' && e.retryAfter === 540,
+  );
+  w.tick(540000);
   assert.equal((await resident.getResidentPage(token)).state, 'NP-30');
+});
+
+test('контакты застройщика: сохраняет только его РП; при снятии менеджера ссылка и срок не меняются', async () => {
+  const w = world(),
+    first = await issued(w),
+    token = tokenOf(first),
+    publicApi = await w.resident();
+  const contact = { phone: '+' + '7' + '0'.repeat(10), email: '', hours: 'По будням' };
+  const write = async (actorId) =>
+    w.lk.updateOrganizationContact({ actorId, ...contact, expectedRevision: await revision(w.lk) });
+  await assert.rejects(write('manager'), { code: 'FORBIDDEN' });
+  await assert.rejects(write('rp'), { code: 'FORBIDDEN' });
+  await write('dev');
+  const before = await publicApi.getResidentPage(token);
+  assert.notEqual(before.manager.phone, contact.phone);
+  await w.lk.assignResponsibleManager({
+    actorId: 'dev',
+    rowIds: ['a6'],
+    managerId: null,
+    expectedRevision: await revision(w.lk),
+  });
+  const after = await publicApi.getResidentPage(token);
+  assert.equal(after.invitationValidUntil, before.invitationValidUntil);
+  assert.equal(after.manager.kind, 'organization');
+  assert.equal(after.manager.phone, contact.phone);
+  const other = await publicApi.getResidentPage('0'.repeat(35));
+  assert.deepEqual(other, { state: 'NP-01' });
 });
 
 test('демо-отказ УД при выдаче ссылки → NP-35 с безопасным кодом, приглашение не меняется', async () => {

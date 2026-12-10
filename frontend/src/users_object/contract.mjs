@@ -126,6 +126,14 @@ const spec = {
       'Телефон: 10–15 цифр, допустимы +, пробелы, скобки и дефис; e-mail – формат; нужен телефон или e-mail.',
     ],
   },
+  updateOrganizationContact: {
+    tag: 'objects',
+    summary: 'Сохранить контакты организации для жителей',
+    roles: ['dev'],
+    response: { residentContact: '{ phone, email, hours }', revision: 'integer' },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
+    rules: ['Организация определяется по доступному объекту. Необходим телефон или почта.'],
+  },
   reserveObjectId: {
     tag: 'objects',
     summary: 'Зарезервировать идентификатор нового объекта при открытии окна «Добавить объект»',

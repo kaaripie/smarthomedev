@@ -4,6 +4,7 @@
 // state.rows, state.revision). Все права и разрешённые действия считаются здесь (сервер), UI их
 // только отображает. Go-сервер обязан повторить те же правила (rules.mjs, access-matrix.mjs).
 import { statusAfterCommand } from '../api/kit-lifecycle.mjs';
+import { organizationContact, setOrganizationContact } from '../resident/organization-contact.mjs';
 import { recordOwner } from '../api/assembly-owner.mjs';
 import { ACCESS_KEYS, ROLE_LABELS, levelName } from './access-matrix.mjs';
 import { usersObjectObjects, usersObjectPeople, DEMO_INTEGRATOR } from './fixtures/seed.mjs';
@@ -327,6 +328,15 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
             integrator: object.integrator || DEMO_INTEGRATOR,
           },
           editable: ctx.me.roles.includes('admin'),
+          ...(ctx.me.roles.includes('dev') && object.type === 'apt'
+            ? {
+                residentContact: organizationContact(ctx.state, object) || {
+                  phone: '',
+                  email: '',
+                  hours: '',
+                },
+              }
+            : {}),
         };
       });
     },
@@ -350,6 +360,34 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
           Object.assign(object, fields);
           audit(state, ctx, `Изменены данные объекта ${object.name}`);
           return { object: objectView(object) };
+        },
+      );
+    },
+
+    async updateOrganizationContact(input = {}) {
+      return command(
+        input,
+        (ctx) => {
+          const object = objectScope(ctx);
+          if (!ctx.me.active || !ctx.me.roles.includes('dev') || object.type !== 'apt')
+            throw fail('FORBIDDEN', 'Нет права на операцию');
+          return object;
+        },
+        (ctx, object, state) => {
+          const c = {
+            phone: text(input.phone),
+            email: text(input.email),
+            hours: text(input.hours),
+          };
+          if (c.phone.length > 30 || (c.phone && !validPhone(c.phone)))
+            throw fail('VALIDATION', messages.phoneInvalid);
+          if (c.email.length > 120 || (c.email && !validEmail(c.email)))
+            throw fail('VALIDATION', messages.emailInvalid);
+          if (c.hours.length > 80) throw fail('VALIDATION', 'Слишком длинное описание часов связи');
+          if (!c.phone && !c.email) throw fail('VALIDATION', messages.contactRequired);
+          setOrganizationContact(state, object, c);
+          audit(state, ctx, 'Обновлены контакты организации для жителей');
+          return { residentContact: c };
         },
       );
     },

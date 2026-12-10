@@ -6,6 +6,7 @@ import { downloadBytes } from '../registry/download.mjs';
 import { cabinetHash } from '../cabinet-route.mjs';
 import { filterWorkRecords, workArchiveRoles, workColumns } from './work-records.mjs';
 import { workArchiveBytes } from './work-report.mjs';
+import { WorkDatePicker } from './WorkDatePicker.jsx';
 import './work-grid.css';
 
 function query() {
@@ -147,13 +148,11 @@ export function WorkArchivePage({ api, identity, objectId }) {
         {select('type', 'Тип', external ? ['service'] : Object.keys(labels))}
         {select('outcome', 'Итог', choices('outcome'))}
         {['from', 'to'].map((k) => (
-          <TextField
-            size="s"
+          <WorkDatePicker
             key={k}
-            type="date"
             label={k === 'from' ? 'Дата перевода с' : 'Дата перевода по'}
             value={val(k)}
-            onChange={(e) => change(k, e.target.value)}
+            onChange={(value) => change(k, value)}
           />
         ))}
       </div>

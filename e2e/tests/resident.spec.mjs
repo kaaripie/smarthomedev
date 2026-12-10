@@ -11,6 +11,27 @@ async function pick(page, selector, name) {
   await page.getByRole('tree').getByText(name, { exact: true }).click();
 }
 const actor = (page, name) => pick(page, page.locator('.role'), name);
+test('контакты застройщика сохраняет РП; четвёртая неизвестная ссылка показывает время блокировки', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await actor(page, 'РП застройщика');
+  await page.getByRole('link', { name: 'Об объекте', exact: true }).click();
+  const contacts = page.getByRole('region', { name: 'Контакты организации для жителей' });
+  const phone = '+' + '7' + '0'.repeat(10);
+  await contacts.getByRole('textbox', { name: 'Телефон организации' }).fill(phone);
+  await contacts.getByRole('button', { name: 'Сохранить контакты организации' }).click();
+  await expect(page.getByText('Данные объекта сохранены', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(contacts.getByRole('textbox', { name: 'Телефон организации' })).toHaveValue(phone);
+  for (let i = 0; i < 4; i++) {
+    await page.goto('/#/resident/' + '0'.repeat(32) + i);
+    await npState(page, i === 3 ? 'NP-52' : 'NP-01');
+  }
+  await expect(page.getByText(/Повторите через \d+ с\./)).toBeVisible();
+  await page.reload();
+  await npState(page, 'NP-52');
+});
 const row = (page, number) =>
   page.getByRole('row').filter({
     has: page.getByRole('checkbox', { name: `Выбрать квартиру ${number}`, exact: true }),
@@ -365,10 +386,14 @@ async function scenario(browser, info) {
 
   // Одно хранилище ЛК; токены не попадают в строки реестра.
   const stored = await manager.evaluate(() => ({
-    keys: Object.keys(localStorage),
+    keys: Object.keys(localStorage).sort(),
+    limiter: JSON.parse(localStorage.getItem('smarthome-resident-attempts-v1') || 'null'),
     rows: JSON.parse(localStorage.getItem('smarthome-sdds-registry-v1')).rows,
   }));
-  expect(stored.keys).toEqual(['smarthome-sdds-registry-v1']);
+  expect(stored.keys).toEqual(['smarthome-resident-attempts-v1', 'smarthome-sdds-registry-v1']);
+  expect(Object.keys(stored.limiter).sort()).toEqual(['misses', 'until']);
+  expect(stored.limiter.misses.every(Number.isFinite)).toBe(true);
+  expect(Number.isFinite(stored.limiter.until)).toBe(true);
   expect(
     JSON.stringify(stored.rows).includes(link2.split('/').pop()),
     'токен не хранится в строках реестра',

@@ -12,6 +12,13 @@ test('Архив работ: фильтр по итогу, выгрузка и �
   const item = (id) => modal.getByRole('button', { name: new RegExp('Раскрыть ' + id) });
   await expect(item('SRV-101')).toBeVisible();
   await expect(item('SRV-102')).toBeVisible();
+  const date = modal.getByRole('textbox', { name: 'Дата перевода с', exact: true });
+  await date.fill('20.11.2026');
+  await expect(page).toHaveURL(/from=2026-11-20/);
+  await expect(item('SRV-101')).toHaveCount(0);
+  await page.goBack();
+  await expect(date).toHaveValue('');
+  await expect(item('SRV-101')).toBeVisible();
   await expect(modal.getByRole('combobox', { name: 'Тип', exact: true })).toBeDisabled();
   await pickSelect(modal, 'Итог', 'Отклонена');
   await expect(item('SRV-101')).toHaveCount(0);
