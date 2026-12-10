@@ -220,7 +220,7 @@ test('повреждённая схема state.services – демоданны�
   assert.throws(() => store.read(), { code: 'CORRUPT' });
 });
 
-test('решение инженера по версии для отгруженного комплекта открывает связанную заявку', async () => {
+test('решение инженера по версии дополняет уже открытую сервисную заявку', async () => {
   const state = initialRegistryState();
   state.templates.push({
     ...extraWs(state.templates.find((t) => t.id === 't1')),
@@ -228,6 +228,14 @@ test('решение инженера по версии для отгружен�
     version: 3,
   });
   const { api, as, storage } = await setup(state);
+  await as('rp');
+  await api.createServiceRequest({
+    ...o1,
+    apartmentId: 'a6',
+    place: 'Стенд',
+    problem: 'Проверка комплекта',
+    idempotencyKey: 'manual-service',
+  });
   await as('engineer');
   const registry = await api.getRegistry(o1);
   const result = await api.decideTemplateVersion({
@@ -241,7 +249,7 @@ test('решение инженера по версии для отгружен�
   const request = saved.services.find((item) => item.workId === result.workId);
   assert.deepEqual(
     [request.id, request.origin, request.place, request.status, request.by, request.problem],
-    ['SRV-104', 'Интегратор', 'Стенд', 'На подтверждении', 'engineer', 'Применение версии v3'],
+    ['SRV-104', 'Интегратор', 'Стенд', 'На подтверждении', 'rp', 'Проверка комплекта'],
   );
   const a6 = saved.rows.find((row) => row.id === 'a6');
   assert.deepEqual(

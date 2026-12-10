@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
+import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
+import { seedVersionEpisodes } from './templates/fixtures/version-episodes.mjs';
 
 // v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
 // сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
@@ -26,7 +28,7 @@ async function setup() {
   };
   const api = createDemoApi(storage);
   await api.resetDemo();
-  const state = JSON.parse(storage.raw);
+  const state = seedVersionEpisodes(unpackStoredKitState(JSON.parse(storage.raw)));
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...extraWs(current), id: 't1-v3', version: 3 });
   state.rows[4] = {
@@ -61,10 +63,10 @@ test('decision preview: reports all work kinds without writes or reserved IDs', 
     assert.equal(preview.revision, request.expectedRevision);
     assert.equal(preview.target.id, request.targetId);
     assert.equal(preview.changesConfiguration, false);
-    assert.equal(preview.work.action, 'create');
+    assert.equal(preview.work.action, kind === 'assembly' ? 'create' : 'extend');
     assert.equal(preview.work.kind, kind);
     assert.equal(preview.work.requiresRepack, requiresRepack);
-    assert.equal(preview.work.requiresDeveloperConfirmation, kind === 'service');
+    assert.equal(Object.hasOwn(preview.work, 'requiresDeveloperConfirmation'), false);
     assert.equal(preview.work.id, undefined);
     assert.equal(preview.preservesExistingWork, false);
     await api.decideTemplateVersion({ ...request, rowId });
@@ -102,7 +104,7 @@ test('decision preview: cannot bypass roles, target checks or legacy context che
     [{ role: 'admin' }, 'FORBIDDEN'],
     [{ expectedRevision: 0 }, 'CONFLICT'],
     [{ targetId: 't1' }, 'CONFLICT'],
-    [{ rowId: 'a9' }, 'UNSUPPORTED'],
+    [{ rowId: 'missing' }, 'VALIDATION'],
   ]) {
     await assert.rejects(api.previewTemplateVersionDecision({ ...request, ...patch }), { code });
   }
@@ -145,9 +147,9 @@ test('decision preview: planned service work is replaced without works when noth
   const row = saved.rows[5];
   assert.equal(row.version, 4);
   assert.equal(row.changeWork.status, 'Завершена');
-  assert.equal(row.workCase, undefined);
+  assert.equal(row.workCase.workId, null);
   assert.equal(
     saved.services.find((x) => x.id === state.rows[5].workCase.serviceId).status,
-    'Отозвана',
+    'На подтверждении',
   );
 });

@@ -8,6 +8,7 @@
  */
 import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
 import { formatCompactDate } from '../cabinet-dates.mjs';
+import { outsideVersionQueue } from '../template-versions.mjs';
 
 export const CLOSED_WORK_STATUSES = Object.freeze(['Завершена', 'Отменена']);
 
@@ -110,6 +111,7 @@ export function versionDecisionRequired(state, apartment, template) {
     !apartment ||
     !template ||
     apartment.resident ||
+    outsideVersionQueue(apartment) ||
     apartment.obj !== template.obj ||
     configurationOf(state, apartment)?.family !== template.family ||
     !hasBegun(apartment) ||

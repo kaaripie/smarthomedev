@@ -43,12 +43,29 @@ export function latestPublishedVersion(templates, obj, family) {
 function keptDecision(row, target) {
   return [...(row.versionDecisions || [])]
     .reverse()
-    .find((item) => item.family === target.family && item.version === target.version);
+    .find(
+      (item) => !item.canceled && item.family === target.family && item.version === target.version,
+    );
+}
+
+// К5/К9 не участвуют в публикации. У открытого эпизода пломба или отгрузка
+// могут сохраняться: именно эпизод, а не эти признаки, возвращает квартиру в очередь.
+export function outsideVersionQueue(row) {
+  if (!row.sealed && !row.shipped && !['K5', 'K9'].includes(row.kitStatus)) return false;
+  return (
+    !serviceOpenFor(row) &&
+    !row.rework &&
+    row.returnToWork?.status !== 'Активен' &&
+    !(
+      ['rework', 'service'].includes(row.workCase?.kind) &&
+      !closedService.includes(row.workCase.status)
+    )
+  );
 }
 
 export function pendingVersionDecision(row, templates) {
   const current = configuration(row, templates);
-  if (!current || row.resident) return null;
+  if (!current || row.resident || outsideVersionQueue(row)) return null;
   const work = activeChange(row) ? row.changeWork : null;
   // proto versionDecisionRequired: при активной замене шаблона решение по версии не требуется.
   if (work?.kind === 'replace') return null;

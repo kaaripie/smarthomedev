@@ -27,7 +27,6 @@ const STATUS = Object.freeze({
   none: ['Не сформировано', 'gray', 'none'],
   revoked: ['Отозвано', 'gray', 'revoked'],
   expired: ['Срок истёк', 'red', 'expired'],
-  suspended_decision: ['Приостановлено · решение инженера', 'yellow', 'suspended'],
   suspended_service: ['Приостановлено · сервис', 'yellow', 'suspended'],
   active: ['Сформировано', 'blue', 'active'],
 });

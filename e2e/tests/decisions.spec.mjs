@@ -4,6 +4,7 @@ import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs'
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { versionWithWork } from '../helpers/version-with-work.mjs';
+import { seedVersionEpisodes } from '../../frontend/src/templates/fixtures/version-episodes.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function fixture() {
@@ -18,7 +19,7 @@ function fixture() {
       snapshot: structuredClone(current),
     },
   );
-  return migrateRegistryState(state);
+  return migrateRegistryState(seedVersionEpisodes(state));
 }
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
 const saved = async (page) => unpackStoredKitState(JSON.parse(await raw(page)));
@@ -115,7 +116,7 @@ for (const [id, number, kind, status] of [
     await preview(page);
     expect(await saved(page)).toEqual(before);
     if (kind === 'service') {
-      await expect(confirmation(page)).toContainText('Сервис требует подтверждения РП застройщика');
+      await expect(confirmation(page)).toContainText('Новый эпизод не создаётся');
     }
     if (kind === 'rework') {
       await expect(confirmation(page)).toContainText(
@@ -134,10 +135,10 @@ for (const [id, number, kind, status] of [
       sealed: kind === 'rework' ? false : previous.sealed,
     });
     if (kind === 'rework') {
-      expect(previous.sealed).toBe(true);
+      expect(previous.returnToWork.id).toBe(row.returnToWork.id);
       expect(row.readySnapshot).toEqual(previous.readySnapshot);
       expect(row.returnToWork).toMatchObject({
-        auto: true,
+        kind: 'manual',
         status: 'Активен',
         workId: row.changeWork.id,
       });

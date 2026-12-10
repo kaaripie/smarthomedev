@@ -517,6 +517,12 @@ test('UC12: новая квартира, обновление версии, по
 }, info) => {
   test.setTimeout(240000);
   const sealed = await assembleAndSeal(page);
+  const rp = await openApartment(page, 'РП интегратора');
+  await button(rp, 'Вернуть в работу').click();
+  await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
+  await button(rp, 'Подтвердить возврат').click();
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Ожидает начала');
+  await closeCard(rp);
   await actor(page, 'Инженер');
   await page.goto('/#/objects/o1/templates/t1');
   await button(page, 'Новая версия шаблона').click();

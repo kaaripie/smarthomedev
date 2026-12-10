@@ -55,8 +55,8 @@ const changeActive = (row) => Boolean(!row.resident && activeChange(row));
 export function inviteBlocker(row, { role, actorId, catalog, directory }) {
   const block = (reason, message = invitationReasons[reason]) => ({ reason, message });
   if (!row) return block('NO_INVITE_RIGHTS');
-  if (decisionPending(row, catalog)) return block('VERSION_DECISION_PENDING');
-  if (changeActive(row)) return block('CHANGE_WORK_ACTIVE');
+  if (!row.service && decisionPending(row, catalog)) return block('VERSION_DECISION_PENDING');
+  if (!row.service && changeActive(row)) return block('CHANGE_WORK_ACTIVE');
   if (!INVITE_ROLES.includes(role)) return block('NO_INVITE_RIGHTS');
   const responsible = managerOf(directory, row);
   const me = directory.managers.find((m) => m.id === actorId && m.member);
@@ -94,10 +94,7 @@ export function invitationStatus(row, invitation, catalog, now) {
   if (!invitation) return s('none', 'Не сформировано', 'gray');
   if (invitation.revokedAt) return s('revoked', 'Отозвано', 'gray');
   if (expired(invitation, now)) return s('expired', 'Срок истёк', 'red');
-  if (decisionPending(row, catalog)) {
-    return s('suspended_decision', 'Приостановлено · решение инженера', 'yellow', 'suspended');
-  }
-  if (row.service || changeActive(row)) {
+  if (row.service) {
     return s('suspended_service', 'Приостановлено · сервис', 'yellow', 'suspended');
   }
   return s('active', 'Сформировано', 'blue');

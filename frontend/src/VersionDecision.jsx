@@ -17,6 +17,8 @@ function existingNote(work) {
 
 function workText(work, target) {
   switch (work.action) {
+    case 'extend':
+      return 'Изменения по шаблону войдут в текущие работы. Новый эпизод не создаётся.';
     case 'without-works':
       return 'Версия будет применена без работ: вмешательство наладчика не требуется.';
     case 'replace-without-works':
@@ -154,12 +156,6 @@ export function VersionDecision({ model, apartment, role }) {
                   <p>{workText(preview.work, preview.target)}</p>
                   {preview.work.requiresRepack && (
                     <p>Обязательны повторная упаковка и новая коробка.</p>
-                  )}
-                  {preview.work.requiresDeveloperConfirmation && (
-                    <p>
-                      Сервис требует подтверждения РП застройщика. Этот шаг не подтверждает заявку и
-                      не разрешает начать работы.
-                    </p>
                   )}
                 </>
               ) : (

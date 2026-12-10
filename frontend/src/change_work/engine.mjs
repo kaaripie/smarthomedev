@@ -10,6 +10,7 @@
  * истины — state.services, row.workCase/row.service — зеркало).
  */
 import { configuration } from '../template-versions.mjs';
+import { openRequestFor } from '../shipments_service/service-rules.mjs';
 import { detachPlan, remainingDiff, successor } from './transition.mjs';
 import { configDiff } from '../templates/report.mjs';
 import { catalogV812 } from '../template_editor/catalog.mjs';
@@ -46,7 +47,19 @@ export const diffOf = (source, target) => configDiff((catalog ||= catalogV812())
 export const intervention = (diff) => diff.some((d) => d.type !== 'Описание');
 
 /** Вид контекста (совпадает с api/version-decisions caseKind). */
-export const workCaseKind = (row) => (row.shipped ? 'service' : row.sealed ? 'rework' : 'assembly');
+export const workCaseKind = (row) =>
+  row.shipped
+    ? 'service'
+    : row.sealed || row.returnToWork?.status === 'Активен'
+      ? 'rework'
+      : 'assembly';
+
+export const manualVersionEpisode = (state, row) =>
+  row.shipped
+    ? openRequestFor(row, state.services || [])
+    : row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'
+      ? row.returnToWork
+      : null;
 
 /** Истории этапов, по которым assembly_finish вычисляет stepsDone. */
 const STAGE_HISTORIES = ['headStageHistory', 'deviceStageHistory', 'finishHistory'];
@@ -198,7 +211,14 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   row.changeWork = work;
   const caseKind = workCaseKind(row);
   const rework = caseKind === 'rework';
-  if (caseKind === 'service') {
+  const episode = kind === 'update' && manualVersionEpisode(state, row);
+  if (kind === 'update' && caseKind !== 'assembly' && !episode)
+    throw new ChangeWorkError('CONFLICT', 'Сначала откройте доработку или сервис');
+  if (episode && caseKind === 'service') {
+    episode.workId = id;
+    work.serviceId = episode.id;
+    mirrorLinkedService(state, episode);
+  } else if (caseKind === 'service') {
     linked(() =>
       openLinkedServiceRequest(state, {
         rowId: row.id,
@@ -225,7 +245,9 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   }
   row.templateDecision = 'rework';
   row.targetTpl = target.id;
-  if (rework) {
+  if (episode && rework) {
+    episode.workId = id;
+  } else if (rework) {
     work.wasSealed = false;
     work.autoReturn = true;
     startAutoReturn(row, work, reason, { actorId, actorName, at });
@@ -421,7 +443,8 @@ function relinkService(state, row, fromId, toId, problem) {
   const request = linkedServiceFor(state, fromId);
   if (!request) return;
   request.workId = toId;
-  if (problem && request.status === 'На подтверждении') request.problem = problem;
+  if (problem && row.changeWork?.createdService && request.status === 'На подтверждении')
+    request.problem = problem;
   mirrorLinkedService(state, request);
 }
 
@@ -506,6 +529,10 @@ export function replacePlannedVersionWork(state, row, target, { actorId, at }) {
           comment: 'Сводное сравнение не требует работ; прежний план не начинался',
         }),
       );
+    if (request && !old.createdService) {
+      request.workId = null;
+      mirrorLinkedService(state, request);
+    }
     closeWorkCase(row, old.id, 'Отозвана', at);
     return row.changeWork;
   }
@@ -536,6 +563,13 @@ export function cancelWork(state, row, { at }) {
     linked(() =>
       withdrawLinkedService(state, { workId: work.id, at, comment: 'Отмена до начала изменений' }),
     );
+  else if (work.serviceId) {
+    const request = linkedServiceFor(state, work.id);
+    if (request) {
+      request.workId = null;
+      mirrorLinkedService(state, request);
+    }
+  }
   work.status = 'Отменена';
   work.canceledAt = at;
   delete row.targetTpl;

@@ -161,7 +161,7 @@ test('причины недоступности в порядке прототи
   const closed = [{ apt: 'x', status: 'Отклонена' }];
   assert.equal(shipmentBlockerCode(packedRow('x', '1'), { ...c, services: closed }), '');
   const decision = { objectId: 'o1', templates: [t1, t1v3] };
-  assert.equal(shipmentBlockerCode(packedRow('x', '1'), decision), 'VERSION_DECISION_PENDING');
+  assert.equal(shipmentBlockerCode(packedRow('x', '1'), decision), '');
   assert.equal(shipmentReasons.NOT_SEALED, 'Нет подтверждённой упаковки и пломбы');
 });
 

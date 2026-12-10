@@ -151,6 +151,14 @@ test('решения по квартирам: keep по v2 не требует �
   const apartment = (id) => view.apartments.find((item) => item.id === id);
   assert.equal(versionDecisionRequired(view, apartment('a06'), tA2), false);
   assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), true);
+  for (const flags of [{ sealed: true }, { sealed: true, shipped: true }]) {
+    const ready = { ...apartment('a09'), ...flags };
+    assert.equal(versionDecisionRequired(view, ready, tA2), false);
+    ready.workCase = { kind: flags.shipped ? 'service' : 'rework', status: 'Завершена' };
+    assert.equal(versionDecisionRequired(view, ready, tA2), false);
+    ready.workCase.status = 'В работе';
+    assert.equal(versionDecisionRequired(view, ready, tA2), true);
+  }
   assert.equal(
     hasVersionDecisions(
       view,

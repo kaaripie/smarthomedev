@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { invitationStatus, navigationState } from './resident/invitation-rules.mjs';
 import {
   activeChange,
   decideVersion,
@@ -69,8 +70,10 @@ test('versions: keep requires reason and only resolves that release', () => {
 });
 
 test('versions: apply schedules real work without changing configuration or kit flags', () => {
-  // Отгруженный комплект без открытого сервиса: работа + связанная заявка (commitChange v8.12).
-  const original = { ...state(apartment({ sealed: true, shipped: true })), services: [] };
+  const original = {
+    ...state(apartment({ sealed: true, shipped: true, service: true })),
+    services: [{ id: 'SRV-1', apt: 'a1', kind: 'request', status: 'На подтверждении' }],
+  };
   const before = structuredClone(original);
   const next = decide(original, 'apply');
   assert.equal(project(next).key, 'rework');
@@ -84,6 +87,22 @@ test('versions: apply schedules real work without changing configuration or kit 
   assert.equal(next.rows[0].service, true);
   assert.equal(next.services[0].workId, next.rows[0].changeWork.id);
   assert.deepEqual(original, before);
+});
+
+test('новая версия не приостанавливает приглашение, открытый сервис приостанавливает без продления', () => {
+  const row = apartment({ started: false, sealed: true, shipped: true });
+  const invitation = { expiresAt: '2026-01-02T00:00:00Z' };
+  const now = Date.parse('2026-01-01T00:00:00Z');
+  for (const [service, status, page] of [
+    [false, 'active', 'NP-30'],
+    [true, 'suspended_service', 'NP-20'],
+    [false, 'active', 'NP-30'],
+  ]) {
+    row.service = service;
+    assert.equal(invitationStatus(row, invitation, [v(1), v(2)], now).key, status);
+    assert.equal(navigationState(row, invitation, [v(1), v(2)], now), page);
+    assert.equal(invitation.expiresAt, '2026-01-02T00:00:00Z');
+  }
 });
 
 test('versions: open service blocks a new linked work (changeGuard «Сначала завершите сервис»)', () => {

@@ -2,6 +2,7 @@ import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApi } from './api/demo.mjs';
+import { seedVersionEpisodes } from './templates/fixtures/version-episodes.mjs';
 
 // v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
 // сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
@@ -13,7 +14,7 @@ const extraWs = (t) => ({
   ],
 });
 
-async function setup() {
+async function setup(episodes = true) {
   const storage = {
     raw: null,
     writes: 0,
@@ -44,6 +45,7 @@ async function setup() {
     );
   }
   state.note = { preserve: true };
+  if (episodes) seedVersionEpisodes(state);
   storage.raw = JSON.stringify(state);
   const request = {
     role: 'engineer',
@@ -101,12 +103,11 @@ test('decision API: creates work and required context in exactly one write', asy
     assert.deepEqual(row.snapshot, before.snapshot);
     assert.equal(row.tpl, before.tpl);
     assert.equal(row.version, before.version);
-    // v8.12 startAutoReturn: собранный неотгруженный комплект сразу возвращается в работу.
-    assert.equal(row.sealed, kind === 'rework' ? false : before.sealed);
+    assert.equal(row.sealed, before.sealed);
     assert.equal(row.shipped, before.shipped);
     if (kind === 'rework') {
       assert.equal(row.returnToWork.status, 'Активен');
-      assert.equal(row.returnToWork.auto, true);
+      assert.equal(row.returnToWork.id, before.returnToWork.id);
       assert.equal(row.returnToWork.workId, row.changeWork.id);
       assert.equal(row.changeWork.wasSealed, false);
       assert.equal(row.paused, true);
@@ -118,7 +119,7 @@ test('decision API: creates work and required context in exactly one write', asy
     } else {
       assert.equal(row.workCase.status, 'Ожидает начала');
     }
-    if (kind === 'rework') assert.equal(row.rework, true);
+    if (kind === 'service') assert.equal(saved.services.length, state.services.length);
     const loaded = await createDemoApi(storage).getRegistry();
     assert.equal(loaded.rows.find((item) => item.id === rowId).templateState.key, 'rework');
   }
@@ -218,11 +219,25 @@ test('decision API: invalid roles, targets, resident and choice never write', as
   assert.equal(storage.raw, raw);
 });
 
-test('decision API: unknown legacy service/rework context is not silently replaced', async () => {
+test('decision API: legacy rework without its own episode is not silently replaced', async () => {
   const { api, storage, request } = await setup();
   const raw = storage.raw;
-  for (const rowId of ['a9', 'a10']) {
+  for (const rowId of ['a10']) {
     await assert.rejects(api.decideTemplateVersion({ ...request, rowId }), { code: 'UNSUPPORTED' });
+  }
+  assert.equal(storage.raw, raw);
+});
+
+test('К5/К9: preview, apply и keep не открывают эпизод и ничего не сохраняют', async () => {
+  const { api, storage, request } = await setup(false);
+  const raw = storage.raw;
+  for (const rowId of ['a5', 'a6']) {
+    for (const choice of ['apply', 'keep']) {
+      for (const command of ['previewTemplateVersionDecision', 'decideTemplateVersion'])
+        await assert.rejects(api[command]({ ...request, rowId, choice, reason: 'Согласовано' }), {
+          code: 'CONFLICT',
+        });
+    }
   }
   assert.equal(storage.raw, raw);
 });
