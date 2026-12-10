@@ -81,35 +81,26 @@ test('negative result blocks completion and retry preserves the earlier attempt'
   ).toHaveLength(2);
 });
 
-test('the registry has smaller text, no internal cell borders and a row hover', async ({
+test('registry apartment cells have primary text, smaller metadata, no borders and hover', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Обновить данные', exact: true })).toBeEnabled();
   const cell = page
     .getByRole('region', { name: 'Реестр квартир', exact: true })
-    .locator('tbody td')
+    .locator('tbody td:has(strong):has(small)')
     .first();
-  const readStyle = () =>
-    cell.evaluate((element) => {
-      const css = getComputedStyle(element);
-      return {
-        top: css.borderTopWidth,
-        right: css.borderRightWidth,
-        bottom: css.borderBottomWidth,
-        left: css.borderLeftWidth,
-        size: css.fontSize,
-        background: css.backgroundColor,
-      };
-    });
-  const before = await readStyle();
-  expect([before.top, before.right, before.bottom, before.left]).toEqual([
-    '0px',
-    '0px',
-    '0px',
-    '0px',
-  ]);
-  expect(before.size).toBe('14px');
+  const primary = cell.locator('strong');
+  const secondary = cell.locator('small');
+  await expect(primary).toBeVisible();
+  await expect(secondary).toBeVisible();
+  await expect(primary).toHaveCSS('font-size', '16px');
+  const secondarySize = await secondary.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(secondarySize).toBeLessThan(16);
+  for (const edge of ['top', 'right', 'bottom', 'left']) {
+    await expect(cell).toHaveCSS(`border-${edge}-width`, '0px');
+  }
+  const background = await cell.evaluate((el) => getComputedStyle(el).backgroundColor);
   await cell.hover();
-  expect((await readStyle()).background).not.toBe(before.background);
+  await expect(cell).not.toHaveCSS('background-color', background);
 });
