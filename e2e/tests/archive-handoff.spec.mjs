@@ -34,12 +34,13 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     'aria-selected',
     'true',
   );
-  await card.getByRole('button', { name: 'Канал 2' }).click();
-  await expect(card.getByRole('button', { name: 'Канал 2' })).toHaveAttribute(
+  const channels = card.getByRole('group', { name: 'Каналы устройства', exact: true });
+  await channels.getByRole('button', { name: 'Канал 2', exact: true }).click();
+  await expect(channels.getByRole('button', { name: 'Канал 2', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(card.getByRole('button', { name: 'Канал 1' })).toHaveAttribute(
+  await expect(channels.getByRole('button', { name: 'Канал 1', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
   );

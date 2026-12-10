@@ -13,6 +13,7 @@ import { headMarkingState } from './head-marking.mjs';
 import { headBindingView } from './head-binding.mjs';
 import { headStageState } from './head-stage.mjs';
 import { deviceCheckView, deviceStageView } from './device-checks.mjs';
+import { channelShort, deviceModel } from './device-models.mjs';
 import {
   devicePairingReason,
   finishFlowAdapter,
@@ -105,7 +106,13 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
     dto.positions = saved.positions.map((p) => {
       // Старый документ может содержать S/N, даже если его ещё не дублировали в позиции.
       const doc = saved.document?.codes?.rows.find((r) => r[0] === p.code);
-      return { ...p, sn: p.sn || doc?.[4] || '', mac: p.mac || '', ...policy() };
+      const serial = p.sn || doc?.[4] || '';
+      return {
+        ...p,
+        sn: /^[-–—]$/.test(serial.trim()) ? '' : serial,
+        mac: p.mac || '',
+        ...policy(),
+      };
     });
     dto.checks = (row.readySnapshot.facts?.checks || []).map((c) => ({
       ...c,
@@ -119,6 +126,7 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
         name: c?.name || p.name,
         room: c?.room || p.room,
         label: c ? 'Канал ' + c.index : p.head ? 'Головное устройство' : 'Устройство',
+        type: p.head ? 'Головное устройство' : c ? 'Канал ' + c.index : 'Устройство',
         bound: true,
         done: true,
       })),
@@ -145,12 +153,18 @@ export function assemblyWorkspace(state, row, session, { previous = false } = {}
   dto.checks = facts.checks;
   dto.packing = facts.packing;
   dto.positions = workspacePositions(row, definition).map((p) => ({ ...p, ...policy() }));
+  const positionByCode = new Map((definition.positions || []).map((p) => [p.code, p]));
   dto.nodes = deviceStageView(state, row).logical.map((n) => ({
     code: n.code,
     channel: n.channel == null ? '' : String(n.channel),
     name: n.name || n.code,
     room: n.roomName || '',
     label: n.label || (n.head ? 'Головное устройство' : 'Устройство'),
+    type: n.head
+      ? 'Головное устройство'
+      : n.channel
+        ? channelShort(positionByCode.get(n.code), n.channel)
+        : deviceModel(positionByCode.get(n.code)?.model).typeName || 'Устройство',
     bound: Boolean(n.bound),
     done: Boolean(n.done),
   }));

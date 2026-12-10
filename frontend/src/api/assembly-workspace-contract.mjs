@@ -163,6 +163,7 @@ const envelope = shape({
       name: string,
       room: string,
       label: string,
+      type: string,
       bound: bool,
       done: bool,
     }),

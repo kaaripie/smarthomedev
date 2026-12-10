@@ -103,7 +103,7 @@ export function PositionTree({ groups, positions, chosen, channel, counters, bus
                 const head = p.head;
                 const sn = p.sn;
                 const title = node.name || p.name || p.model;
-                const type = node.label;
+                const type = node.type;
                 const detail = sn
                   ? 'S/N: ' + sn
                   : node.bound

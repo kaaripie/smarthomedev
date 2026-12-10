@@ -100,9 +100,18 @@ export function ApartmentPanel({
             <BodyS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyS>
             <BodyS className="muted">
               KIT-{apartment.number}
-              {workspace?.template
-                ? ' · ' + workspace.template + (workspace.version ? ' · v' + workspace.version : '')
-                : ''}
+              {workspace?.template && (
+                <>
+                  {' '}
+                  · {workspace.template}
+                  {workspace.version && (
+                    <>
+                      {' '}
+                      · <span>v{workspace.version}</span>
+                    </>
+                  )}
+                </>
+              )}
               {workspace?.externalId ? ' · ID ' + workspace.externalId : ''}
             </BodyS>
           </div>
