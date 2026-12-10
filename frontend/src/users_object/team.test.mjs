@@ -59,7 +59,7 @@ test('смешанные роли разных сторон не дают дос
 test('listEmployees: пул по стороне, заголовок, действия Администратора', async () => {
   const { api } = harness();
   const admin = await api.listEmployees(as('admin'));
-  assert.equal(admin.subtitle, 'Общий реестр организации');
+  assert.equal(admin.subtitle, 'Всего сотрудников: 9');
   assert.deepEqual(admin.actions, ['createEmployee']);
   assert.deepEqual(ids(admin.items), [
     'admin',
@@ -84,7 +84,7 @@ test('listEmployees: пул по стороне, заголовок, дейст�
   assert.equal(admin.items.find((p) => p.id === 'manager').selectable, false);
 
   const rp = await api.listEmployees(as('rp'));
-  assert.equal(rp.subtitle, 'Пул сотрудников вашей стороны');
+  assert.equal(rp.subtitle, 'Всего сотрудников: 5');
   assert.deepEqual(ids(rp.items), ['rp', 'engineer', 'w1', 'w2', 'rp2']);
   assert.ok(rp.items.every((p) => !p.actions.some((a) => a !== 'viewAccountRoles')));
   assert.ok(!rp.roleFilterOptions.some((o) => o.id === 'admin'));

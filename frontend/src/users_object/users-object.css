@@ -30,13 +30,6 @@
 .uo-toolbar > * {
   min-width: 220px;
 }
-.uo-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--surface-transparent-secondary, rgba(8, 8, 8, 0.06));
-  font-size: 12px;
-}
 .uo-card {
   display: grid;
   gap: 12px;
@@ -136,10 +129,6 @@
 .uo-users-table th:last-child > div {
   justify-content: flex-end;
 }
-.uo-users-table .uo-remove-access {
-  --plasma-button-color: var(--text-negative);
-  --plasma-button-text-color: var(--text-negative);
-}
 .uo-modal-wide {
   width: min(880px, calc(100vw - 48px));
 }
@@ -168,12 +157,6 @@
 }
 .uo-filter {
   min-width: 220px;
-}
-.uo-badge-green {
-  background: var(--surface-transparent-positive, rgba(36, 179, 83, 0.14));
-}
-.uo-badge-blue {
-  background: var(--surface-transparent-accent, rgba(36, 107, 253, 0.12));
 }
 .uo-block {
   display: block;

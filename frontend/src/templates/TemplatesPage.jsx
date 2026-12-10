@@ -104,8 +104,7 @@ function ActionButton({ subject, action, text, onClick, view = 'secondary', size
   return (
     <Button
       size={size}
-      view={action === 'delete' ? 'clear' : view}
-      className={action === 'delete' ? 'templates-delete-action' : undefined}
+      view={action === 'delete' ? 'critical' : view}
       text={text}
       disabled={Boolean(subject.blockers[action])}
       onClick={onClick}
@@ -131,7 +130,7 @@ function FamilyBlock({ family, manage, act, external }) {
       width: 128,
       renderCell: (_, row) => (
         <Badge
-          size="s"
+          size="m"
           appearance="transparent"
           text={row.statusLabel}
           view={statusView[row.status]}

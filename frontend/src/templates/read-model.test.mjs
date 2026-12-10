@@ -31,7 +31,7 @@ const versionsById = (dto) =>
 test('инженер: семейства в порядке каталога, версии по убыванию, фактические назначения', () => {
   const dto = list(templatesState(), 'u-eng');
   assert.equal(dto.mode, 'manage');
-  assert.equal(dto.subtitle, 'Объект 1 · Независимые версии конфигурации');
+  assert.equal(dto.subtitle, 'Объект 1 · Шаблонов: 6');
   assert.deepEqual(dto.capabilities, { create: true, import: true, export: true });
   assert.deepEqual(
     dto.families.map((family) => [
@@ -95,7 +95,7 @@ test('admin и rp: доступны просмотр версии и её ква
   for (const actor of ['u-adm', 'u-rp', 'u-rptech']) {
     const dto = list(templatesState(), actor);
     assert.equal(dto.mode, 'view');
-    assert.equal(dto.subtitle, 'Объект 1 · Только просмотр');
+    assert.equal(dto.subtitle, 'Объект 1 · Шаблонов: 6');
     assert.deepEqual(dto.capabilities, { create: false, import: false, export: false });
     for (const family of dto.families) {
       assert.deepEqual(family.allowedActions, []);
@@ -124,7 +124,7 @@ test('доступ: tech/dev/manager – FORBIDDEN, чужой объект – 
 
 test('o2: только шаблоны своего объекта', () => {
   const dto = list(templatesState(), 'u-eng', '', 'o2');
-  assert.equal(dto.subtitle, 'Объект 2 · Независимые версии конфигурации');
+  assert.equal(dto.subtitle, 'Объект 2 · Шаблонов: 1');
   assert.deepEqual(
     dto.families.map((family) => family.versions.map((v) => v.id)),
     [['tY1']],

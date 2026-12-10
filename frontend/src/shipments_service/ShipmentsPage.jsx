@@ -45,7 +45,7 @@ const newIdempotencyKey = () =>
   globalThis.crypto?.randomUUID?.() || `ship-${Date.now()}-${++keySequence}`;
 
 function KitBadge() {
-  return <Badge text="Собран" view="positive" appearance="transparent" size="s" />;
+  return <Badge text="Собран" view="positive" appearance="transparent" size="m" />;
 }
 
 function ShipmentModal({ id, title, children, footer, onClose }) {

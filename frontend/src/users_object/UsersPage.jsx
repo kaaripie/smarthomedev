@@ -163,8 +163,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                       {p.actions.includes('revokeObjectAccess') && (
                         <Button
                           size="xxs"
-                          view="clear"
-                          className="uo-remove-access"
+                          view="critical"
                           text={ui.revoke}
                           onClick={(e) => {
                             opener.current = e.currentTarget;
@@ -203,6 +202,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
           onClose={close}
           confirm={{
             label: ui.revokeConfirm,
+            danger: true,
             disabled: busy,
             onClick: () => revoke(dialog.person),
           }}

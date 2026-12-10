@@ -50,8 +50,9 @@ for (const width of [1440, 390])
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Черновик');
     const remove = rows.first().getByRole('button', { name: 'Удалить', exact: true });
+    // Деструктивные действия – SDDS view="critical" (заливка), как и в подтверждении.
     for (const action of [remove, find('Удалить шаблон')]) {
-      await expect(action).toHaveCSS('background-color', /transparent|, 0\)$/);
+      await expect(action).not.toHaveCSS('background-color', /transparent|, 0\)$/);
     }
     await expect(rows.last()).toContainText('Опубликована');
     const count = table.getByRole('button', { name: 'Квартиры с версией v2: 5' });

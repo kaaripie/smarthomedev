@@ -3,7 +3,7 @@
 // отпечатками и применяет изменения целиком либо отклоняет все (CONFLICT teamChanged).
 import { CabinetTable } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { Badge, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { Dialog, ErrorNote, FilterSelect, Loading, RoleBadges } from './common.jsx';
 import { EmployeeFormDialog } from './EmployeeDialogs.jsx';
 import { teamSummary, teamUi } from './team-texts.mjs';
@@ -284,9 +284,12 @@ export function TeamEditorDialog({ api, identity = {}, objectId, onApplied, onCl
                 label: teamUi.teamColumns[2],
                 renderCell: (_, p) => (
                   <>
-                    <span className={`uo-badge ${chosen(p) ? 'uo-badge-blue' : ''}`}>
-                      {chosen(p) ? teamUi.inTeam : teamUi.outTeam}
-                    </span>
+                    <Badge
+                      size="m"
+                      appearance="transparent"
+                      view={chosen(p) ? 'accent' : 'default'}
+                      text={chosen(p) ? teamUi.inTeam : teamUi.outTeam}
+                    />
                     {!chosen(p) && !p.editable && (
                       <small className="uo-muted uo-block">{teamUi.adminChanges}</small>
                     )}
