@@ -4,10 +4,11 @@
 // speakerBindingHTML / speakerAppReady / speakerConfirmSerial / speakerEditSerial /
 // emulateSpeakerBinding (колонка), flowHeadPanel / flowHubRegister / flowHubCreateHome /
 // flowHeadEmulate / flowHubCards / flowUseHub / freeServiceHubs (хаб), flowHeadWrong /
-// flowHeadReturn / flowResetPosition («Не то устройство»).
+// flowHeadReturn / flowResetPosition («Заменить устройство»).
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration } from '../template-versions.mjs';
+import { reworkInProgress } from '../returns/episode.mjs';
 import { activeApartment, assemblySessionReason } from './work-session.mjs';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.mjs';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
@@ -38,7 +39,7 @@ export const HEAD_BINDING_TEXT = Object.freeze({
   speakerEmulate: 'эмулировать успешную привязку',
   serialRequired: 'Введите серийный номер колонки',
   done: 'Готово',
-  wrongDevice: 'Не то устройство',
+  wrongDevice: 'Заменить устройство',
   account: 'Рабочий аккаунт Салют',
   home: 'Сервисный дом',
   homeMissing: 'Сервисный дом не найден',
@@ -64,7 +65,7 @@ export const HEAD_BINDING_TEXT = Object.freeze({
   hubEmulateNote:
     'В рабочем интерфейсе наладчика этой кнопки не будет: в сервисном доме автоматически появляются добавленные хабы; перенос в B2B выполняется по нажатию «Использовать», затем нужна сверка S/N с корпусом.',
   needAccount: 'Нужен рабочий аккаунт Салют и сервисный дом',
-  wrongTitle: 'Не то устройство',
+  wrongTitle: 'Заменить устройство',
   wrongHub:
     'Хаб будет отвязан от B2B и возвращён в сервисный дом Салют. После этого можно выбрать другой хаб.',
   wrongSpeaker:
@@ -133,7 +134,7 @@ function freeHubs(state, account) {
 }
 
 // Общий запрет рабочих действий первичной привязки (speakerEditable/canWork v8.12).
-// { reset: true } — «Не то устройство» Hn (flowHeadWrong → flowHeadReturn → flowResetPosition
+// { reset: true } — «Заменить устройство» Hn (flowHeadWrong → flowHeadReturn → flowResetPosition
 // эталона): в сервисной замене доступно на любом этапе (canWork && !sealed), но не во время
 // операции на устройстве и не при активном поиске этой квартиры (отмену поиска в УД не
 // заявляем — сначала штатная остановка). Только серверное состояние (view — getHeadBinding).
@@ -141,13 +142,13 @@ export function headBindingReason(state, row, actorId, { reset = false } = {}) {
   if (!row) return 'Квартира не найдена';
   const reason = assemblySessionReason(state, row, actorId);
   if (reason) return reason;
-  const serviceReset = reset && row.workCase?.kind === 'service';
-  if (serviceReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
+  const episodeReset = reset && (row.workCase?.kind === 'service' || reworkInProgress(row));
+  if (episodeReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const search = searchView(state.pairingSearches?.[row.obj]);
-  if (serviceReset && search?.active === true && search.rowId === row.id) {
+  if (episodeReset && search?.active === true && search.rowId === row.id) {
     return 'Сначала остановите поиск устройств';
   }
-  if (!serviceReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
+  if (!episodeReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
   }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
@@ -189,7 +190,7 @@ export function headBindingView(state, row, actorId, code, { demo = false, accou
       : null,
     status: binding ? 'bound' : 'unbound',
     dependents,
-    // «Не то устройство» после привязки: v8.12 разрешает, пока квартира в работе и не опечатана.
+    // «Заменить устройство» после привязки: v8.12 разрешает, пока квартира в работе и не опечатана.
     returnReason: binding
       ? headBindingReason(state, row, actorId, { reset: true })
       : 'Устройство не привязано',
@@ -198,7 +199,7 @@ export function headBindingView(state, row, actorId, code, { demo = false, accou
     view.speaker = {
       appConfirmed: Boolean(flow.appConfirmed),
       serialConfirmed: flow.serialConfirmed?.sn || null,
-      // Черновик после «Не то устройство» на шаге 2 (v8.12 speakerEditSerial сохраняет введённое значение).
+      // Черновик после «Заменить устройство» на шаге 2 (v8.12 speakerEditSerial сохраняет введённое значение).
       serialDraft: flow.serialConfirmed ? null : flow.serial || null,
       waiting: Boolean(!binding && flow.serialConfirmed),
     };
@@ -290,7 +291,7 @@ function returnToHeads(state, row, actorId, code) {
   const entry = {
     from: row.phase || 'service',
     to: 'heads',
-    reason: 'service-reset',
+    reason: reworkInProgress(row) ? 'rework-replace' : 'service-reset',
     code,
     actorId,
     at: new Date().toISOString(),
@@ -341,7 +342,7 @@ export function createHeadBindingMethods({
     if (row.bound?.[code] || row.headBindings?.[code]) {
       throw new ApiError(
         'BLOCKED',
-        'Позиция уже привязана. Для замены используйте «Не то устройство».',
+        'Позиция уже привязана. Для замены используйте «Заменить устройство».',
       );
     }
   }
@@ -457,7 +458,7 @@ export function createHeadBindingMethods({
       save(state);
       return { revision: state.revision };
     },
-    // Колонка, шаг 2 «Не то устройство» до привязки: поле снова доступно, ожидание остановлено.
+    // Колонка, шаг 2 «Заменить устройство» до привязки: поле снова доступно, ожидание остановлено.
     async reopenSpeakerSerial(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
@@ -517,16 +518,18 @@ export function createHeadBindingMethods({
       save(state);
       return { revision: state.revision, deviceId: hub.deviceId };
     },
-    // «Не то устройство» после привязки: колонка → B2C (сброс), хаб → сервисный дом.
+    // «Заменить устройство» после привязки: колонка → B2C (сброс), хаб → сервисный дом.
     async returnHeadDevice(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
+      if (Object.hasOwn(request, 'disposition'))
+        throw new ApiError('VALIDATION', 'Команда замены не принимает вариант возврата');
       const position = workable(state, row, actorId, code, undefined, { reset: true });
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
-      const service = row.workCase?.kind === 'service';
+      const episode = row.workCase?.kind === 'service' || reworkInProgress(row);
       if (
-        service &&
+        episode &&
         ((row.headStageHistory !== undefined && !Array.isArray(row.headStageHistory)) ||
           (row.deviceStageHistory !== undefined && !Array.isArray(row.deviceStageHistory)))
       ) {
@@ -544,7 +547,7 @@ export function createHeadBindingMethods({
       // Сервис: flowInvalidate(a, 1) — сняты «Головные», «Устройства», «Проверка комплекта»;
       // «Упаковка» и её доказательства сохраняются (invalidateFinish). Переходы дописываются в
       // историю этапов (прежние записи не переписываются), мастер ведёт на «Головные».
-      if (service) returnToHeads(state, row, actorId, code);
+      if (episode) returnToHeads(state, row, actorId, code);
       note(state, row, actorId, HEAD_BINDING_TEXT.logReset, JSON.stringify(affected));
       if (kind === 'hub') {
         const account = serviceAccount(state, actorId, accounts);

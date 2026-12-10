@@ -280,10 +280,20 @@ test('head change stops the search (head-unavailable)', async () => {
   assert.equal(t.session().stopReason, 'head-unavailable');
 });
 
-test('«Не то устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
+test('«Заменить устройство» unbinds, keeps the search; unknown detach changes nothing', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');
+  const previous = t.row().deviceBindings.S1;
+  await assert.rejects(
+    t.api.rejectPairedDevice({
+      ...t.base,
+      code: 'S1',
+      disposition: 'unsupported',
+      expectedRevision: t.rev(),
+    }),
+    { code: 'VALIDATION' },
+  );
   await t.start('S2');
   await t.api.rejectPairedDevice({ ...t.base, code: 'S1', expectedRevision: t.rev() });
   const row = t.row();
@@ -291,6 +301,16 @@ test('«Не то устройство» unbinds, keeps the search; unknown deta
   assert.equal(row.deviceBindings.S1, undefined);
   assert.ok(row.pairingHistory.some((h) => h.text === PAIRING_TEXT.reset && h.detail === 'S1'));
   assert.equal(t.session().active, true);
+  await t.api.stopDevicePairing({ ...t.base, expectedRevision: t.rev() });
+  await t.start('S1');
+  const search = t.session();
+  const again = await t.api.demoDeliverPairingEvent({
+    ...previous,
+    sessionId: search.id,
+    headDeviceId: search.headDeviceId,
+  });
+  assert.equal(again.outcome, 'bound');
+  assert.equal(t.row().bound.S1, previous.deviceId);
 
   const u = setup({ detach: 'unknown' });
   await u.start('S1');
@@ -372,7 +392,7 @@ test('registry projection carries search sessions without actor and UD identifie
   assert.deepEqual(view.positions[0].searchElsewhere, { head: 'H1', number: '202' });
 });
 
-test('«Не то устройство» invalidates finish results; adapter exposes pure predicates', async () => {
+test('«Заменить устройство» invalidates finish results; adapter exposes pure predicates', async () => {
   const t = setup();
   await t.start('S1');
   await t.emit('S1');

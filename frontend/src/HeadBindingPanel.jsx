@@ -115,7 +115,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
             text={T.wrongDevice}
             view="clear"
             size="xs"
-            disabled={model.busy || Boolean(view.returnReason)}
+            disabled={(model.replaceBusy ?? model.busy) || Boolean(view.returnReason)}
             onClick={() => setWrong({ expectedRevision: revision })}
           />
         </div>
@@ -183,12 +183,12 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
           onClose={() => setWrong(null)}
           footer={
             <>
-              <Button size="xs" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
+              <Button size="s" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
               <Button
-                size="xs"
+                size="s"
                 text={T.wrongConfirm}
                 view="critical"
-                disabled={model.busy || wrong.expectedRevision !== revision}
+                disabled={(model.replaceBusy ?? model.busy) || wrong.expectedRevision !== revision}
                 onClick={() => {
                   const expectedRevision = wrong.expectedRevision;
                   setWrong(null);

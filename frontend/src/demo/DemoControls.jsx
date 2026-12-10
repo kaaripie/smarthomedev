@@ -5,9 +5,11 @@ import { roles } from '../domain.mjs';
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
   const options = accounts.map((account) => ({
     value: account.actorId,
-    label: accounts.some((a) => a.role === account.role && a.actorId !== account.actorId)
-      ? account.label
-      : roles[account.role] || account.label,
+    // Первый вход роли подписан ролью, следующие – полным именем: «Наладчик», «Наладчик 2 · Наладчик».
+    label:
+      accounts.find((a) => a.role === account.role) === account
+        ? roles[account.role] || account.label
+        : account.label,
   }));
   return (
     <div className="role">

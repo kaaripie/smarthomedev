@@ -226,7 +226,7 @@ test('выбор: пустой или с ошибочным файлом отк�
   );
 });
 
-test('импорт и список квартир – только инженеру в доступном объекте', async () => {
+test('импорт – только инженеру в доступном объекте', async () => {
   const { box, app } = api();
   const files = [file('studio.json')];
   const before = JSON.stringify(box.state);
@@ -239,9 +239,6 @@ test('импорт и список квартир – только инжене�
       app.commitTemplateImport({ ...actor, files, selected: [0], expectedRevision: 0 }),
       { code: 'FORBIDDEN' },
     );
-    await assert.rejects(app.getTemplateAppliedApartments({ ...actor, templateId: 't1' }), {
-      code: 'FORBIDDEN',
-    });
   }
   await assert.rejects(app.previewTemplateImport({ ...engineer, objectId: 'o3', files }), {
     code: 'NOT_FOUND',
@@ -280,6 +277,52 @@ test('квартиры версии: фактическое назначение
     });
 });
 
+test('чтение квартир версии использует область видимости списка шаблонов и не меняет данные', async () => {
+  const { box, app } = api();
+  box.state.objects.push({ id: 'outside', name: 'Другой объект', type: 'apt' });
+  const before = structuredClone(box.state);
+  for (const actor of [engineer, admin, rp]) {
+    for (const objectId of ['o1', 'o2']) {
+      const { families } = await app.listTemplateFamilies({ ...actor, objectId });
+      for (const version of families.flatMap((f) => f.versions)) {
+        assert.ok(version.allowedActions.includes('showApplied'));
+        const result = await app.getTemplateAppliedApartments({
+          ...actor,
+          objectId,
+          templateId: version.id,
+        });
+        assert.equal(result.templateId, version.id);
+        assert.equal(result.rows.length, version.appliedCount);
+        assert.deepEqual(
+          result.rows.map((row) => row.id),
+          before.rows
+            .filter((row) => row.obj === objectId && row.tpl === version.id)
+            .map((row) => row.id),
+        );
+      }
+    }
+    await assert.rejects(
+      app.getTemplateAppliedApartments({ ...actor, objectId: 'outside', templateId: 'tA1' }),
+      { code: 'NOT_FOUND', reason: 'OBJECT_NOT_FOUND' },
+    );
+    await assert.rejects(
+      app.getTemplateAppliedApartments({ ...actor, objectId: 'o2', templateId: 'tA1' }),
+      { code: 'NOT_FOUND', reason: 'TEMPLATE_NOT_FOUND' },
+    );
+  }
+  for (const [role, actorId] of [
+    ['tech', 'u-tech'],
+    ['dev', 'u-dev'],
+    ['manager', 'u-man'],
+  ]) {
+    await assert.rejects(
+      app.getTemplateAppliedApartments({ role, actorId, objectId: 'o1', templateId: 'tA1' }),
+      { code: 'FORBIDDEN', reason: 'TEMPLATES_READ_DENIED' },
+    );
+  }
+  assert.deepEqual(box.state, before);
+});
+
 test('контракт: маршруты и описание операций импорта и квартир версии', () => {
   for (const id of [
     'previewTemplateImport',
@@ -290,7 +333,12 @@ test('контракт: маршруты и описание операций и
     const op = templateOperations.find((item) => item.operationId === id);
     assert.ok(op, id);
     assert.equal(op.path, templateApplicationRoutes[id]);
-    assert.deepEqual(op.roles, ['engineer']);
+    assert.deepEqual(
+      op.roles,
+      id === 'getTemplateAppliedApartments'
+        ? templateOperations.find((item) => item.operationId === 'listTemplateFamilies').roles
+        : ['engineer'],
+    );
   }
 });
 

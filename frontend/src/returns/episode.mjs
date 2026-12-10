@@ -7,6 +7,9 @@ export const pauseReasons = Object.freeze([
 export const workTypes = Object.freeze(['По шаблону', 'Сервисные']);
 export const manualRework = (row) =>
   row?.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен';
+// Один признак для команды и проекции: назначенная и приостановленная доработки не подходят.
+export const reworkInProgress = (row) =>
+  row?.kitStatus === 'K7' && row.started === true && !row.paused && !row.shipped && !row.sealed;
 export const reportReady = (r) =>
   Boolean(r?.workList?.trim() && r.workTypes?.some((type) => workTypes.includes(type)));
 

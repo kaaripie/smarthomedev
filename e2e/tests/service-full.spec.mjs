@@ -502,6 +502,20 @@ test('квартира из главной: параметры сохраняю�
   await expect
     .poll(async () => (await apartment(page)).returnToWork.workList)
     .toBe('Проверены устройства и размещение');
+  await stageTab(tech, 'Головные устройства').click();
+  const head = tech.getByRole('region', { name: 'Головная позиция H1', exact: true });
+  await button(head, 'Заменить устройство').click();
+  const confirmHead = page.getByRole('dialog', { name: 'Заменить устройство', exact: true });
+  await expect(button(confirmHead, 'Вернуть и начать заново')).toBeEnabled();
+  await button(confirmHead, 'Закрыть').click();
+  await stageTab(tech, 'Устройства').click();
+  const sensor = await select(tech, 'Ws1');
+  await button(sensor, 'Заменить устройство').click();
+  const confirmDevice = tech.getByRole('region', { name: 'Заменить устройство', exact: true });
+  await expect(button(confirmDevice, 'Отключить устройство')).toBeEnabled();
+  await button(confirmDevice, 'Отмена').click();
+  expect((await apartment(page)).bound).toEqual(sealed.bound);
+  await stageTab(tech, 'Проверка комплекта').click();
   await passFinalChecks(tech, sealed.snapshot.positions.length);
   await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
   await packAndSeal(
@@ -598,9 +612,9 @@ async function replaceLeakSensor(page, drawer, sealed, finish) {
   expect(typeof previous).toBe('string');
   await stageTab(drawer, 'Устройства').click();
   const card = await select(drawer, code);
-  await button(card, 'Не то устройство').click();
+  await button(card, 'Заменить устройство').click();
   await button(
-    drawer.getByRole('region', { name: 'Не то устройство', exact: true }),
+    drawer.getByRole('region', { name: 'Заменить устройство', exact: true }),
     'Отключить устройство',
   ).click();
   await expect(finish).toBeDisabled();
