@@ -10,3 +10,21 @@
 .cabinet-data-table table {
   width: 100%;
 }
+.cabinet-data-table tbody td {
+  font-size: var(--plasma-typo-body-s-font-size);
+  line-height: var(--plasma-typo-body-s-line-height);
+}
+.cabinet-data-table tbody td small {
+  font-size: var(--plasma-typo-body-xs-font-size);
+  line-height: var(--plasma-typo-body-xs-line-height);
+}
+.cabinet-data-table td .uo-actions {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  width: max-content;
+}
+.cabinet-data-table td .uo-actions > button {
+  flex: none;
+  white-space: nowrap;
+}
