@@ -131,16 +131,11 @@ export function createDemoStore(storage) {
     }
   }
   function save(state, options) {
-    if (
-      state.rows.some(
-        (row) =>
-          (row.started || row.paused || row.sealed || row.shipped || row.resident) && !row.worker,
-      )
-    )
-      throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
     try {
       storeKitState(storage, KEY, state, options);
     } catch (error) {
+      if (error.reason === 'KIT_OWNER_REQUIRED')
+        throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       if (error.code === 'INVALID_KIT_STATUS') throw new ApiError('BLOCKED', error.message);
       throw new ApiError('STORAGE', 'Изменения не сохранены: хранилище недоступно');
     }

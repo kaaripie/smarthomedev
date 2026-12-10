@@ -1,8 +1,57 @@
 import { test, expect } from '@playwright/test';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
+
+test('старый сид: после уведомления наладчик w2 берёт квартиру 102 и начинает сборку', async ({
+  page,
+}) => {
+  const old = initialRegistryState();
+  delete old.demoSeedVersion;
+  for (const row of old.rows.filter((r) => r.started || r.sealed || r.resident)) delete row.worker;
+  await page.addInitScript(
+    ({ key, old }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(old));
+    },
+    { key: KEY, old },
+  );
+  await page.goto('/');
+  await expect(page.getByRole('alert', { name: 'Уведомление' })).toContainText(
+    'Демоданные устарели и сброшены',
+  );
+  await selectDemoActor(page, 'w2');
+  await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('102');
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  const drawer = await settledDrawer(page);
+  await drawer.getByRole('button', { name: 'Взять квартиру себе', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
+  const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
+  await expect(prep).toBeVisible();
+  for (const box of await prep.getByRole('checkbox').all()) {
+    if (!(await box.isChecked()))
+      await prep
+        .locator('label')
+        .filter({ hasText: await box.getAttribute('aria-label') })
+        .click();
+  }
+  await prep.getByRole('button', { name: 'Начать работу', exact: true }).click();
+  await prep.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (k) => JSON.parse(localStorage.getItem(k)).rows.find((r) => r.number === '102').kitStatus,
+        KEY,
+      ),
+    )
+    .toBe('K3');
+  await page.reload();
+  await expect(
+    drawer.getByRole('tab', { name: 'Головные устройства', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('alert', { name: 'Уведомление' })).toHaveCount(0);
+});
 
 test('preparation gates start, cancels without writes and persists a confirmed start', async ({
   page,
