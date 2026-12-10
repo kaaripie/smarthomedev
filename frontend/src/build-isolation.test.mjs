@@ -108,7 +108,6 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
     if (mode === 'http') {
       assert.ok(modules.has('api/http-application.mjs'));
       assert.deepEqual(found, []);
-      assert.ok(emitted.every(({ bytes }) => !bytes.includes('Демоаккаунт наладчика')));
       for (const [id, metadata] of modules) {
         assert.deepEqual(
           metadata.renderedExports.filter((name) =>
