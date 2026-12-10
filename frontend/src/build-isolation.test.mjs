@@ -20,7 +20,7 @@ const qrLicense = (
   .map((line) => line.trim())
   .filter(Boolean);
 const markers = [
-  'Демоаккаунт наладчика',
+  'Демонстрационный аккаунт',
   'Сбросить демоданные',
   'Эмулировать нахождение устройства',
   'training-unit-',
@@ -108,6 +108,7 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
     if (mode === 'http') {
       assert.ok(modules.has('api/http-application.mjs'));
       assert.deepEqual(found, []);
+      assert.ok(emitted.every(({ bytes }) => !bytes.includes('Демоаккаунт наладчика')));
       for (const [id, metadata] of modules) {
         assert.deepEqual(
           metadata.renderedExports.filter((name) =>
@@ -122,7 +123,6 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
         'demo/application-api.mjs',
         'demo/horeca-transport.mjs',
         'demo/DemoControls.jsx',
-        'demo/DemoTechnicianSession.jsx',
         'demo/installer-examples.mjs',
         'demo/installer-tools.mjs',
         'api/demo.mjs',
