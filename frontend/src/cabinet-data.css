@@ -10,11 +10,20 @@
 .cabinet-data-table table {
   width: 100%;
 }
-.cabinet-data-table tbody td {
-  font-size: var(--plasma-typo-body-s-font-size);
-  line-height: var(--plasma-typo-body-s-line-height);
+/* SDDS SERV Table M density, independent of the embedded controls' sizes. */
+:is(main, [role='dialog'], .cabinet-data-table) table.table__table-element {
+  --plasma-table-font-size: var(--plasma-typo-body-m-font-size);
+  --plasma-table-line-height: var(--plasma-typo-body-m-line-height);
+  --plasma-cell-padding: 0.25rem 0.875rem;
+  --plasma-checkbox-cell-padding: 0.25rem 0.75rem;
+  --plasma-table-header-row-height: 2.75rem;
+  --plasma-table-row-height: 2.75rem;
 }
-.cabinet-data-table tbody td small {
+:is(main, [role='dialog'], .cabinet-data-table) table tbody td {
+  font-size: var(--plasma-typo-body-m-font-size);
+  line-height: var(--plasma-typo-body-m-line-height);
+}
+:is(main, [role='dialog'], .cabinet-data-table) table tbody td small {
   font-size: var(--plasma-typo-body-xs-font-size);
   line-height: var(--plasma-typo-body-xs-line-height);
 }
