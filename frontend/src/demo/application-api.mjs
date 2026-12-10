@@ -1,4 +1,5 @@
 import { createRegistryApi } from '../api/registry.mjs';
+import { workArchiveView } from '../archive/work-records.mjs';
 import { createHeadStageApi } from './head-stage-api.mjs';
 import { createDemoStore, ApiError } from '../api/demo.mjs';
 import { objectTechnicians } from '../api/object-technicians.mjs';
@@ -204,6 +205,10 @@ export function createDemoApplicationApi(storage, options = {}) {
       proven: (state, row) => packingProof(state, row, finishFlowAdapterFrom(finishFlowAdapter)),
     }),
     mode: 'demo',
+    async getWorkArchive(input = {}) {
+      const { state, session, objectId } = resolve(input);
+      return workArchiveView(state, session, objectId, input.rowId, ApiError);
+    },
     async getApartmentArchive(input = {}) {
       const { state, session, objectId } = resolve(input);
       const row = state.rows.find((r) => r.obj === objectId && r.id === input.rowId);

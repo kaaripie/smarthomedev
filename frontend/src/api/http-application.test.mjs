@@ -125,7 +125,8 @@ test('all routes use cookies and CSRF without trusting client identity', async (
     await api.getRegistry();
     const call = api[name]({ ...scope, actorId: 'forged', role: 'admin', expectedRevision: 7 });
     // Запросы приглашений сотрудника застройщика: ответ без scope/формы — CONTRACT (запрос ушёл).
-    if (STAFF_INVITATION_QUERIES.includes(name)) await assert.rejects(call, { code: 'CONTRACT' });
+    if (name === 'getWorkArchive' || STAFF_INVITATION_QUERIES.includes(name))
+      await assert.rejects(call, { code: 'CONTRACT' });
     else await call;
     const { url, options } = calls.at(-1);
     assert.equal(url, `/api/cabinet/v1${path}`);

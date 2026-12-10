@@ -1,3 +1,4 @@
+import { collectWorkRecords } from '../archive/work-records.mjs';
 // В схеме 3 у квартиры хранится только kitStatus. Поля старого DTO являются
 // проекцией для существующих экранов и обработчиков команд, а не полями хранилища.
 export const kitStatuses = Object.freeze({
@@ -152,6 +153,9 @@ export function packKitState(state, previous) {
 
 export function storeKitState(storage, key, state, { replace = false } = {}) {
   const previous = !replace && storage.getItem(key);
-  const next = packKitState(state, previous ? JSON.parse(previous) : null);
+  const prior = previous ? JSON.parse(previous) : null;
+  const next = packKitState(state, prior);
+  const records = collectWorkRecords(state, prior?.workArchive);
+  if (records.length) next.workArchive = records;
   storage.setItem(key, JSON.stringify(next));
 }

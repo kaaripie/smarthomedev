@@ -253,6 +253,7 @@ export function decideVersion(
   if (typeof reason !== 'string') throw new Error('Обоснование должно быть строкой');
   if (choice === 'keep' && !reason.trim()) throw new Error('Укажите обоснование сохранения версии');
   const entry = {
+    fromVersion: configuration(row, next.templates)?.version,
     family: target.family,
     version: target.version,
     target: target.id,

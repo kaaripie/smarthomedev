@@ -1,0 +1,6 @@
+.work-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(8rem, 1fr));
+  gap: var(--cab-control-space);
+  overflow-x: auto;
+}

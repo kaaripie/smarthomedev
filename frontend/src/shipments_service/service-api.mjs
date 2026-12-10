@@ -303,6 +303,8 @@ export function createServiceRequestService({
         apt: row.id,
         status: serviceStatuses.pending,
         origin: originOf(session.role),
+        byRole: session.role,
+        initialWorker: row.worker || null,
         by: session.actorId,
         byName: session.displayName || person(state, session.actorId)?.name || session.actorId,
         at: now(),

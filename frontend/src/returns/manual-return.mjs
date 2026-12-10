@@ -101,6 +101,8 @@ export function createManualReturns({
       const r = {
         id: 'RET-' + ++state.revision,
         kind: 'manual',
+        byRole: person.roles[0],
+        initialWorker: worker,
         status: 'Активен',
         basis,
         worker,

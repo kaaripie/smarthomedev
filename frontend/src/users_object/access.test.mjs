@@ -73,12 +73,12 @@ const nav = (actor, objectId) =>
     .join(' | ');
 
 test('меню разделов объекта по ролям (o1, квартиры)', () => {
-  const full = 'Квартиры | Шаблоны | Отгрузки | Пользователи | Об объекте';
+  const full = 'Квартиры | Шаблоны | Отгрузки | Работы | Пользователи | Об объекте';
   assert.equal(nav('admin', 'o1'), full);
   assert.equal(nav('rp', 'o1'), full);
   assert.equal(nav('rp2', 'o1'), full, 'РП + Наладчик');
-  assert.equal(nav('engineer', 'o1'), 'Квартиры | Шаблоны | Пользователи | Об объекте');
-  assert.equal(nav('dev', 'o1'), 'Квартиры | Отгрузки | Пользователи | Об объекте');
+  assert.equal(nav('engineer', 'o1'), 'Квартиры | Шаблоны | Работы | Пользователи | Об объекте');
+  assert.equal(nav('dev', 'o1'), 'Квартиры | Отгрузки | Работы | Пользователи | Об объекте');
   assert.equal(nav('w1', 'o1'), 'Квартиры | Об объекте');
   assert.equal(nav('w2', 'o1'), 'Квартиры | Об объекте');
   assert.equal(nav('manager', 'o1'), 'Квартиры | Об объекте');

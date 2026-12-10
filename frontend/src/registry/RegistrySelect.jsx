@@ -1,10 +1,19 @@
 import React from 'react';
 import { Select } from '@salutejs/sdds-serv';
 import { pickedOption } from '../registry-view.mjs';
-export function RegistrySelect({ label, value, options, onChange, compact = false, placeholder }) {
+export function RegistrySelect({
+  label,
+  value,
+  options,
+  onChange,
+  compact = false,
+  placeholder,
+  disabled = false,
+}) {
   return (
     <div>
       <Select
+        disabled={disabled}
         label={compact ? undefined : label}
         aria-label={label}
         placeholder={placeholder ?? (compact ? label : undefined)}

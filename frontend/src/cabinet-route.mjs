@@ -3,6 +3,7 @@ import { technicianAccess } from './technician-access.mjs';
 import { changeWorkMethodNames } from './change_work/routes.mjs';
 
 export function readCabinetRoute(hash) {
+  if (/^#\/objects\/[^/]+\/works\?/.test(hash)) hash = hash.split('?')[0];
   if (!hash || hash === '#' || hash === '#/') return { page: 'apartments' };
   const found = /^#\/objects\/([^/]+)\/([a-z]+)(?:\/([^/]+))?$/.exec(hash);
   if (found) {
@@ -52,6 +53,7 @@ export function registryForWorkspace(api, workspace) {
   };
   for (const method of [
     'getApartmentArchive',
+    'getWorkArchive',
     'checkShipment',
     'previewAssignment',
     'assign',

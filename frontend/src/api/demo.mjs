@@ -314,6 +314,19 @@ export function createDemoApi(storage) {
           }
           if (kind === 'worker') {
             const next = { ...row, worker: target.id };
+            if (row.worker !== target.id) {
+              const ep =
+                openRequestFor(row, state.services) ||
+                (row.returnToWork?.status === 'Активен' && row.returnToWork);
+              if (ep) {
+                if (!Object.hasOwn(ep, 'initialWorker'))
+                  ep.initialWorker = ep.worker || row.worker || null;
+                ep.workerChanges = [
+                  ...(ep.workerChanges || []),
+                  { from: row.worker, to: target.id, by: actorId, at: new Date().toISOString() },
+                ];
+              }
+            }
             delete next.needsReassignment;
             if (!openRequestFor(row, state.services) || row.needsReassignment)
               recordOwner(

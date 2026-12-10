@@ -166,6 +166,7 @@ function startAutoReturn(row, work, why, { actorId, actorName, at }) {
   const sequence = (row.returnHistory || []).length + 1;
   row.returnToWork = {
     id: `RET-${work.id}-${sequence}`,
+    initialWorker: row.worker || null,
     status: 'Активен',
     basis: why,
     by: actorId,

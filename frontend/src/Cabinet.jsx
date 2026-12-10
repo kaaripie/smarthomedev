@@ -8,6 +8,7 @@ import { cabinetHash, readCabinetRoute, validateWorkspace } from './cabinet-rout
 import { leaveConfirmed, releaseIfConfirmed, setLeaveGuard } from './leave-guard.mjs';
 import { ShipmentsPage } from './shipments_service/ShipmentsPage.jsx';
 import { TemplatesSection } from './templates/TemplatesSection.jsx';
+import { WorkArchivePage } from './archive/WorkArchive.jsx';
 import { parseTemplateEditorRoute } from './template_editor/TemplateEditorRoute.jsx';
 import { AllPeoplePage } from './users_object/AllPeoplePage.jsx';
 import { UsersPage } from './users_object/UsersPage.jsx';
@@ -15,7 +16,7 @@ import { AddObjectDialog, ObjectInfoPage } from './users_object/ObjectInfoPage.j
 import { ProfilePage } from './users_object/ProfilePage.jsx';
 import './cabinet.css';
 
-const available = new Set(['apartments', 'templates', 'shipments', 'users', 'info']);
+const available = new Set(['apartments', 'templates', 'shipments', 'works', 'users', 'info']);
 const api = applicationApi;
 const isDemo = demoBuild && api.mode === 'demo';
 // Версия шаблона открывается внутри раздела «Шаблоны»; разбор адреса – один, из template_editor.
@@ -95,6 +96,13 @@ export function Cabinet({ RegistrySection }) {
       }
       const next = readRoute(location.hash);
       const prev = readCabinetRoute(new URL(event.oldURL).hash);
+      if (
+        !identityChanged.current &&
+        prev.page === 'works' &&
+        next.page === 'works' &&
+        prev.objectId === next.objectId
+      )
+        return;
       setDetail(next.apartmentId);
       // Переход внутри квартир не должен сбрасывать выбор, фильтры и фокус реестра.
       if (
@@ -424,6 +432,8 @@ export function Cabinet({ RegistrySection }) {
             <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
           ) : page === 'allpeople' && allPeopleAllowed ? (
             <AllPeoplePage {...pageProps} />
+          ) : sectionAllowed && page === 'works' ? (
+            <WorkArchivePage {...pageProps} />
           ) : !sectionAllowed ? (
             <>
               <H3 as="h1">Раздел недоступен</H3>
