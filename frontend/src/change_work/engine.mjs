@@ -166,7 +166,7 @@ function startAutoReturn(row, work, why, { actorId, actorName, at }) {
   row.sealed = false;
   row.started = true;
   row.paused = true;
-  row.pending = false;
+  delete row.pending;
   row.problem = '';
   dropFinish(row, false);
 }

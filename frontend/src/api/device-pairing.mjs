@@ -13,6 +13,8 @@ import { deviceModel } from './device-models.mjs';
 import {
   DEVICE_OPERATION_WAIT,
   deviceOperationRunning,
+  searchView,
+  SEARCH_WINDOW,
   stopPairingForPause,
 } from './pairing-pause.mjs';
 import {
@@ -100,8 +102,8 @@ export function devicePairingReason(state, row, actorId, { reset = false, client
   // работа) — честный текст отдельного контекста, а не «сборка завершена».
   if (service && !serviceContext) return SERVICE_CONTEXT_TEXT;
   const session = serviceContext
-    ? serviceSessionReason(state, row, actorId, 'pause')
-    : workSessionReason(state, row, actorId, 'pause');
+    ? serviceSessionReason(state, row, actorId, 'work')
+    : workSessionReason(state, row, actorId, 'work');
   if (session) return row.paused === true && row.started === true ? PAIRING_TEXT.paused : session;
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   if (row.phase !== 'devices' && !(serviceContext && reset)) {
@@ -119,7 +121,7 @@ export function devicePairingReason(state, row, actorId, { reset = false, client
 
 export function pairingSession(state, row) {
   const session = state.pairingSearches?.[row?.obj];
-  return record(session) ? session : null;
+  return record(session) ? searchView(session) : null;
 }
 
 // Проекция сессий поиска для GET /registry: без actorId и идентификаторов УД.
@@ -135,8 +137,11 @@ export function publicPairingSearches(state) {
           rowId: item.rowId,
           head: item.head,
           targetCode: item.targetCode ?? null,
-          active: item.active === true,
-          stopReason: item.stopReason ?? null,
+          active: searchView(item).active === true,
+          ...(Number.isFinite(Date.parse(item.startedAt))
+            ? { expiresAt: new Date(Date.parse(item.startedAt) + SEARCH_WINDOW).toISOString() }
+            : {}),
+          stopReason: searchView(item).stopReason ?? null,
         },
       ]),
   );
@@ -248,7 +253,10 @@ export function ingestPairingEvent(state, event) {
     note(state, row, null, message, event.model ? deviceModel(event.model).name : '');
     return { outcome };
   };
-  if (!session.active) return reject('late', 'Событие после остановки поиска не принято');
+  if (!searchView(session).active) {
+    Object.assign(session, searchView(session));
+    return reject('late', 'Событие после остановки поиска не принято');
+  }
   if (
     row.paused === true ||
     row.started !== true ||
@@ -419,6 +427,7 @@ export function createDevicePairingMethods({
       const started = await gateway.startSearch({
         sessionId: session.id,
         headDeviceId: session.headDeviceId,
+        timeoutMs: SEARCH_WINDOW,
       });
       if (started?.status !== 'started') {
         if (stoppedPrevious) save(state);
@@ -430,6 +439,28 @@ export function createDevicePairingMethods({
       state.pairingSearches = { ...(state.pairingSearches || {}), [row.obj]: session };
       note(state, row, actorId, PAIRING_TEXT.started, p.parent);
       save(state);
+      // Persist the stop in a live demo tab. Reads and late events use the same deadline
+      // even if the browser suspended this timer or the tab was closed.
+      const expiresAt = Date.parse(session.startedAt) + SEARCH_WINDOW;
+      const expiry = setTimeout(
+        () => {
+          const current = read();
+          const search = current.pairingSearches?.[session.obj];
+          if (search?.id !== session.id || !search.active || searchView(search).active) return;
+          const kit = current.rows.find((r) => r.id === search.rowId);
+          if (!kit) return;
+          bump(current, ApiError);
+          Object.assign(search, {
+            active: false,
+            stopReason: 'timeout',
+            stoppedAt: new Date(expiresAt).toISOString(),
+          });
+          note(current, kit, null, PAIRING_TEXT.stopped, 'Истекли три минуты поиска');
+          save(current);
+        },
+        Math.max(0, expiresAt - Date.now()),
+      );
+      expiry.unref?.();
       return { revision: state.revision, rowId: row.id, sessionId: session.id, head: p.parent };
     },
 

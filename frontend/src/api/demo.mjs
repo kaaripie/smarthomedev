@@ -1,3 +1,4 @@
+import { safePointReason } from './pairing-pause.mjs';
 import { roles, workers, can, stages, delivery } from '../domain.mjs';
 import {
   assembledWorker,
@@ -62,8 +63,11 @@ function kitKey(row, catalog) {
   return row.started ? 'assembly' : 'ready';
 }
 
-function assignmentReason(row, kind, catalog, services = []) {
+function assignmentReason(row, kind, state) {
+  const { templates: catalog, services = [] } = state;
   if (row.resident) return 'Комплект у жителя';
+  if (['worker', 'release-worker'].includes(kind) && safePointReason(state, row))
+    return safePointReason(state, row);
   if (kind === 'release-worker' || kind === 'clear-template') {
     const status = statusAfterCommand(row, services);
     if (!['K1', 'K2'].includes(status))
@@ -76,8 +80,7 @@ function assignmentReason(row, kind, catalog, services = []) {
     const service = serviceWorkerAssignmentReason(row, services);
     if (service !== null) return service;
     // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
-    if (activeChange(row) && ['K6', 'K8'].includes(statusAfterCommand(row, services)))
-      return row.pending ? 'Не достигнута безопасная точка' : '';
+    if (activeChange(row) && ['K6', 'K8'].includes(statusAfterCommand(row, services))) return '';
     if (row.service || activeChange(row)) return 'Открыт сервис или работа по изменению';
   }
   if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
@@ -89,7 +92,6 @@ function assignmentReason(row, kind, catalog, services = []) {
   }
   if (row.shipped) return 'Назначение через сервисное обращение';
   if (row.sealed) return 'Комплект уже собран';
-  if (row.pending) return 'Не достигнута безопасная точка';
   if (row.started && !row.paused) return 'Сначала безопасная пауза';
   return '';
 }
@@ -164,9 +166,7 @@ export function createDemoApi(storage) {
       throw new ApiError('VALIDATION', 'Выберите квартиры');
     return [...new Set(ids)].map((id) => {
       const row = state.rows.find((item) => item.id === id);
-      const message = row
-        ? assignmentReason(row, kind, state.templates, state.services)
-        : 'Квартира не найдена';
+      const message = row ? assignmentReason(row, kind, state) : 'Квартира не найдена';
       return { id, number: row?.number || id, eligible: !message, reason: message };
     });
   }
@@ -180,6 +180,7 @@ export function createDemoApi(storage) {
       const state = read();
       const rows = state.rows.map((stored) => {
         const { returnToWork, ...row } = stored;
+        delete row.pending;
         delete row.returnHistory;
         const kit = kitKey(stored, state.templates);
         const config = configuration(row, state.templates),

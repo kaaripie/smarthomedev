@@ -394,7 +394,12 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
   const cases = [
     ['другой наладчик квартиры', null, 'w2'],
     // pending — общая причина сессии (serviceSessionReason), не часть контекста.
-    ['pending', (s, row) => Object.assign(row, { pending: true }), 'w1', 'session'],
+    [
+      'running check',
+      (s, row) => Object.assign(row, { checkInProgress: 'test-check' }),
+      'w1',
+      'session',
+    ],
     [
       'заявка связана с работой по изменению',
       (s, row) => {
@@ -916,11 +921,11 @@ test('Hn-сверка в сервисе: пауза и pending закрываю�
   await h.call('changeWorkSession', { action: 'resume' });
   // pending — общая причина сессии, без записи.
   state = h.state();
-  state.rows.find((x) => x.id === ID).pending = true;
+  state.rows.find((x) => x.id === ID).checkInProgress = 'test-check';
   const p = await harness(state);
   await p.enter('w1');
   row = state.rows.find((x) => x.id === ID);
-  assert.match(headIdentityState(state, row, 'w1', 'H1').reason, /фактический результат/);
+  assert.match(headIdentityState(state, row, 'w1', 'H1').reason, /завершения поиска или операции/);
   revision = p.state().revision;
   const r = await p.registry();
   await assert.rejects(

@@ -151,7 +151,6 @@ const REPORT = {
   shipdate: label,
   basis: label,
   problem: label,
-  pending: flag,
   workflow,
   attentionReasons: strings,
   workCase: subset(['id', ...WORK_CASE_FIELDS, 'worker']),

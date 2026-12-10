@@ -9,7 +9,7 @@
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration } from '../template-versions.mjs';
 import { activeApartment, assemblySessionReason } from './work-session.mjs';
-import { deviceOperationRunning, DEVICE_OPERATION_WAIT } from './pairing-pause.mjs';
+import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.mjs';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -143,7 +143,7 @@ export function headBindingReason(state, row, actorId, { reset = false } = {}) {
   if (reason) return reason;
   const serviceReset = reset && row.workCase?.kind === 'service';
   if (serviceReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
-  const search = state.pairingSearches?.[row.obj];
+  const search = searchView(state.pairingSearches?.[row.obj]);
   if (serviceReset && search?.active === true && search.rowId === row.id) {
     return 'Сначала остановите поиск устройств';
   }

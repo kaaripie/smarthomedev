@@ -1,10 +1,7 @@
-// Пауза (UC-11) останавливает сессию поиска UC-07 этой квартиры. Модуль без зависимостей,
-// чтобы work-session не импортировал device-pairing (избегаем цикла).
-// В демо отмена эмулируется; реальная отмена поиска в УД не подтверждена (нет ручки) —
-// см. docs/integration/device-pairing.md, раздел «Пауза».
+// Legacy change-work cleanup only. A voluntary pause requires an idle search.
 export function stopPairingForPause(state, row, actorId) {
   const session = state.pairingSearches?.[row?.obj];
-  if (!session || session.active !== true || session.rowId !== row.id) return false;
+  if (!searchView(session)?.active || session.rowId !== row.id) return false;
   session.active = false;
   session.stoppedAt = new Date().toISOString();
   session.stopReason = 'pause';
@@ -23,10 +20,7 @@ export function stopPairingForPause(state, row, actorId) {
   return true;
 }
 
-// Пауза во время долгой операции на устройстве (применение настроек UC-08): пауза разрешена,
-// сервер только регистрирует запрос. Отменить запрос к УД нельзя (ручки нет) — ответ, пришедший
-// после паузы, сервер не засчитывает (статус interrupted), следующие команды запрещены до
-// безопасного состояния. Продолжение работы запрещено, пока операция running.
+// Device commands and session transitions both respect a running settings operation.
 export const DEVICE_OPERATION_WAIT = 'Дождитесь завершения операции на устройстве';
 
 export function deviceOperationRunning(row) {
@@ -34,13 +28,45 @@ export function deviceOperationRunning(row) {
   return Boolean(op && typeof op === 'object' && op.status === 'running');
 }
 
-export function markDeviceOperationPause(state, row, actorId) {
-  if (!deviceOperationRunning(row)) return false;
-  row.deviceOperation = {
-    ...row.deviceOperation,
-    pauseRequested: true,
-    pauseRequestedAt: new Date().toISOString(),
-    pauseRequestedBy: actorId || null,
-  };
-  return true;
+export const SEARCH_WINDOW = 180000;
+export const SAFE_POINT_WAIT = 'Дождитесь завершения поиска или операции';
+
+// This deadline also applies after a reload or when the background tab was suspended.
+export function searchView(session, now = Date.now()) {
+  if (!session?.active) return session;
+  const started = Date.parse(session.startedAt);
+  const deadline = Number.isFinite(started)
+    ? started + SEARCH_WINDOW
+    : Date.parse(session.expiresAt);
+  if (Number.isFinite(deadline) && now >= deadline)
+    return { ...session, active: false, stopReason: 'timeout' };
+  return session;
+}
+
+export function safePointReason(state, row) {
+  const session = searchView(state?.pairingSearches?.[row?.obj]);
+  return (session?.active && session.rowId === row.id) ||
+    deviceOperationRunning(row) ||
+    row?.checkInProgress
+    ? SAFE_POINT_WAIT
+    : '';
+}
+
+// Persist the short-lived check marker to the shared demo store so a different tab cannot
+// pause or replace the worker during the adapter call. Always release only our own marker.
+export async function duringCheck({ read, save }, state, row, run) {
+  if (row.checkInProgress) throw Object.assign(new Error(SAFE_POINT_WAIT), { code: 'BLOCKED' });
+  const marker = crypto.randomUUID();
+  row.checkInProgress = marker;
+  save(state);
+  try {
+    return await run();
+  } finally {
+    const latest = read();
+    const current = latest.rows.find((r) => r.id === row.id);
+    if (current?.checkInProgress === marker) {
+      delete current.checkInProgress;
+      save(latest);
+    }
+  }
 }

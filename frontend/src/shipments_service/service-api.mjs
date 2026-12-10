@@ -89,6 +89,7 @@ export function createServiceRequestService({
 
   const context = (state) => ({
     rows: state.rows,
+    pairingSearches: state.pairingSearches,
     templates: state.templates || [],
     services: state.services || [],
   });
@@ -449,7 +450,7 @@ export function createServiceRequestService({
       row.sealed = true;
       row.started = false;
       row.paused = false;
-      row.pending = false;
+      delete row.pending;
       syncServiceMirror(state, row.id);
       audit(state, session, `Завершён сервис ${found.id} по квартире ${row.number}: ${completion}`);
       commit(state);

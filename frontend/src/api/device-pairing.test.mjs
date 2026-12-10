@@ -108,7 +108,8 @@ test('found device takes the expected position and the search stops automaticall
   assert.equal(devicePositionDone(t.storage.dump(), row, 'S1'), false);
 });
 
-test('pause stops the search; a late event is rejected and never binds', async () => {
+test('active search blocks pause until exactly three minutes; late results cannot bind', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const storage = memory(devicePairingDemoState(5));
   const api = createDemoApplicationApi(storage);
   await api.switchDemoAccount({ actorId: 'w1' });
@@ -122,17 +123,20 @@ test('pause stops the search; a late event is rejected and never binds', async (
   });
   const sessionId = storage.dump().pairingSearches.o1.id;
   const headDeviceId = storage.dump().pairingSearches.o1.headDeviceId;
-  await api.changeWorkSession({
-    role: 'tech',
-    actorId: 'w1',
-    rowId: 'a3',
-    action: 'pause',
-    expectedRevision: rev(),
-  });
-  let state = storage.dump();
-  assert.equal(state.pairingSearches.o1.active, false);
-  assert.equal(state.pairingSearches.o1.stopReason, 'pause');
-  assert.equal(state.pairingSearches.o1.cancel, 'emulated');
+  const pause = () =>
+    api.changeWorkSession({
+      role: 'tech',
+      actorId: 'w1',
+      rowId: 'a3',
+      action: 'pause',
+      expectedRevision: rev(),
+    });
+  t.mock.timers.tick(179999);
+  await assert.rejects(pause(), /Дождитесь завершения поиска или операции/);
+  t.mock.timers.tick(1);
+  await pause();
+  assert.equal((await api.getRegistry()).pairingSearches.o1.active, false);
+  let state;
   // запоздалое событие той же сессии
   const late = await api.demoDeliverPairingEvent({
     sessionId,

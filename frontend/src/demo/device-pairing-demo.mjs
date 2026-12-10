@@ -260,7 +260,7 @@ export function devicePairingDemoState(revision) {
       targetCode: 'S1',
       actorId: other.worker,
       active: true,
-      startedAt: '2026-12-08T09:05:00.000Z',
+      startedAt: new Date().toISOString(),
     },
   };
   other.pairingHistory = [

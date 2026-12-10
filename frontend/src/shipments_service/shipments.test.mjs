@@ -144,7 +144,7 @@ test('причины недоступности в порядке прототи
     [{ resident: true, shipped: true }, 'RESIDENT_ACCEPTED'],
     [{ shipped: true }, 'ALREADY_SHIPPED'],
     [{ sealed: false }, 'NOT_SEALED'],
-    [{ pending: true }, 'PROBLEM_OR_OPERATION'],
+    [{ checkInProgress: 'test-check' }, 'PROBLEM_OR_OPERATION'],
     [{ problem: 'Сбой' }, 'PROBLEM_OR_OPERATION'],
     [{ started: true }, 'PROBLEM_OR_OPERATION'],
     [{ started: true, paused: true }, ''],

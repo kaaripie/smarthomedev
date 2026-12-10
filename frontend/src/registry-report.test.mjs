@@ -47,7 +47,7 @@ const rows = [
     kitKey: 'design',
     templateLabel: 'Не назначен',
     problem: 'Нет головного устройства',
-    pending: true,
+    needsReassignment: true,
   },
   { id: 'a9', number: '9', floor: 3, section: 1, rework: true, resident: true, shipped: true },
 ];
@@ -98,7 +98,7 @@ test('лист «Квартиры»: 25 колонок v8.12 и значения
     'Не назначен', '', 'Не назначен',
   ]); // prettier-ignore
   assert.deepEqual(r2.slice(16), [
-    '', '', '', '', '', 'Да', 'Нет головного устройства; Ожидает безопасной остановки', 0, 0,
+    '', '', '', '', '', 'Да', 'Требует переназначения; Нет головного устройства', 0, 0,
   ]); // prettier-ignore
   assert.equal(r9[9], 'Доработка');
   assert.equal(r9[10], 'У жителя');

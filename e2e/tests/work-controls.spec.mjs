@@ -101,7 +101,7 @@ test('head identity confirmation preserves the binding and does not finish the s
 });
 
 test('pending operations block pause and identity confirmation', async ({ page }) => {
-  const dialog = await open(page, { pending: true });
+  const dialog = await open(page, { checkInProgress: 'test-check' });
   const before = await raw(page);
   await expect(button(dialog, 'Приостановить')).toBeDisabled();
   await expect(dialog.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();

@@ -373,7 +373,7 @@ test('завершение: блокеры по порядку, пауза не 
       'CONFLICT',
       message,
     );
-  await blocked({ pending: true }, 'Дождитесь безопасной остановки');
+  await blocked({ checkInProgress: 'test-check' }, 'Дождитесь безопасной остановки');
   await blocked(
     { testAssemblyBlocker: 'STEPS_NOT_CONFIRMED' },
     'Сначала повторно подтвердите затронутые шаги наладки',
@@ -392,7 +392,7 @@ test('завершение: блокеры по порядку, пауза не 
   const row = state().rows.find((item) => item.id === 'a031');
   assert.deepEqual(
     [row.sealed, row.started, row.paused, row.pending, row.service],
-    [true, false, false, false, undefined],
+    [true, false, false, undefined, undefined],
   );
   assert.equal(state().audit[0].text, 'Завершён сервис SRV-105 по квартире 031: Датчик заменён');
   const after = await service.getApartmentService(dev, { objectId: 'o1', apartmentId: 'a031' });

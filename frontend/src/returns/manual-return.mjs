@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 import { shipmentBlockerCode } from '../shipments_service/shipment-rules.mjs';
 import { side } from '../users_object/rules.mjs';
 
@@ -10,7 +11,7 @@ export function returnEligible(state, row, person, proven) {
     !row.readySnapshot ||
     row.readySnapshot.objectId !== row.obj ||
     row.readySnapshot.rowId !== row.id ||
-    row.workflow?.busy ||
+    safePointReason(state, row) ||
     Object.keys(row.workflow?.failures || {}).length ||
     Object.keys(row.finalChecks?.results?.failures || {}).length ||
     shipmentBlockerCode(row, {

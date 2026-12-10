@@ -273,8 +273,8 @@ export function finishGate(
   const session = !row
     ? 'Квартира не найдена'
     : clientService
-      ? serviceSessionReason(state, row, actorId, 'pause')
-      : workSessionReason(state, row, actorId, 'pause');
+      ? serviceSessionReason(state, row, actorId, 'work')
+      : workSessionReason(state, row, actorId, 'work');
   const block = row ? finalStageBlock(state, row) : '';
   const sealed = Boolean(row?.sealed);
   const base =

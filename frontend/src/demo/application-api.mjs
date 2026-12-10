@@ -49,7 +49,6 @@ const RESIDENT_REPORT_KEYS = [
   'shipdate',
   'basis',
   'problem',
-  'pending',
   'workflow',
   'workCase',
   'attentionReasons',

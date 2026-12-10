@@ -117,7 +117,10 @@ test('invalid stages and contexts block ordinary pause', async () => {
 
 test('pending operations block pause and resume', async () => {
   for (const action of ['pause', 'resume']) {
-    const { api, store, request } = setup({ pending: true, paused: action === 'resume' });
+    const { api, store, request } = setup({
+      checkInProgress: 'test-check',
+      paused: action === 'resume',
+    });
     const before = store.value;
     await assert.rejects(api.changeWorkSession({ ...request, action }), { code: 'BLOCKED' });
     assert.equal(store.value, before);
@@ -125,10 +128,17 @@ test('pending operations block pause and resume', async () => {
   }
 });
 
+test('a legacy pending flag does not require a supervisor to allow pause or resume', async () => {
+  for (const action of ['pause', 'resume']) {
+    const { api, request } = setup({ pending: true, paused: action === 'resume' });
+    await api.changeWorkSession({ ...request, action });
+  }
+});
+
 test('resume enforces one active apartment including service', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
-    { worker: 'w1', pending: true },
+    { worker: 'w1', checkInProgress: 'test-check' },
     // Сервис отгруженного комплекта в работе (эталон: started && !paused).
     { paused: false, workCase: { workerId: 'w1', status: 'В работе' } },
   ]) {

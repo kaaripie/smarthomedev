@@ -1,3 +1,4 @@
+import { duringCheck } from '../api/pairing-pause.mjs';
 // Команды API ЛК шагов «Проверка комплекта» и «Упаковка» (демо-сервер в браузере и эталон для Go).
 // Форма как у createAssemblyStartMethods: { role, actorId, rowId, expectedRevision, contextToken, … }.
 // Каждая команда заново строит проекцию из текущего состояния; браузерные флаги не используются.
@@ -364,7 +365,9 @@ export function createAssemblyFinishMethods({
       } catch (error) {
         rethrow(error);
       }
-      const dispatch = await scenarioRunner.run({ rowId: request.rowId, key: request.key });
+      const dispatch = await duringCheck({ read, save }, first.state, first.row, () =>
+        scenarioRunner.run({ rowId: request.rowId, key: request.key }),
+      );
       const ctx = load(request);
       const { row, g } = ctx;
       return {

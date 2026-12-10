@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 // Чистые правила отгрузки комплектов застройщику (UC-17).
 // Эталон – прототип v8.12: shippingRows, shippingReady, reason(a,'shipment'), confirmShipment,
 // finishShipment, showShipmentChanged. Модуль не зависит от UI и хранилища; эмулятор ЛК и
@@ -69,7 +70,10 @@ function safePendingDecision(row, templates) {
 }
 
 // reason(a,'shipment'): '' – комплект можно передать.
-export function shipmentBlockerCode(row, { objectId, templates = [], services = [] }) {
+export function shipmentBlockerCode(
+  row,
+  { objectId, templates = [], services = [], pairingSearches },
+) {
   if (reworkActive(row)) return 'KIT_IN_REWORK';
   if (safePendingDecision(row, templates)) return 'VERSION_DECISION_PENDING';
   if (serviceOpen(row, services) || activeChange(row)) return 'SERVICE_OR_CHANGE_OPEN';
@@ -77,7 +81,8 @@ export function shipmentBlockerCode(row, { objectId, templates = [], services = 
   if (row.resident) return 'RESIDENT_ACCEPTED';
   if (row.shipped) return 'ALREADY_SHIPPED';
   if (!row.sealed) return 'NOT_SEALED';
-  if (row.pending || row.problem || (row.started && !row.paused)) return 'PROBLEM_OR_OPERATION';
+  if (safePointReason({ pairingSearches }, row) || row.problem || (row.started && !row.paused))
+    return 'PROBLEM_OR_OPERATION';
   if (!configuration(row, templates)) return 'NO_PUBLISHED_CONFIG';
   return '';
 }

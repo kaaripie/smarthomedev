@@ -1,11 +1,6 @@
 import { objectTechnicians } from './object-technicians.mjs';
 import { configuration } from '../template-versions.mjs';
-import {
-  DEVICE_OPERATION_WAIT,
-  deviceOperationRunning,
-  markDeviceOperationPause,
-  stopPairingForPause,
-} from './pairing-pause.mjs';
+import { safePointReason } from './pairing-pause.mjs';
 import {
   changeContextBlocksAssembly,
   templateBlocksAssembly,
@@ -26,7 +21,7 @@ export function activeApartment(state, actorId, exceptId) {
     if (item.id === exceptId) return false;
     const ordinary =
       item.worker === actorId &&
-      (item.pending ||
+      (safePointReason(state, item) ||
         (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
     const service =
       (item.workCase?.workerId || item.worker) === actorId &&
@@ -41,7 +36,7 @@ export function workSessionReason(state, row, actorId, action) {
   if (!row) return 'Квартира не найдена';
   if (row.needsReassignment) return 'Требует переназначения';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
-  if (!['pause', 'resume'].includes(action)) return 'Неизвестное действие';
+  if (!['pause', 'resume', 'work'].includes(action)) return 'Неизвестное действие';
   // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
   if (activeServiceContext(state, row, actorId))
     return serviceSessionReason(state, row, actorId, action);
@@ -51,10 +46,10 @@ export function workSessionReason(state, row, actorId, action) {
   }
   if (row.started !== true) return 'Сборка ещё не начата';
   if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
-  if (row.pending) return 'Сначала завершите операцию и выясните её фактический результат';
-  if (action === 'pause') return row.paused ? 'Работа уже приостановлена' : '';
+  if (action !== 'work' && safePointReason(state, row)) return safePointReason(state, row);
+  if (action === 'work' && row.checkInProgress) return safePointReason(state, row);
+  if (action !== 'resume') return row.paused ? 'Работа уже приостановлена' : '';
   if (!row.paused) return 'Работа не приостановлена';
-  if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
   if (templateBlocksAssembly(row, state.templates)) {
@@ -67,11 +62,11 @@ export function workSessionReason(state, row, actorId, action) {
 }
 
 export function serviceSessionReason(state, row, actorId, action) {
+  if (action === 'work' && row.checkInProgress) return safePointReason(state, row);
   if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
-  if (row.pending) return 'Сначала завершите операцию и выясните её фактический результат';
-  if (action === 'pause') return row.paused ? 'Работа уже приостановлена' : '';
+  if (action !== 'work' && safePointReason(state, row)) return safePointReason(state, row);
+  if (action !== 'resume') return row.paused ? 'Работа уже приостановлена' : '';
   if (!row.paused) return 'Работа не приостановлена';
-  if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const occupied = activeApartment(state, actorId, row.id);
   return occupied
     ? `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`
@@ -89,9 +84,9 @@ export function assemblySessionReason(state, row, actorId, { client = false } = 
   if (row?.workCase?.kind === 'service') {
     const context = client ? clientServiceAssemblyContext : serviceAssemblyContext;
     if (!context(state, row, actorId)) return SERVICE_CONTEXT_TEXT;
-    return serviceSessionReason(state, row, actorId, 'pause');
+    return serviceSessionReason(state, row, actorId, 'work');
   }
-  return workSessionReason(state, row, actorId, 'pause');
+  return workSessionReason(state, row, actorId, 'work');
 }
 
 export function headIdentityState(state, row, actorId, code, { client = false } = {}) {
@@ -144,6 +139,8 @@ export function headIdentityState(state, row, actorId, code, { client = false } 
 export function createWorkSessionMethods({ read, save, ApiError }) {
   return {
     async changeWorkSession({ role, actorId, rowId, action, expectedRevision } = {}) {
+      if (!['pause', 'resume'].includes(action))
+        throw new ApiError('BLOCKED', 'Неизвестное действие');
       if (role !== 'tech') {
         throw new ApiError('FORBIDDEN', 'Рабочее действие доступно только наладчику');
       }
@@ -162,10 +159,6 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       }
       state.revision++;
       row.paused = action === 'pause';
-      if (action === 'pause') {
-        stopPairingForPause(state, row, actorId);
-        markDeviceOperationPause(state, row, actorId);
-      }
       if (
         !row.paused &&
         row.returnToWork?.kind === 'manual' &&

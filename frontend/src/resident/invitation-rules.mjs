@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 // Правила приглашения жителя (UC-19) — перенос inviteBlocker, invitationStatus,
 // developerHandoffState и navState прототипа v8.12 на поля строки реестра ЛК.
 // Чистые функции: используются эмулятором API ЛК (а в продукте — Go-сервером).
@@ -72,7 +73,7 @@ export function inviteBlocker(row, { role, actorId, catalog, directory }) {
   if (row.resident) return block('ALREADY_RECEIVED');
   if (!row.shipped) return block('NOT_SHIPPED');
   if (row.service) return block('SERVICE_OPEN');
-  if (!row.sealed || row.pending || row.problem || (row.started && !row.paused)) {
+  if (!row.sealed || safePointReason(null, row) || row.problem || (row.started && !row.paused)) {
     return block('KIT_NOT_READY');
   }
   return null;
@@ -125,9 +126,7 @@ export const worksInProgress = (row, catalog) =>
   Boolean(row.service || changeActive(row) || row.rework || decisionPending(row, catalog));
 
 const kitNotReady = (row) =>
-  Boolean(
-    !row.sealed || row.pending || row.problem || row.workflow?.busy || (row.started && !row.paused),
-  );
+  Boolean(!row.sealed || safePointReason(null, row) || row.problem || (row.started && !row.paused));
 
 // navState прототипа: состояние публичной страницы по найденному приглашению.
 export function navigationState(row, invitation, catalog, now) {

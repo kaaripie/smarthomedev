@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 /**
  * UC-12 · Исполнение работы по смене шаблона (changeWork) — чистые правила без DOM и сети.
  * Эталон: прототип v8.12 (последние определения proto.js) changeGuard, changeConfigDialog, changePreview,
@@ -109,7 +110,7 @@ export function changeGuard(state, row, role, roles) {
   if (activeChange(row)) return 'Сначала завершите текущую работу';
   if (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен')
     return 'Сначала завершите ручной возврат комплекта';
-  if (row.pending || row.workflow?.busy) return 'Дождитесь безопасной остановки';
+  if (safePointReason(state, row)) return safePointReason(state, row);
   return '';
 }
 
@@ -133,7 +134,7 @@ export function changeActorReason(state, row, role, actorId) {
   if (!row || row.resident) return TEXT.startBlocked;
   if (row.needsReassignment) return 'Требует переназначения';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
-  if (row.pending || row.workflow?.busy) return 'Дождитесь безопасной остановки';
+  if (safePointReason(state, row)) return safePointReason(state, row);
   if (state.workers && !state.workers.some((w) => w.id === actorId))
     return 'Неизвестный демоаккаунт наладчика';
   return '';

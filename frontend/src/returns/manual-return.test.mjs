@@ -71,7 +71,7 @@ for (const [label, roles, changes, proof, code] of [
   ['архив чужой квартиры', ['rp'], { readySnapshot: { rowId: 'x' } }, true, 'BLOCKED'],
   ['нет 5 этапов', ['admin'], {}, false, 'BLOCKED'],
   ['не завершено', ['admin'], { sealed: false }, true, 'BLOCKED'],
-  ['неизвестный результат', ['rp'], { pending: true }, true, 'BLOCKED'],
+  ['неизвестный результат', ['rp'], { checkInProgress: 'test-check' }, true, 'BLOCKED'],
   ['текущий сервис', ['rp'], { service: true }, true, 'BLOCKED'],
 ])
   test(label + ': без записи', async () => {

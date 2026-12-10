@@ -84,14 +84,14 @@ test('негативы: другой наладчик, устаревшая ре
   });
   await as('w2');
   storage.patch((state) => {
-    state.rows.find((row) => row.id === 'a6').pending = true;
+    state.rows.find((row) => row.id === 'a6').checkInProgress = 'test-check';
   });
   await assert.rejects(session('pause'), {
     code: 'BLOCKED',
-    message: 'Сначала завершите операцию и выясните её фактический результат',
+    message: 'Дождитесь завершения поиска или операции',
   });
   storage.patch((state) => {
-    state.rows.find((row) => row.id === 'a6').pending = false;
+    state.rows.find((row) => row.id === 'a6').checkInProgress = null;
   });
   await session('pause');
   // Пока сервис на паузе, наладчик может вести другую квартиру; тогда возобновить нельзя.

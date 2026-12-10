@@ -88,7 +88,7 @@ test('unsafe, assigned, unready and version-blocked apartments cannot be claimed
     { tpl: undefined, version: undefined, snapshot: undefined },
     { started: true },
     { paused: true },
-    { pending: true },
+    { checkInProgress: 'test-check' },
     { problem: 'Не пройден тест' },
     { sealed: true },
     { shipped: true },

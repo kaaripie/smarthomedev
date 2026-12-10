@@ -172,8 +172,8 @@ const blockedCases = {
   pause: (s, r) => {
     r.paused = true;
   },
-  pending: (s, r) => {
-    r.pending = true;
+  'running check': (s, r) => {
+    r.checkInProgress = 'test-check';
   },
   problem: (s, r) => {
     r.problem = 'Ошибка';

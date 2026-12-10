@@ -99,7 +99,7 @@ export function createVersionDecisionMethods({
     if (choice === 'apply' && !activeChange(row)) {
       if (row.service || row.rework || row.workCase) {
         throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
-      } else if (!(row.started || row.paused || row.sealed || row.shipped || row.pending)) {
+      } else if (!(row.started || row.paused || row.sealed || row.shipped)) {
         throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
       }
     }

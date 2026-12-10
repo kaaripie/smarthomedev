@@ -1,3 +1,4 @@
+import { safePointReason } from '../api/pairing-pause.mjs';
 // Чистые правила сервисных заявок по отгруженным комплектам (UC-18).
 // Эталон – прототип v8.12: requestServiceBlocker, commitServiceRequest, canDecideService,
 // decideService, withdrawServiceRequest, startServiceWork, serviceCompletionBlocker,
@@ -133,7 +134,7 @@ export function syncServiceMirror(state, rowId) {
 export function serviceWorkerAssignmentReason(row, services = []) {
   const open = openRequestFor(row, services);
   if (!open || row.resident) return null;
-  if (row.pending) return 'Не достигнута безопасная точка';
+  if (safePointReason(null, row)) return safePointReason(null, row);
   if (open.status === serviceStatuses.started && row.started && !row.paused) {
     return 'Сначала безопасная пауза';
   }
@@ -173,9 +174,8 @@ export function kitFullyReady(row, { templates = [], services = [] } = {}) {
       !activeChange(row) &&
       !safePending(row, templates) &&
       !row.problem &&
-      !row.pending &&
+      !safePointReason(null, row) &&
       !(row.started && !row.paused) &&
-      !row.workflow?.busy &&
       !failures(row),
   );
 }
@@ -233,8 +233,7 @@ export function startServiceBlocker(request, row, session, context) {
     !request ||
     request.status !== serviceStatuses.approved ||
     !assignedWorker(row, session) ||
-    row.pending ||
-    row.workflow?.busy
+    safePointReason(context, row)
   ) {
     return { reason: 'NOT_STARTABLE', message: serviceTexts.notStartable };
   }
@@ -279,7 +278,7 @@ export function completionBlocker(
     request.worker !== row.worker
   )
     return 'NOT_ASSIGNED_WORKER';
-  if (row.pending || row.workflow?.busy) return 'NOT_SAFE_POINT';
+  if (safePointReason(state, row)) return 'NOT_SAFE_POINT';
   let reason;
   try {
     reason = assemblyBlocker(row, state, { request });
