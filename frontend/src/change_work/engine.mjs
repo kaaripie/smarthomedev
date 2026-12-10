@@ -11,6 +11,7 @@
  */
 import { configuration } from '../template-versions.mjs';
 import { beginPhysicalRework } from '../returns/episode.mjs';
+import { trackStepResets } from '../assembly_finish/step-journal.mjs';
 import { openRequestFor } from '../shipments_service/service-rules.mjs';
 import { detachPlan, remainingDiff, successor } from './transition.mjs';
 import { configDiff } from '../templates/report.mjs';
@@ -161,7 +162,8 @@ export const ASSEMBLY_RESULTS = Object.freeze([
 ]);
 
 /** proto startAutoReturn: доработка собранного неотгруженного комплекта. */
-function startAutoReturn(row, work, why, { actorId, actorName, at }) {
+function startAutoReturn(row, work, why, { actorId, actorName, at, revision }) {
+  const resets = trackStepResets(row);
   const previous = row.readySnapshot;
   const sequence = (row.returnHistory || []).length + 1;
   row.returnToWork = {
@@ -183,6 +185,7 @@ function startAutoReturn(row, work, why, { actorId, actorName, at }) {
   delete row.pending;
   row.problem = '';
   dropFinish(row, false);
+  resets({ actorId, at, revision }, 'возврат на доработку');
 }
 
 /**
@@ -252,7 +255,7 @@ export function createWork(state, row, { kind, target, diff, reason, actorId, ac
   } else if (rework) {
     work.wasSealed = false;
     work.autoReturn = true;
-    startAutoReturn(row, work, reason, { actorId, actorName, at });
+    startAutoReturn(row, work, reason, { actorId, actorName, at, revision: state.revision + 1 });
   }
   return work;
 }
@@ -280,7 +283,7 @@ export function startWork(state, row, { actorId, at }) {
   work.status = 'Работы начаты';
   work.startedAt = at;
   work.physicalStarted = true;
-  beginPhysicalRework(row, at);
+  beginPhysicalRework(row, { actorId, at, revision: state.revision + 1 });
   row.worker = actorId;
   row.started = true;
   row.paused = false;
@@ -289,14 +292,14 @@ export function startWork(state, row, { actorId, at }) {
   } else if (row.workCase?.workId === work.id) {
     row.workCase = { ...row.workCase, status: 'В работе', startedAt: at, workerId: actorId };
   }
-  if (work.kind !== 'replace') prepareSelectiveUpdate(state, row, { at });
+  if (work.kind !== 'replace') prepareSelectiveUpdate(state, row, { actorId, at });
 }
 
 /** proto prepareSelectiveUpdate. */
-export function prepareSelectiveUpdate(state, row, { at }) {
+export function prepareSelectiveUpdate(state, row, ctx) {
   const work = row.changeWork;
   work.pendingDetach = detachPlan(work.source?.positions, work.target?.positions, row.bound);
-  if (!work.pendingDetach.length) applySelectiveUpdate(state, row, { at });
+  if (!work.pendingDetach.length) applySelectiveUpdate(state, row, ctx);
 }
 
 function dropCode(row, code, { binding }) {
@@ -330,7 +333,8 @@ function dropCode(row, code, { binding }) {
  * позиции (и дочерние) перепроверяются; итоговые проверки и (кроме отгруженного) упаковка
  * сбрасываются; этапы heads/devices/tests проходятся заново.
  */
-export function applySelectiveUpdate(state, row, { at }) {
+export function applySelectiveUpdate(state, row, { actorId, at }) {
+  const resets = trackStepResets(row);
   const work = row.changeWork;
   const old = work.source;
   const target = work.target;
@@ -369,6 +373,7 @@ export function applySelectiveUpdate(state, row, { at }) {
   dropFinish(row, Boolean(row.shipped));
   row.sealed = false;
   row.phase = row.assemblyStart ? 'heads' : null;
+  resets({ actorId, at, revision: state.revision + 1 }, 'применена новая версия шаблона');
   work.status = 'Применена';
   work.appliedAt = at;
 }
@@ -376,6 +381,7 @@ export function applySelectiveUpdate(state, row, { at }) {
 /** proto confirmChangeReturn (ДЕМО): возврат экземпляра в B2C. */
 export function returnDevice(state, row, code, { actorId, at }) {
   const work = row.changeWork;
+  const resets = trackStepResets(row);
   const identity = {
     deviceId: row.bound[code],
     sn: row.physicalIdentities?.[code]?.sn || row.headBindings?.[code]?.sn || '',
@@ -412,15 +418,21 @@ export function returnDevice(state, row, code, { actorId, at }) {
     delete devices[code];
     row.deviceBindings = devices;
   }
+  resets(
+    { actorId, at, revision: state.revision + 1 },
+    'возврат ' + code + ' при изменении шаблона',
+  );
   if (work.kind !== 'replace' && (work.pendingDetach || []).every((c) => !row.bound[c]))
-    applySelectiveUpdate(state, row, { at });
+    applySelectiveUpdate(state, row, { actorId, at });
 }
 
 /** proto finishDisassembly: новая конфигурация, все прежние проверки сброшены, шаг 1. */
-export function finishDisassembly(state, row, { at }) {
+export function finishDisassembly(state, row, { actorId, at }) {
   const work = row.changeWork;
+  const resets = trackStepResets(row);
   archiveStages(row, work, at);
   assignConfig(row, work.target, false);
+  resets({ actorId, at, revision: state.revision + 1 }, 'завершена разборка комплекта');
   row.changeWork = work;
   work.tasks = ['Начать наладку новой конфигурации с первого шага'];
   work.checks = {};
@@ -458,7 +470,7 @@ function relinkCase(row, fromId, toId) {
 }
 
 /** proto continueVersionWork: безопасный переход на nextTarget без промежуточной упаковки. */
-export function continueVersionWork(state, row, { at }) {
+export function continueVersionWork(state, row, { actorId, at }) {
   const old = row.changeWork;
   const queued = old.nextTarget;
   const target = clone(queued.template);
@@ -498,7 +510,7 @@ export function continueVersionWork(state, row, { at }) {
   row.started = true;
   row.paused = false;
   row.targetTpl = target.id;
-  prepareSelectiveUpdate(state, row, { at });
+  prepareSelectiveUpdate(state, row, { actorId, at });
 }
 
 /** proto replacePlannedVersionWork: замена назначенной неначатой работы сводной. */

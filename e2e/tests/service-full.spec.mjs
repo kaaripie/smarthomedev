@@ -623,6 +623,11 @@ async function replaceLeakSensor(page, drawer, sealed, finish) {
   expect(invalid.bound[code]).toBeUndefined();
   expect(invalid.finalChecks).toBeUndefined();
   expect(invalid.deviceStageHistory.at(-1)).toMatchObject({ reason: 'service-reset', code });
+  const resets = invalid.finishJournal
+    .slice(sealed.finishJournal.length)
+    .filter((e) => e.key.startsWith('reset-'));
+  expect(resets.map((e) => e.key)).toEqual(['reset-devices', 'reset-tests']);
+  expect(invalid.readySnapshot).toEqual(sealed.readySnapshot);
   const replacement = await select(drawer, code);
   await bind(drawer, replacement);
   const settings = button(replacement, 'Применить настройки к устройству');

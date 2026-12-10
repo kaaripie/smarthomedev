@@ -182,7 +182,7 @@ export function createManualReturns({
           row.changeWork.status === 'Назначена'
         )
           throw new ApiError('BLOCKED', 'Начните работу по изменению шаблона');
-        beginPhysicalRework(row, at);
+        beginPhysicalRework(row, { actorId: person.id, at, revision: state.revision + 1 });
         row.paused = false;
         if (r.pauses?.at(-1) && !r.pauses.at(-1).until) r.pauses.at(-1).until = at;
       } else if (input.action === 'pause') {

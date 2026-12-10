@@ -1,3 +1,4 @@
+import { journalStep } from '../assembly_finish/step-journal.mjs';
 import { duringCheck } from './pairing-pause.mjs';
 // UC-08: настройки, проверка и маркировка конечных приборов этапа «Устройства»
 // (flowPositionPanelBase, channelPanel, settingsStepHTML, flowSetCheck, channel*, flowPrint*,
@@ -295,6 +296,7 @@ export function reconcileDeviceStage(state, row, actorId) {
     },
   ];
   row.phase = 'tests';
+  journalStep(row, 'devices', row.deviceStageHistory.at(-1));
   note(state, row, actorId, 'Этап завершён автоматически: Устройства');
   return true;
 }

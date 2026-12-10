@@ -368,6 +368,16 @@ for (const number of ['102', '801'])
       await expect.poll(async () => (await apartment(page, number)).sealed).toBe(true);
       row = await apartment(page, number);
       expect(row.finishHistory.map((h) => h.to)).toEqual(['packing', 'sealed']);
+      const completed = row.finishJournal.filter((e) => e.key.startsWith('step-'));
+      expect(completed.map((e) => e.key)).toEqual([
+        'step-prep',
+        'step-heads',
+        'step-devices',
+        'step-tests',
+        'step-packing',
+      ]);
+      for (const { at, text } of completed)
+        expect(row.readySnapshot.history).toContainEqual({ at, text });
       expect(row.readySnapshot.rowId).toBe(start.id);
       const stored = await raw(page);
       expect(stored).not.toContain('data:image');

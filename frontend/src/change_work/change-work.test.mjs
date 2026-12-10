@@ -168,8 +168,16 @@ test('UC-12 полный путь: назначение → старт → во�
     'BLOCKED',
   );
 
+  const oldJournal = structuredClone(r.finishJournal || []);
   await ctx.api.finishDisassembly({ ...tech, rowId: 'a3', expectedRevision: ctx.rev() });
   r = ctx.row();
+  assert.deepEqual(r.finishJournal.slice(0, oldJournal.length), oldJournal);
+  assert.equal(
+    r.finishJournal.some((e) => e.key === 'reset-prep'),
+    false,
+    'в старой строке подготовка не была засвидетельствована',
+  );
+  assert.ok(r.finishJournal.some((e) => e.key === 'reset-heads' && e.by === tech.actorId));
   assert.equal(r.tpl, 't2');
   assert.equal(r.version, 1);
   assert.equal(r.snapshot.id, 't2');

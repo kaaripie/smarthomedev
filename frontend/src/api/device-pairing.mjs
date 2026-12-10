@@ -1,3 +1,4 @@
+import { trackStepResets } from '../assembly_finish/step-journal.mjs';
 // UC-07 «Подключить и назначить одно устройство» — прикладной слой ЛК.
 // UI → applicationApi (эти методы) → внутренний адаптер УД (gateway). UI к УД не обращается.
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
@@ -525,6 +526,7 @@ export function createDevicePairingMethods({
         );
       }
       bump(state, ApiError);
+      const resets = trackStepResets(row);
       const bound = { ...row.bound };
       delete bound[p.code];
       row.bound = bound;
@@ -534,6 +536,11 @@ export function createDevicePairingMethods({
       resetDeviceResults(row, p.code);
       if (row.phase !== 'devices') returnToDevices(state, row, actorId, p.code);
       invalidateFinish(row);
+      resets(
+        { actorId, at: new Date().toISOString(), revision: state.revision },
+        'замена ' + p.code,
+        'devices',
+      );
       note(state, row, actorId, PAIRING_TEXT.reset, p.code);
       save(state);
       return { revision: state.revision, rowId: row.id, code: p.code };

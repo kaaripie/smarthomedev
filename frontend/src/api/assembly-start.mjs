@@ -1,3 +1,4 @@
+import { journalStep } from '../assembly_finish/step-journal.mjs';
 import { safePointReason } from './pairing-pause.mjs';
 import { configuration } from '../template-versions.mjs';
 import { OWNER_REQUIRED, ownerRequiredText, recordOwner } from './assembly-owner.mjs';
@@ -193,6 +194,7 @@ export function createAssemblyStartMethods({ read, save, ApiError }) {
         confirmations: Object.fromEntries(preparationChecks.map(({ key }) => [key, true])),
         headPlan: headSystemPlan(snapshot),
       };
+      journalStep(row, 'prep', row.assemblyStart);
       save(state);
       return { revision: state.revision, rowId, actorId };
     },

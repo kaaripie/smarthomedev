@@ -1,3 +1,4 @@
+import { trackStepResets } from '../assembly_finish/step-journal.mjs';
 export const pauseReasons = Object.freeze([
   'Нет оборудования',
   'Неисправность',
@@ -13,8 +14,9 @@ export const reworkInProgress = (row) =>
 export const reportReady = (r) =>
   Boolean(r?.workList?.trim() && r.workTypes?.some((type) => workTypes.includes(type)));
 
-export function beginPhysicalRework(row, at) {
+export function beginPhysicalRework(row, { actorId, at, revision }) {
   if (!manualRework(row) || row.returnToWork.startedAt) return;
+  const resets = trackStepResets(row);
   row.returnToWork.startedAt = at;
   row.sealed = false;
   row.started = true;
@@ -22,4 +24,5 @@ export function beginPhysicalRework(row, at) {
   delete row.packing;
   delete row.finalChecks;
   row.phase = 'tests';
+  resets({ actorId, at, revision }, 'начата доработка комплекта');
 }
