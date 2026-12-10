@@ -45,10 +45,10 @@
   background: var(--surface-transparent-secondary);
 }
 .work-archive .table-wrap tbody td:first-child button[aria-expanded] {
-  --plasma-button-font-size: var(--plasma-typo-body-m-font-size);
-  --plasma-button-line-height: var(--plasma-typo-body-m-line-height);
-  font-size: var(--plasma-typo-body-m-font-size);
-  line-height: var(--plasma-typo-body-m-line-height);
+  --plasma-button-font-size: var(--plasma-typo-body-s-font-size);
+  --plasma-button-line-height: var(--plasma-typo-body-s-line-height);
+  font-size: inherit;
+  line-height: inherit;
 }
 .work-archive .table-wrap :is(th, td):is(:nth-child(3), :nth-child(7)) {
   width: 20%;
