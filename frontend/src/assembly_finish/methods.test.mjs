@@ -84,6 +84,41 @@ async function passTests(f) {
   }
 }
 
+test('pending version allows all final checks, blocks packing commands even after entry, and keep restores packing', async () => {
+  for (const publishedBeforeChecks of [true, false]) {
+    const f = fixture();
+    const publish = () => {
+      const current = f.state.templates.find((t) => t.id === f.row().tpl);
+      f.state.templates.push({ ...current, id: 'waiting-next', version: current.version + 1 });
+    };
+    if (publishedBeforeChecks) publish();
+    assert.equal(f.view().tests.active, true);
+    await passTests(f);
+    if (!publishedBeforeChecks) publish();
+    const original = structuredClone(f.row());
+    const reason = 'Упаковка недоступна: ожидается решение инженера по версии';
+    assert.equal(f.view().tests.done, true);
+    assert.equal(f.view().packing.versionWait, reason);
+    assert.equal(f.view().packing.active, false);
+    await assert.rejects(f.api.setPackingCheck(f.base({ key: 'box', value: true })), {
+      code: 'BLOCKED',
+      message: reason,
+    });
+    assert.deepEqual(f.row(), original);
+    const next = f.state.templates.find((t) => t.id === 'waiting-next');
+    f.row().versionDecisions = [
+      {
+        family: next.family,
+        version: next.version,
+        choice: 'keep',
+        reason: 'Сохранить собранную конфигурацию',
+      },
+    ];
+    assert.equal(f.view().packing.active, true);
+    assert.equal(f.row().paused, false);
+  }
+});
+
 test('ручной возврат готового комплекта: сохранённый снимок → та же квартира на стенде → новая упаковка/пломба → разрешена отгрузка', async () => {
   const f = fixture();
   const rowId = 'a3',

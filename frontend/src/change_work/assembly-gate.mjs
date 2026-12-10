@@ -27,12 +27,11 @@ export function changeContextBlocksAssembly(row) {
 }
 
 /**
- * Состояние шаблона, блокирующее этапы мастера: требуется решение инженера по версии либо
- * назначена неприменённая доработка/замена. Применённая работа этапы не блокирует —
- * итоговую проверку и пломбу держат finalStageBlock/versionSealBlock (assembly_finish).
+ * До применения согласованной доработки/замены мастер не работает с новой конфигурацией.
+ * Само ожидание решения по версии блокирует только упаковку.
  */
 export function templateBlocksAssembly(row, templates) {
   const state = projectTemplateState(row, templates);
-  if (state.key === 'decision') return true;
+  // A new version alone leaves the current snapshot usable all the way through checks.
   return ['rework', 'replacement'].includes(state.key) && !appliedChangeWork(row);
 }

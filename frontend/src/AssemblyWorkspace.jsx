@@ -95,6 +95,7 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const position = positions.find((p) => p.code === code);
   function select(i) {
     if (viewModel.busy || !assemblyStages[i] || i === index) return;
+    if (assemblyStages[i].key === 'packing' && proof.gate.packingVersionWait) return;
     model.invalidate();
     setSelected(assemblyStages[i].key);
     setCode(null);
@@ -126,7 +127,11 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
         <h2>Настройка квартиры по шагам</h2>
         <span>Подтверждено {confirmed.filter(Boolean).length} из 5</span>
       </div>
+      {proof.gate.packingVersionWait && selected !== 'packing' && (
+        <p role="note">{proof.gate.packingVersionWait}</p>
+      )}
       <StagePicker
+        packingBlocked={Boolean(proof.gate.packingVersionWait)}
         index={index}
         openKey={openKey}
         confirmed={confirmed}

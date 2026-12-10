@@ -205,15 +205,18 @@ test('storage failure does not persist a pause', async () => {
   assert.equal(store.value, before);
 });
 
-test('pending version allows pause but blocks resume', async () => {
+test('pending version allows pause and resume without changing the assigned snapshot', async () => {
   const { api, store, request } = setup();
   const state = unpackStoredKitState(JSON.parse(store.value));
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...current, id: 't1-v3', version: 3 });
   store.value = JSON.stringify(state);
   await api.changeWorkSession(request);
-  const paused = store.value;
   const command = { ...request, action: 'resume', expectedRevision: 1 };
-  await assert.rejects(api.changeWorkSession(command), { code: 'BLOCKED' });
-  assert.equal(store.value, paused);
+  await api.changeWorkSession(command);
+  const row = unpackStoredKitState(JSON.parse(store.value)).rows.find(
+    (r) => r.id === request.rowId,
+  );
+  assert.equal(row.paused, false);
+  assert.equal(row.version, current.version);
 });

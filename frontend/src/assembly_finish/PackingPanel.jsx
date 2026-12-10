@@ -151,6 +151,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
     return paintSeal(JSON.parse(sealKey)).toDataURL('image/png');
   }, [sealKey]);
   if (!view.packing) return <Reason text={view.reason} />;
+  if (view.packing.versionWait) return <Reason text={view.packing.versionWait} />;
   const p = view.packing;
   const active = p.active;
   const base = () => ({ ...commandBase({ role, actorId, apartment, model, view }) });
