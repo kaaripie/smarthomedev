@@ -153,7 +153,12 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
               />
             ))}
           </div>
-          <Button text="Сохранить контакты организации" disabled={busy} onClick={saveContact} />
+          <Button
+            size="s"
+            text="Сохранить контакты организации"
+            disabled={busy}
+            onClick={saveContact}
+          />
         </section>
       )}
     </div>
