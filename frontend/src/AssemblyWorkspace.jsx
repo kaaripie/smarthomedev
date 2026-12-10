@@ -118,6 +118,8 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
   const locked = {
     ...viewModel,
     busy: viewModel.busy || readonly,
+    // На пройденном шаге доступно только списание. Остальные команды остаются в режиме просмотра.
+    retireBusy: viewModel.busy || !current,
     browsingStep: readonly && openKey && selected !== openKey,
   };
   const shared = { apartment, actorId, role, model: locked };

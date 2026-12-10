@@ -191,6 +191,18 @@ test('hub: service home card «Использовать», then «Не то ус
   // Демо-кнопка прототипа: эмулируемое появление нового хаба в сервисном доме (событие УД).
   await button(search, 'Эмулировать привязку').click();
   await expect(search).toContainText('Найдено хабов: 4.');
+  await button(card, 'Использовать').click();
+  await button(search, 'Сломалось').click();
+  const broken = page.getByRole('dialog', { name: 'Сломалось' });
+  await expect(broken).toContainText('будет списано');
+  await button(broken, 'Закрыть').click();
+  await expect(search).toContainText('Device ID: HUB-STAND-202');
+  await button(search, 'Сломалось').click();
+  await button(broken, 'Списать экземпляр').click();
+  await expect(broken).toHaveCount(0);
+  await expect(search).toContainText('Найдено хабов: 3.');
+  await expect(card).toHaveCount(0);
+  expect((await stored(page)).retiredDevices.map((d) => d.deviceId)).toContain('HUB-STAND-202');
 });
 
 test('RP+tech: one combined login assigns itself and binds H1 via the technician grant', async ({

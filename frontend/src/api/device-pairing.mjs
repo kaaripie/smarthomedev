@@ -3,6 +3,7 @@
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
 // emulatePeripheral / pairingTick / flowWrongPeripheral / flowAddExtra / flowRemoveExtra.
 import { configuration } from '../template-versions.mjs';
+import { retiredDevice, retireDevice, retiredMessage } from './retired-devices.mjs';
 import { activeApartment, serviceSessionReason, workSessionReason } from './work-session.mjs';
 import {
   clientServiceAssemblyContext,
@@ -92,7 +93,12 @@ export function headReady(row, code) {
 // сервисной замене доступно на любом этапе отгруженной квартиры (canWork && serviceWork).
 // { client: true } — только проекции UI (по реестру и serviceContexts); команды сервера
 // всегда используют строгий serviceAssemblyContext по журналу state.services.
-export function devicePairingReason(state, row, actorId, { reset = false, client = false } = {}) {
+export function devicePairingReason(
+  state,
+  row,
+  actorId,
+  { reset = false, broken = false, client = false } = {},
+) {
   if (!row) return 'Квартира не найдена';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   const service = row.workCase?.kind === 'service';
@@ -106,7 +112,11 @@ export function devicePairingReason(state, row, actorId, { reset = false, client
     : workSessionReason(state, row, actorId, 'work');
   if (session) return row.paused === true && row.started === true ? PAIRING_TEXT.paused : session;
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
-  if (row.phase !== 'devices' && !(serviceContext && reset)) {
+  if (
+    row.phase !== 'devices' &&
+    !(serviceContext && reset) &&
+    !(broken && ['tests', 'packing'].includes(row.phase))
+  ) {
     return serviceContext
       ? PAIRING_TEXT.serviceReplace
       : 'Подключение устройств доступно на этапе «Устройства»';
@@ -178,6 +188,11 @@ export function devicePairingView(state, row, actorId) {
     : [];
   return {
     reason,
+    brokenReason: devicePairingReason(state, row, actorId, {
+      reset: true,
+      broken: true,
+      client: true,
+    }),
     resetReason: row
       ? devicePairingReason(state, row, actorId, { reset: true, client: true })
       : reason,
@@ -283,6 +298,7 @@ export function ingestPairingEvent(state, event) {
   const duplicate = state.rows.some((item) =>
     Object.values(item.bound || {}).includes(event.deviceId),
   );
+  if (retiredDevice(state, event)) return reject('retired', retiredMessage);
   if (duplicate) return reject('duplicate', 'Повторное событие: экземпляр уже назначен');
   const free = devicePositions(row, state.templates).filter(
     (p) => p.parent === session.head && !row.bound?.[p.code],
@@ -497,7 +513,7 @@ export function createDevicePairingMethods({
     async rejectPairedDevice(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
-      workable(state, row, actorId, { reset: true });
+      workable(state, row, actorId, { reset: true, broken: request.disposition === 'broken' });
       const p = position(state, row, code);
       const binding = row.deviceBindings?.[p.code];
       if (!record(binding) || row.bound?.[p.code] !== binding.deviceId) {
@@ -514,6 +530,7 @@ export function createDevicePairingMethods({
         );
       }
       bump(state, ApiError);
+      if (request.disposition === 'broken') retireDevice(state, binding, row, p.code, actorId);
       const bound = { ...row.bound };
       delete bound[p.code];
       row.bound = bound;
@@ -523,7 +540,13 @@ export function createDevicePairingMethods({
       resetDeviceResults(row, p.code);
       if (row.phase !== 'devices') returnToDevices(state, row, actorId, p.code);
       invalidateFinish(row);
-      note(state, row, actorId, PAIRING_TEXT.reset, p.code);
+      note(
+        state,
+        row,
+        actorId,
+        request.disposition === 'broken' ? 'Неисправный экземпляр списан' : PAIRING_TEXT.reset,
+        p.code,
+      );
       save(state);
       return { revision: state.revision, rowId: row.id, code: p.code };
     },

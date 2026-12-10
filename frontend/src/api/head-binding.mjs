@@ -8,6 +8,7 @@
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration } from '../template-versions.mjs';
+import { retiredDevice, retireDevice, retiredMessage } from './retired-devices.mjs';
 import { activeApartment, assemblySessionReason } from './work-session.mjs';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.mjs';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.mjs';
@@ -128,7 +129,7 @@ export function serviceAccount(state, actorId, accounts = {}) {
 function freeHubs(state, account) {
   const taken = new Set(state.rows.flatMap((row) => Object.values(row.bound || {})));
   return (account.registered && account.home?.hubs ? account.home.hubs : []).filter(
-    (hub) => !taken.has(hub.deviceId),
+    (hub) => !taken.has(hub.deviceId) && !retiredDevice(state, hub),
   );
 }
 
@@ -137,17 +138,19 @@ function freeHubs(state, account) {
 // эталона): в сервисной замене доступно на любом этапе (canWork && !sealed), но не во время
 // операции на устройстве и не при активном поиске этой квартиры (отмену поиска в УД не
 // заявляем — сначала штатная остановка). Только серверное состояние (view — getHeadBinding).
-export function headBindingReason(state, row, actorId, { reset = false } = {}) {
+export function headBindingReason(state, row, actorId, { reset = false, broken = false } = {}) {
   if (!row) return 'Квартира не найдена';
   const reason = assemblySessionReason(state, row, actorId);
   if (reason) return reason;
   const serviceReset = reset && row.workCase?.kind === 'service';
-  if (serviceReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
+  const replacement =
+    serviceReset || (broken && ['heads', 'devices', 'tests', 'packing'].includes(row.phase));
+  if ((replacement || broken) && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const search = searchView(state.pairingSearches?.[row.obj]);
-  if (serviceReset && search?.active === true && search.rowId === row.id) {
+  if ((replacement || broken) && search?.active === true && search.rowId === row.id) {
     return 'Сначала остановите поиск устройств';
   }
-  if (!serviceReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
+  if (!replacement && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
   }
   if (row.problem) return 'Сначала устраните блокирующую проблему';
@@ -189,6 +192,9 @@ export function headBindingView(state, row, actorId, code, { demo = false, accou
       : null,
     status: binding ? 'bound' : 'unbound',
     dependents,
+    brokenReason: binding
+      ? headBindingReason(state, row, actorId, { reset: true, broken: true })
+      : 'Устройство не привязано',
     // «Не то устройство» после привязки: v8.12 разрешает, пока квартира в работе и не опечатана.
     returnReason: binding
       ? headBindingReason(state, row, actorId, { reset: true })
@@ -234,6 +240,7 @@ export function speakerEventReason(state, row, position, event) {
     return 'Серийный номер появившейся колонки не совпадает с введённым';
   }
   if (event.model !== position.model) return 'Модель не соответствует позиции';
+  if (retiredDevice(state, event)) return retiredMessage;
   const taken = state.rows.some((item) => Object.values(item.bound || {}).includes(event.deviceId));
   return taken ? 'Device ID уже назначен другой позиции' : '';
 }
@@ -286,11 +293,11 @@ function resetHead(state, row, code, { resetDependent, invalidateFinish }) {
   return snapshot;
 }
 
-function returnToHeads(state, row, actorId, code) {
+function returnToHeads(state, row, actorId, code, reason = 'service-reset') {
   const entry = {
     from: row.phase || 'service',
     to: 'heads',
-    reason: 'service-reset',
+    reason,
     code,
     actorId,
     at: new Date().toISOString(),
@@ -324,12 +331,12 @@ export function createHeadBindingMethods({
     if (!row) throw new ApiError('NOT_FOUND', 'Квартира не найдена');
     return { state, row };
   }
-  function workable(state, row, actorId, code, kind, { reset = false } = {}) {
+  function workable(state, row, actorId, code, kind, options = {}) {
     const position = headPosition(state, row, code);
     if (!position) {
       throw new ApiError('VALIDATION', 'Выберите уникальную головную позицию из снимка шаблона');
     }
-    const reason = headBindingReason(state, row, actorId, { reset });
+    const reason = headBindingReason(state, row, actorId, options);
     if (reason) throw new ApiError('BLOCKED', reason);
     if (kind && kindOf(position) !== kind) {
       throw new ApiError('VALIDATION', 'Действие не соответствует типу головного устройства');
@@ -368,6 +375,8 @@ export function createHeadBindingMethods({
     return row.headBindingFlow[code];
   }
   function bind(state, row, actorId, position, { deviceId, sn, model, via }) {
+    if (retiredDevice(state, { deviceId, sn, model }))
+      throw new ApiError('BLOCKED', retiredMessage);
     const taken = state.rows.some((item) =>
       Object.entries(item.bound || {}).some(
         ([key, id]) => id === deviceId && !(item.id === row.id && key === position.code),
@@ -449,6 +458,13 @@ export function createHeadBindingMethods({
         throw new ApiError('BLOCKED', 'Сначала подтвердите привязку к мобильному Салют');
       if (flow.serialConfirmed) throw new ApiError('BLOCKED', 'Серийный номер уже подтверждён');
       if (!sn) throw new ApiError('VALIDATION', HEAD_BINDING_TEXT.serialRequired);
+      if (
+        retiredDevice(state, {
+          sn,
+          model: headPositions(row, state.templates).find((p) => p.code === code)?.model,
+        })
+      )
+        throw new ApiError('BLOCKED', retiredMessage);
       if (sn.length > 64) throw new ApiError('VALIDATION', 'Серийный номер не длиннее 64 символов');
       await call('awaitSpeaker', { rowId: row.id, code, sn, model: request.model });
       bump(state);
@@ -521,19 +537,20 @@ export function createHeadBindingMethods({
     async returnHeadDevice(request = {}) {
       const { actorId, code } = request;
       const { state, row } = begin(request);
-      const position = workable(state, row, actorId, code, undefined, { reset: true });
+      const broken = request.disposition === 'broken';
+      const position = workable(state, row, actorId, code, undefined, { reset: true, broken });
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
       const service = row.workCase?.kind === 'service';
       if (
-        service &&
+        (service || broken) &&
         ((row.headStageHistory !== undefined && !Array.isArray(row.headStageHistory)) ||
           (row.deviceStageHistory !== undefined && !Array.isArray(row.deviceStageHistory)))
       ) {
         throw new ApiError('CORRUPT', 'Повреждена история этапов');
       }
       const kind = kindOf(position);
-      await call(kind === 'hub' ? 'returnHub' : 'returnSpeaker', {
+      await call(broken ? 'retireHead' : kind === 'hub' ? 'returnHub' : 'returnSpeaker', {
         rowId: row.id,
         code,
         deviceId: binding.deviceId,
@@ -541,12 +558,14 @@ export function createHeadBindingMethods({
       });
       bump(state);
       const affected = resetHead(state, row, code, { resetDependent, invalidateFinish });
+      if (broken) retireDevice(state, binding, row, code, actorId);
       // Сервис: flowInvalidate(a, 1) — сняты «Головные», «Устройства», «Проверка комплекта»;
       // «Упаковка» и её доказательства сохраняются (invalidateFinish). Переходы дописываются в
       // историю этапов (прежние записи не переписываются), мастер ведёт на «Головные».
-      if (service) returnToHeads(state, row, actorId, code);
+      if (service || broken)
+        returnToHeads(state, row, actorId, code, broken ? 'broken-head' : 'service-reset');
       note(state, row, actorId, HEAD_BINDING_TEXT.logReset, JSON.stringify(affected));
-      if (kind === 'hub') {
+      if (kind === 'hub' && !broken) {
         const account = serviceAccount(state, actorId, accounts);
         if (account.registered && account.home) {
           account.home.hubs = [
@@ -565,7 +584,11 @@ export function createHeadBindingMethods({
         state,
         row,
         actorId,
-        kind === 'hub' ? HEAD_BINDING_TEXT.logHubReturned : HEAD_BINDING_TEXT.logSpeakerReturned,
+        broken
+          ? 'Неисправный экземпляр списан'
+          : kind === 'hub'
+            ? HEAD_BINDING_TEXT.logHubReturned
+            : HEAD_BINDING_TEXT.logSpeakerReturned,
         `${code} · ${binding.deviceId}`,
       );
       save(state);

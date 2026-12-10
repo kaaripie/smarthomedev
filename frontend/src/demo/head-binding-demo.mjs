@@ -63,6 +63,7 @@ export function createDemoHeadGateway(outcomes = {}) {
     transferHub: op('transferHub'),
     returnSpeaker: op('returnSpeaker'),
     returnHub: op('returnHub'),
+    retireHead: op('retireHead'),
   };
 }
 

@@ -39,6 +39,31 @@ function setup(options) {
     api.demoEmitPairingDevice({ rowId: 'a3', code, model, expectedRevision: rev() });
   return { storage, gateway, api, rev, row, session, base, start, emit };
 }
+test('списанный прибор нельзя заново назначить ни по ID, ни по серийному номеру', async () => {
+  const t = setup();
+  await t.start('S1');
+  await t.emit('S1');
+  const binding = t.row().deviceBindings.S1;
+  await t.api.rejectPairedDevice({
+    ...t.base,
+    code: 'S1',
+    disposition: 'broken',
+    expectedRevision: t.rev(),
+  });
+  assert.equal(t.storage.dump().retiredDevices[0].deviceId, binding.deviceId);
+  await t.start('S1');
+  const session = t.session();
+  for (const patch of [{}, { deviceId: 'new-platform-id' }]) {
+    const r = await t.api.demoDeliverPairingEvent({
+      ...binding,
+      ...patch,
+      sessionId: session.id,
+      headDeviceId: session.headDeviceId,
+    });
+    assert.equal(r.outcome, 'retired');
+    assert.equal(t.row().bound.S1, undefined);
+  }
+});
 
 test('demo kit: one search already runs in the object on another apartment', () => {
   const { storage } = setup();
@@ -298,6 +323,16 @@ test('«Не то устройство» unbinds, keeps the search; unknown deta
   const before = JSON.stringify(u.storage.dump());
   await assert.rejects(
     u.api.rejectPairedDevice({ ...u.base, code: 'S1', expectedRevision: u.rev() }),
+    (error) => error.code === 'OUTCOME_UNKNOWN',
+  );
+  assert.equal(JSON.stringify(u.storage.dump()), before);
+  await assert.rejects(
+    u.api.rejectPairedDevice({
+      ...u.base,
+      code: 'S1',
+      disposition: 'broken',
+      expectedRevision: u.rev(),
+    }),
     (error) => error.code === 'OUTCOME_UNKNOWN',
   );
   assert.equal(JSON.stringify(u.storage.dump()), before);

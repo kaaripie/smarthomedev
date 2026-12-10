@@ -89,6 +89,16 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                       setConfirm({ kind: 'reject', code: position.code, revision });
                     }}
                   />
+                  <Button
+                    text="Сломалось"
+                    size="xs"
+                    view="clear"
+                    disabled={(model.retireBusy ?? model.busy) || Boolean(view.brokenReason)}
+                    onClick={() => {
+                      model.invalidate();
+                      setConfirm({ kind: 'broken', code: position.code, revision });
+                    }}
+                  />
                 </div>
               ) : (
                 <>
@@ -171,18 +181,32 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           </DeviceCheckSteps>
         </section>
       )}
-      {current?.kind === 'reject' && (
-        <section className="confirmation" aria-label="Не то устройство">
-          <h5>Не то устройство</h5>
-          <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
+      {['broken', 'reject'].includes(current?.kind) && (
+        <section
+          className="confirmation"
+          aria-label={current.kind === 'broken' ? 'Сломалось' : 'Не то устройство'}
+        >
+          <h5>{current.kind === 'broken' ? 'Сломалось' : 'Не то устройство'}</h5>
+          <BodyS>
+            {current.kind === 'broken'
+              ? 'Неисправный экземпляр будет списан. Для этой позиции потребуется другой прибор.'
+              : view.service
+                ? PAIRING_TEXT.serviceWrongDevice
+                : PAIRING_TEXT.wrongDevice}
+          </BodyS>
           <Button
             size="xs"
-            text="Отключить устройство"
+            text={current.kind === 'broken' ? 'Списать экземпляр' : 'Отключить устройство'}
             view="critical"
-            disabled={model.busy}
+            disabled={current.kind === 'broken' ? (model.retireBusy ?? model.busy) : model.busy}
             onClick={() =>
               run((api) =>
-                api.rejectPairedDevice({ ...base, code: current.code, expectedRevision: revision }),
+                api.rejectPairedDevice({
+                  ...base,
+                  code: current.code,
+                  expectedRevision: revision,
+                  ...(current.kind === 'broken' ? { disposition: 'broken' } : {}),
+                }),
               )
             }
           />
