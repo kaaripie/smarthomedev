@@ -1,12 +1,8 @@
-import { DemoTechnicianSession } from './DemoTechnicianSession.jsx';
 import React from 'react';
 import { BodyS, Button, Dropdown, Select } from '@salutejs/sdds-serv';
 import { roles } from '../domain.mjs';
 
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
-  if (accounts.some((a) => a.actorId === actorId) && accounts.every((a) => a.role === 'tech')) {
-    return <DemoTechnicianSession {...{ accounts, actorId, disabled, onChange }} />;
-  }
   const options = accounts.map((account) => ({
     value: account.actorId,
     label: accounts.some((a) => a.role === account.role && a.actorId !== account.actorId)
