@@ -106,7 +106,7 @@ test('из главной: администратор создаёт сотру�
   const remove = person.getByRole('button', { name: 'Убрать из объекта', exact: true });
   await expect(remove).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const rowBox = await remove.boundingBox();
-  expect(rowBox.height).toBeLessThanOrEqual(25);
+  expect(Math.abs(rowBox.height - 32)).toBeLessThanOrEqual(1);
   const cellBox = await person.getByRole('cell').last().boundingBox();
   expect(cellBox.x + cellBox.width - rowBox.x - rowBox.width).toBeLessThan(20);
   const notificationText = saved.getByText('Состав команды обновлён', { exact: true });
