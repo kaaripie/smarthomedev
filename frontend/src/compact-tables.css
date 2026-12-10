@@ -1,16 +1,12 @@
-/* Keep SDDS Table semantics, selection and controls. */
 main .table-wrap table,
 .apartment-panel table {
   border-spacing: 0;
-  font-size: var(--cab-type-body);
-  line-height: 1.4;
 }
 main .table-wrap table :is(th, td, tr),
-.apartment-panel table :is(th, td, tr) {
+.apartment-panel table :is(th, td, tr),
+.cabinet-data-table table :is(th, td, tr) {
   border: 0;
   box-shadow: none;
-  font-size: var(--cab-type-body);
-  line-height: 1.4;
 }
 .apartment-panel table {
   border: 1px solid var(--surface-transparent-tertiary);
@@ -22,10 +18,8 @@ main .table-wrap table,
 }
 main .table-wrap table td small,
 .apartment-panel table td small {
-  font-size: var(--plasma-typo-body-xs-font-size, 0.75rem);
-}
-main .table-wrap table td small {
-  line-height: var(--plasma-typo-body-xs-line-height, 1rem);
+  font-size: var(--plasma-typo-body-xs-font-size);
+  line-height: var(--plasma-typo-body-xs-line-height);
 }
 main .table-wrap table tbody tr:hover > td,
 main .table-wrap table tbody tr:focus-within > td,
