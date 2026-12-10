@@ -4,29 +4,29 @@ import { BodyS, Button, Dropdown, Select } from '@salutejs/sdds-serv';
 import { roles } from '../domain.mjs';
 
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
-  const seen = new Set();
-  const options = accounts.map((account) => {
-    const label = seen.has(account.role) ? account.label : roles[account.role];
-    seen.add(account.role);
-    return { value: account.actorId, label };
-  });
+  if (accounts.some((a) => a.actorId === actorId) && accounts.every((a) => a.role === 'tech')) {
+    return <DemoTechnicianSession {...{ accounts, actorId, disabled, onChange }} />;
+  }
+  const options = accounts.map((account) => ({
+    value: account.actorId,
+    label: accounts.some((a) => a.role === account.role && a.actorId !== account.actorId)
+      ? account.label
+      : roles[account.role] || account.label,
+  }));
   return (
-    <>
-      <div className="role">
-        <Select
-          aria-label="Демонстрационный аккаунт"
-          size="s"
-          items={options}
-          value={actorId}
-          disabled={disabled}
-          onChange={(...args) => {
-            const next = args.find((item) => typeof item === 'string');
-            if (options.some((item) => item.value === next)) onChange(next);
-          }}
-        />
-      </div>
-      <DemoTechnicianSession {...{ accounts, actorId, disabled, onChange }} />
-    </>
+    <div className="role">
+      <Select
+        aria-label="Демонстрационный аккаунт"
+        size="s"
+        items={options}
+        value={actorId}
+        disabled={disabled}
+        onChange={(...args) => {
+          const next = args.find((item) => typeof item === 'string');
+          if (options.some((item) => item.value === next)) onChange(next);
+        }}
+      />
+    </div>
   );
 }
 
