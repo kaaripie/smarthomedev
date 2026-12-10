@@ -98,7 +98,9 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
           <>
             {data.actions.includes('openTeamEditor') && (
               <Button
+                size="xs"
                 view="accent"
+                className="uo-team-editor"
                 text={teamUi.teamEditor}
                 onClick={(e) => {
                   opener.current = e.currentTarget;
@@ -166,7 +168,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                     <div className="uo-actions uo-row-actions">
                       {p.actions.includes('viewAccountRoles') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="secondary"
                           text={ui.viewAccountRoles}
                           onClick={(e) => openRoles(p, e.currentTarget)}
@@ -174,7 +176,7 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                       )}
                       {p.actions.includes('revokeObjectAccess') && (
                         <Button
-                          size="s"
+                          size="xxs"
                           view="clear"
                           className="uo-remove-access"
                           text={ui.revoke}

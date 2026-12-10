@@ -58,7 +58,10 @@ test('из главной: администратор создаёт сотру�
   await page.goto('/');
   await actor(page, 'Администратор');
   await section(page, 'Пользователи').click();
-  await button(page, 'Состав команды').click();
+  const editTeam = button(page, 'Состав команды');
+  await expect(editTeam).toBeVisible();
+  expect(Math.abs((await editTeam.boundingBox()).height - 32)).toBeLessThanOrEqual(1);
+  await editTeam.click();
   const team = dialog(page, 'Состав команды · Объект 1');
   await button(team, 'Нет нужного сотрудника? Создать в реестре').click();
   const form = dialog(page, 'Создание сотрудника');
@@ -106,7 +109,7 @@ test('из главной: администратор создаёт сотру�
   const remove = person.getByRole('button', { name: 'Убрать из объекта', exact: true });
   await expect(remove).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const rowBox = await remove.boundingBox();
-  expect(Math.abs(rowBox.height - 32)).toBeLessThanOrEqual(1);
+  expect(Math.abs(rowBox.height - 24)).toBeLessThanOrEqual(1);
   const cellBox = await person.getByRole('cell').last().boundingBox();
   expect(cellBox.x + cellBox.width - rowBox.x - rowBox.width).toBeLessThan(20);
   const notificationText = saved.getByText('Состав команды обновлён', { exact: true });

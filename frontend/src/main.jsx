@@ -313,7 +313,7 @@ function RegistryScreen({
         const { state, name, version, note } = templateCell(a);
         const badge = (
           <Badge
-            size="s"
+            size={state.key === 'none' ? 'm' : 'xs'}
             view={templateViews[state.key]}
             appearance="transparent"
             text={templateStates[state.key]}
@@ -341,7 +341,7 @@ function RegistryScreen({
         return (
           <div className="registry-badges" title={a.problem || undefined}>
             <Badge
-              size="s"
+              size="m"
               view={kitViews[a.kitKey] || 'default'}
               appearance="transparent"
               text={a.kitLabel}
@@ -356,7 +356,7 @@ function RegistryScreen({
       label: 'Статус отгрузки',
       renderCell: (_, a) => (
         <Badge
-          size="s"
+          size="m"
           view={a.resident ? 'positive' : a.shipped ? 'accent' : 'default'}
           appearance="transparent"
           text={a.deliveryLabel}
