@@ -77,7 +77,8 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;
 
   const base = { role, actorId, rowId, code };
-  const enabled = !view.reason && !model.busy;
+  const enabled =
+    model.positionPolicy.allowedActions.includes('bindHead') && !view.reason && !model.busy;
   const run = (method, extra = {}) =>
     model.runApi((api) => api[method]({ ...base, ...extra, expectedRevision: revision }));
   function emulate(kind) {

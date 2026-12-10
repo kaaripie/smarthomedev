@@ -80,6 +80,7 @@ function withEditableTemplates(state) {
   return state;
 }
 import { archiveProjection, archiveRegistryRow } from '../archive/projection.mjs';
+import { assemblyWorkspace } from '../api/assembly-workspace.mjs';
 import { createResidentInvitationMethods } from '../resident/invitation-methods.mjs';
 
 const denied = () => new ApiError('FORBIDDEN', 'Нет права на операцию');
@@ -214,6 +215,13 @@ export function createDemoApplicationApi(storage, options = {}) {
       const row = state.rows.find((r) => r.obj === objectId && r.id === input.rowId);
       if (!row || (['dev', 'manager'].includes(session.role) && !row.shipped)) throw missing();
       return archiveProjection(state, row, session);
+    },
+    async getApartmentWorkspace(input = {}) {
+      const { state, session, objectId, person } = resolve(input);
+      const row = state.rows.find((item) => item.obj === objectId && item.id === input.rowId);
+      if (!row || (person.roles.some((r) => r === 'dev' || r === 'manager') && !row.shipped))
+        throw missing();
+      return assemblyWorkspace(state, row, session, { previous: input.previous === true });
     },
     listDemoAccounts: users.listDemoAccounts,
     async switchDemoAccount({ actorId: next }) {

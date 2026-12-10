@@ -26,7 +26,14 @@ function staticGraph(entry) {
 
 test('HTTP-граф: демо-сид и demo-only состояние не импортируются статически', () => {
   const graph = staticGraph(path.join(src, 'main.jsx'));
-  assert.ok(graph.has(path.join(src, 'api/head-stage.mjs')), 'обход графа работает');
+  assert.ok(
+    graph.has(path.join(src, 'api/assembly-workspace-contract.mjs')),
+    'HTTP читает контракт карточки',
+  );
+  assert.ok(
+    graph.has(path.join(src, 'HeadStagePanel.jsx')),
+    'обход доходит до панели головных устройств',
+  );
   for (const rel of [
     'api/demo-templates.mjs',
     'api/registry-state.mjs',
@@ -36,6 +43,8 @@ test('HTTP-граф: демо-сид и demo-only состояние не имп
     'demo/device-pairing-demo.mjs',
     'demo/head-binding-demo.mjs',
     'demo/application-api.mjs',
+    'api/assembly-workspace.mjs',
+    'api/head-stage.mjs',
   ]) {
     assert.ok(!graph.has(path.join(src, rel)), rel);
   }

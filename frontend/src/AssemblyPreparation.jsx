@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { BodyS, Button, Card, Checkbox, H5, Table } from '@salutejs/sdds-serv';
-import { assemblyManifest, assemblyStartReason, preparationChecks } from './api/assembly-start.mjs';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
 import { deviceModel } from './api/device-models.mjs';
 import { objectOf } from './assembly_finish/kit-document.mjs';
 import { apartmentMeta } from './registry/apartment-params.mjs';
-import { activeApartment } from './api/work-session.mjs';
+import { ClaimApartment } from './ClaimApartment.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 
 const columns = [
@@ -13,13 +13,15 @@ const columns = [
   { id: 'quantity', label: 'Количество' },
 ];
 
-export function AssemblyPreparation({ apartment, model, actorId, role, completed }) {
+export function AssemblyPreparation({ apartment, model, actorId, role, workspace }) {
   const [checks, setChecks] = useState({});
   const [preview, setPreview] = useState(false);
-  if (!model.registry.technician?.work || apartment.worker !== actorId) return null;
-  const manifest = assemblyManifest(apartment, model.registry.templates);
-  const reason = assemblyStartReason(model.registry, apartment, actorId);
-  const occupied = !apartment.started && activeApartment(model.registry, actorId, apartment.id);
+  const { allowedActions, blockers, complete: completed } = workspace.stages.preparation;
+  const canStart = allowedActions.includes('startAssembly');
+  const reason = blockers.startAssembly;
+  const manifest =
+    workspace.source === 'live' ? assemblyManifest(apartment, model.registry.templates) : null;
+  const occupied = workspace.pauseOther;
   const complete = preparationChecks.every(({ key }) => checks[key] === true);
   return (
     <>
@@ -34,7 +36,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <small>{apartment.templateLabel}</small>
+        <small>{workspace.template}</small>
       </Card>
       <Card
         orientation="vertical"
@@ -46,7 +48,18 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
           1. Подготовьте устройства для наладки
         </H5>
         <BodyS>Возьмите со склада и распакуйте указанное количество приборов.</BodyS>
-        {manifest.reason ? (
+        {!manifest || (!manifest.items.length && workspace.positions.length) ? (
+          <>
+            <ul>
+              {workspace.positions.map((p) => (
+                <li key={p.code}>
+                  {p.code} · {p.name}
+                </li>
+              ))}
+            </ul>
+            <BodyS>Физических приборов: {workspace.positions.length}.</BodyS>
+          </>
+        ) : manifest.reason ? (
           <BodyS>{manifest.reason}</BodyS>
         ) : (
           <>
@@ -72,37 +85,42 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
             <BodyS>Физических приборов: {manifest.total}. Каналы отдельно не считаются.</BodyS>
           </>
         )}
-        {reason && !apartment.started && reason !== manifest.reason && <BodyS>{reason}</BodyS>}
-        {occupied &&
-          reason ===
-            `Сначала завершите или безопасно приостановите квартиру ${occupied.number}` && (
-            <StageSessionControls
-              model={model}
-              apartment={occupied}
-              actorId={actorId}
-              role={role}
-              pauseLabel={'Приостановить квартиру ' + occupied.number}
-            />
-          )}
-        {preparationChecks.map(({ key, label }) => (
-          <div key={key}>
-            <Checkbox
-              label={label}
-              checked={
-                checks[key] === true ||
-                (completed && apartment.assemblyStart?.confirmations?.[key] === true)
-              }
-              disabled={model.busy || Boolean(reason) || (key !== 'devices' && !checks.devices)}
-              onChange={() => {
-                setPreview(false);
-                setChecks((current) =>
-                  key === 'devices' && current.devices ? {} : { ...current, [key]: !current[key] },
-                );
-              }}
-            />
-          </div>
-        ))}
-        {!completed && (
+        {allowedActions.includes('takeAvailableApartment') && (
+          <ClaimApartment {...{ apartment, model, actorId, role }} />
+        )}
+        {blockers.takeAvailableApartment && <BodyS>{blockers.takeAvailableApartment}</BodyS>}
+        {reason && reason !== manifest?.reason && <BodyS>{reason}</BodyS>}
+        {occupied && (
+          <StageSessionControls
+            model={model}
+            apartment={{ id: occupied.rowId, number: occupied.number }}
+            actorId={actorId}
+            role={role}
+            pauseLabel={'Приостановить квартиру ' + occupied.number}
+          />
+        )}
+        {(canStart || reason || completed) &&
+          preparationChecks.map(({ key, label }) => (
+            <div key={key}>
+              <Checkbox
+                label={label}
+                checked={
+                  checks[key] === true ||
+                  (completed && apartment.assemblyStart?.confirmations?.[key] === true)
+                }
+                disabled={model.busy || !canStart || (key !== 'devices' && !checks.devices)}
+                onChange={() => {
+                  setPreview(false);
+                  setChecks((current) =>
+                    key === 'devices' && current.devices
+                      ? {}
+                      : { ...current, [key]: !current[key] },
+                  );
+                }}
+              />
+            </div>
+          ))}
+        {(canStart || reason) && (
           <Button
             size="s"
             view={preview ? 'secondary' : 'accent'}
@@ -111,7 +129,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, completed
             onClick={() => setPreview(true)}
           />
         )}
-        {preview && !reason && complete && (
+        {preview && canStart && complete && (
           <section className="confirmation" aria-label="Подтверждение начала сборки">
             <BodyS>
               Будет отмечено начало сборки квартиры {apartment.number}. Фактический шаблон и его

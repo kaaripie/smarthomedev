@@ -1,3 +1,4 @@
+import { journalStep } from '../assembly_finish/step-journal.mjs';
 import { safePointReason } from './pairing-pause.mjs';
 import { configuration } from '../template-versions.mjs';
 import { OWNER_REQUIRED, ownerRequiredText, recordOwner } from './assembly-owner.mjs';
@@ -18,6 +19,8 @@ export const preparationChecks = [
 
 const text = (value) => typeof value === 'string' && Boolean(value.trim());
 const unavailable = (reason) => ({ items: [], total: null, token: null, reason });
+export const emptyCompositionText =
+  'В снимке шаблона нет состава устройств. Начало сборки недоступно';
 
 // UC-06: системный минимум v8.12 для Hn (flowPositionReadyBase): привязка, сверка модели и S/N
 // с корпусом («Совпадают») и маркировка (печать, «Напечатаны», наклейки на устройство и слот).
@@ -44,7 +47,7 @@ export function headSystemPlan(snapshot) {
 export function assemblyManifest(row, templates) {
   const snapshot = row && configuration(row, templates);
   if (!Array.isArray(snapshot?.positions) || !snapshot.positions.length) {
-    return unavailable('В снимке шаблона нет состава устройств. Начало сборки недоступно.');
+    return unavailable(emptyCompositionText);
   }
   const codes = new Set();
   const groups = new Map();
@@ -191,6 +194,7 @@ export function createAssemblyStartMethods({ read, save, ApiError }) {
         confirmations: Object.fromEntries(preparationChecks.map(({ key }) => [key, true])),
         headPlan: headSystemPlan(snapshot),
       };
+      journalStep(row, 'prep', row.assemblyStart);
       save(state);
       return { revision: state.revision, rowId, actorId };
     },

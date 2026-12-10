@@ -318,6 +318,17 @@ export function deleteTemplateVersion(view, ctx, { objectId, templateId, origin 
 }
 
 /** proto `commitDeleteFamily`. Аудит, как в 8.12, с идентификатором семейства; имя – в details. */
+export function archiveTemplateFamily(view, ctx, { objectId, familyId }) {
+  resolveTemplatesWriteScope(view, ctx.person, objectId);
+  const [head] = familyVersions(view, objectId, familyId);
+  const key = `${objectId}:${familyId}`;
+  if (view.templateFamilies?.[key]?.archived) return { changed: false };
+  touchFamily(view, head, ctx, ctx.now());
+  view.templateFamilies[key].archived = true;
+  audit(view, ctx, `Архивирован шаблон ${head.name}`);
+  return { changed: true };
+}
+
 export function deleteTemplateFamily(view, ctx, { objectId, familyId }) {
   resolveTemplatesWriteScope(view, ctx.person, objectId);
   const versions = familyVersions(view, objectId, familyId);

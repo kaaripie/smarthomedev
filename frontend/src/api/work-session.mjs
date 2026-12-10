@@ -18,17 +18,20 @@ import {
 } from './service-assembly.mjs';
 
 export function activeApartment(state, actorId, exceptId) {
+  const outsideLimit = (row) => row?.shipped || row?.workCase?.kind === 'service';
+  if (outsideLimit(state.rows.find((row) => row.id === exceptId))) return undefined;
   return state.rows.find((item) => {
-    if (item.id === exceptId) return false;
+    if (item.id === exceptId || outsideLimit(item)) return false;
     const ordinary =
       item.worker === actorId &&
       (safePointReason(state, item) ||
         (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
-    const service =
+    const rework =
+      item.workCase?.kind === 'rework' &&
       (item.workCase?.workerId || item.worker) === actorId &&
       item.workCase?.status === 'В работе' &&
       !item.paused;
-    return ordinary || service;
+    return ordinary || rework;
   });
 }
 
@@ -74,10 +77,7 @@ export function serviceSessionReason(state, row, actorId, action) {
   if (action !== 'work' && safePointReason(state, row)) return safePointReason(state, row);
   if (action !== 'resume') return row.paused ? 'Работа уже приостановлена' : '';
   if (!row.paused) return 'Работа не приостановлена';
-  const occupied = activeApartment(state, actorId, row.id);
-  return occupied
-    ? `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`
-    : '';
+  return '';
 }
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -172,6 +172,8 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       if (reason) throw new ApiError('BLOCKED', reason);
       if (service && action === 'pause' && !pauseReasons.includes(pauseReason))
         throw new ApiError('VALIDATION', 'Выберите причину паузы');
+      if (!service && action === 'pause' && !text(pauseReason))
+        throw new ApiError('VALIDATION', 'Укажите причину паузы');
       if (row.workSessionHistory !== undefined && !Array.isArray(row.workSessionHistory)) {
         throw new ApiError('CORRUPT', 'Повреждена история рабочих действий');
       }
@@ -180,6 +182,9 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
       }
       state.revision++;
       row.paused = action === 'pause';
+      const at = new Date().toISOString();
+      if (!service && row.paused) row.pauseStartedAt = at;
+      else delete row.pauseStartedAt;
       if (service) {
         if (row.paused)
           service.pauses = [
@@ -201,7 +206,8 @@ export function createWorkSessionMethods({ read, save, ApiError }) {
           action,
           actorId,
           revision: state.revision,
-          at: new Date().toISOString(),
+          at,
+          ...(row.paused ? { reason: pauseReason.trim() } : {}),
           templateId: row.tpl,
           templateVersion: row.version,
         },

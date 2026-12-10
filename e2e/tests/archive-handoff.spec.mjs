@@ -18,26 +18,34 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     .filter({ hasText: '401' })
     .getByRole('button', { name: /Сведения|Открыть/ })
     .click();
-  const card = page.getByRole('region', { name: 'Архивный снимок' });
+  const card = page.getByRole('region', { name: 'Карточка наладки' });
   await expect(card.getByRole('heading', { name: 'Архив передачи' })).toBeVisible();
   await expect(card).toContainText('Комплект принят жителем');
   await expect(card).toContainText('Менеджер Демо');
-  await card.getByRole('button', { name: 'R1 · Реле освещения' }).click();
-  const stages = card.getByRole('tablist', { name: 'Этапы завершённого комплекта' });
+  const stages = card.getByRole('tablist', { name: 'Этапы наладки' });
+  await expect(stages.getByRole('tab')).toHaveCount(5);
+  await stages.getByRole('tab', { name: 'Устройства', exact: true }).click();
+  await card
+    .getByRole('complementary', { name: 'Комнаты и устройства' })
+    .getByRole('button', { name: /^R1 ·/ })
+    .first()
+    .click();
   await expect(stages.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await card.getByRole('button', { name: 'Канал 2' }).click();
-  await expect(card.getByRole('button', { name: 'Канал 2' })).toHaveAttribute(
+  const channels = card.getByRole('group', { name: 'Каналы устройства', exact: true });
+  await channels.getByRole('button', { name: 'Канал 2', exact: true }).click();
+  await expect(channels.getByRole('button', { name: 'Канал 2', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(card.getByRole('button', { name: 'Канал 1' })).toHaveAttribute(
+  await expect(channels.getByRole('button', { name: 'Канал 1', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
   await expect(card).toContainText('Подсветка · Гостиная');
+  await stages.getByRole('tab', { name: 'Упаковка', exact: true }).click();
   const file = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Скачать документацию' }).click();
   expect((await file).suggestedFilename()).toBe('KIT-401-document.pdf');

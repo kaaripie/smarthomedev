@@ -9,7 +9,9 @@ export function CabinetTable({ label, className = '', ...props }) {
     },
     [label],
   );
-  return <Table {...props} ref={nameTable} className={`cabinet-data-table ${className}`} />;
+  return (
+    <Table {...props} size="m" ref={nameTable} className={`cabinet-data-table ${className}`} />
+  );
 }
 
 export function CabinetDisclosure({ title, initiallyOpen = false, className, children }) {

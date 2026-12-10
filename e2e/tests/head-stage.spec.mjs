@@ -94,9 +94,10 @@ test('registry apartment cells have primary text, smaller metadata, no borders a
   const secondary = cell.locator('small');
   await expect(primary).toBeVisible();
   await expect(secondary).toBeVisible();
-  await expect(primary).toHaveCSS('font-size', '16px');
+  // Таблицы кабинета: Table M с Body S (d51b94d).
+  await expect(primary).toHaveCSS('font-size', '14px');
   const secondarySize = await secondary.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(secondarySize).toBeLessThan(16);
+  expect(secondarySize).toBeLessThan(14);
   for (const edge of ['top', 'right', 'bottom', 'left']) {
     await expect(cell).toHaveCSS(`border-${edge}-width`, '0px');
   }

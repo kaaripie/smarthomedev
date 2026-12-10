@@ -361,7 +361,7 @@ async function scenario(browser, info) {
     .filter({ hasText: 'Этаж 3, секция 1' })
     .getByRole('button', { name: /Сведения|Открыть/ })
     .click();
-  const archive = manager2.getByRole('region', { name: 'Архивный снимок' });
+  const archive = manager2.getByRole('region', { name: 'Карточка наладки' });
   await expect(archive.getByRole('heading', { name: 'Архив передачи' })).toBeVisible();
   await expect(archive).toContainText('Ответственный при передаче: Менеджер Демо 2');
   await expect(manager2.getByRole('group', { name: 'Ответственный менеджер' })).toHaveCount(0);

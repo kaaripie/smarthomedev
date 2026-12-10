@@ -1,3 +1,4 @@
+import { trackStepResets } from '../assembly_finish/step-journal.mjs';
 // UC-06 «Первичная привязка головного устройства (Hn)» — прикладной слой ЛК.
 // UI → applicationApi (эти методы) → внутренний адаптер УД (gateway). UI к УД не обращается.
 // Правила перенесены из прототипа v8.12 (действует последнее определение функции):
@@ -543,11 +544,17 @@ export function createHeadBindingMethods({
         sn: binding.sn,
       });
       bump(state);
+      const resets = trackStepResets(row);
       const affected = resetHead(state, row, code, { resetDependent, invalidateFinish });
       // Сервис: flowInvalidate(a, 1) — сняты «Головные», «Устройства», «Проверка комплекта»;
       // «Упаковка» и её доказательства сохраняются (invalidateFinish). Переходы дописываются в
       // историю этапов (прежние записи не переписываются), мастер ведёт на «Головные».
       if (episode) returnToHeads(state, row, actorId, code);
+      resets(
+        { actorId, at: new Date().toISOString(), revision: state.revision },
+        'замена ' + code,
+        'heads',
+      );
       note(state, row, actorId, HEAD_BINDING_TEXT.logReset, JSON.stringify(affected));
       if (kind === 'hub') {
         const account = serviceAccount(state, actorId, accounts);

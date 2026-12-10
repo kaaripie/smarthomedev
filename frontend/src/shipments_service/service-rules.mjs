@@ -4,7 +4,6 @@ import { safePointReason } from '../api/pairing-pause.mjs';
 // decideService, withdrawServiceRequest, startServiceWork, serviceCompletionBlocker,
 // commitServiceCompletion, serviceStatusLabel, isOpenService.
 import { activeChange, configuration, pendingVersionDecision } from '../template-versions.mjs';
-import { activeApartment } from '../api/work-session.mjs';
 
 export const SERVICE_TEXT_MAX = 4000;
 export const servicePlaces = Object.freeze(['Стенд', 'Квартира']);
@@ -48,7 +47,6 @@ export const serviceTexts = Object.freeze({
   withdrawForbidden: 'Отозвать заявку может только автор до решения',
   notStartable: 'Начать работу может назначенный наладчик после подтверждения заявки',
   linkedToUpdate: 'Работы начинаются кнопкой «Начать работу по обновлению».',
-  pauseOther: (number) => `Сначала приостановите квартиру ${number}`,
   unavailable: 'Сервис недоступен',
   noCompletion: 'Опишите выполненные работы',
   completed: 'Сервис завершён, комплект снова готов',
@@ -227,11 +225,6 @@ const hasRole = (session, role) =>
 export const assignedWorker = (row, session) =>
   hasRole(session, 'tech') && Boolean(row.worker) && row.worker === session.actorId;
 
-// «Одна активная квартира у наладчика» – общее правило ЛК (api/work-session.activeApartment):
-// обычная сборка (pending или начата без паузы) либо сервис в работе (workCase «В работе»).
-export const otherActiveApartment = (state, row, actorId) =>
-  activeApartment(state, actorId, row.id) || null;
-
 export function startServiceBlocker(request, row, session, context) {
   if (
     !request ||
@@ -244,14 +237,6 @@ export function startServiceBlocker(request, row, session, context) {
   if (request.workId) return { reason: 'LINKED_TO_UPDATE', message: serviceTexts.linkedToUpdate };
   if (safePending(row, context.templates || []))
     return { reason: 'VERSION_PENDING', message: completionBlockerTexts.VERSION_PENDING };
-  const other = otherActiveApartment(context, row, session.actorId);
-  if (other) {
-    return {
-      reason: 'WORKER_HAS_ACTIVE_APARTMENT',
-      message: serviceTexts.pauseOther(other.number),
-      details: { apartmentNumber: other.number },
-    };
-  }
   return null;
 }
 

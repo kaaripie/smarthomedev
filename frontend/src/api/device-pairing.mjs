@@ -1,3 +1,4 @@
+import { trackStepResets } from '../assembly_finish/step-journal.mjs';
 // UC-07 «Подключить и назначить одно устройство» — прикладной слой ЛК.
 // UI → applicationApi (эти методы) → внутренний адаптер УД (gateway). UI к УД не обращается.
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
@@ -149,8 +150,10 @@ export function publicPairingSearches(state) {
 }
 
 // Проекция UI: состояние — реестр клиента (клиентский контекст сервиса).
-export function devicePairingView(state, row, actorId) {
-  const reason = devicePairingReason(state, row, actorId, { client: true });
+export function devicePairingView(state, row, actorId, workspace) {
+  const reason = workspace
+    ? workspace.stages.devices.blockers.deviceWork || ''
+    : devicePairingReason(state, row, actorId, { client: true });
   const session = row ? pairingSession(state, row) : null;
   const active = session?.active === true ? session : null;
   const positions = row
@@ -170,7 +173,11 @@ export function devicePairingView(state, row, actorId) {
             : binding
               ? 'Назначен'
               : 'Не назначен',
-          check: deviceCheckView(state, row, actorId, p),
+          check: deviceCheckView(state, row, actorId, p, {
+            rules:
+              workspace &&
+              (workspace.deviceControls.find((v) => v.code === p.code) || { channels: [] }),
+          }),
           parentReady: Boolean(p.parent) && headReady(row, p.parent),
           searchHere: here,
           searchElsewhere: other ? { head: active.head, number: other.number } : null,
@@ -179,9 +186,11 @@ export function devicePairingView(state, row, actorId) {
     : [];
   return {
     reason,
-    resetReason: row
-      ? devicePairingReason(state, row, actorId, { reset: true, client: true })
-      : reason,
+    resetReason: workspace
+      ? ''
+      : row
+        ? devicePairingReason(state, row, actorId, { reset: true, client: true })
+        : reason,
     service: Boolean(row && clientServiceAssemblyContext(state, row, actorId)),
     session: active,
     positions,
@@ -517,6 +526,7 @@ export function createDevicePairingMethods({
         );
       }
       bump(state, ApiError);
+      const resets = trackStepResets(row);
       const bound = { ...row.bound };
       delete bound[p.code];
       row.bound = bound;
@@ -526,6 +536,11 @@ export function createDevicePairingMethods({
       resetDeviceResults(row, p.code);
       if (row.phase !== 'devices') returnToDevices(state, row, actorId, p.code);
       invalidateFinish(row);
+      resets(
+        { actorId, at: new Date().toISOString(), revision: state.revision },
+        'замена ' + p.code,
+        'devices',
+      );
       note(state, row, actorId, PAIRING_TEXT.reset, p.code);
       save(state);
       return { revision: state.revision, rowId: row.id, code: p.code };

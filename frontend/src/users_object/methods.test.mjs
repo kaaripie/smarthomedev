@@ -214,7 +214,23 @@ test('listObjectTeam: Администратор, РП, двойная роль,
   const { api } = harness();
   const admin = await api.listObjectTeam({ actorId: 'admin', objectId: 'o1' });
   assert.equal(admin.summary, 'Объект 1 · Пользователей в объекте: 9');
-  assert.ok(admin.items.every((p) => p.actions.join() === 'viewAccountRoles,revokeObjectAccess'));
+  // Свою строку убрать из объекта нельзя.
+  assert.ok(
+    admin.items.every(
+      (p) =>
+        p.actions.join() ===
+        (p.id === 'admin' ? 'viewAccountRoles' : 'viewAccountRoles,revokeObjectAccess'),
+    ),
+  );
+  await assert.rejects(
+    api.revokeObjectAccess({
+      actorId: 'admin',
+      objectId: 'o1',
+      personId: 'admin',
+      expectedRevision: admin.revision,
+    }),
+    { code: 'FORBIDDEN' },
+  );
   assert.deepEqual(admin.actions, ['openTeamEditor', 'openAllPeople']);
   assert.equal(admin.roleFilterOptions[1].label, 'Администратор');
 

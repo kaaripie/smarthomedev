@@ -6,6 +6,7 @@ export const kitViews = {
   packed: 'positive',
   assembly: 'accent',
   pause: 'warning',
+  longPause: 'warning',
   design: 'warning',
   ready: 'default',
 };

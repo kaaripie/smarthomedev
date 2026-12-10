@@ -13,6 +13,7 @@ import {
   createTemplate,
   createTemplateVersion,
   deleteTemplateFamily,
+  archiveTemplateFamily,
   deleteTemplateVersion,
   duplicateTemplateFamily,
   renameTemplateFamily,
@@ -151,6 +152,7 @@ export function createTemplateMethods({
     createTemplateVersion: async (input) => command(input, createTemplateVersion),
     duplicateTemplateFamily: async (input) => command(input, duplicateTemplateFamily),
     renameTemplateFamily: async (input) => command(input, renameTemplateFamily),
+    archiveTemplateFamily: async (input) => command(input, archiveTemplateFamily),
     deleteTemplateFamily: async (input) => command(input, deleteTemplateFamily),
     deleteTemplateVersion: async (input) => command(input, deleteTemplateVersion),
     // Проверка выпуска – чтение под правом записи (allow('engineer')), состояние не меняется.

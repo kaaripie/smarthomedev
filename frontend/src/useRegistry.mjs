@@ -108,6 +108,9 @@ export function useRegistry(api = applicationApi) {
     const deadlines = Object.values(registry?.pairingSearches || {})
       .filter((s) => s.active)
       .map((s) => Date.parse(s.expiresAt))
+      .concat(
+        (registry?.rows || []).map((r) => Date.parse(r.longPauseAt)).filter((t) => t > Date.now()),
+      )
       .filter(Number.isFinite);
     if (!deadlines.length) return;
     const timer = setTimeout(sync, Math.max(0, Math.min(...deadlines) - Date.now()) + 10);
@@ -135,6 +138,7 @@ export function useRegistry(api = applicationApi) {
     registry,
     sync,
     readArchive: api.getApartmentArchive,
+    readWorkspace: api.getApartmentWorkspace,
     readManualReturn: api.getManualReturn,
     isDemo: api.mode === 'demo',
     apiMode: api.mode,

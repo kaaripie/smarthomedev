@@ -10,11 +10,18 @@
 .cabinet-data-table table {
   width: 100%;
 }
-.cabinet-data-table tbody td {
+/* Table M geometry; body typography is independent of the table size. */
+:is(main, [role='dialog'], .cabinet-data-table) table.table__table-element {
+  --plasma-cell-padding: 0.25rem 0.875rem;
+  --plasma-checkbox-cell-padding: 0.25rem 0.75rem;
+  --plasma-table-header-row-height: 2.75rem;
+  --plasma-table-row-height: 2.75rem;
+}
+:is(main, [role='dialog'], .cabinet-data-table) table tbody td {
   font-size: var(--plasma-typo-body-s-font-size);
   line-height: var(--plasma-typo-body-s-line-height);
 }
-.cabinet-data-table tbody td small {
+:is(main, [role='dialog'], .cabinet-data-table) table tbody td small {
   font-size: var(--plasma-typo-body-xs-font-size);
   line-height: var(--plasma-typo-body-xs-line-height);
 }

@@ -1,158 +1,145 @@
-import { NegativeNotice } from './notify.jsx';
 import React, { useEffect, useState } from 'react';
-import { finishGate } from './assembly_finish/projection.mjs';
+import { Button, Card, Checkbox } from '@salutejs/sdds-serv';
+import { PhotoThumb } from './assembly_finish/PackingPanel.jsx';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
 import { CabinetSegments } from './CabinetSegments.jsx';
-import { Button, Card } from '@salutejs/sdds-serv';
-
 import { AssemblyPreparation } from './AssemblyPreparation.jsx';
-import { assemblyStage, assemblyStages, serviceAssemblyStage } from './assembly-route.mjs';
-import { configuration } from './template-versions.mjs';
-import { reworkInProgress } from './returns/episode.mjs';
+import { assemblyStages } from './assembly-route.mjs';
 import { AssemblyFinishStage } from './assembly_finish/AssemblyFinishStage.jsx';
 import { finishFlowAdapterFrom } from './assembly_finish/projection.mjs';
 import { finishFlowAdapter } from './api/device-pairing.mjs';
-import { deviceStageView } from './api/device-checks.mjs';
+import { HeadStagePanel, DeviceStagePanel } from './HeadStagePanel.jsx';
+import { FrozenDocuments } from './archive/FrozenDocuments.jsx';
+import { ScenarioRecipe } from './assembly_finish/ScenarioRecipe.jsx';
 import './assembly-workspace.css';
 import './compact-tables.css';
-import { HeadStagePanel, DeviceStagePanel, useHeadStageCommands } from './HeadStagePanel.jsx';
 
-const finishFlow = finishFlowAdapterFrom(finishFlowAdapter);
-const FINISH = ['tests', 'packing'];
-
-// Выбранная позиция — только UI-состояние: карточка пересоздаётся на каждой ревизии,
-// а в v8.12 выбор Hn/устройства сохраняется, пока не сменились квартира или текущий этап.
+const flow = finishFlowAdapterFrom(finishFlowAdapter);
 const remembered = new Map();
+const policyPresent = (p) =>
+  p && (p.allowedActions.length > 0 || Object.keys(p.blockers).length > 0);
+const statusText = { passed: 'Пройдено', failed: 'Не пройдено', pending: 'Не подтверждено' };
 
-export function AssemblyWorkspace({ apartment, model, actorId, role }) {
-  const routed = assemblyStage(apartment, model.registry, actorId);
-  const legacyHead =
-    !routed &&
-    apartment.started &&
-    !apartment.sealed &&
-    !apartment.shipped &&
-    !apartment.phase &&
-    !apartment.assemblyStart &&
-    !apartment.workCase &&
-    !apartment.changeWork &&
-    Object.keys(apartment.headBindings || {}).length > 0;
-  const current = routed || (legacyHead ? 'heads' : null);
-  // Сервисная замена: «Заменить устройство» эталона (pairingPanel → foundDeviceCard) доступно на
-  // любом этапе (canWork && !sealed), поэтому вкладка «Устройства» открывает панель позиций и
-  // после перехода к проверкам/упаковке. Прочие действия панели закрыты причиной сервера.
-  const service = Boolean(serviceAssemblyStage(apartment, model.registry, actorId));
-  // Опломбированная квартира: шаги 4–5 доступны для просмотра (документы, фото, пломба).
-  const done =
-    !current && apartment.sealed && (apartment.packing || apartment.hasReadySnapshot)
-      ? 'packing'
-      : null;
-  const memo = remembered.get(apartment.id);
-  const keep = memo && memo.current === current;
-  const [selected, setSelected] = useState(keep ? memo.selected : current || done || 'preparation');
-  const [code, setCode] = useState(keep ? memo.code : null);
-  const [channel, setChannel] = useState(keep ? memo.channel : null);
-  const commands = useHeadStageCommands(model);
-  const viewModel = { ...model, busy: model.busy || commands.pending };
+function History({ title, events }) {
+  if (!events.length) return null;
+  return (
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      <ol>
+        {events.map(({ at, text }, i) => (
+          <li key={i}>
+            {text}
+            {at && (
+              <>
+                {' '}
+                ·{' '}
+                <time dateTime={at}>
+                  {new Date(at).toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow' })}
+                </time>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, role }) {
+  const { positions, nodes, current, stages } = w,
+    frozen = w.source !== 'live';
+  const scope = JSON.stringify([w.objectId, w.rowId, actorId, role, w.source, current]);
+  const prior = remembered.get(scope);
+  const [selected, setSelected] = useState(prior?.selected || current);
+  const [code, setCode] = useState(prior?.code || '');
+  const [channel, setChannel] = useState(prior?.channel || '');
   useEffect(() => {
-    const last = remembered.get(apartment.id);
-    if (last && last.current === current) return;
-    setSelected(current || done || 'preparation');
-    setCode(null);
-    setChannel(null);
-  }, [apartment.id, current, done]);
-  useEffect(() => {
-    remembered.set(apartment.id, { current, selected, code, channel });
-  }, [apartment.id, current, selected, code, channel]);
-  if (
-    !model.registry.technician?.work ||
-    apartment.worker !== actorId ||
-    (apartment.workCase?.kind === 'service' && !service) ||
-    (!service && apartment.shipped) ||
-    (!current && !done)
-  )
-    return null;
-  const snapshot = configuration(apartment, model.registry.templates);
-  const rooms = Array.isArray(snapshot?.rooms) ? snapshot.rooms : [];
-  const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
-  // Дерево v8.12 (flowTree): логические позиции по комнатам, у многоканального — узел на канал.
-  const tree = deviceStageView(model.registry, apartment);
-  const nodes = tree.logical.length
-    ? tree.logical
-    : positions.map((p) => ({
-        key: p.code,
-        code: p.code,
-        channel: null,
-        name: p.name,
-        room: p.room,
-      }));
-  const groups = new Map(rooms.filter(Boolean).map((room) => [room.id, []]));
+    // Сохраняется только выбор вкладки/позиции, не DTO и не решения о правах.
+    remembered.set(scope, { selected, code, channel });
+    if (remembered.size > 32) remembered.delete(remembered.keys().next().value);
+  }, [scope, selected, code, channel]);
+  const index = assemblyStages.findIndex((s) => s.key === selected),
+    stage = assemblyStages[index];
+  const confirmed = assemblyStages.map((s) => stages[s.key].complete);
+  const groups = new Map();
   for (const node of nodes) {
-    const group = groups.has(node.room) ? node.room : null;
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(node);
+    if (!groups.has(node.room)) groups.set(node.room, []);
+    groups.get(node.room).push(node);
   }
-  const counters = tree.counters;
-  const index = assemblyStages.findIndex((s) => s.key === selected);
-  const stage = assemblyStages[index];
-  const position = positions.find((p) => p.code === code);
+  const positionStep = selected === 'heads' || selected === 'devices';
+  const matching = positions.filter((p) => p.head === (selected === 'heads'));
+  const chosen = matching.find((p) => p.code === code) || matching[0];
+  const channels = chosen ? nodes.filter((n) => n.code === chosen.code && n.channel) : [];
+  const activeChannel = channels.find((n) => n.channel === channel) || channels[0];
+  const policy = positionStep ? chosen : stages[selected];
+  const allowed = policy?.allowedActions || [];
+  const editing = !frozen && policyPresent(policy);
+  const write = allowed.length > 0 || (positionStep && stages[selected].allowedActions.length > 0);
+  const locked = {
+    ...model,
+    workspace: w,
+    stage: selected,
+    positionPolicy: chosen,
+    busy: model.busy || !write,
+    replaceBusy:
+      model.busy || !allowed.some((a) => ['returnHeadDevice', 'rejectPairedDevice'].includes(a)),
+    browsingStep: selected !== current,
+  };
+  const shared = { apartment, model: locked, actorId, role, workspace: w };
+  const counts = {
+    physicalTotal: positions.length,
+    physicalBound: new Set(nodes.filter((n) => n.bound).map((n) => n.code)).size,
+    logicalTotal: nodes.length,
+    logicalDone: nodes.filter((n) => n.done).length,
+  };
   function select(i) {
-    if (viewModel.busy || !assemblyStages[i] || i === index) return;
-    if (assemblyStages[i].key === 'packing' && proof.gate.packingVersionWait) return;
+    if (model.busy || !assemblyStages[i] || i === index) return;
     model.invalidate();
     setSelected(assemblyStages[i].key);
-    setCode(null);
-    setChannel(null);
+    setCode('');
+    setChannel('');
   }
-  const proof = finishGate(model.registry, apartment, actorId, finishFlow, { client: true });
-  const flags = proof.gate.stepsDone;
-  const sealedProof = Boolean(apartment.sealed && apartment.hasReadySnapshot && !service);
-  const confirmed = [flags.prep, flags.heads, flags.devices, flags.tests, sealedProof].map(
-    (v) => sealedProof || Boolean(v),
-  );
-  const openKey = current || (done ? null : assemblyStages[confirmed.findIndex((v) => !v)]?.key);
-  const positionStep = ['heads', 'devices'].includes(selected);
-  const chosen =
-    position ||
-    positions.find((p) => Boolean(p.type?.startsWith('head-')) === (selected === 'heads'));
-
-  const channels = nodes.filter((n) => n.code === chosen?.code && n.channel);
-  const readonly = selected !== current && !(service && positionStep);
-  const locked = {
-    ...viewModel,
-    busy: viewModel.busy || readonly,
-    replaceBusy:
-      viewModel.busy || (readonly && !(current && positionStep && reworkInProgress(apartment))),
-    browsingStep: readonly && openKey && selected !== openKey,
-  };
-  const shared = { apartment, actorId, role, model: locked };
   return (
     <section className="installer-workspace" aria-label="Карточка наладки">
+      {frozen && (
+        <header>
+          <h3>{apartment.resident ? 'Архив передачи' : 'Последнее готовое состояние'}</h3>
+          <p>
+            {w.source === 'missing'
+              ? 'Нет снимка. Состав и документы на момент готовности не сохранены.'
+              : apartment.resident
+                ? 'Комплект принят жителем. Изменения в кабинете запрещены.'
+                : 'Сохранённый результат наладки доступен только для чтения.'}
+          </p>
+          {w.responsible && <p>Ответственный при передаче: {w.responsible}</p>}
+        </header>
+      )}
       <div className="installer-step-head">
         <h2>Настройка квартиры по шагам</h2>
         <span>Подтверждено {confirmed.filter(Boolean).length} из 5</span>
       </div>
-      {proof.gate.packingVersionWait && selected !== 'packing' && (
-        <p role="note">{proof.gate.packingVersionWait}</p>
+      {w.accessNote && (
+        <section aria-label="Доступ к наладке">
+          <p>{w.accessNote}</p>
+        </section>
       )}
       <StagePicker
-        packingBlocked={Boolean(proof.gate.packingVersionWait)}
         index={index}
-        openKey={openKey}
+        openKey={frozen ? null : current}
         confirmed={confirmed}
-        busy={viewModel.busy}
+        busy={model.busy}
         onSelect={select}
       />
       <section id="assembly-content" role="tabpanel" aria-labelledby={'stage-' + selected}>
-        {readonly && openKey && selected !== openKey && (
+        {!frozen && selected !== current && !write && (
           <p className="installer-hint">
             Можно просмотреть этап. Для выполнения вернитесь к первому неподтверждённому:{' '}
             <Button
-              size="s"
+              size="xs"
               view="clear"
-              type="button"
-              onClick={() => select(assemblyStages.findIndex((s) => s.key === openKey))}
+              onClick={() => select(assemblyStages.findIndex((s) => s.key === current))}
             >
-              {assemblyStages.find((s) => s.key === openKey)?.title}
+              {assemblyStages.find((s) => s.key === current)?.title}
             </Button>
           </p>
         )}
@@ -160,51 +147,126 @@ export function AssemblyWorkspace({ apartment, model, actorId, role }) {
           <h2>{stage.title}</h2>
           <p>{stage.description}</p>
         </header>
-        {commands.error && <NegativeNotice text={commands.error} />}
-        {selected === 'preparation' && <AssemblyPreparation {...shared} completed={flags.prep} />}
+        {selected === 'preparation' && <AssemblyPreparation {...shared} model={model} />}
         {positionStep && (
           <div className="installer-columns">
             <PositionTree
-              {...{ groups, rooms, positions, chosen, channel, counters, apartment }}
-              busy={viewModel.busy}
+              {...{ groups, positions, chosen, counters: counts }}
+              channel={activeChannel?.channel || ''}
+              busy={model.busy}
               onChoose={(node, head) => {
                 model.invalidate();
                 setCode(node.code);
-                setChannel(node.channel ?? null);
+                setChannel(node.channel);
                 setSelected(head ? 'heads' : 'devices');
               }}
             />
             <Card orientation="vertical" className="installer-card installer-position">
-              {selected === 'devices' && channels.length > 0 && (
+              {channels.length > 0 && (
                 <div className="installer-channels">
                   <CabinetSegments
                     label="Каналы устройства"
-                    items={channels.map((n) => ({ value: n.channel, label: n.label || n.name }))}
-                    value={channel ?? channels[0].channel}
-                    onChange={(next) => {
-                      setChannel(next);
+                    items={channels.map((n) => ({
+                      value: n.channel,
+                      label: n.label || 'Канал ' + n.channel,
+                    }))}
+                    value={activeChannel.channel}
+                    onChange={(v) => {
                       setCode(chosen.code);
+                      setChannel(v);
                     }}
                   />
                 </div>
               )}
-              {selected === 'heads' ? (
-                <HeadStagePanel
-                  key={actorId + ':' + chosen?.code + ':' + model.registry.revision}
-                  {...shared}
-                  code={chosen?.code}
-                  commands={commands}
-                />
+              {chosen ? (
+                <>
+                  <p>
+                    {chosen.code} · {chosen.name}
+                    {chosen.room ? ' · ' + chosen.room : ''}
+                    {chosen.parent ? ' · ' + chosen.parent : ''}
+                  </p>
+                  <p>
+                    S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}
+                  </p>
+                  {activeChannel && (
+                    <p>
+                      {activeChannel.name}
+                      {activeChannel.room ? ' · ' + activeChannel.room : ''}
+                    </p>
+                  )}
+                  {editing &&
+                    (selected === 'heads' ? (
+                      <HeadStagePanel key={chosen.code} {...shared} code={chosen.code} />
+                    ) : (
+                      <DeviceStagePanel
+                        {...shared}
+                        code={chosen.code}
+                        channel={Number(activeChannel?.channel) || null}
+                      />
+                    ))}
+                </>
               ) : (
-                <DeviceStagePanel {...shared} code={chosen?.code} channel={channel} />
+                <p>Нет позиций этого этапа.</p>
               )}
             </Card>
           </div>
         )}
-        {FINISH.includes(selected) && (
-          <AssemblyFinishStage stage={selected} {...shared} flow={finishFlow} />
-        )}
+        {['tests', 'packing'].includes(selected) &&
+          (editing ? (
+            <AssemblyFinishStage {...shared} stage={selected} flow={flow} />
+          ) : selected === 'tests' ? (
+            <>
+              {w.checks.length ? (
+                <ul>
+                  {w.checks.map((c) => (
+                    <li key={c.key}>
+                      {c.name} · {statusText[c.status]}
+                      {c.description && <p>{c.description}</p>}
+                      {c.recipe && <ScenarioRecipe recipe={c.recipe} />}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Детальные результаты проверок не сохранены.</p>
+              )}
+              <History title="История проверок" events={w.history} />
+            </>
+          ) : (
+            <section aria-label="Пломба комплекта">
+              {w.packing.length ? (
+                <ul>
+                  {w.packing.map((p) => (
+                    <li key={p.key}>
+                      <Checkbox disabled checked={p.checked} label={p.name} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Детальные отметки упаковки не сохранены.</p>
+              )}
+              {w.photos.map((p) => {
+                const photos = apartment.packing?.photos;
+                const item = p.kind === 'devices' ? photos?.devices?.[p.code] : photos?.[p.kind];
+                if (!item || item.uploadedAt !== p.uploadedAt) return null;
+                return (
+                  <PhotoThumb
+                    key={p.kind + p.code}
+                    item={item}
+                    title={
+                      p.kind === 'sealed'
+                        ? 'Коробка с наклеенной пломбой'
+                        : p.code || 'Открытая коробка'
+                    }
+                    model={model}
+                    rowId={apartment.id}
+                  />
+                );
+              })}
+              {frozen && <FrozenDocuments workspace={w} readArchive={model.readArchive} />}
+            </section>
+          ))}
       </section>
+      <History title="История передачи" events={w.events} />
     </section>
   );
 }

@@ -126,15 +126,13 @@ test('передать → решить → назначить → начать 
   await as('w1');
   const approved = await view(api, 'a6');
   assert.deepEqual(approved.open.allowedActions, ['start']);
-  assert.equal(approved.open.blockers.start.message, 'Сначала приостановите квартиру 201');
-  const revision = storage.state().revision;
-  await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-104' }), {
-    code: 'CONFLICT',
-    reason: 'WORKER_HAS_ACTIVE_APARTMENT',
-  });
-  assert.equal(storage.state().revision, revision);
-  await api.changeWorkSession({ ...o1, rowId: 'a3', action: 'pause', expectedRevision: revision });
+  assert.equal(approved.open.blockers.start, undefined);
+  const active = storage.state().rows.find((row) => row.id === 'a3');
   const started = await api.startServiceWork({ ...o1, requestId: 'SRV-104' });
+  assert.deepEqual(
+    storage.state().rows.find((row) => row.id === 'a3'),
+    active,
+  );
   assert.equal(started.request.statusLabel, 'Исполняется');
   const row = storage.state().rows.find((item) => item.id === 'a6');
   assert.deepEqual(

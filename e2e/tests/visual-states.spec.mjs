@@ -59,9 +59,10 @@ for (const [number, kind] of [
     await expect(page.getByRole('status').filter({ hasText: 'Решение сохранено.' })).toBeVisible();
     const panel = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
     await expect(panel).toBeVisible();
+    await expect(panel.locator('.apartment-intro')).toContainText('v2');
     await expect(
-      panel.getByRole('region', { name: 'Фактический комплект', exact: true }),
-    ).toContainText('v2');
+      panel.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab'),
+    ).toHaveCount(5);
     await expect(panel).toContainText(
       kind === 'service' ? 'Назначен сервис' : 'Назначена доработка',
     );

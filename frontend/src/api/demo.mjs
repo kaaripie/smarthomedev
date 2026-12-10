@@ -1,4 +1,6 @@
 import { safePointReason } from './pairing-pause.mjs';
+import { longPauseDeadline } from './production-calendar.mjs';
+import { archivedFamily } from '../templates/archive-state.mjs';
 import { roles, workers, can, stages, delivery } from '../domain.mjs';
 import {
   assembledWorker,
@@ -8,12 +10,7 @@ import {
   ownerLockedText,
   recordOwner,
 } from './assembly-owner.mjs';
-import {
-  activeChange,
-  configuration,
-  latestPublishedVersion,
-  projectTemplateState,
-} from '../template-versions.mjs';
+import { activeChange, configuration, projectTemplateState } from '../template-versions.mjs';
 import { migrateRegistryState } from './registry-state.mjs';
 import { storeKitState, statusAfterCommand } from './kit-lifecycle.mjs';
 import { freshCabinetState } from '../demo/initial-state.mjs';
@@ -43,13 +40,17 @@ export class ApiError extends Error {
 }
 
 function templateOptions(state) {
-  const families = [...new Set(state.templates.map((item) => item.family))];
-  return families
-    .map((family) => latestPublishedVersion(state.templates, 'o1', family))
-    .filter(Boolean);
+  const latest = new Map();
+  for (const t of state.templates) {
+    const key = `${t.obj}:${t.family}`;
+    if (t.published && (!latest.has(key) || latest.get(key).version < t.version))
+      latest.set(key, t);
+  }
+  return [...latest.values()].map((t) => (archivedFamily(state, t) ? { ...t, archived: true } : t));
 }
 
 function kitKey(row, catalog) {
+  if (row.kitStatus === 'K4d') return 'longPause';
   if (!configuration(row, catalog)) return 'design';
   if (
     row.resident ||
@@ -77,6 +78,7 @@ function assignmentReason(row, kind, state) {
     return (kind === 'release-worker' ? row.worker : row.tpl) ? '' : 'Назначение отсутствует';
   }
   if (kind === 'worker') {
+    if (statusAfterCommand(row, services) === 'K5') return '';
     const service = serviceWorkerAssignmentReason(row, services);
     if (service !== null) return service;
     // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
@@ -124,11 +126,21 @@ export function createDemoStore(storage) {
       throw new ApiError('STORAGE', 'Хранилище браузера недоступно');
     }
     if (!raw) return ensureUsersObjectState(freshCabinetState());
+    let state;
     try {
-      return ensureUsersObjectState(migrateRegistryState(JSON.parse(raw)));
+      state = ensureUsersObjectState(migrateRegistryState(JSON.parse(raw)));
     } catch {
       throw new ApiError('CORRUPT', 'Повреждены демоданные. Сбросьте их с подтверждением.');
     }
+    const due = state.rows.filter(
+      (row) => row.kitStatus === 'K4' && statusAfterCommand(row, state.services) === 'K4d',
+    );
+    if (due.length) {
+      state.revision++;
+      save(state);
+      for (const row of due) row.kitStatus = 'K4d';
+    }
+    return state;
   }
   function save(state, options) {
     try {
@@ -191,6 +203,7 @@ export function createDemoApi(storage) {
             ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }
             : {}),
           kitKey: kit,
+          ...(stored.kitStatus === 'K4' ? { longPauseAt: longPauseDeadline(stored) } : {}),
           kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),
           kitLabel: stages[kit],
           deliveryLabel: delivery(row),
@@ -256,7 +269,9 @@ export function createDemoApi(storage) {
           'Данные изменились. Обновите список и повторите предпросмотр.',
         );
       const list =
-        kind === 'template' ? templateOptions(state) : objectTechnicians(state, objectId);
+        kind === 'template'
+          ? templateOptions(state).filter((t) => t.obj === objectId && !t.archived)
+          : objectTechnicians(state, objectId);
       if (kind === 'worker' && !targetId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       const clearing = ['release-worker', 'clear-template'].includes(kind);
       if (clearing && targetId)

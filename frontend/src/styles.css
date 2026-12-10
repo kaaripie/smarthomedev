@@ -230,11 +230,9 @@ dt,
 .panel-heading > div > * + * {
   margin-top: 6px;
 }
-.facts,
 .planned-work {
   padding-top: 16px;
 }
-.facts > * + *,
 .planned-work > * + * {
   margin-top: 12px;
 }
@@ -265,13 +263,13 @@ dd {
   justify-items: stretch;
   padding: var(--cab-section-space) var(--cab-gutter);
 }
-.apartment-panel:not(:has(.assembly-layout)) {
+.apartment-panel {
   max-inline-size: 72rem;
 }
-.apartment-panel > :is(.invite-strip, .planned-work, .feedback, .handoff-archive) {
+.apartment-panel > :is(.invite-strip, .planned-work, .feedback) {
   margin-block: 0;
 }
-.apartment-panel > :is(.facts, .planned-work) {
+.apartment-panel > .planned-work {
   padding-block-start: var(--cab-section-space);
   border-top: 1px solid var(--surface-transparent-tertiary);
 }
@@ -281,27 +279,8 @@ dd {
 .apartment-panel .panel-heading {
   gap: var(--cab-group-space);
 }
-.apartment-panel .kit-template-name {
-  font-weight: 500;
-}
-.apartment-panel .facts dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  gap: var(--cab-group-space);
-}
-.apartment-panel .facts dl > div {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  margin: 0;
-}
-.apartment-panel .facts dd {
-  text-align: start;
-  font-weight: 500;
-}
 .apartment-panel .panel-heading .muted,
-.apartment-panel .invite-strip .invite-muted,
-.handoff-archive small {
+.apartment-panel .invite-strip .invite-muted {
   font-size: var(--plasma-typo-body-s-font-size, 0.875rem);
   line-height: var(--plasma-typo-body-s-line-height, 1.125rem);
   color: var(--cab-readable-secondary);

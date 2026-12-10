@@ -8,6 +8,7 @@ import { createMemoryPhotoBlobs } from './photo-blobs.mjs';
 import { assemblyCompletionBlocker } from './completion.mjs';
 import { createManualReturns } from '../returns/manual-return.mjs';
 import { packingProof } from '../returns/packing-proof.mjs';
+import { finishDisassembly } from '../change_work/engine.mjs';
 import { createShipmentService } from '../shipments_service/shipment-api.mjs';
 
 class ApiError extends Error {
@@ -163,6 +164,23 @@ test('ручной возврат готового комплекта: сохр�
   await pack();
   const original = structuredClone(f.row().readySnapshot),
     originalRecord = f.row().readySnapshot;
+  // Полный разбор того же действительно опломбированного комплекта (отдельный черновик).
+  const dismantled = structuredClone(f.row());
+  const previous = structuredClone(dismantled.finishJournal);
+  dismantled.changeWork = { target: structuredClone(dismantled.snapshot) };
+  const at = new Date(f.at()).toISOString();
+  finishDisassembly(f.state, dismantled, { actorId: 'w1', at });
+  assert.deepEqual(dismantled.finishJournal.slice(0, previous.length), previous);
+  assert.deepEqual(
+    dismantled.finishJournal.slice(previous.length).map((e) => [e.key, e.by, e.at, e.revision]),
+    ['prep', 'heads', 'devices', 'tests', 'packing'].map((step) => [
+      'reset-' + step,
+      'w1',
+      at,
+      f.state.revision + 1,
+    ]),
+  );
+  assert.deepEqual(dismantled.readySnapshot, original);
   assert.equal((await ret.getManualReturn(request())).canReturn, true);
   for (const key of [
     'assemblyStart',
@@ -186,6 +204,13 @@ test('ручной возврат готового комплекта: сохр�
   await assert.rejects(f.api.setReturnNewBox(f.base({ value: true })));
   await work('w1');
   assert.ok(f.row().returnToWork.startedAt);
+  assert.deepEqual(
+    f
+      .row()
+      .finishJournal.filter((e) => e.key.startsWith('reset-'))
+      .map((e) => e.key),
+    ['reset-tests', 'reset-packing'],
+  );
   assert.equal(f.row().packing, undefined);
   await assert.rejects(ret.updateManualReturn({ ...request(), action: 'pause', reason: '' }), {
     code: 'VALIDATION',
@@ -369,10 +394,24 @@ test('повтор итоговых проверок сбрасывает упа
   const f = fixture();
   await passTests(f);
   await f.upload({ kind: 'devices', code: 'H1' });
+  const original = structuredClone(f.row().finishJournal);
   await f.api.repeatFinalChecks(f.base());
   assert.equal(f.row().phase, 'tests');
   assert.deepEqual(f.row().packing.photos.devices, {});
   assert.equal(f.view().tests.confirmed, 0);
+  const entries = f.row().finishJournal;
+  assert.deepEqual(entries.slice(0, original.length), original);
+  assert.deepEqual(
+    entries.slice(-2).map((e) => [e.key, e.by, e.revision]),
+    [
+      ['reset-tests', 'w1', f.state.revision],
+      ['reset-packing', 'w1', f.state.revision],
+    ],
+  );
+  await assert.rejects(f.api.repeatFinalChecks(f.base()));
+  assert.deepEqual(f.row().finishJournal, entries);
+  await passTests(f);
+  assert.equal(f.row().finishJournal.filter((e) => e.key === 'step-tests').length, 2);
 });
 
 test('invalidateFinish для assembly_flow', () => {

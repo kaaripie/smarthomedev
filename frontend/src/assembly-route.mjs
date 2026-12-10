@@ -36,7 +36,7 @@ export const assemblyStages = [
 // «Головные» (phase heads). Вход — этап
 // «Устройства», если замена ещё не начата (phase '' после startServiceWork).
 const serviceStages = ['heads', 'devices', 'tests', 'packing'];
-export function serviceAssemblyStage(row, registry, actorId) {
+function serviceAssemblyStage(row, registry, actorId) {
   if (!row || row.workCase?.kind !== 'service') return null;
   if (!clientServiceAssemblyContext(registry, row, actorId)) return null;
   return serviceStages.includes(row.phase) ? row.phase : 'devices';

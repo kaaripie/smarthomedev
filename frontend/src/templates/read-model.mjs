@@ -7,6 +7,7 @@
  * Клиент эти функции не вызывает: он получает готовый DTO (allowedActions/blockers) через API ЛК.
  */
 import { effectiveRoles, engineerCapable } from '../users_object/rules.mjs';
+import { archivedFamily } from './archive-state.mjs';
 import { formatCompactDate } from '../cabinet-dates.mjs';
 import { outsideVersionQueue } from '../template-versions.mjs';
 
@@ -324,6 +325,7 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
   }
   const families = [...groups].map(([familyId, matched]) => {
     const head = matched[0];
+    const archived = archivedFamily(state, head);
     const published = state.templates.filter(
       (item) => item.obj === objectId && item.family === familyId && item.published,
     );
@@ -335,6 +337,7 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
     const familyBlockers = {};
     if (canManage) {
       familyActions.push('newVersion', 'duplicate', 'rename', 'delete');
+      if (!archived) familyActions.push('archive');
       if (!published.length) {
         familyBlockers.newVersion = {
           reason: 'NO_PUBLISHED_VERSION',
@@ -384,6 +387,7 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
     return {
       familyId,
       name: head.name,
+      archived,
       // Основа для «Дублировать шаблон» (proto duplicateFamily); сервер сверяет её при подтверждении.
       duplicateSource: source
         ? { templateId: source.id, version: source.version, published: Boolean(source.published) }
@@ -404,6 +408,6 @@ export function buildTemplateFamilyList(state, { person, objectId, q = '' }) {
     // export: операция есть в контракте, но в UI 8.12 недостижима (нет чекбоксов) – решение /root.
     capabilities: { create: canManage, import: canManage, export: canManage },
     query: q,
-    families,
+    families: families.sort((a, b) => Number(a.archived) - Number(b.archived)),
   };
 }

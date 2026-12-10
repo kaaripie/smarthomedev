@@ -53,6 +53,7 @@ export function registryForWorkspace(api, workspace) {
   };
   for (const method of [
     'getApartmentArchive',
+    'getApartmentWorkspace',
     'getWorkArchive',
     'checkShipment',
     'previewAssignment',

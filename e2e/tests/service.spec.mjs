@@ -113,22 +113,6 @@ test('передать → решить → назначить → начать;
   card = await openApartment(page, '302');
   const before = await stored(page);
   await button(card, 'Начать работу по сервису').click();
-  await expect(
-    page
-      .getByRole('alert', { name: 'Уведомление' })
-      .filter({ hasText: 'Сначала приостановите квартиру 201' }),
-  ).toBeVisible();
-  expect((await stored(page)).revision).toBe(before.revision);
-  await closeApartment(card);
-  card = await openApartment(page, '201');
-  await button(card, 'Приостановить').click();
-  await button(card, 'Подтвердить действие').click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Работа приостановлена.' }),
-  ).toBeVisible();
-  await closeApartment(card);
-  card = await openApartment(page, '302');
-  await button(card, 'Начать работу по сервису').click();
   const active = card.getByRole('status', { name: 'Сервис' });
   await expect(active).toContainText('Исполняется');
   await expect(active).toContainText('работа начата');
@@ -141,6 +125,7 @@ test('передать → решить → назначить → начать;
     active.locator('span[title]').filter({ has: button(page, 'Завершить сервис') }),
   ).toHaveAttribute('title', 'Сначала повторно подтвердите затронутые шаги наладки');
   const saved = await stored(page);
+  expect(saved.rows.find((r) => r.id === 'a3')).toEqual(before.rows.find((r) => r.id === 'a3'));
   const row = saved.rows.find((item) => item.id === 'a6');
   expect([row.worker, row.sealed, row.started, row.workCase.status]).toEqual([
     'w1',

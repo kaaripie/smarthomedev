@@ -23,8 +23,7 @@ body {
 .installer-dialog {
   background: var(--background-primary) !important;
 }
-main .apartment-panel,
-main .apartment-panel:not(:has(.assembly-layout)) {
+main .apartment-panel {
   max-inline-size: none;
   padding: 0;
   gap: 12px;
@@ -47,7 +46,6 @@ main .apartment-panel:not(:has(.assembly-layout)) {
   font-size: var(--cab-type-secondary);
   line-height: 1.4;
 }
-.installer-template,
 .installer-card {
   background: var(--cab-work-paper);
   border: 1px solid var(--cab-work-border);

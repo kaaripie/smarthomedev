@@ -43,8 +43,6 @@ export const teamUi = Object.freeze({
   objectAccess: 'Доступы к объектам',
   deactivate: 'Деактивировать',
   restore: 'Восстановить',
-  rosterNote:
-    'Создание аккаунта и включение в команду объекта — разные действия. Роли аккаунта не меняются при выдаче объектного доступа.',
   createEmployeeTitle: 'Создание сотрудника',
   editEmployeeTitle: 'Редактирование сотрудника',
   save: 'Сохранить',

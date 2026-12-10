@@ -10,6 +10,7 @@ import { templateEditorApplicationRoutes } from '../template_editor/routes.mjs';
 import { headBindingRoutes } from './head-binding.mjs';
 import { registryRowAllowed, registryRowFields } from './registry-row-contract.mjs';
 import { archiveMatches } from '../archive/contract.mjs';
+import { workspaceMatches } from './assembly-workspace-contract.mjs';
 import {
   serviceCommandMatches,
   serviceViewMatches,
@@ -25,6 +26,7 @@ const revision = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export const applicationRoutes = Object.freeze({
   getApartmentArchive: '/archive/apartment',
+  getApartmentWorkspace: '/apartments/workspace',
   getWorkArchive: '/archive/work',
   ...usersObjectRoutes,
   ...shipmentRoutes,
@@ -471,6 +473,8 @@ export function createHttpApplicationApi({
         if (name === 'getWorkArchive' && !archiveResponseMatches(result, payload, session))
           throw contractError();
         if (name === 'getApartmentArchive' && !archiveMatches(result, payload, session))
+          throw contractError();
+        if (name === 'getApartmentWorkspace' && !workspaceMatches(result, payload, session))
           throw contractError();
         if (name === 'getApartmentService' && !serviceViewMatches(result, payload, session))
           throw contractError();

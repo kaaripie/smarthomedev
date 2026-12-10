@@ -14,22 +14,24 @@ function query() {
   return new URLSearchParams(location.hash.split('?')[1] || '');
 }
 const labels = { service: 'Сервис', rework: 'Доработка' };
+const moscow = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 function stamp(value) {
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(
-      value,
-    );
-  if (!match) return value || 'Нет данных';
-  const [, year, month, day, clock, zone] = match;
+  if (!value) return 'Нет данных';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('.');
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const [day, clock] = moscow.format(date).split(', ');
   return (
-    <time dateTime={value} title={value}>
-      {day}.{month}.{year}
-      {clock && (
-        <small>
-          {clock}
-          {zone === 'Z' ? ' UTC' : zone || ''}
-        </small>
-      )}
+    <time dateTime={value}>
+      {day}
+      <small>{clock} МСК</small>
     </time>
   );
 }

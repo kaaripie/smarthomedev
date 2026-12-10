@@ -100,17 +100,19 @@ test('негативы: другой наладчик, устаревшая ре
     state.rows.find((row) => row.id === 'a6').checkInProgress = null;
   });
   await session('pause');
-  // Пока сервис на паузе, наладчик может вести другую квартиру; тогда возобновить нельзя.
+  // Сервис продолжает работу рядом с обычной сборкой, не изменяя её.
   storage.patch((state) => {
     Object.assign(
       state.rows.find((row) => row.id === 'a4'),
-      { paused: false, started: true },
+      { paused: false, started: true, kitStatus: 'K3' },
     );
   });
-  await assert.rejects(session('resume'), {
-    code: 'BLOCKED',
-    message: 'Сначала завершите или безопасно приостановите квартиру 202',
-  });
+  const other = storage.state().rows.find((r) => r.id === 'a4');
+  await session('resume');
+  assert.deepEqual(
+    storage.state().rows.find((r) => r.id === 'a4'),
+    other,
+  );
   assert.equal(storage.state().revision, await revision());
 });
 

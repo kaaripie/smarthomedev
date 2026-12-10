@@ -740,7 +740,10 @@ function RegistryScreen({
                 <Pick
                   label="Новое значение"
                   value={target}
-                  options={(preview.kind === 'template' ? templates : workers).map((x) => ({
+                  options={(preview.kind === 'template'
+                    ? templates.filter((t) => !t.archived)
+                    : workers
+                  ).map((x) => ({
                     value: x.id,
                     label: x.name + (x.version ? ` · v${x.version}` : ''),
                   }))}
@@ -808,6 +811,11 @@ function RegistryScreen({
       )}
       {apartment && (
         <ApartmentPanel
+          key={JSON.stringify([
+            model.registry.objectId,
+            model.registry.session.actorId,
+            apartment.id,
+          ])}
           apartment={apartment}
           model={model}
           role={role}

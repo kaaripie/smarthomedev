@@ -9,8 +9,6 @@ import { conflict, invalid } from './errors.mjs';
 export const PACK_REQUIRED = Object.freeze(['pack0', 'pack1', 'pack3']);
 export const PACK_KEYS = Object.freeze(['pack0', 'pack1', 'pack3', 'sealreceived', 'sealglue']);
 export const PHOTO_MAX_BYTES = 25 * 1024 * 1024;
-export const PHOTO_TOLERANCE_MS = 2 * 60 * 1000;
-export const PHOTO_MAX_AGE_MS = 12 * 3600 * 1000;
 
 export const STEP_TITLES = Object.freeze({
   prep: 'Подготовка',
@@ -30,8 +28,6 @@ export const LABELS = Object.freeze({
 export const MESSAGES = Object.freeze({
   NOT_IMAGE: 'Выберите файл изображения',
   FILE_TOO_LARGE: 'Файл больше 25 МБ',
-  PHOTO_FUTURE: 'Дата файла в будущем — проверьте время на устройстве',
-  PHOTO_TOO_OLD: 'Файл слишком старый. Сделайте фото сейчас.',
   STATE_CHANGED: 'Состояние упаковки изменилось — повторите загрузку',
   PHOTOS_DEVICES_REQUIRED: 'Сначала сделайте фото каждого устройства',
   PHOTO_BOX_REQUIRED: 'Сначала сделайте фото открытой коробки с устройствами и документом',
@@ -184,20 +180,7 @@ export function validatePhoto(file, window, nowIso) {
   if (!(file.size <= PHOTO_MAX_BYTES)) throw invalid('FILE_TOO_LARGE', MESSAGES.FILE_TOO_LARGE);
   const now = ms(nowIso);
   const taken = typeof file.takenAt === 'number' ? file.takenAt : ms(file.takenAt) || now;
-  if (taken > now + PHOTO_TOLERANCE_MS) throw invalid('PHOTO_FUTURE', MESSAGES.PHOTO_FUTURE);
-  if (now - taken > PHOTO_MAX_AGE_MS) throw invalid('PHOTO_TOO_OLD', MESSAGES.PHOTO_TOO_OLD);
-  if (window.since && taken < ms(window.since) - PHOTO_TOLERANCE_MS) {
-    const hhmmss = new Date(window.since).toLocaleTimeString('ru-RU', {
-      timeZone: 'Europe/Moscow',
-    });
-    throw conflict(
-      'PHOTO_BEFORE_PREVIOUS_STAGE',
-      'Фото сделано раньше, чем подтверждён предыдущий этап (' +
-        hhmmss +
-        '). Сделайте новое фото сейчас.',
-    );
-  }
-  return new Date(taken).toISOString();
+  return new Date(Number.isFinite(taken) ? taken : now).toISOString();
 }
 
 const PHOTO_DETAIL = { box: 'открытая коробка', sealed: 'коробка с пломбой' };

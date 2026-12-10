@@ -191,7 +191,10 @@ for (const width of [1440, 768, 390])
       .click();
     const drawer = await settledDrawer(page);
     await expect(drawer.getByRole('heading', { name: 'Квартира 401', exact: true })).toBeVisible();
-    await expect(drawer.getByRole('tablist', { name: 'Этапы наладки' })).toHaveCount(0);
+    await expect(
+      drawer.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab'),
+    ).toHaveCount(5);
+    await expect(drawer.getByRole('button', { name: 'Начать работу', exact: true })).toHaveCount(0);
     await picture(page, 'manager-' + width);
   });
 

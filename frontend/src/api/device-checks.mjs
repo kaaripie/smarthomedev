@@ -1,3 +1,4 @@
+import { journalStep } from '../assembly_finish/step-journal.mjs';
 import { duringCheck } from './pairing-pause.mjs';
 // UC-08: настройки, проверка и маркировка конечных приборов этапа «Устройства»
 // (flowPositionPanelBase, channelPanel, settingsStepHTML, flowSetCheck, channel*, flowPrint*,
@@ -295,6 +296,7 @@ export function reconcileDeviceStage(state, row, actorId) {
     },
   ];
   row.phase = 'tests';
+  journalStep(row, 'devices', row.deviceStageHistory.at(-1));
   note(state, row, actorId, 'Этап завершён автоматически: Устройства');
   return true;
 }
@@ -345,13 +347,13 @@ function operationView(state, row, code) {
   };
 }
 
-export function deviceCheckView(state, row, actorId, p) {
+export function deviceCheckView(state, row, actorId, p, { client = true, rules } = {}) {
   // Проекция UI по реестру клиента; команды ниже (locate) — строгий серверный предикат.
-  const reason = devicePairingReason(state, row, actorId, { client: true });
+  const reason = rules ? '' : devicePairingReason(state, row, actorId, { client });
   const bound = text(row.bound?.[p.code]);
   const settings = settingsState(row, p);
   const done = positionDone(state, row, p.code);
-  const enabled = !reason && !done;
+  const enabled = rules ? rules.enabled : !reason && !done;
   const behavior = deviceModel(p.model).behavior;
   const labels = Object.fromEntries(LABEL_KINDS.map((k) => [k, checkSet(row, p.code, k)]));
   const base = {
@@ -370,12 +372,13 @@ export function deviceCheckView(state, row, actorId, p) {
       appliedBy: settings.done ? settings.info?.actorId || null : null,
       appliedAt: settings.done ? settings.info?.at || null : null,
       unresolved: settingsUnresolved(state, row, p.code),
-      canApply:
-        enabled &&
-        bound &&
-        settings.list.length > 0 &&
-        !settings.done &&
-        !settingsUnresolved(state, row, p.code),
+      canApply: rules
+        ? rules.canApply
+        : enabled &&
+          bound &&
+          settings.list.length > 0 &&
+          !settings.done &&
+          !settingsUnresolved(state, row, p.code),
     },
     labels: { ...labels, ready: labelsReady(row, p) },
   };
@@ -409,6 +412,13 @@ export function deviceCheckView(state, row, actorId, p) {
         canCheckCommands: verify && Boolean(e.commands.on && e.commands.off),
         canCheckEvent: verify && Boolean(e.fresh),
         canFail: verify,
+        ...(rules
+          ? Object.fromEntries(
+              ['canCommand', 'canCheckCommands', 'canCheckEvent', 'canFail', 'canRetry'].map(
+                (k) => [k, rules.channels.find((c) => c.index === String(ch.index))?.[k] === true],
+              ),
+            )
+          : {}),
       };
     });
     const anyFunctional = channels.some((ch) => ch.functional);
@@ -418,9 +428,9 @@ export function deviceCheckView(state, row, actorId, p) {
       channels,
       labels: {
         ...base.labels,
-        canPrint: enabled && bound && anyFunctional,
-        canPrinted: enabled && labels.print,
-        canStick: enabled && labels.printok,
+        canPrint: rules ? rules.canPrint : enabled && bound && anyFunctional,
+        canPrinted: rules ? rules.canPrinted : enabled && labels.print,
+        canStick: rules ? rules.canStick : enabled && labels.printok,
       },
     };
   }
@@ -435,13 +445,13 @@ export function deviceCheckView(state, row, actorId, p) {
       : SENSOR_HINTS[behavior] || 'Вызовите событие на устройстве',
     fresh: freshView(e.fresh),
     functional,
-    canCommand: enabled && bound && settings.done && isCommandable(p),
-    canVerify: enabled && bound && Boolean(e.fresh) && settings.done,
+    canCommand: rules ? rules.canCommand : enabled && bound && settings.done && isCommandable(p),
+    canVerify: rules ? rules.canVerify : enabled && bound && Boolean(e.fresh) && settings.done,
     labels: {
       ...base.labels,
-      canPrint: enabled && bound && functional,
-      canPrinted: enabled && labels.print,
-      canStick: enabled && labels.printok,
+      canPrint: rules ? rules.canPrint : enabled && bound && functional,
+      canPrinted: rules ? rules.canPrinted : enabled && labels.print,
+      canStick: rules ? rules.canStick : enabled && labels.printok,
     },
   };
 }

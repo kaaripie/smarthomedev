@@ -1,4 +1,6 @@
+import { trackStepResets } from './step-journal.mjs';
 import { duringCheck } from '../api/pairing-pause.mjs';
+import { workspaceFacts } from './workspace-facts.mjs';
 // Команды API ЛК шагов «Проверка комплекта» и «Упаковка» (демо-сервер в браузере и эталон для Go).
 // Форма как у createAssemblyStartMethods: { role, actorId, rowId, expectedRevision, contextToken, … }.
 // Каждая команда заново строит проекцию из текущего состояния; браузерные флаги не используются.
@@ -231,6 +233,7 @@ export function createAssemblyFinishMethods({
         finalizeManualReturn(row, actorId, at, state.revision);
         row.readySnapshot = captureReadyRecord({
           row,
+          facts: workspaceFacts(state, row),
           at,
           workerName: personName(state, row.worker),
           document: kitDocumentModel(state, row),
@@ -255,6 +258,7 @@ export function createAssemblyFinishMethods({
   function commit(ctx, mutate) {
     const { state, row, actorId } = ctx;
     const before = photoRefs(row);
+    const resets = trackStepResets(row);
     const at = now();
     state.revision++;
     let record;
@@ -265,6 +269,12 @@ export function createAssemblyFinishMethods({
     }
     journal(row, record, state.revision);
     const { sealed } = reconcile(state, row, actorId, at);
+    resets(
+      { actorId, at, revision: state.revision },
+      record?.key === 'repeat-tests'
+        ? 'назначена повторная проверка'
+        : 'сняты зависимые подтверждения',
+    );
     save(state);
     const after = new Set(photoRefs(row));
     orphans.push(...before.filter((ref) => !after.has(ref)));

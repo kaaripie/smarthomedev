@@ -3,9 +3,38 @@ import assert from 'node:assert/strict';
 import { createDemoStore } from '../api/demo.mjs';
 import { createDemoApplicationApi } from '../demo/application-api.mjs';
 import { createHttpApplicationApi } from '../api/http-application.mjs';
-import { captureReadyRecord } from './ready-record.mjs';
+import { captureReadyRecord, workspacePositions } from './ready-record.mjs';
 
 const request = { objectId: 'o1', rowId: 'a7' };
+test('карточка и готовый снимок берут S/N и MAC только у текущего подтверждённого экземпляра', () => {
+  const template = { positions: [{ code: 'H1', type: 'head-demo' }, { code: 'S1' }] };
+  const row = {
+    snapshot: template,
+    bound: { H1: 'one', S1: 'other' },
+    headBindings: {
+      H1: {
+        status: 'confirmed',
+        deviceId: 'one',
+        sn: 'SYNTH-ONE',
+        mac: '02:00:00:00:00:01',
+        token: 'not-public',
+      },
+    },
+    deviceBindings: { S1: { deviceId: 'old', sn: 'SYNTH-OLD' } },
+  };
+  const saved = captureReadyRecord({ row });
+  assert.deepEqual(
+    saved.positions.map(({ sn, mac }) => [sn, mac]),
+    [
+      ['SYNTH-ONE', '02:00:00:00:00:01'],
+      ['', ''],
+    ],
+  );
+  row.headBindings.H1.status = 'pending';
+  assert.equal(workspacePositions(row, template)[0].sn, '');
+  assert.equal(saved.positions[0].sn, 'SYNTH-ONE');
+  assert.equal(JSON.stringify(saved).includes('not-public'), false);
+});
 function setup() {
   const map = new Map(),
     storage = { getItem: (k) => map.get(k) || null, setItem: (k, v) => map.set(k, v) };

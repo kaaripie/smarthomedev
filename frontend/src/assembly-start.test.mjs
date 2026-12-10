@@ -136,21 +136,28 @@ test('atomic start on a free apartment: self, project lead and administrator', a
   }
 });
 
-test('no removal or reassignment of a ready kit; service assignee does not rewrite assembly history', async () => {
+test('смена наладчика К5 не снимает назначение и не переписывает факты сборки', async () => {
   const { api, store } = setup(),
     before = store.value;
   const req = { role: 'rp', actorId: 'rp', kind: 'worker', expectedRevision: 0 };
   await assert.rejects(api.assign({ ...req, ids: ['a4'], targetId: '' }), {
     code: 'INSTALLER_REQUIRED',
   });
-  await assert.rejects(api.assign({ ...req, ids: ['a5'], targetId: 'w2' }), {
-    code: 'INSTALLER_LOCKED',
-  });
+  const release = await api.assign({ ...req, kind: 'release-worker', ids: ['a5'] });
+  assert.deepEqual(release.changedIds, []);
+  assert.equal(release.skipped[0].reason, 'После начала работы наладчика можно только сменить');
   assert.equal(store.value, before);
   const old = unpackStoredKitState(JSON.parse(before)).rows.find(
     (r) => r.id === 'a9',
   ).assignmentHistory;
-  await api.assign({ ...req, ids: ['a9'], targetId: 'w2' });
+  const ready = (await api.getRegistry()).rows.find((r) => r.id === 'a5');
+  await api.assign({ ...req, ids: ['a5'], targetId: 'w2' });
+  const changed = (await api.getRegistry()).rows.find((r) => r.id === 'a5');
+  assert.equal(changed.kitStatus, 'K5');
+  assert.equal(changed.worker, 'w2');
+  assert.equal(changed.workerLabel, ready.workerLabel);
+  assert.deepEqual(changed.readySnapshot, ready.readySnapshot);
+  await api.assign({ ...req, expectedRevision: 1, ids: ['a9'], targetId: 'w2' });
   const row = (await api.getRegistry()).rows.find((r) => r.id === 'a9');
   assert.equal(row.workerLabel, old.at(-1).workerName);
   assert.equal(row.serviceWorkerId, 'w2');
@@ -231,13 +238,8 @@ test('a newer undecided version leaves the assigned snapshot available for assem
   await api.startAssembly(request);
 });
 
-test('active work, pending operations and active service block a second apartment', async () => {
-  for (const patch of [
-    { paused: false },
-    { paused: true, checkInProgress: 'test-check' },
-    // Сервис в работе без паузы (эталон startServiceWork/startAssembly: started && !paused).
-    { paused: false, shipped: true, workCase: { workerId: 'w1', status: 'В работе' } },
-  ]) {
+test('активная сборка и незавершённая операция блокируют вторую квартиру, сервис не блокирует', async () => {
+  for (const patch of [{ paused: false }, { paused: true, checkInProgress: 'test-check' }]) {
     const state = fixture();
     Object.assign(
       state.rows.find((row) => row.id === 'a3'),
@@ -248,6 +250,17 @@ test('active work, pending operations and active service block a second apartmen
     await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
     assert.equal(store.value, before);
   }
+  const state = fixture();
+  Object.assign(
+    state.rows.find((row) => row.id === 'a3'),
+    {
+      paused: false,
+      shipped: true,
+      workCase: { kind: 'service', workerId: 'w1', status: 'В работе' },
+    },
+  );
+  const { api, request } = setup(state);
+  await api.startAssembly(request);
 });
 
 test('stale revision, changed manifest and repeat start do not overwrite state', async () => {

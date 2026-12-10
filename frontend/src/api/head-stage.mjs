@@ -1,3 +1,4 @@
+import { journalStep } from '../assembly_finish/step-journal.mjs';
 import { configuration } from '../template-versions.mjs';
 import { HEAD_PLAN_REQUIRED, HEAD_PLAN_SOURCE, assemblyManifest } from './assembly-start.mjs';
 import { activeApartment, assemblySessionReason, headIdentityState } from './work-session.mjs';
@@ -146,6 +147,7 @@ export function reconcileHeadStage(state, row, actorId, ApiError = HeadStageErro
     },
   ];
   row.phase = 'devices';
+  journalStep(row, 'heads', row.headStageHistory.at(-1));
   return true;
 }
 

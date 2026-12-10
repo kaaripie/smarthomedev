@@ -204,7 +204,7 @@ export function createChangeWorkMethods({ read, save, ApiError, now }) {
     /** proto finishDisassembly: новая конфигурация, все прежние проверки сброшены, шаг 1. */
     async finishDisassembly(request = {}) {
       const { state, row, actorId } = techCommand(request, finishDisassemblyReason);
-      finishDisassembly(state, row, { at: at() });
+      finishDisassembly(state, row, { actorId, at: at() });
       audit(row, actorId, 'finish-disassembly', { note: 'все прежние проверки сброшены' });
       return commit(state, row.id, { status: row.changeWork.status });
     },
@@ -242,7 +242,8 @@ export function createChangeWorkMethods({ read, save, ApiError, now }) {
       );
       const next = finishTechnical(row, { at: at() });
       audit(row, actorId, 'technical-complete', { note: 'без промежуточного пломбирования' });
-      if (next === 'continue') guarded(() => continueVersionWork(state, row, { at: at() }));
+      if (next === 'continue')
+        guarded(() => continueVersionWork(state, row, { actorId, at: at() }));
       const waiting = next !== 'continue' && Boolean(pendingVersionDecision(row, state.templates));
       return commit(state, row.id, {
         status: row.changeWork.status,
@@ -255,7 +256,7 @@ export function createChangeWorkMethods({ read, save, ApiError, now }) {
     async continueVersionWork(request = {}) {
       const { state, row, actorId } = techCommand(request, continueReason);
       const from = row.changeWork.id;
-      guarded(() => continueVersionWork(state, row, { at: at() }));
+      guarded(() => continueVersionWork(state, row, { actorId, at: at() }));
       audit(row, actorId, 'continue', { from, to: row.changeWork.target.version });
       return commit(state, row.id, { workId: row.changeWork.id, status: row.changeWork.status });
     },

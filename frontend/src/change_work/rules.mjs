@@ -12,6 +12,7 @@ import { safePointReason } from '../api/pairing-pause.mjs';
 import { engineerCapable } from '../users_object/rules.mjs';
 import { activeChange, hasBegun } from '../templates/read-model.mjs';
 import { pendingVersionDecision } from '../template-versions.mjs';
+import { archivedFamily } from '../templates/archive-state.mjs';
 import { manualRework } from '../returns/episode.mjs';
 import { reportRows } from '../templates/report.mjs';
 import { diffOf, intervention, isHeadPosition, workCaseKind } from './engine.mjs';
@@ -122,7 +123,10 @@ export function changeGuard(state, row, role, roles) {
 export function replacementTargets(state, row) {
   if (!row) return [];
   return state.templates
-    .filter((t) => t.obj === row.obj && t.published === true && t.id !== row.tpl)
+    .filter(
+      (t) =>
+        t.obj === row.obj && t.published === true && t.id !== row.tpl && !archivedFamily(state, t),
+    )
     .sort((a, b) => b.version - a.version);
 }
 
