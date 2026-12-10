@@ -39,6 +39,7 @@ export function activeApartment(state, actorId, exceptId) {
 export function workSessionReason(state, row, actorId, action) {
   if (!knownWorker(state, row, actorId)) return 'Неизвестный демоаккаунт наладчика';
   if (!row) return 'Квартира не найдена';
+  if (row.needsReassignment) return 'Требует переназначения';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (!['pause', 'resume'].includes(action)) return 'Неизвестное действие';
   // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.

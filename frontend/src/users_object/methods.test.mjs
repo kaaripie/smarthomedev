@@ -342,11 +342,16 @@ test('revokeObjectAccess: права, ревизия, отзыв и ожидан
   });
   assert.equal(result.revision, revision + 1);
   assert.deepEqual(result.changedIds, ['w1']);
-  assert.deepEqual(result.pendingApartmentIds, ['a3', 'a8'], 'обе незавершённые работы наладчика');
+  assert.deepEqual(result.pendingApartmentIds, ['a3', 'a8', 'a9'], 'сборка и открытый сервис');
   const state = h.state();
   assert.deepEqual(state.people.find((p) => p.id === 'w1').objects, []);
   const a3 = state.rows.find((r) => r.id === 'a3');
-  assert.equal(a3.pending, true);
+  assert.equal(a3.needsReassignment, true);
+  assert.equal(a3.worker, 'w1');
+  assert.equal(a3.pauseReason, 'Прочее');
+  const free = state.rows.find((r) => r.id === 'a2');
+  assert.equal(free.worker, null);
+  assert.equal(free.assignmentHistory.at(-1).reason, 'access-revoked');
   assert.equal(a3.paused, true);
   assert.equal(state.rows.find((r) => r.id === 'a5').pending, undefined, 'упакован – не трогаем');
   assert.equal(state.audit[0].text, 'Отозван доступ tech1@demo.invalid');

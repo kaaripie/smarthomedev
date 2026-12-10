@@ -34,8 +34,8 @@ test('batch skips ineligible rows, original state is not mutated', () => {
   assert.equal(result.rows[2], seed[2]);
   assert.equal(JSON.stringify(seed), original);
 });
-test('worker reassignment requires safe pause and a published template', () => {
-  assert.ok(reason(seed[0], 'worker'));
+test('worker assignment can precede the template; reassignment of an active kit requires pause', () => {
+  assert.equal(reason(seed[0], 'worker'), '');
   assert.ok(reason(seed[2], 'worker'));
   assert.equal(reason(seed[3], 'worker'), '');
   assert.ok(reason(seed[4], 'worker'));

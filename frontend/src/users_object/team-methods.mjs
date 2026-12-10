@@ -273,7 +273,7 @@ export function createTeamMethods({ fail, query, command, mutate, audit, markPen
           const f = employeeFields(ctx, input, target);
           const pendingApartmentIds =
             target.roles.includes('tech') && !f.roles.includes('tech')
-              ? markPending(state, target.id, target.objects)
+              ? markPending(state, target.id, target.objects, ctx.me.id)
               : [];
           Object.assign(target, {
             name: `${f.givenName} ${f.surname}`,
@@ -344,7 +344,12 @@ export function createTeamMethods({ fail, query, command, mutate, audit, markPen
           const removed = target.objects.filter((id) => !objectIds.includes(id));
           if (target.roles.includes('tech') && !roles.includes('tech'))
             removed.push(...target.objects);
-          const pendingApartmentIds = markPending(state, target.id, [...new Set(removed)]);
+          const pendingApartmentIds = markPending(
+            state,
+            target.id,
+            [...new Set(removed)],
+            ctx.me.id,
+          );
           target.roles = roles;
           target.objects = objectIds;
           audit(state, ctx, `Изменены права ${target.email}`);
@@ -363,7 +368,7 @@ export function createTeamMethods({ fail, query, command, mutate, audit, markPen
           return target;
         },
         (ctx, target, state) => {
-          const pendingApartmentIds = markPending(state, target.id, target.objects);
+          const pendingApartmentIds = markPending(state, target.id, target.objects, ctx.me.id);
           target.active = false;
           target.objects = [];
           audit(state, ctx, `Деактивирован ${target.email}`);
@@ -478,7 +483,7 @@ export function createTeamMethods({ fail, query, command, mutate, audit, markPen
           for (const { include, person: p } of delta) {
             if (include) p.objects = [...new Set([...p.objects, ctx.objectId])];
             else {
-              pendingApartmentIds.push(...markPending(state, p.id, [ctx.objectId]));
+              pendingApartmentIds.push(...markPending(state, p.id, [ctx.objectId], ctx.me.id));
               p.objects = p.objects.filter((id) => id !== ctx.objectId);
             }
           }

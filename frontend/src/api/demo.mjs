@@ -64,10 +64,20 @@ function kitKey(row, catalog) {
 
 function assignmentReason(row, kind, catalog, services = []) {
   if (row.resident) return 'Комплект у жителя';
+  if (kind === 'release-worker' || kind === 'clear-template') {
+    const status = statusAfterCommand(row, services);
+    if (!['K1', 'K2'].includes(status))
+      return kind === 'clear-template'
+        ? 'Сборка уже началась: снять шаблон нельзя'
+        : 'После начала работы наладчика можно только сменить';
+    return (kind === 'release-worker' ? row.worker : row.tpl) ? '' : 'Назначение отсутствует';
+  }
   if (kind === 'worker') {
     const service = serviceWorkerAssignmentReason(row, services);
     if (service !== null) return service;
     // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
+    if (activeChange(row) && ['K6', 'K8'].includes(statusAfterCommand(row, services)))
+      return row.pending ? 'Не достигнута безопасная точка' : '';
     if (row.service || activeChange(row)) return 'Открыт сервис или работа по изменению';
   }
   if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
@@ -77,7 +87,6 @@ function assignmentReason(row, kind, catalog, services = []) {
     if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии';
     return '';
   }
-  if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';
   if (row.shipped) return 'Назначение через сервисное обращение';
   if (row.sealed) return 'Комплект уже собран';
   if (row.pending) return 'Не достигнута безопасная точка';
@@ -143,10 +152,10 @@ export function createDemoApi(storage) {
   // (v8.12 allow('engineer') / mayAssignWorker по любой роли, смешанная со стороной застройщика —
   // отказ). Без accountRoles (прямой вызов) — прежнее правило can(role, kind).
   function authorize(role, kind, accountRoles) {
-    const allowed =
-      kind === 'template'
-        ? engineerCapable({ role, roles: accountRoles })
-        : kind === 'worker' && workerAssignCapable({ role, roles: accountRoles });
+    const allowed = ['template', 'clear-template'].includes(kind)
+      ? engineerCapable({ role, roles: accountRoles })
+      : ['worker', 'release-worker'].includes(kind) &&
+        workerAssignCapable({ role, roles: accountRoles });
     if (!roles[role] || !allowed || (!accountRoles && !can(role, kind)))
       throw new ApiError('FORBIDDEN', 'Нет права на операцию');
   }
@@ -253,9 +262,20 @@ export function createDemoApi(storage) {
       const list =
         kind === 'template' ? templateOptions(state) : objectTechnicians(state, objectId);
       if (kind === 'worker' && !targetId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
+      const clearing = ['release-worker', 'clear-template'].includes(kind);
+      if (clearing && targetId)
+        throw new ApiError('VALIDATION', 'Для снятия назначение не указывается');
       const target = list.find((item) => item.id === targetId);
-      if (!target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
+      if (!clearing && !target) throw new ApiError('VALIDATION', 'Выберите допустимое значение');
       const items = preview(state, ids, kind);
+      for (const item of items) {
+        const row = state.rows.find((r) => r.id === item.id);
+        if (item.eligible && kind === 'worker' && row.needsReassignment && row.worker === target.id)
+          Object.assign(item, {
+            eligible: false,
+            reason: 'Для переназначения выберите другого наладчика',
+          });
+      }
       const changedIds = items.filter((item) => item.eligible).map((item) => item.id);
       if (
         kind === 'worker' &&
@@ -273,9 +293,28 @@ export function createDemoApi(storage) {
         }
         state.rows = state.rows.map((row) => {
           if (!changedIds.includes(row.id)) return row;
+          if (kind === 'clear-template')
+            return { ...row, tpl: null, version: null, snapshot: null };
+          if (kind === 'release-worker') {
+            const next = { ...row, worker: null };
+            recordOwner(
+              next,
+              {
+                action: 'release',
+                actorId,
+                workerId: null,
+                previousWorkerId: row.worker,
+                revision: state.revision + 1,
+                at: new Date().toISOString(),
+              },
+              ApiError,
+            );
+            return next;
+          }
           if (kind === 'worker') {
             const next = { ...row, worker: target.id };
-            if (!openRequestFor(row, state.services))
+            delete next.needsReassignment;
+            if (!openRequestFor(row, state.services) || row.needsReassignment)
               recordOwner(
                 next,
                 {
@@ -288,7 +327,7 @@ export function createDemoApi(storage) {
                 },
                 ApiError,
               );
-            if (next.workCase?.kind === 'service' && next.workCase.serviceId) {
+            if (['service', 'rework'].includes(next.workCase?.kind)) {
               next.workCase = { ...next.workCase, workerId: target.id };
             }
             return next;

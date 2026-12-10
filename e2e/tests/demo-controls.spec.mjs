@@ -27,6 +27,24 @@ async function resetButton(page) {
   return page.getByRole('option', { name: 'Сбросить демоданные', exact: true });
 }
 
+test('staff can release an unstarted apartment without choosing a replacement', async ({
+  page,
+}) => {
+  await open(page);
+  const pick = page.getByRole('checkbox', { name: 'Выбрать квартиру 102', exact: true });
+  await pick.focus();
+  await pick.press('Space');
+  await page.getByRole('button', { name: 'Снять назначение', exact: true }).click();
+  const confirm = page.getByRole('region', { name: 'Подтверждение назначения' });
+  await expect(confirm.getByRole('combobox')).toHaveCount(0);
+  await confirm.getByRole('button', { name: 'Подтвердить снятие' }).click();
+  await expect(confirm).toHaveCount(0);
+  const row = JSON.parse(await raw(page)).rows.find((r) => r.id === 'a2');
+  expect(row.worker).toBeNull();
+  expect(row.kitStatus).toBe('K2');
+  expect(row.assignmentHistory.at(-1).previousWorkerId).toBe('w1');
+});
+
 test('changing demo role is read-only and clears pending assignment', async ({ page }) => {
   await open(page);
   const before = await raw(page);

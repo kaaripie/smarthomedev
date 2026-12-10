@@ -93,6 +93,10 @@ test('membership revoked in a different session invalidates existing readers imm
   assert.equal((await worker.getRegistry(home)).rows.length, 10);
   const result = await owner.revokeObjectAccess({ ...home, personId: 'w1', expectedRevision: 0 });
   assert.ok(result.pendingApartmentIds.includes('a3'));
+  const paused = (await owner.getRegistry(home)).rows.find((row) => row.id === 'a3');
+  assert.equal(paused.needsReassignment, true);
+  assert.equal(paused.worker, 'w1');
+  assert.equal(paused.kitStatus, 'K4');
   await assert.rejects(worker.getRegistry(home), { code: 'NOT_FOUND' });
   await assert.rejects(worker.startAssembly({ ...home, rowId: 'a2', expectedRevision: 1 }), {
     code: 'NOT_FOUND',
@@ -106,6 +110,19 @@ test('membership revoked in a different session invalidates existing readers imm
     owner.assign({ ...home, ids: ['a2'], kind: 'worker', targetId: 'w1', expectedRevision: 1 }),
     { code: 'NOT_FOUND' },
   );
+  const preview = await owner.previewAssignment({ ...home, kind: 'worker', ids: ['a3'] });
+  const changed = await owner.assign({
+    ...home,
+    kind: 'worker',
+    ids: ['a3'],
+    targetId: 'w2',
+    expectedRevision: preview.revision,
+  });
+  assert.deepEqual(changed.changedIds, ['a3']);
+  const next = (await owner.getRegistry(home)).rows.find((row) => row.id === 'a3');
+  assert.equal(next.worker, 'w2');
+  assert.equal(next.needsReassignment, undefined);
+  assert.equal(next.kitStatus, 'K4');
 });
 
 test('shared state: shipment enters the registry once; an object with no rows stays empty', async () => {

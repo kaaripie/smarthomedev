@@ -4,7 +4,8 @@ export const ownerRequiredText = 'Укажите наладчика: остав�
 export const ownerLockedText = 'Готовый комплект нельзя переназначить';
 
 export function recordOwner(row, entry, ApiError) {
-  if (!entry.workerId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
+  if (!entry.workerId && !(entry.action === 'release' && entry.previousWorkerId))
+    throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
   if (row.assignmentHistory !== undefined && !Array.isArray(row.assignmentHistory))
     throw new ApiError('CORRUPT', 'Повреждена история назначений');
   row.assignmentHistory = [...(row.assignmentHistory || []), entry];

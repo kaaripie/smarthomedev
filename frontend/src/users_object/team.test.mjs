@@ -250,9 +250,9 @@ test('updateEmployee / getEmployeeForm: только Администратор,
     as('admin', { ...input, expectedRevision: h.state().revision }),
   );
   assert.equal(res.employee.name, 'Наладчик Первый');
-  assert.deepEqual(res.pendingApartmentIds, ['a3', 'a8']);
+  assert.deepEqual(res.pendingApartmentIds, ['a3', 'a8', 'a9']);
   const a3 = h.state().rows.find((r) => r.id === 'a3');
-  assert.equal(a3.pending, true);
+  assert.equal(a3.needsReassignment, true);
   assert.equal(a3.paused, true);
 });
 
@@ -315,7 +315,7 @@ test('getEmployeeAccess / updateEmployeeAccess: роли и объекты, «П
       expectedRevision: rev(),
     }),
   );
-  assert.deepEqual(res.pendingApartmentIds, ['a3', 'a8']);
+  assert.deepEqual(res.pendingApartmentIds, ['a3', 'a8', 'a9']);
   assert.deepEqual(h.state().people.find((p) => p.id === 'w1').objects, ['o2']);
   assert.equal(
     h.state().audit[0].text,
@@ -338,7 +338,7 @@ test('deactivateEmployee / restoreEmployee: только Администрат�
   const off = await api.deactivateEmployee(
     as('admin', { personId: 'w1', expectedRevision: rev() }),
   );
-  assert.deepEqual(off.pendingApartmentIds, ['a3', 'a8']);
+  assert.deepEqual(off.pendingApartmentIds, ['a3', 'a8', 'a9']);
   const w1 = h.state().people.find((p) => p.id === 'w1');
   assert.equal(w1.active, false);
   assert.deepEqual(w1.objects, []);
@@ -456,7 +456,7 @@ test('состав команды: черновик, предпросмотр, �
   // Несвязанное изменение (общая ревизия выросла) не мешает: сверяются отпечатки.
   const ok = await api.applyTeamChanges(as('rp', { changes: changes.slice(0, 1) }));
   assert.deepEqual(ok.changedIds, ['w1']);
-  assert.deepEqual(ok.pendingApartmentIds, ['a3', 'a8']);
+  assert.deepEqual(ok.pendingApartmentIds, ['a3', 'a8', 'a9']);
   assert.ok(
     !h
       .state()

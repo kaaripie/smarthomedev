@@ -241,7 +241,12 @@ export function projectRegistryRow(row, { external = false, templates = [] } = {
     attentionReasons: attentionReasons(row),
     ...(external && !('kitFilter' in row) ? { kitFilter: externalKitFilter(row) } : {}),
   };
-  return project({ ...derived, ...row }, fields);
+  const out = project({ ...derived, ...row }, fields);
+  if (external && out.attentionReasons)
+    out.attentionReasons = out.attentionReasons.filter(
+      (reason) => reason !== 'Требует переназначения',
+    );
+  return out;
 }
 
 // Значение уже в форме проекции (повторное применение ничего не меняет).

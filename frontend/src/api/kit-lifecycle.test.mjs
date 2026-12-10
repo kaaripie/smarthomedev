@@ -50,6 +50,11 @@ test('encoded status changes only along allowed edges; errors leave the input un
   );
   assert.ok(mayTransition('K4', 'K4d'));
   assert.ok(!mayTransition('K14', 'K9'));
+  for (const worker of [null, false, ' '])
+    assert.throws(
+      () => unpackStoredKitState({ schema: 3, rows: [{ kitStatus: 'K4', worker }] }),
+      /необходим наладчик/,
+    );
 });
 
 test('manual return keeps its own workflow across waiting, resuming, pausing and resealing', () => {

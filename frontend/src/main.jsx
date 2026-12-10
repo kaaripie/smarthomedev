@@ -547,6 +547,7 @@ function RegistryScreen({
                         ...stages,
                         service: 'Сервис и доработки',
                         attention: 'Требует внимания',
+                        reassign: 'Требует переназначения',
                       },
                 )}
                 onChange={(v) => change(setStatus, v)}
@@ -640,10 +641,40 @@ function RegistryScreen({
               {permissions.worker && (
                 <Button
                   view={!permissions.template && !preview && !transfer ? 'accent' : 'secondary'}
-                  text="Назначить наладчика"
+                  text={
+                    selected.every((id) =>
+                      filtered.some(
+                        (r) => r.id === id && r.worker && !['K1', 'K2'].includes(r.kitStatus),
+                      ),
+                    )
+                      ? 'Сменить наладчика'
+                      : 'Назначить наладчика'
+                  }
                   onClick={() => prepare('worker')}
                 />
               )}
+              {permissions.worker &&
+                selected.some((id) =>
+                  filtered.some(
+                    (r) => r.id === id && r.worker && ['K1', 'K2'].includes(r.kitStatus),
+                  ),
+                ) && (
+                  <Button
+                    view="secondary"
+                    text="Снять назначение"
+                    onClick={() => prepare('release-worker')}
+                  />
+                )}
+              {permissions.template &&
+                selected.some((id) =>
+                  filtered.some((r) => r.id === id && r.kitStatus === 'K2'),
+                ) && (
+                  <Button
+                    view="secondary"
+                    text="Снять шаблон"
+                    onClick={() => prepare('clear-template')}
+                  />
+                )}
               {tab !== 'archive' && resident?.batchButtons(selected, () => setSelected([]))}
               {onTransfer && (
                 <Button
@@ -687,7 +718,14 @@ function RegistryScreen({
           {preview && (
             <section className="confirmation" aria-label="Подтверждение назначения">
               <H4 role="heading" aria-level={2}>
-                {preview.kind === 'template' ? 'Назначение шаблона' : 'Назначение наладчика'}
+                {
+                  {
+                    template: 'Назначение шаблона',
+                    worker: 'Назначение наладчика',
+                    'release-worker': 'Снять назначение',
+                    'clear-template': 'Снять шаблон',
+                  }[preview.kind]
+                }
               </H4>
               <p>
                 Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено:{' '}
@@ -700,23 +738,32 @@ function RegistryScreen({
                   </li>
                 ))}
               </ul>
-              <Pick
-                label="Новое значение"
-                value={target}
-                options={(preview.kind === 'template' ? templates : workers).map((x) => ({
-                  value: x.id,
-                  label: x.name + (x.version ? ` · v${x.version}` : ''),
-                }))}
-                onChange={setTarget}
-              />
+              {!['release-worker', 'clear-template'].includes(preview.kind) && (
+                <Pick
+                  label="Новое значение"
+                  value={target}
+                  options={(preview.kind === 'template' ? templates : workers).map((x) => ({
+                    value: x.id,
+                    label: x.name + (x.version ? ` · v${x.version}` : ''),
+                  }))}
+                  onChange={setTarget}
+                />
+              )}
               <p>
                 Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.
               </p>
               <div className="actions">
                 <Button
                   view="accent"
-                  text="Подтвердить назначение"
-                  disabled={!target || !allowed}
+                  text={
+                    ['release-worker', 'clear-template'].includes(preview.kind)
+                      ? 'Подтвердить снятие'
+                      : 'Подтвердить назначение'
+                  }
+                  disabled={
+                    (!target && !['release-worker', 'clear-template'].includes(preview.kind)) ||
+                    !allowed
+                  }
                   onClick={commit}
                 />
                 <Button view="secondary" text="Отмена" onClick={model.invalidate} />

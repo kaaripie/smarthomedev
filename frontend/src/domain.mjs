@@ -121,9 +121,9 @@ export const seed = [
   },
 ].map(projectKitFlags);
 export const can = (role, kind) =>
-  kind === 'template'
+  ['template', 'clear-template'].includes(kind)
     ? role === 'engineer'
-    : kind === 'worker' && ['engineer', 'rp', 'admin'].includes(role);
+    : ['worker', 'release-worker'].includes(kind) && ['engineer', 'rp', 'admin'].includes(role);
 export const templateOf = (a) => templates.find((t) => t.id === a.tpl && t.version === a.version);
 export const stage = (a) =>
   !templateOf(a)
@@ -139,6 +139,11 @@ export const delivery = (a) =>
   a.resident ? 'У жителя' : a.shipped ? 'У застройщика' : 'Не отгружен';
 export function reason(a, kind) {
   if (a.resident) return 'Комплект у жителя';
+  if (kind === 'release-worker' || kind === 'clear-template') {
+    if (a.started || a.paused || a.sealed || a.rework || a.shipped || a.service)
+      return 'После начала работы наладчика можно только сменить';
+    return (kind === 'release-worker' ? a.worker : a.tpl) ? '' : 'Назначение отсутствует';
+  }
   if (kind === 'template') {
     if (a.shipped) return 'Отгружен: только через сервис';
     if (a.started || a.sealed || a.rework)
@@ -146,7 +151,6 @@ export function reason(a, kind) {
     return '';
   }
   if (a.service || a.changeWork) return 'Назначение в сервисе/изменении пока не перенесено';
-  if (!templateOf(a)) return 'Сначала назначьте опубликованный шаблон';
   if (a.shipped) return 'Назначение через сервисное обращение';
   if (a.sealed) return 'Комплект уже собран';
   if (a.pending) return 'Не достигнута безопасная точка';
@@ -165,12 +169,15 @@ export function inTab(a, tab) {
 export function applyBatch(rows, ids, kind, value, role) {
   if (!can(role, kind)) throw new Error('Нет права на операцию');
   const target = (kind === 'template' ? templates : workers).find((x) => x.id === value);
-  if (!target) throw new Error('Выберите допустимое значение');
+  if (!target && !['release-worker', 'clear-template'].includes(kind))
+    throw new Error('Выберите допустимое значение');
   const selected = new Set(ids);
   let count = 0;
   const next = rows.map((a) => {
     if (!selected.has(a.id) || reason(a, kind)) return a;
     count++;
+    if (kind === 'release-worker') return { ...a, worker: null };
+    if (kind === 'clear-template') return { ...a, tpl: null, version: null, snapshot: null };
     if (kind === 'worker') return { ...a, worker: target.id };
     return { ...a, tpl: target.id, version: target.version, started: false, paused: false };
   });

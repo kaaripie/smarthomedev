@@ -14,6 +14,31 @@ function memory() {
   };
 }
 const request = { role: 'engineer', kind: 'template', ids: ['a1', 'a2', 'a3', 'missing', 'a1'] };
+test('staff may assign before the template, clear only unstarted assignments, and keep the worker on template removal', async () => {
+  const api = createDemoApi(memory());
+  const assign = async (kind, ids, targetId, role = 'engineer') => {
+    const preview = await api.previewAssignment({ kind, ids, role });
+    return api.assign({ kind, ids, targetId, role, expectedRevision: preview.revision });
+  };
+  assert.deepEqual((await assign('worker', ['a1'], 'w2', 'rp')).changedIds, ['a1']);
+  assert.deepEqual((await assign('worker', ['a2'], 'w1')).changedIds, ['a2']);
+  assert.deepEqual((await assign('clear-template', ['a2', 'a3'])).changedIds, ['a2']);
+  let row = (await api.getRegistry()).rows.find((r) => r.id === 'a2');
+  assert.equal(row.kitStatus, 'K1');
+  assert.equal(row.worker, 'w1');
+  assert.deepEqual((await assign('release-worker', ['a1', 'a2', 'a3'], null, 'admin')).changedIds, [
+    'a1',
+    'a2',
+  ]);
+  row = (await api.getRegistry()).rows.find((r) => r.id === 'a2');
+  assert.equal(row.worker, null);
+  assert.equal(row.assignmentHistory.at(-1).previousWorkerId, 'w1');
+  await assert.rejects(assign('release-worker', ['a3'], null, 'tech'), { code: 'FORBIDDEN' });
+  assert.deepEqual((await assign('worker', ['a4'], 'w1')).changedIds, ['a4']);
+  row = (await api.getRegistry()).rows.find((r) => r.id === 'a4');
+  assert.equal(row.kitStatus, 'K4');
+  assert.equal(row.assignmentHistory.at(-1).action, 'reassign');
+});
 test('demo API: copies, preview, partial result and persistence', async () => {
   const store = memory(),
     api = createDemoApi(store);

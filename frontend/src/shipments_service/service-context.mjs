@@ -22,6 +22,7 @@ export function activeServiceContext(state, row, actorId) {
     mirror.status !== 'В работе' ||
     row.worker !== actorId ||
     (mirror.workerId && mirror.workerId !== actorId) ||
+    row.needsReassignment ||
     row.started !== true ||
     !objectTechnicians(state, row.obj).some((person) => person.id === actorId)
   ) {

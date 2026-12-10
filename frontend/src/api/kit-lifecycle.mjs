@@ -106,9 +106,16 @@ export function unpackStoredKitState(state) {
     rows: state.rows.map((row) => {
       if (oldFields.some((key) => Object.hasOwn(row, key)))
         invalid('Одновременно заданы статус и старые признаки');
-      return projectKitFlags(row);
+      const view = projectKitFlags(row);
+      requireKitWorker(row, row.kitStatus);
+      return view;
     }),
   };
+}
+
+function requireKitWorker(row, status) {
+  if (!['K1', 'K2'].includes(status) && !(typeof row.worker === 'string' && row.worker.trim()))
+    invalid('Для этого статуса необходим наладчик');
 }
 
 // Родительский статус берётся из предыдущей записи хранилища, не из тела запроса.
@@ -124,8 +131,7 @@ export function packKitState(state, previous) {
     if (previous?.schema === 3 && row.kitStatus && prior && row.kitStatus !== prior)
       invalid('Прямая запись статуса комплекта запрещена');
     const kitStatus = statusAfterCommand(row, state.services);
-    if (!['K1', 'K2'].includes(kitStatus) && !row.worker)
-      invalid('Для этого статуса необходим наладчик');
+    requireKitWorker(row, kitStatus);
     if (previous && !prior && !['K1', 'K2'].includes(kitStatus))
       invalid('Начальный статус новой квартиры недопустим');
     if (prior && !mayTransition(prior, kitStatus))

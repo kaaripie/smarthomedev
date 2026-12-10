@@ -111,6 +111,7 @@ export function normalizeSearch(value) {
 
 export function attentionReasons(row) {
   const reasons = [];
+  if (row.needsReassignment) reasons.push('Требует переназначения');
   if (row.problem) reasons.push(row.problem);
   if (row.pending) reasons.push('Ожидает безопасной остановки');
   const state = templateStateOf(row);
@@ -170,6 +171,7 @@ export function filterRegistryRows(
         ? status === row.kitFilter
         : status === row.kitKey ||
           (status === 'service' && Boolean(row.service || row.rework || row.manualReturnActive)) ||
+          (status === 'reassign' && row.needsReassignment) ||
           (status === 'attention' && attentionReasons(row).length > 0));
     const assignedWorker =
       row.service && typeof row.service === 'object'

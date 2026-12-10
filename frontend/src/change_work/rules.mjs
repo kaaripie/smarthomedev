@@ -131,6 +131,7 @@ export const caseKind = workCaseKind;
 export function changeActorReason(state, row, role, actorId) {
   if (role !== 'tech') return 'Рабочее действие доступно только наладчику';
   if (!row || row.resident) return TEXT.startBlocked;
+  if (row.needsReassignment) return 'Требует переназначения';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (row.pending || row.workflow?.busy) return 'Дождитесь безопасной остановки';
   if (state.workers && !state.workers.some((w) => w.id === actorId))

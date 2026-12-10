@@ -3,6 +3,8 @@
 // createTemplateMethods. Работает на общем состоянии эмулятора (state.objects, state.people,
 // state.rows, state.revision). Все права и разрешённые действия считаются здесь (сервер), UI их
 // только отображает. Go-сервер обязан повторить те же правила (rules.mjs, access-matrix.mjs).
+import { statusAfterCommand } from '../api/kit-lifecycle.mjs';
+import { recordOwner } from '../api/assembly-owner.mjs';
 import { ACCESS_KEYS, ROLE_LABELS, levelName } from './access-matrix.mjs';
 import { usersObjectObjects, usersObjectPeople, DEMO_INTEGRATOR } from './fixtures/seed.mjs';
 import {
@@ -160,22 +162,37 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
     };
   }
 
-  // markPending прототипа: начатые работы исполнителя на объекте – ждать безопасной точки.
-  function markPending(state, personId, objectIds) {
-    const serviceActive = (row) =>
-      (state.services || []).some((s) => s.apt === row.id && s.status === 'Работы начаты');
+  // Отзыв доступа и изменение назначений записываются одной ревизией.
+  function markPending(state, personId, objectIds, actorId) {
     const changed = [];
     for (const row of state.rows || []) {
-      if (
-        row.worker === personId &&
-        objectIds.includes(row.obj) &&
-        row.started &&
-        (!row.sealed || serviceActive(row))
-      ) {
-        row.pending = true;
-        row.paused = true;
+      if (row.worker !== personId || !objectIds.includes(row.obj)) continue;
+      const status = statusAfterCommand(row, state.services);
+      const early = status === 'K1' || status === 'K2';
+      if (!early && !['K3', 'K4', 'K4d', 'K6', 'K7', 'K8', 'K11', 'K12', 'K13'].includes(status))
+        continue;
+      if (early) row.worker = null;
+      else {
+        row.needsReassignment = true;
+        if (row.started) {
+          row.paused = true;
+          row.pauseReason = 'Прочее';
+        }
         changed.push(row.id);
       }
+      recordOwner(
+        row,
+        {
+          action: early ? 'release' : 'needs-reassignment',
+          reason: 'access-revoked',
+          actorId,
+          workerId: early ? null : personId,
+          previousWorkerId: personId,
+          revision: state.revision + 1,
+          at: new Date().toISOString(),
+        },
+        ApiError,
+      );
     }
     return changed;
   }
@@ -289,7 +306,7 @@ export function createUsersObjectMethods({ read, save, ApiError }) {
           return person;
         },
         (ctx, person, state) => {
-          const pendingApartmentIds = markPending(state, person.id, [ctx.objectId]);
+          const pendingApartmentIds = markPending(state, person.id, [ctx.objectId], ctx.me.id);
           person.objects = person.objects.filter((id) => id !== ctx.objectId);
           audit(state, ctx, `Отозван доступ ${person.email}`);
           return { changedIds: [person.id], pendingApartmentIds };
