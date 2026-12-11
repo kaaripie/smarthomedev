@@ -24,13 +24,13 @@ import {
 } from '@salutejs/sdds-serv';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import { useTemplateEditor } from './useTemplateEditor.mjs';
+import { TemplateTree as Tree } from './TemplateTree.jsx';
 import {
   channelShort,
   deviceDescriptor,
   editorModelChoices,
   endpoint,
   headField,
-  logicalPositions,
   physicalChannels,
   roomName,
 } from './compatibility.mjs';
@@ -70,79 +70,6 @@ function EditorToast({ toast }) {
       </div>
     </div>
   ) : null;
-}
-
-function Tree({ cat, draft, selected, readOnly, onSelect, onRoom, onAddRoom, onAddDevice }) {
-  const logical = logicalPositions(cat, draft);
-  return (
-    <aside className="te-tree" aria-label="Структура квартиры">
-      <H4 role="heading" aria-level={2}>
-        Структура квартиры
-      </H4>
-      {readOnly ? null : (
-        <div className="te-actions">
-          <Button size="s" view="secondary" text="＋ Комната" onClick={onAddRoom} />
-          <Button size="s" view="secondary" text="＋ Устройство" onClick={onAddDevice} />
-        </div>
-      )}
-      {(draft.rooms || []).map((room) => {
-        const items = logical.filter((ep) => ep.room === room.id);
-        return (
-          <CabinetDisclosure
-            initiallyOpen
-            key={room.id}
-            className="te-room"
-            title={`${room.name} · ${items.length}`}
-          >
-            <Button
-              type="button"
-              size="s"
-              view="clear"
-              text={readOnly ? 'Сведения о комнате' : 'Настроить комнату'}
-              aria-label={room.name}
-              onClick={() => onRoom(room.id)}
-            />
-            {items.length ? (
-              <ul>
-                {items.map((ep) => (
-                  <li key={ep.key}>
-                    <Button
-                      type="button"
-                      size="s"
-                      stretching="filled"
-                      view={ep.key === selected ? 'secondary' : 'clear'}
-                      className="te-device-action"
-                      contentLeft={
-                        <Badge
-                          size="s"
-                          view={isHead(cat, ep) ? 'accent' : 'default'}
-                          text={ep.code}
-                        />
-                      }
-                      aria-current={ep.key === selected ? 'true' : undefined}
-                      onClick={() => onSelect(ep.key)}
-                    >
-                      <span className="te-node-text">
-                        <span>{ep.name}</span>
-                        <small>{deviceDescriptor(cat, ep)}</small>
-                      </span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <BodyXS className="te-muted te-empty-room">Нет устройств</BodyXS>
-            )}
-          </CabinetDisclosure>
-        );
-      })}
-      <BodyXS className="te-muted te-tree-footer">
-        Физических приборов: {(draft.positions || []).length}
-        <br />
-        Логических устройств: {logical.length}
-      </BodyXS>
-    </aside>
-  );
 }
 
 function ReadonlyText({ label, value }) {
@@ -294,7 +221,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
           </div>
           <Badge text="Целевая конфигурация" view="accent" size="s" />
         </div>
-        <SubTabs items={[['main', 'Основное']]} value="main" />
+        <SubTabs items={[["main", "Основное"]]} value="main" />
         <div className="te-grid2">
           <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
           <ReadonlyText label="Код позиции" value={p.code} />

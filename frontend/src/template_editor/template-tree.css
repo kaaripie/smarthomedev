@@ -1,0 +1,51 @@
+.te-tree .te-room,
+.te-tree .te-room-title-slot {
+  min-width: 0;
+}
+.te-tree .te-room [role='tab'] > :first-child {
+  min-width: 0;
+}
+.te-room-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.te-room-name {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.te-room-heading .te-room-settings {
+  flex-shrink: 0;
+}
+.te-tree .te-room .accordion-item-body {
+  padding-inline: 0;
+}
+.te-tree .te-room ul {
+  padding-inline: 8px 0;
+}
+.te-tree .te-empty-room {
+  padding-inline-start: 8px;
+}
+.te-tree .te-device-action {
+  height: auto;
+  min-height: 36px;
+  padding-inline: 0;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+.te-device-line {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.te-tree .te-node-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
