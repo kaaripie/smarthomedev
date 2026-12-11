@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const stages = [

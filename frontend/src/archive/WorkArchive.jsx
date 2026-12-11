@@ -5,10 +5,10 @@ import { Heading } from '../users_object/common.jsx';
 import '../users_object/users-object.css';
 import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
-import { downloadBytes } from '../registry/download.mjs';
-import { cabinetHash } from '../cabinet-route.mjs';
-import { filterWorkRecords, workArchiveRoles, workColumns } from './work-records.mjs';
-import { workArchiveBytes } from './work-report.mjs';
+import { downloadBytes } from '../registry/download.ts';
+import { cabinetHash } from '../cabinet-route.ts';
+import { filterWorkRecords, workArchiveRoles, workColumns } from './work-records.ts';
+import { workArchiveBytes } from './work-report.ts';
 import { WorkDatePicker } from './WorkDatePicker.jsx';
 import './work-grid.css';
 

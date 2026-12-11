@@ -1,10 +1,10 @@
 // UC-18: отдельный сервисный контекст после отгрузки – пауза/возобновление только у
 // назначенного наладчика активной заявки; обычная наладка shipped-строк не открывается.
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi } from '../api/application.mjs';
-import { activeServiceContext } from './service-context.mjs';
+import { createApplicationApi } from '../api/application.ts';
+import { activeServiceContext } from './service-context.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function memory() {

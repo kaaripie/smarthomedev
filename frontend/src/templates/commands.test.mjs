@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { templatesState } from './fixtures/templates-state.mjs';
-import { createTemplateMethods, templateApplicationRoutes } from './application-methods.mjs';
+import { templatesState } from './fixtures/templates-state.ts';
+import { createTemplateMethods, templateApplicationRoutes } from './application-methods.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

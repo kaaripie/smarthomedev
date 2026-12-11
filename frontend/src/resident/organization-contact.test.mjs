@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { organizationContact, setOrganizationContact } from './organization-contact.mjs';
+import { organizationContact, setOrganizationContact } from './organization-contact.ts';
 test('контакты организации общие только для объектов того же застройщика', () => {
   const s = {},
     contact = { hours: 'По будням' };

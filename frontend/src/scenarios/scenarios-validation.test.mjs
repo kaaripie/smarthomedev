@@ -1,12 +1,12 @@
 // Синтетическая матрица валидации и нормализации сценариев (public-safe).
 // Каталог, позиции, комнаты и тексты — оригинальные учебные данные этого файла; эталонные
 // (golden) данные и рабочие каталоги не используются. Ожидания заданы таблицами правил
-// v8.12 (тексты ошибок — из texts.mjs), а не снимками вывода реализации.
+// v8.12 (тексты ошибок — из texts.ts), а не снимками вывода реализации.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDeviceCatalog } from './catalog.mjs';
-import { createScenarioModel } from './model.mjs';
-import { MODE, SCENARIO_ERRORS as E } from './texts.mjs';
+import { createDeviceCatalog } from './catalog.ts';
+import { createScenarioModel } from './model.ts';
+import { MODE, SCENARIO_ERRORS as E } from './texts.ts';
 
 // ---------- Синтетический каталог ----------
 const CATALOG = {

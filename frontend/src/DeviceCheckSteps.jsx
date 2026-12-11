@@ -1,9 +1,9 @@
 import { NegativeNotice } from './notify.jsx';
-import { notifyFailure } from './notice-channel.mjs';
+import { notifyFailure } from './notice-channel.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
-import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.mjs';
-import { createDeviceLabelHtml } from './device-label-document.mjs';
+import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.ts';
+import { createDeviceLabelHtml } from './device-label-document.ts';
 
 // UC-08: шаги 2–4 карточки конечного прибора (settingsStepHTML, flowPositionPanelBase,
 // channelPanel, compactPhysicalLabels прототипа v8.12). Все изменения — команды applicationApi.

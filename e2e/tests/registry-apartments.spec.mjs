@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { xlsxBytes } from '../../frontend/src/registry/xlsx.mjs';
-import { xlsxRows } from '../../frontend/src/registry/xlsx-read.mjs';
+import { xlsxBytes } from '../../frontend/src/registry/xlsx.ts';
+import { xlsxRows } from '../../frontend/src/registry/xlsx-read.ts';
 
 // UC-02 (v8.12): «Добавить квартиру», «Импортировать список квартир», «Скачать шаблон импорта».
 const button = (page, name) => page.getByRole('button', { name, exact: true });

@@ -1,9 +1,9 @@
-import { unpackStoredKitState } from './kit-lifecycle.mjs';
+import { unpackStoredKitState } from './kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { devicePairingDemoState } from '../demo/device-pairing-demo.mjs';
-import { validateRegistry } from './http-application.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
+import { devicePairingDemoState } from '../demo/device-pairing-demo.ts';
+import { validateRegistry } from './http-application.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
 
 // Граница DTO реестра для рабочей телеметрии UC-07/UC-08 (долги unknown, сессии поиска,
 // deviceOperation): только видимые квартиры выбранного объекта, без исходной квартиры,

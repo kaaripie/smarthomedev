@@ -1,8 +1,8 @@
 import React, { useId } from 'react';
 import { Accordion, AccordionItem, Badge, BodyS, BodyXS, Button, H4 } from '@salutejs/sdds-serv';
 import SettingsOutline from '@salutejs/sdds-icons/16/SettingsOutline';
-import { deviceDescriptor, logicalPositions } from './compatibility.mjs';
-import { isHead } from './catalog.mjs';
+import { deviceDescriptor, logicalPositions } from './compatibility.ts';
+import { isHead } from './catalog.ts';
 import './template-tree.css';
 
 function Room({ cat, room, items, selected, readOnly, onSelect, onRoom }) {

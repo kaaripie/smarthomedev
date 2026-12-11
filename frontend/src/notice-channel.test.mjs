@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listenNotices, notifyFailure, publishNotice } from './notice-channel.mjs';
+import { listenNotices, notifyFailure, publishNotice } from './notice-channel.ts';
 
 test('Ошибки до и после подключения SDDS идут в общий канал с отрицательным видом', () => {
   const seen = [];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createLatestLoader } from './latest-loader.mjs';
+import { createLatestLoader } from './latest-loader.ts';
 
 // Ответы приходят в порядке, заданном тестом (resolve/reject вручную).
 function harness() {

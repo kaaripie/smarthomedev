@@ -20,7 +20,7 @@ import {
   fnv1a,
   identityKey,
   proofMatchesRow,
-} from './index.mjs';
+} from './index.ts';
 
 const catalog = createDeviceCatalog({
   deviceTypes: [

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { pickSelect } from '../helpers/select.mjs';
 import { readFile } from 'node:fs/promises';
-import { readXlsxZip } from '../../frontend/src/registry/xlsx-read.mjs';
+import { readXlsxZip } from '../../frontend/src/registry/xlsx-read.ts';
 
 test('Архив работ: фильтр по итогу, выгрузка и переход в архив квартиры', async ({ page }) => {
   await page.goto('/');

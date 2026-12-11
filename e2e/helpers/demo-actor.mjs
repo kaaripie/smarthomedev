@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { roles } from '../../frontend/src/domain.mjs';
-import { createUsersObjectMethods } from '../../frontend/src/users_object/methods.mjs';
+import { roles } from '../../frontend/src/domain.ts';
+import { createUsersObjectMethods } from '../../frontend/src/users_object/methods.ts';
 
 export async function selectDemoActor(page, actorId, items) {
   const accounts =

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Select } from '@salutejs/sdds-serv';
-import { pickedOption } from '../registry-view.mjs';
+import { pickedOption } from '../registry-view.ts';
 export function RegistrySelect({
   label,
   value,

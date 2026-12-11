@@ -12,8 +12,8 @@ import {
   shippingReady,
   shipLabel,
   validateShipmentDraft,
-} from './shipment-rules.mjs';
-import { createShipmentMethods, createShipmentService } from './shipment-api.mjs';
+} from './shipment-rules.ts';
+import { createShipmentMethods, createShipmentService } from './shipment-api.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

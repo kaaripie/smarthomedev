@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serviceAccount } from '../api/head-binding.mjs';
+import { serviceAccount } from '../api/head-binding.ts';
 import {
   createDemoDevicePairingApi,
   createDemoPairingGateway,
   createDevicePairingApi,
   devicePairingDemoState,
-} from './device-pairing-demo.mjs';
-import { DEMO_ACCOUNTS } from './head-binding-demo.mjs';
+} from './device-pairing-demo.ts';
+import { DEMO_ACCOUNTS } from './head-binding-demo.ts';
 
 const memory = (state) => {
   const data = new Map([['smarthome-sdds-registry-v1', JSON.stringify(state)]]);

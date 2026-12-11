@@ -1,20 +1,20 @@
-// Сквозные проверки приглашения жителя через адаптер кабинета (demo/application-api.mjs):
+// Сквозные проверки приглашения жителя через адаптер кабинета (demo/application-api.ts):
 // каждый сотрудник — отдельный демо-вход, идентичность и объект берутся из сессии. Менеджер
 // выдаёт или отзывает приглашение → публичная страница читает то же хранилище ЛК.
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { ApiError } from '../api/demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { createDemoPublicLk } from './demo/public-lk.mjs';
-import { createResidentApi } from './resident-api.mjs';
-import { createResidentDemoClient, LK_DEMO_STORAGE_KEY } from './demo/resident-demo-client.mjs';
-import { addLifetime, invitationReasons } from './invitation-rules.mjs';
-import { qrMatrix } from './qr.mjs';
-import { invitationMatches, residentSearchText } from './registry-search.mjs';
-import { filterRegistryRows } from '../registry-view.mjs';
-import { absoluteLink, shareText } from './invite-share.mjs';
+import { ApiError } from '../api/demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { createDemoPublicLk } from './demo/public-lk.ts';
+import { createResidentApi } from './resident-api.ts';
+import { createResidentDemoClient, LK_DEMO_STORAGE_KEY } from './demo/resident-demo-client.ts';
+import { addLifetime, invitationReasons } from './invitation-rules.ts';
+import { qrMatrix } from './qr.ts';
+import { invitationMatches, residentSearchText } from './registry-search.ts';
+import { filterRegistryRows } from '../registry-view.ts';
+import { absoluteLink, shareText } from './invite-share.ts';
 
 const START = Date.parse('2026-12-08T12:00:00Z');
 const MANAGER = { role: 'manager', actorId: 'manager' };
@@ -679,51 +679,51 @@ test('материалы приглашения: текст прототипа �
 test('изоляция: публичные модули не подключают реестр, сессию сотрудника и платформу УД', () => {
   const pub = [
     'ResidentApp.jsx',
-    'view.mjs',
-    'contract.mjs',
-    'route.mjs',
-    'http-resident-api.mjs',
-    'resident-api.mjs',
-    'qr.mjs',
+    'view.ts',
+    'contract.ts',
+    'route.ts',
+    'http-resident-api.ts',
+    'resident-api.ts',
+    'qr.ts',
     'demo/PwaReceive.jsx',
-    'demo/resident-demo-client.mjs',
+    'demo/resident-demo-client.ts',
   ];
   const allowed = new Set([
     'react',
     '@salutejs/sdds-serv',
-    '../build-mode.mjs',
-    './contract.mjs',
-    '../contract.mjs',
-    './route.mjs',
-    './view.mjs',
-    '../view.mjs',
-    './qr.mjs',
-    // QR-кодер: сторонняя библиотека без изменений (MIT), только в qr.mjs.
+    '../build-mode.ts',
+    './contract.ts',
+    '../contract.ts',
+    './route.ts',
+    './view.ts',
+    '../view.ts',
+    './qr.ts',
+    // QR-кодер: сторонняя библиотека без изменений (MIT), только в qr.ts.
     '../vendor/qrcode-generator/qrcode.mjs',
     '../vendor/qrcode-generator/qrcode_UTF8.mjs',
-    './resident-api.mjs',
-    '../resident-api.mjs',
+    './resident-api.ts',
+    '../resident-api.ts',
     '../ResidentApp.jsx',
-    './http-resident-api.mjs',
-    './demo/resident-demo-client.mjs',
+    './http-resident-api.ts',
+    './demo/resident-demo-client.ts',
     './resident.css',
     // Единственная связь с эмулятором ЛК: динамический импорт только в демо-ветке.
-    './demo/public-lk.mjs',
+    './demo/public-lk.ts',
   ]);
   for (const file of pub) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     const specifiers = [...source.matchAll(/(?:from|import\()\s*'([^']+)'/g)].map((m) => m[1]);
     for (const spec of specifiers) assert.ok(allowed.has(spec), `${file}: ${spec}`);
-    if (source.includes("'./demo/public-lk.mjs'")) {
-      assert.equal(file, 'resident-api.mjs');
-      assert.match(source, /import\('\.\/demo\/public-lk\.mjs'\)/);
+    if (source.includes("'./demo/public-lk.ts'")) {
+      assert.equal(file, 'resident-api.ts');
+      assert.match(source, /import\('\.\/demo\/public-lk\.ts'\)/);
     }
     const code = source.replace(/\/\/.*$/gm, '');
     assert.ok(!/actorId|session(?!Storage)|expectedRevision/i.test(code), `${file}: актор/сессия`);
     assert.ok(!/role:\s*'(?:manager|dev|engineer|rp|admin|tech)'/.test(code), `${file}: роль`);
   }
   const all = [
-    ...readdirSync(new URL('./', import.meta.url)).filter((f) => /\.(mjs|jsx)$/.test(f)),
+    ...readdirSync(new URL('./', import.meta.url)).filter((f) => /\.(mjs|ts|jsx)$/.test(f)),
     ...readdirSync(new URL('./demo/', import.meta.url)).map((f) => `demo/${f}`),
   ].filter((f) => !f.endsWith('.test.mjs'));
   for (const file of all) {

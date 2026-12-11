@@ -1,8 +1,8 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, TextField } from '@salutejs/sdds-serv';
 import { RegistryModal } from './RegistryModal.jsx';
-import { addApartmentError } from './apartment-rules.mjs';
+import { addApartmentError } from './apartment-rules.ts';
 
 function Field({ label, children }) {
   return (

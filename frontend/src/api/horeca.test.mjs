@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHorecaClient } from './horeca-client.mjs';
-import { createDemoPlatform } from '../demo/horeca-transport.mjs';
+import { createHorecaClient } from './horeca-client.ts';
+import { createDemoPlatform } from '../demo/horeca-transport.ts';
 
 const registry = (count) => ({
   rows: Array.from({ length: count }, (_, n) => ({

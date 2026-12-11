@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { invalidateFinish, serviceWork } from '../assembly_finish/projection.mjs';
+import { invalidateFinish, serviceWork } from '../assembly_finish/projection.ts';
 
 // proto serviceWork: только начатая сервисная заявка; UC-12 до отгрузки — обычная упаковка с фото.
 test('UC-12: unshipped change work case is not service work for packing', () => {

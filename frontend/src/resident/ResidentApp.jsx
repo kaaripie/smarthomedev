@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@salutejs/sdds-serv';
-import { residentApi as defaultApi } from './resident-api.mjs';
-import { demoBuild } from '../build-mode.mjs';
+import { residentApi as defaultApi } from './resident-api.ts';
+import { demoBuild } from '../build-mode.ts';
 import {
   CONTACTS_UNAVAILABLE,
   DEMO_NOTE,
@@ -12,8 +12,8 @@ import {
   technicalScreen,
   telHref,
   wrongApartmentScreen,
-} from './view.mjs';
-import { qrDataUrl } from './qr.mjs';
+} from './view.ts';
+import { qrDataUrl } from './qr.ts';
 import './resident.css';
 
 // Публичная навигационная страница жителя (#/resident/<token>, #resident/<token>).

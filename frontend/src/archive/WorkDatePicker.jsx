@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { DatePicker } from '@salutejs/sdds-serv';
-import { isShipmentDate } from '../shipments_service/shipment-rules.mjs';
+import { isShipmentDate } from '../shipments_service/shipment-rules.ts';
 
 export function WorkDatePicker({ label, value, onChange }) {
   const [draft, setDraft] = useState(null);

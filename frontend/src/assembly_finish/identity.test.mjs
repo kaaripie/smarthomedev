@@ -6,8 +6,8 @@ import {
   proofMatchesRow,
   reconcileFinalResults,
   rowIdentity,
-} from './final-checks.mjs';
-import { kitFixture, passAll } from './test-fixtures.mjs';
+} from './final-checks.ts';
+import { kitFixture, passAll } from './test-fixtures.ts';
 
 const swapped = () => {
   const [a, b] = kitFixture().scenarios;
@@ -57,7 +57,7 @@ test('старые доказательства без identity недейств
   assert.equal(proofMatchesRow(kit, { by: 'x' }, { key: 'final_count' }), false);
 });
 
-test('identity из scenarios/final.mjs используется, если строка её отдаёт', () => {
+test('identity из scenarios/final.ts используется, если строка её отдаёт', () => {
   const kit = kitFixture();
   const row = {
     key: 'final_online_0',

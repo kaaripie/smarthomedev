@@ -1,0 +1,331 @@
+import type { CabinetState, Person, Position, Row, Session, Template } from '../types/domain.ts';
+import type {
+  ApartmentWorkspace,
+  WorkspaceAccess,
+  WorkspaceStage,
+  WorkspaceStageKey,
+} from './types/assembly-workspace.ts';
+import { configuration } from '../template-versions.ts';
+import { assemblyStages, assemblyStage } from '../assembly-route.ts';
+import { workspacePositions } from '../archive/ready-record.ts';
+import { archiveProjection } from '../archive/projection.ts';
+import { workspaceFacts } from '../assembly_finish/workspace-facts.ts';
+import { canWork } from '../assembly_finish/methods.ts';
+import { finishGate, finishFlowAdapterFrom } from '../assembly_finish/projection.ts';
+import { objectTechnicians } from './object-technicians.ts';
+import { selfAssignmentReason } from './self-assignment.ts';
+import { assemblyStartReason } from './assembly-start.ts';
+import { activeApartment, workSessionReason, headIdentityState } from './work-session.ts';
+import { headMarkingState } from './head-marking.ts';
+import { headBindingView } from './head-binding.ts';
+import { headStageState } from './head-stage.ts';
+import { deviceCheckView, deviceStageView } from './device-checks.ts';
+import { channelShort, deviceModel } from './device-models.ts';
+import {
+  devicePairingReason,
+  finishFlowAdapter,
+  headReady,
+  pairingSession,
+  devicePositions,
+} from './device-pairing.ts';
+import { headControls, finishControls, deviceControls } from './workspace-controls.ts';
+import { serviceAssemblyContext } from './service-assembly.ts';
+import { canEditApartmentParams } from '../registry/apartment-params.ts';
+import { workerAssignCapable } from '../users_object/rules.ts';
+import { returnEligible } from '../returns/manual-return.ts';
+import { packingProof } from '../returns/packing-proof.ts';
+
+/** Признаки обеих веток deviceCheckView, которые читает карточка. */
+interface DeviceCheckFlags {
+  enabled?: boolean;
+  functional?: boolean;
+  canVerify?: boolean;
+  canCommand?: boolean;
+  channels?: Array<{
+    index: number | string;
+    canCommand?: boolean;
+    canCheckCommands?: boolean;
+    canCheckEvent?: boolean;
+    canFail?: boolean;
+    canRetry?: boolean;
+  }>;
+}
+
+const flow = finishFlowAdapterFrom(finishFlowAdapter);
+const policy = <A extends string>(): WorkspaceAccess<A> => ({ allowedActions: [], blockers: {} });
+const permit = <A extends string>(target: WorkspaceAccess<A>, action: A, reason = '') => {
+  if (reason) target.blockers[action] = reason;
+  else target.allowedActions.push(action);
+};
+const stages = () =>
+  Object.fromEntries(
+    assemblyStages.map(({ key }) => [key, { ...policy(), complete: false }]),
+  ) as unknown as ApartmentWorkspace['stages'];
+
+// Доступ к объекту и конкретной квартире проверяет вызывающий серверный метод.
+// Никакие actorId, роль, права или привязки из тела команды здесь не используются.
+export function assemblyWorkspace(
+  state: CabinetState,
+  row: Row,
+  session: Pick<Session, 'actorId' | 'role'>,
+  { previous = false } = {},
+): ApartmentWorkspace {
+  const { actorId, role } = session;
+  const person = state.people.find((p) => p.id === actorId);
+  const archive = archiveProjection(state, row, session);
+  const service = Boolean(serviceAssemblyContext(state, row, row.worker));
+  const frozen = previous || row.resident || (!service && (row.sealed || row.shipped));
+  const saved = archive.ready;
+  const template = configuration(row, state.templates);
+  const byStage = stages();
+  const access = policy<ApartmentWorkspace['allowedActions'][number]>();
+  const dto: ApartmentWorkspace = {
+    objectId: row.obj,
+    rowId: row.id,
+    actorId,
+    role,
+    revision: state.revision,
+    source: frozen ? (saved ? 'snapshot' : 'missing') : 'live',
+    hasComposition: Boolean((frozen && saved ? saved : template)?.positions?.length),
+    template: frozen ? saved?.template || '' : template?.name || '',
+    version: String(frozen ? saved?.version || '' : (template?.version ?? row.version ?? '')),
+    worker: frozen
+      ? saved?.worker || ''
+      : state.people.find((p) => p.id === row.worker)?.name || '',
+    externalId:
+      person?.roles.some((r) => ['engineer', 'admin'].includes(r)) &&
+      !person.roles.some((r) => ['dev', 'manager'].includes(r))
+        ? String(row.externalId || '')
+        : '',
+    current: 'preparation',
+    stages: byStage,
+    ...access,
+    positions: [],
+    checks: [],
+    packing: [],
+    events: frozen ? archive.events : [],
+    history: frozen ? saved?.productionHistory || [] : [],
+    responsible: frozen ? archive.responsible || '' : '',
+    returnPanel:
+      !previous &&
+      !row.resident &&
+      !row.shipped &&
+      !['dev', 'manager'].includes(role) &&
+      (row.returnToWork?.status === 'Активен' ||
+        // Как в исходном коде: без сотрудника в справочнике returnEligible бросает.
+        returnEligible(state, row, person as Person, (s, r) => packingProof(s, r, flow))),
+    pauseOther: null,
+    photos: [],
+    accessNote: '',
+    nodes: [],
+    headControls: [],
+    deviceControls: [],
+    finishControls: null,
+  };
+  if (
+    !previous &&
+    canEditApartmentParams(row, {
+      roles: person?.roles || [],
+      objectId: row.obj,
+      services: state.services,
+    })
+  )
+    permit(access, 'editParameters');
+  if (frozen) {
+    if (!saved) return dto;
+    dto.current = 'packing';
+    for (const stage of Object.values(byStage)) stage.complete = true;
+    dto.positions = saved.positions.map((p) => {
+      // Старый документ может содержать S/N, даже если его ещё не дублировали в позиции.
+      const doc = saved.document?.codes?.rows.find((r) => r[0] === p.code);
+      const serial = p.sn || doc?.[4] || '';
+      return {
+        ...p,
+        sn: /^[-–—]$/.test(serial.trim()) ? '' : serial,
+        mac: p.mac || '',
+        ...policy(),
+      };
+    });
+    // saved (archive.ready) получен из row.readySnapshot.
+    dto.checks = (row.readySnapshot!.facts?.checks || []).map((c) => ({
+      ...c,
+      recipe: c.recipe || null,
+    }));
+    dto.packing = row.readySnapshot!.facts?.packing || [];
+    dto.nodes = dto.positions.flatMap((p) =>
+      (p.channels.length ? p.channels : [null]).map((c) => ({
+        code: p.code,
+        channel: c?.index || '',
+        name: c?.name || p.name,
+        room: c?.room || p.room,
+        label: c ? 'Канал ' + c.index : p.head ? 'Головное устройство' : 'Устройство',
+        type: p.head ? 'Головное устройство' : c ? 'Канал ' + c.index : 'Устройство',
+        bound: true,
+        done: true,
+      })),
+    );
+    if (saved.document) permit(byStage.packing, 'downloadKit');
+    if (saved.seal) permit(byStage.packing, 'downloadSeal');
+    if (
+      !previous &&
+      !row.resident &&
+      row.sealed &&
+      row.packing?.done?.at === saved.at &&
+      canWork(state, row, actorId, role) &&
+      (row.workCase?.workerId || row.worker) === actorId
+    )
+      dto.photos = (row.readySnapshot!.facts?.photos || []).filter((photo) => {
+        // Условие выше требует row.packing.done.
+        const items = row.packing!.photos;
+        const item = photo.kind === 'devices' ? items?.devices?.[photo.code] : items?.[photo.kind];
+        return item?.ref && item.uploadedAt === photo.uploadedAt;
+      });
+    return dto;
+  }
+  const definition = template || ({} as Template);
+  const facts = workspaceFacts(state, row);
+  dto.checks = facts.checks;
+  dto.packing = facts.packing;
+  dto.positions = workspacePositions(row, definition).map((p) => ({ ...p, ...policy() }));
+  const positionByCode = new Map((definition.positions || []).map((p) => [p.code, p]));
+  dto.nodes = deviceStageView(state, row).logical.map((n) => ({
+    code: n.code,
+    channel: n.channel == null ? '' : String(n.channel),
+    name: n.name || n.code,
+    room: n.roomName || '',
+    label: n.label || (n.head ? 'Головное устройство' : 'Устройство'),
+    type: n.head
+      ? 'Головное устройство'
+      : n.channel
+        ? channelShort(positionByCode.get(n.code) as Position, n.channel)
+        : deviceModel(positionByCode.get(n.code)?.model as string).typeName || 'Устройство',
+    bound: Boolean(n.bound),
+    done: Boolean(n.done),
+  }));
+  const activeStage = service
+    ? row.phase || 'devices'
+    : assemblyStage(row) ||
+      (row.started && !row.phase && !row.workCase && Object.keys(row.headBindings || {}).length
+        ? 'heads'
+        : null);
+  dto.current = (
+    Object.hasOwn(byStage, activeStage as string) ? activeStage : 'preparation'
+  ) as WorkspaceStageKey;
+  const g = finishGate(state, row, actorId, flow);
+  for (const [k, v] of Object.entries(g.gate.stepsDone)) {
+    const stage = (byStage as Record<string, WorkspaceStage | undefined>)[
+      k === 'prep' ? 'preparation' : k
+    ];
+    if (stage) stage.complete = Boolean(v);
+  }
+  if (!canWork(state, row, actorId, role)) return dto;
+  if (role === 'tech' && !workerAssignCapable({ roles: person!.roles }) && !row.worker && !service)
+    permit(
+      byStage.preparation,
+      'takeAvailableApartment',
+      selfAssignmentReason(row, state.templates, actorId, objectTechnicians(state, row.obj)),
+    );
+  if (row.worker !== actorId) {
+    if (row.worker)
+      dto.accessNote =
+        'Квартира назначена другому наладчику: ' +
+        dto.worker +
+        '. Начать или продолжить наладку может только назначенный исполнитель.';
+    return dto;
+  }
+  if (row.needsReassignment) dto.accessNote = 'Требует переназначения';
+  else if (row.paused) dto.accessNote = 'Работа приостановлена.';
+  if (row.started && !row.shipped && !row.sealed) {
+    const action = row.paused ? 'resume' : 'pause';
+    permit(access, action, workSessionReason(state, row, actorId, action));
+  }
+  if (!row.started && !service) {
+    permit(byStage.preparation, 'startAssembly', assemblyStartReason(state, row, actorId));
+    const occupied = activeApartment(state, actorId, row.id);
+    if (occupied?.obj === row.obj && !workSessionReason(state, occupied, actorId, 'pause'))
+      dto.pauseOther = { rowId: occupied.id, number: String(occupied.number) };
+  }
+  if (!activeStage || row.needsReassignment) return dto;
+  const heads = headStageState(state, row, actorId);
+  if (!heads.reason && heads.checks.some((c) => !c.reason))
+    permit(byStage.heads, 'recordHeadCheck');
+  const reason = devicePairingReason(state, row, actorId);
+  permit(byStage.devices, 'deviceWork', reason);
+  const search = pairingSession(state, row);
+  if (row.pairingExtras?.length) permit(byStage.devices, 'removeExtraDevice', reason);
+  const specs = devicePositions(row, state.templates);
+  dto.finishControls = finishControls(row, g);
+  for (const p of dto.positions) {
+    if (p.head) {
+      // Ветка отказа содержит только reason: binding и returnReason читаются как undefined.
+      const bind = headBindingView(state, row, actorId, p.code) as {
+        binding?: unknown;
+        reason: string;
+        returnReason?: string;
+      };
+      const id = headIdentityState(state, row, actorId, p.code),
+        mark = headMarkingState(state, row, actorId, p.code);
+      dto.headControls.push(headControls(p, id, mark, heads.checks));
+      if (!bind.binding) permit(p, 'bindHead', bind.reason);
+      else {
+        permit(p, 'returnHeadDevice', bind.returnReason);
+        if (!id.verified) permit(p, 'confirmHeadIdentity', id.reason);
+        permit(p, 'printHeadLabels', mark.reason);
+        if (!mark.marked) permit(p, 'confirmHeadMarking', mark.reason);
+      }
+    } else {
+      const spec = specs.find((entry) => entry.code === p.code);
+      const here = search?.active && search.rowId === row.id && search.head === p.parent;
+      if (here) permit(p, 'stopDevicePairing');
+      const bound = Boolean(row.bound?.[p.code]);
+      if (!bound)
+        permit(
+          p,
+          'startDevicePairing',
+          reason ||
+            (here
+              ? 'Поиск уже запущен'
+              : !headReady(row, p.parent)
+                ? 'Сначала привяжите ' + p.parent
+                : ''),
+        );
+      else
+        permit(p, 'rejectPairedDevice', devicePairingReason(state, row, actorId, { reset: true }));
+      if (!spec) continue;
+      // Одноканальная и многоканальная ветки различаются набором признаков; отсутствующие —
+      // undefined, как в исходном коде.
+      const check = deviceCheckView(state, row, actorId, spec, { client: false }) as ReturnType<
+        typeof deviceCheckView
+      > &
+        DeviceCheckFlags;
+      dto.deviceControls.push(deviceControls(check));
+      if (reason || !bound) continue;
+      if (check.settings.canApply) permit(p, 'applyDeviceSettings');
+      if (check.labels.canPrint) permit(p, 'recordDeviceLabelPrint');
+      if (
+        check.labels.canPrinted ||
+        check.labels.canStick ||
+        check.canVerify ||
+        (check.enabled && check.functional) ||
+        check.channels?.some((c) => c.canCheckEvent || c.canCheckCommands)
+      )
+        permit(p, 'setDeviceCheck');
+      if (check.canCommand || check.channels?.some((c) => c.canCommand))
+        permit(p, 'sendDeviceCommand');
+      if (check.channels?.some((c) => c.canFail)) permit(p, 'recordChannelFailure');
+      if (check.channels?.some((c) => c.canRetry)) permit(p, 'retryChannel');
+    }
+  }
+  permit(
+    byStage.tests,
+    'checkKit',
+    g.testsActive ? '' : g.reason || 'Этап проверки сейчас недоступен',
+  );
+  if (g.gate.canRepeatTests) permit(byStage.tests, 'repeatFinalChecks');
+  permit(
+    byStage.packing,
+    'packKit',
+    g.gate.active ? '' : g.gate.packingVersionWait || g.reason || 'Этап упаковки сейчас недоступен',
+  );
+  return dto;
+}

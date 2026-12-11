@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApi } from './api/demo.mjs';
-import { projectKitFlags } from './api/kit-lifecycle.mjs';
-import { seed } from './domain.mjs';
-import { filterRegistryRows, templateStateOf } from './registry-view.mjs';
+import { createDemoApi } from './api/demo.ts';
+import { projectKitFlags } from './api/kit-lifecycle.ts';
+import { seed } from './domain.ts';
+import { filterRegistryRows, templateStateOf } from './registry-view.ts';
 function memory() {
   let raw = null;
   return {

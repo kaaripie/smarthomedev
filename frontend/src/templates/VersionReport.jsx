@@ -1,7 +1,7 @@
 import React from 'react';
 import { BodyS, H5 } from '@salutejs/sdds-serv';
 import { CabinetTable } from '../CabinetData.jsx';
-import { REPORT_TEXTS } from './report.mjs';
+import { REPORT_TEXTS } from './report.ts';
 
 /** proto `reportHTML`: «Изменения и категории работ» – таблица или текст об отсутствии изменений. */
 export function VersionReport({ rows }) {

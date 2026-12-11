@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACCESS_KEYS, ACCESS_MATRIX, ROLE_IDS, matrixLevel, roleLevel } from './access-matrix.mjs';
-import { usersObjectState } from './fixtures/seed.mjs';
+import { ACCESS_KEYS, ACCESS_MATRIX, ROLE_IDS, matrixLevel, roleLevel } from './access-matrix.ts';
+import { usersObjectState } from './fixtures/seed.ts';
 import {
   availableObjects,
   canAdd,
@@ -16,7 +16,7 @@ import {
   screenFor,
   sections,
   teamCanEdit,
-} from './rules.mjs';
+} from './rules.ts';
 
 // Эталон – таблица ACCESS_MATRIX прототипа v8.12 (L13) с переопределением allpeople (L14).
 // Порядок: admin | rp | engineer | tech | dev | manager.

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selfAssignmentReason } from './self-assignment.mjs';
-import { assemblyStartReason, assemblyManifest } from './assembly-start.mjs';
-import { headIdentityState, workSessionReason } from './work-session.mjs';
-import { headStageState } from './head-stage.mjs';
-import { headStageDemoState } from '../demo/head-stage-api.mjs';
+import { selfAssignmentReason } from './self-assignment.ts';
+import { assemblyStartReason, assemblyManifest } from './assembly-start.ts';
+import { headIdentityState, workSessionReason } from './work-session.ts';
+import { headStageState } from './head-stage.ts';
+import { headStageDemoState } from '../demo/head-stage-api.ts';
 
 function fixture() {
   const actorId = 'server-user-42';

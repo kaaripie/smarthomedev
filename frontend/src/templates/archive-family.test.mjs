@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { createDemoStore } from '../api/demo.mjs';
-import { replacementTargets } from '../change_work/rules.mjs';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { createDemoStore } from '../api/demo.ts';
+import { replacementTargets } from '../change_work/rules.ts';
 
 test('Архивирование: право, ревизия, конец списка и запрет новых назначений без изменения квартир', async () => {
   const map = new Map(),

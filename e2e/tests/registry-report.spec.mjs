@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { readZip } from '../../frontend/src/registry/zip-reader.mjs';
+import { readZip } from '../../frontend/src/registry/zip-reader.ts';
 
 // «Сохранить отчёт» (v8.12 saveApartmentReport): файл содержит все доступные строки,
 // вкладка/фильтры/выбор не ограничивают выгрузку; кнопка справа в заголовке реестра.

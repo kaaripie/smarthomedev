@@ -1,13 +1,13 @@
 // Диалог «Новый сценарий» / «Редактирование сценария» / «Сценарий · только чтение» на SDDS.
-// Перенос showScenarioEditor/openScenarioReadonly эталона v8.12. Вся логика — в editor.mjs:
+// Перенос showScenarioEditor/openScenarioReadonly эталона v8.12. Вся логика — в editor.ts:
 // Компонент держит буфер и открытое меню добавления.
 // Сохранение отдаёт новый список сценариев наружу (onCommit), запись черновика — у template_editor.
 import React, { useEffect, useRef, useState } from 'react';
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import { BodyS, Button, H5, Select, TextField } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
-import { scenarioEditor as E, scenarioModel as M } from './v8_12.mjs';
-import { ADD_MENU, EDITOR_TEXT, OPTIONS, WEEKDAYS, rowTypeLabel } from './texts.mjs';
+import { scenarioEditor as E, scenarioModel as M } from './v8_12.ts';
+import { ADD_MENU, EDITOR_TEXT, OPTIONS, WEEKDAYS, rowTypeLabel } from './texts.ts';
 import { ModeBadge } from './ModeBadge.jsx';
 import './scenarios.css';
 

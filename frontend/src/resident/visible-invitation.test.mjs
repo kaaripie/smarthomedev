@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLatestLoader } from './latest-loader.mjs';
-import { visibleInvitation, visibleShare } from './visible-invitation.mjs';
+import { createLatestLoader } from './latest-loader.ts';
+import { visibleInvitation, visibleShare } from './visible-invitation.ts';
 
 // Синтетические карточки (как getApartmentInvitation): токены выдуманы, без данных эталона.
 const share = (n) => ({

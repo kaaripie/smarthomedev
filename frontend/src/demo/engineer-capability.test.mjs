@@ -4,15 +4,15 @@
 // берутся только из учётной записи сессии, не из тела запроса.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApplicationApi } from './application-api.mjs';
-import { initialRegistryState } from './initial-state.mjs';
-import { ensureUsersObjectState } from '../users_object/methods.mjs';
+import { createDemoApplicationApi } from './application-api.ts';
+import { initialRegistryState } from './initial-state.ts';
+import { ensureUsersObjectState } from '../users_object/methods.ts';
 import {
   allowEngineer,
   effectiveRoles,
   engineerCapable,
   workerAssignCapable,
-} from '../users_object/rules.mjs';
+} from '../users_object/rules.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 
@@ -234,7 +234,7 @@ test('тело запроса не расширяет права и объект
 });
 
 test('HTTP-контракт: versionDecision — boolean, сторона застройщика прав инженера не получает', async () => {
-  const { createHttpApplicationApi } = await import('../api/http-application.mjs');
+  const { createHttpApplicationApi } = await import('../api/http-application.ts');
   const registry = (role, rights) => ({
     revision: 1,
     objectId: 'o1',

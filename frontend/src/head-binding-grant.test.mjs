@@ -2,13 +2,13 @@
 // на объекте (как startAssembly/workCommands), а не основная роль навигации.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi, createLazyApplicationApi } from './api/application.mjs';
-import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
-import { initialRegistryState } from './demo/initial-state.mjs';
-import { createHttpApplicationApi } from './api/http-application.mjs';
-import { headBindingRoutes, HEAD_BINDING_DEMO_METHODS } from './api/head-binding.mjs';
-import { ensureUsersObjectState } from './users_object/methods.mjs';
-import { registryForWorkspace } from './cabinet-route.mjs';
+import { createApplicationApi, createLazyApplicationApi } from './api/application.ts';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.ts';
+import { initialRegistryState } from './demo/initial-state.ts';
+import { createHttpApplicationApi } from './api/http-application.ts';
+import { headBindingRoutes, HEAD_BINDING_DEMO_METHODS } from './api/head-binding.ts';
+import { ensureUsersObjectState } from './users_object/methods.ts';
+import { registryForWorkspace } from './cabinet-route.ts';
 
 const key = 'smarthome-sdds-registry-v1',
   scope = { objectId: 'o1' };

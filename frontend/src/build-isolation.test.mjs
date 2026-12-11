@@ -9,9 +9,9 @@ import { build, normalizePath } from 'vite';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const src = normalizePath(fileURLToPath(new URL('./', import.meta.url)));
 const demoOnly =
-  /^(?:demo\/|resident\/(?:demo\/|invitation-methods\.mjs$)|api\/(?:demo(?:-templates)?|registry|registry-state|horeca-client)\.mjs$|users_object\/(?:fixtures\/|methods\.mjs$)|shipments_service\/(?:fixtures\/|(?:shipment-api|service-api|service-seed|service-linked)\.mjs$)|templates\/(?:fixtures\/|application-methods\.mjs$|commands\.mjs$))/;
+  /^(?:demo\/|resident\/(?:demo\/|invitation-methods\.ts$)|api\/(?:demo(?:-templates)?|registry|registry-state|horeca-client)\.ts$|users_object\/(?:fixtures\/|methods\.ts$)|shipments_service\/(?:fixtures\/|(?:shipment-api|service-api|service-seed|service-linked)\.ts$)|templates\/(?:fixtures\/|application-methods\.ts$|commands\.ts$))/;
 // Полный MIT notice qrcode-generator (copyright, permission, disclaimer) обязан быть в
-// записанном чанке с кодером в обеих сборках (см. resident/qr.mjs).
+// записанном чанке с кодером в обеих сборках (см. resident/qr.ts).
 const qrEncoder = src + 'vendor/qrcode-generator/qrcode.mjs';
 const qrLicense = (
   await readFile(new URL('./vendor/qrcode-generator/LICENSE', import.meta.url), 'utf8')
@@ -37,7 +37,7 @@ const markers = [
   'Протечка под ванной',
   'Вода у стиральной',
   'встречаем гостей',
-  // Учебные данные этапов Hn/«Устройства» (demo/head-binding-demo.mjs, demo/device-pairing-demo.mjs).
+  // Учебные данные этапов Hn/«Устройства» (demo/head-binding-demo.ts, demo/device-pairing-demo.ts).
   ['tech1', 'demo.invalid'].join('@'),
   'HUB-STAND-',
   'SN-STHUB-',
@@ -55,7 +55,7 @@ function checkMigrationImports() {
   return {
     name: 'check-neutral-registry-migration',
     generateBundle() {
-      const start = src + 'api/registry-state.mjs';
+      const start = src + 'api/registry-state.ts';
       assert.ok(this.getModuleInfo(start), 'demo build must exercise registry migration');
       const seen = new Set();
       const visit = (id) => {
@@ -108,7 +108,7 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
     );
     assert.ok(modules.has('main.jsx'));
     if (mode === 'http') {
-      assert.ok(modules.has('api/http-application.mjs'));
+      assert.ok(modules.has('api/http-application.ts'));
       assert.deepEqual(found, []);
       for (const [id, metadata] of modules) {
         assert.deepEqual(
@@ -121,17 +121,17 @@ test('Rollup output isolates HTTP from demo transports, fixture data and role co
       }
     } else {
       for (const id of [
-        'demo/application-api.mjs',
-        'demo/horeca-transport.mjs',
+        'demo/application-api.ts',
+        'demo/horeca-transport.ts',
         'demo/DemoControls.jsx',
-        'demo/installer-examples.mjs',
-        'demo/installer-tools.mjs',
-        'api/demo.mjs',
-        'api/registry.mjs',
-        'resident/demo/public-lk.mjs',
-        'resident/demo/resident-demo-client.mjs',
+        'demo/installer-examples.ts',
+        'demo/installer-tools.ts',
+        'api/demo.ts',
+        'api/registry.ts',
+        'resident/demo/public-lk.ts',
+        'resident/demo/resident-demo-client.ts',
         'resident/demo/PwaReceive.jsx',
-        'resident/invitation-methods.mjs',
+        'resident/invitation-methods.ts',
       ]) {
         assert.ok(found.includes(id), id);
       }

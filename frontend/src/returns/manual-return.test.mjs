@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createManualReturns, finalizeManualReturn } from './manual-return.mjs';
-import { createShipmentService } from '../shipments_service/shipment-api.mjs';
+import { createManualReturns, finalizeManualReturn } from './manual-return.ts';
+import { createShipmentService } from '../shipments_service/shipment-api.ts';
 class E extends Error {
   constructor(code, message) {
     super(message);

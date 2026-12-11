@@ -1,10 +1,10 @@
-import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
-import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { migrateRegistryState } from '../../frontend/src/api/registry-state.ts';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { versionWithWork } from '../helpers/version-with-work.mjs';
-import { seedVersionEpisodes } from '../../frontend/src/templates/fixtures/version-episodes.mjs';
+import { seedVersionEpisodes } from '../../frontend/src/templates/fixtures/version-episodes.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function fixture() {

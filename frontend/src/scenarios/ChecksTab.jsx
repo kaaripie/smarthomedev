@@ -6,16 +6,16 @@ import React, { useState } from 'react';
 import { Badge, BodyS, Button, H4, H5, TextArea, TextField } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
 import { Pick } from '../template_editor/Pick.jsx';
-import { scenarioModel as M } from './v8_12.mjs';
+import { scenarioModel as M } from './v8_12.ts';
 import {
   automaticChecksHint,
   engineerCheckForm,
   engineerChecks,
   removeEngineerCheck,
   saveEngineerCheck,
-} from './checks.mjs';
-import { CHECKS_TEXT, EDITOR_TEXT, OPTIONS, engineerCheckBadge } from './texts.mjs';
-import { notifyFailure } from '../notice-channel.mjs';
+} from './checks.ts';
+import { CHECKS_TEXT, EDITOR_TEXT, OPTIONS, engineerCheckBadge } from './texts.ts';
+import { notifyFailure } from '../notice-channel.ts';
 import './scenarios.css';
 
 function AutoChecksHint({ t }) {

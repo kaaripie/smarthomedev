@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeadMarkingMethods, headMarkingState } from './api/head-marking.mjs';
-import { headIdentityState } from './api/work-session.mjs';
+import { createHeadMarkingMethods, headMarkingState } from './api/head-marking.ts';
+import { headIdentityState } from './api/work-session.ts';
 
 function setup() {
   const template = {

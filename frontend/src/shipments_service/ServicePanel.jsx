@@ -1,4 +1,4 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 // Сервисная заявка в карточке квартиры (UC-18). Эталон – прототип v8.12: serviceBannerHTML,
 // serviceHistory, requestService, decideService, withdrawServiceRequest, startServiceWork,
@@ -8,8 +8,8 @@ import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H4, Modal, TextArea } from '@salutejs/sdds-serv';
-import { pauseReasons, workTypes } from '../returns/episode.mjs';
-import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.mjs';
+import { pauseReasons, workTypes } from '../returns/episode.ts';
+import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.ts';
 import './shipments.css';
 import './service.css';
 

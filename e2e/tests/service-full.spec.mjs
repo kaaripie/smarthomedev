@@ -1,4 +1,4 @@
-import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
 import { pickSelect } from '../helpers/select.mjs';
 import { settledDrawer } from '../helpers/drawer.mjs';

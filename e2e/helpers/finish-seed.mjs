@@ -4,8 +4,8 @@
 import {
   createDemoDevicePairingApi,
   createDemoPairingGateway,
-} from '../../frontend/src/demo/device-pairing-demo.mjs';
-import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.mjs';
+} from '../../frontend/src/demo/device-pairing-demo.ts';
+import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from './initial-state.mjs';
-import { demoSeedVersion } from './seed-version.mjs';
-import { versionedDemoStorage } from './versioned-storage.mjs';
-import { packKitState } from '../api/kit-lifecycle.mjs';
+import { initialRegistryState } from './initial-state.ts';
+import { demoSeedVersion } from './seed-version.ts';
+import { versionedDemoStorage } from './versioned-storage.ts';
+import { packKitState } from '../api/kit-lifecycle.ts';
 
 const key = 'smarthome-sdds-registry-v1';
 test('старый сид, недопустимый статус или отсутствие исполнителя: сбросить только ключ демо и уведомить один раз', () => {

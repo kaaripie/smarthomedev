@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateRegistry } from '../api/http-application.mjs';
+import { validateRegistry } from '../api/http-application.ts';
 
 const updated = {
   kind: 'updated',

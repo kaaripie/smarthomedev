@@ -1,12 +1,12 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox } from '@salutejs/sdds-serv';
-import { catalogV812, model as catalogModel, typeName } from '../template_editor/catalog.mjs';
-import { physicalChannels } from '../template_editor/compatibility.mjs';
-import { LABELS } from './packing.mjs';
-import { downloadBlob, kitDocumentPdfBlob, openBlob, paintSeal, sealPdfBlob } from './kit-pdf.mjs';
-import { makeThumb } from './photo-thumb.mjs';
+import { catalogV812, model as catalogModel, typeName } from '../template_editor/catalog.ts';
+import { physicalChannels } from '../template_editor/compatibility.ts';
+import { LABELS } from './packing.ts';
+import { downloadBlob, kitDocumentPdfBlob, openBlob, paintSeal, sealPdfBlob } from './kit-pdf.ts';
+import { makeThumb } from './photo-thumb.ts';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 
 const cat = catalogV812();

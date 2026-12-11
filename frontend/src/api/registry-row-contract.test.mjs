@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { validateRegistry } from './http-application.mjs';
-import { devicePairingDemoState } from '../demo/device-pairing-demo.mjs';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { validateRegistry } from './http-application.ts';
+import { devicePairingDemoState } from '../demo/device-pairing-demo.ts';
 import {
   EXTERNAL_ROW_FIELDS,
   RESIDENT_ROW_FIELDS,
   externalKitFilter,
   projectRegistryRow,
   registryRowAllowed,
-} from './registry-row-contract.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { buildApartmentReport, reportBytes, reportRow } from '../registry/report.mjs';
-import { readZip } from '../registry/zip-reader.mjs';
-import { filterRegistryRows } from '../registry-view.mjs';
+} from './registry-row-contract.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { buildApartmentReport, reportBytes, reportRow } from '../registry/report.ts';
+import { readZip } from '../registry/zip-reader.ts';
+import { filterRegistryRows } from '../registry-view.ts';
 
 // Контракт строки реестра по стороне и типу состояния: внешний реестр застройщика
 // (dev/manager) и архивная строка «У жителя» — allowlist, без живого состояния приборов,

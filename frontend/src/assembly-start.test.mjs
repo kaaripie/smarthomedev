@@ -1,10 +1,10 @@
-import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from './api/kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApi } from './api/demo.mjs';
-import { createDemoApplicationApi } from './demo/application-api.mjs';
-import { freshCabinetState, initialRegistryState } from './demo/initial-state.mjs';
-import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
+import { createDemoApi } from './api/demo.ts';
+import { createDemoApplicationApi } from './demo/application-api.ts';
+import { freshCabinetState, initialRegistryState } from './demo/initial-state.ts';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.ts';
 
 function fixture() {
   const state = initialRegistryState();

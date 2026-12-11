@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headStageDemoState } from '../demo/head-stage-api.mjs';
-import { devicePairingReason } from '../api/device-pairing.mjs';
-import { workSessionReason } from '../api/work-session.mjs';
-import { headBindingReason } from '../api/head-binding.mjs';
-import { assemblyStage } from '../assembly-route.mjs';
+import { headStageDemoState } from '../demo/head-stage-api.ts';
+import { devicePairingReason } from '../api/device-pairing.ts';
+import { workSessionReason } from '../api/work-session.ts';
+import { headBindingReason } from '../api/head-binding.ts';
+import { assemblyStage } from '../assembly-route.ts';
 
 // Один предикат для маршрута мастера и серверных причин UC-06/07/08 (поиск, настройки, проверки
 // идут через devicePairingReason → workSessionReason).

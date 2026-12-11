@@ -10,7 +10,7 @@ import {
   normalizeSearch,
   templateStateOf,
   templateStates,
-} from './registry-view.mjs';
+} from './registry-view.ts';
 
 const rows = [
   { id: 'a', number: '001', kitKey: 'design', templateLabel: 'Не назначен' },

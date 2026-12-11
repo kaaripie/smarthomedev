@@ -1,6 +1,6 @@
 import { NegativeNotice } from './notify.jsx';
-import { demoBuild } from './build-mode.mjs';
-import { installerTools } from './installer-tools.mjs';
+import { demoBuild } from './build-mode.ts';
+import { installerTools } from './installer-tools.ts';
 // UC-06: первичная привязка Hn на этапе «Головные устройства» (эталон v8.12: flowHeadPanel,
 // speakerBindingHTML, flowHubCards, flowHeadWrong). Только через API ЛК; действия УД в демо
 // явно эмулируются («Тест прототипа», «эмулировать успешную привязку»).
@@ -12,7 +12,7 @@ import {
   dependentsReset,
   hubHomeStep,
   hubsFound,
-} from './api/head-binding.mjs';
+} from './api/head-binding.ts';
 import { RegistryModal } from './registry/RegistryModal.jsx';
 import './head-binding.css';
 

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoStore } from '../api/demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { createHttpApplicationApi } from '../api/http-application.mjs';
+import { createDemoStore } from '../api/demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { createHttpApplicationApi } from '../api/http-application.ts';
 import {
   createResidentInvitationMethods,
   createResidentPublicMethods,
-} from '../resident/invitation-methods.mjs';
+} from '../resident/invitation-methods.ts';
 
 test('UC20 appends receipt in same store; before and after read exactly the same readiness record', async () => {
   const map = new Map(),

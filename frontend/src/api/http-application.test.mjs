@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { applicationRoutes, createHttpApplicationApi } from './http-application.mjs';
-import { createApplicationApi, createLazyApplicationApi } from './application.mjs';
-import { serviceRequestRoutes } from '../shipments_service/service-routes.mjs';
+import { applicationRoutes, createHttpApplicationApi } from './http-application.ts';
+import { createApplicationApi, createLazyApplicationApi } from './application.ts';
+import { serviceRequestRoutes } from '../shipments_service/service-routes.ts';
 import {
   serviceCommandDto,
   serviceScope,
   serviceViewDto,
-} from '../shipments_service/fixtures/service-contract.test-data.mjs';
-import { STAFF_INVITATION_QUERIES } from './staff-invitation-contract.mjs';
+} from '../shipments_service/fixtures/service-contract.test-data.ts';
+import { STAFF_INVITATION_QUERIES } from './staff-invitation-contract.ts';
 
 const session = {
   actorId: 'server-user',

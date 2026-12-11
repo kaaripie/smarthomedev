@@ -1,10 +1,10 @@
 // UC-18 «Сервис» в опубликованном кабинете R4: страницы кабинета → application API ЛК
 // (демо-эмулятор с доверенной сессией демо-логина). Без стенда и без обращений к УД.
-import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
 import { pickSelect } from '../helpers/select.mjs';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
-import { serviceInviteBlocker } from '../../frontend/src/shipments_service/service-rules.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
+import { serviceInviteBlocker } from '../../frontend/src/shipments_service/service-rules.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';

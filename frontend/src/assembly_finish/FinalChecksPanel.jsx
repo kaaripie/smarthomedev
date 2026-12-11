@@ -1,7 +1,7 @@
 import { ScenarioRecipe } from './ScenarioRecipe.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
-import { FINAL_TEXT } from '../scenarios/texts.mjs';
+import { FINAL_TEXT } from '../scenarios/texts.ts';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 
 const RUN_TEXT = {

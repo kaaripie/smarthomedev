@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { BodyS, BodyXS, Button, H4, H5, Modal, TextField } from '@salutejs/sdds-serv';
-import { newTypeGroups } from './catalog.mjs';
+import { newTypeGroups } from './catalog.ts';
 import {
   addDialogState,
   checkDialogModel,
@@ -8,7 +8,7 @@ import {
   initialAddType,
   MESSAGES,
   logicalPositions,
-} from './compatibility.mjs';
+} from './compatibility.ts';
 import { Pick } from './Pick.jsx';
 
 /** Модалка SDDS в принятом в репозитории виде (как ShipmentModal). */

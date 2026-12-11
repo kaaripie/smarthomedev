@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { migrateRegistryState } from '../../frontend/src/api/registry-state.mjs';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { migrateRegistryState } from '../../frontend/src/api/registry-state.ts';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 for (const width of [768, 1280, 1440]) {

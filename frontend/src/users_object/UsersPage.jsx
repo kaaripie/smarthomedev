@@ -5,8 +5,8 @@ import React, { useRef, useState } from 'react';
 import { Button, Select, TextField } from '@salutejs/sdds-serv';
 import { Dialog, ErrorNote, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import { TeamEditorDialog } from './TeamEditorDialog.jsx';
-import { teamUi } from './team-texts.mjs';
-import { ui } from './texts.mjs';
+import { teamUi } from './team-texts.ts';
+import { ui } from './texts.ts';
 import './users-object.css';
 
 // SDDS Select не показывает пустое значение; '' в контракте = «Все роли».

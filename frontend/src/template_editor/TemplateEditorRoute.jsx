@@ -5,12 +5,12 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@salutejs/sdds-serv';
-import { templateEditorScenarioHooks } from '../scenarios/v8_12.mjs';
+import { templateEditorScenarioHooks } from '../scenarios/v8_12.ts';
 import { ScenariosTab } from '../scenarios/ScenariosTab.jsx';
 import { ChecksTab } from '../scenarios/ChecksTab.jsx';
-import { createTemplateEditorApplicationClient } from './application-methods.mjs';
+import { createTemplateEditorApplicationClient } from './application-methods.ts';
 import { TemplateEditorPage } from './TemplateEditorPage.jsx';
-import { createLeaveGuard } from './leave-guard.mjs';
+import { createLeaveGuard } from './leave-guard.ts';
 
 const ROUTE = /^#\/objects\/([^/]+)\/templates\/([^/?#]+)$/;
 

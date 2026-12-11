@@ -4,11 +4,11 @@
 // inviteOwner/usableInvitation v8.12 и producer resident/invitation-methods.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { createDemoPublicLk } from '../resident/demo/public-lk.mjs';
-import { createResidentApi } from '../resident/resident-api.mjs';
-import { createHttpApplicationApi } from './http-application.mjs';
-import { staffInvitationResponseMatches as matches } from './staff-invitation-contract.mjs';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { createDemoPublicLk } from '../resident/demo/public-lk.ts';
+import { createResidentApi } from '../resident/resident-api.ts';
+import { createHttpApplicationApi } from './http-application.ts';
+import { staffInvitationResponseMatches as matches } from './staff-invitation-contract.ts';
 
 const START = Date.parse('2026-12-08T12:00:00Z');
 const OBJECT = 'o1';

@@ -2,7 +2,7 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
-import { ui } from './texts.mjs';
+import { ui } from './texts.ts';
 
 // Чтение через API: устаревшие ответы отбрасываются, ошибки показываются, reload() – повтор.
 export function useApiQuery(load, deps) {

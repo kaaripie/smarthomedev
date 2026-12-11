@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTemplateMethods } from './application-methods.mjs';
-import { apartmentLayoutNotices } from './layout-notices.mjs';
-import { templatesState } from './fixtures/templates-state.mjs';
+import { createTemplateMethods } from './application-methods.ts';
+import { apartmentLayoutNotices } from './layout-notices.ts';
+import { templatesState } from './fixtures/templates-state.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

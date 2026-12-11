@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { createHttpApplicationApi } from '../api/http-application.mjs';
-import { usersObjectRequestFields, usersObjectRoutes } from './routes.mjs';
+import { createHttpApplicationApi } from '../api/http-application.ts';
+import { usersObjectRequestFields, usersObjectRoutes } from './routes.ts';
 
 const OBJECTS = { o1: 'Объект 1', o2: 'Объект 2', o3: 'Отель 1' };
 

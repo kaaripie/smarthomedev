@@ -6,8 +6,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { Dialog, ErrorNote, FilterSelect, Loading, RoleBadges } from './common.jsx';
 import { EmployeeFormDialog } from './EmployeeDialogs.jsx';
-import { teamSummary, teamUi } from './team-texts.mjs';
-import { ui } from './texts.mjs';
+import { teamSummary, teamUi } from './team-texts.ts';
+import { ui } from './texts.ts';
 
 const matches = (p, q, role) =>
   (!role || p.roles.includes(role)) &&

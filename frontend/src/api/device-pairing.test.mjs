@@ -1,4 +1,4 @@
-import { unpackStoredKitState } from './kit-lifecycle.mjs';
+import { unpackStoredKitState } from './kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,13 +7,13 @@ import {
   finishFlowAdapter,
   PAIRING_TEXT,
   statusElsewhere,
-} from './device-pairing.mjs';
+} from './device-pairing.ts';
 import {
   createDemoDevicePairingApi,
   createDemoPairingGateway,
   devicePairingDemoState,
-} from '../demo/device-pairing-demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
+} from '../demo/device-pairing-demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 

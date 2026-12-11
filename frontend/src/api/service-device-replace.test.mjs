@@ -4,29 +4,29 @@
 // заявка застройщика → решение и назначение (РП) → начало сервиса (наладчик) →
 // «Заменить устройство» → повторная наладка и проверки → завершение сервиса без повторной упаковки.
 // Отрицательные проверки единого предиката — на копии реального состояния после начала сервиса.
-import { unpackStoredKitState } from './kit-lifecycle.mjs';
+import { unpackStoredKitState } from './kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi } from './application.mjs';
-import { assemblyManifest, preparationChecks } from './assembly-start.mjs';
-import { registryForWorkspace } from '../cabinet-route.mjs';
-import { headIdentityState } from './work-session.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { devicePairingReason, devicePairingView, finishFlowAdapter } from './device-pairing.mjs';
+import { createApplicationApi } from './application.ts';
+import { assemblyManifest, preparationChecks } from './assembly-start.ts';
+import { registryForWorkspace } from '../cabinet-route.ts';
+import { headIdentityState } from './work-session.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { devicePairingReason, devicePairingView, finishFlowAdapter } from './device-pairing.ts';
 import {
   clientServiceAssemblyContext,
   publicServiceContexts,
   serviceAssemblyContext,
   SERVICE_CONTEXT_TEXT,
-} from './service-assembly.mjs';
+} from './service-assembly.ts';
 import {
   assemblyFinishView,
   finishFlowAdapterFrom,
   finishGate,
-} from '../assembly_finish/projection.mjs';
-import { finishDemoState } from '../assembly_finish/test-fixtures.mjs';
-import { assemblyStage } from '../assembly-route.mjs';
-import { validateRegistry } from './http-application.mjs';
+} from '../assembly_finish/projection.ts';
+import { finishDemoState } from '../assembly_finish/test-fixtures.ts';
+import { assemblyStage } from '../assembly-route.ts';
+import { validateRegistry } from './http-application.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const ID = 'a2';

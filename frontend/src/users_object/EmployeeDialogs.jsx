@@ -13,7 +13,7 @@ import {
   toggleIn,
   useApiQuery,
 } from './common.jsx';
-import { teamUi } from './team-texts.mjs';
+import { teamUi } from './team-texts.ts';
 
 function Input({ label, value, onChange, maxLength, placeholder, type = 'text' }) {
   return (

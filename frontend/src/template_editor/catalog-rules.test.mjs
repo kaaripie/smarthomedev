@@ -9,7 +9,7 @@ import {
   newTypeGroups,
   positionTypeForModel,
   validateCatalog,
-} from './catalog.mjs';
+} from './catalog.ts';
 import {
   availableModels,
   channelLabel,
@@ -19,8 +19,8 @@ import {
   physicalChannels,
   planModelChange,
   supportsModel,
-} from './compatibility.mjs';
-import { createDeviceCatalog } from '../scenarios/catalog.mjs';
+} from './compatibility.ts';
+import { createDeviceCatalog } from '../scenarios/catalog.ts';
 
 const ch = (...labels) => labels.map((label, i) => ({ index: i + 1, label, short: 'к' + (i + 1) }));
 function fixture() {
@@ -348,7 +348,7 @@ test('каталог сценариев: поведение, каналы, ти�
 });
 
 test('рабочий справочник: только прикладные поля, без служебных метаданных', async () => {
-  const { DEVICE_CATALOG } = await import('./device-catalog.mjs');
+  const { DEVICE_CATALOG } = await import('./device-catalog.ts');
   const keys = (list) => [...new Set(list.flatMap((x) => Object.keys(x)))].sort();
   assert.deepEqual(Object.keys(DEVICE_CATALOG).sort(), [
     'catalogVersion',

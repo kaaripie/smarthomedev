@@ -1,30 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { ensureUsersObjectState } from '../users_object/methods.mjs';
-import { headIdentityState, createWorkSessionMethods } from './work-session.mjs';
-import { headMarkingState } from './head-marking.mjs';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { ensureUsersObjectState } from '../users_object/methods.ts';
+import { headIdentityState, createWorkSessionMethods } from './work-session.ts';
+import { headMarkingState } from './head-marking.ts';
 import {
   HEAD_BINDING_TEXT as T,
   createHeadBindingMethods,
   headBindingRoutes,
   headBindingView,
-} from './head-binding.mjs';
+} from './head-binding.ts';
 import {
   assemblyManifest,
   createAssemblyStartMethods,
   preparationChecks,
-} from './assembly-start.mjs';
-import { createHeadMarkingMethods } from './head-marking.mjs';
+} from './assembly-start.ts';
+import { createHeadMarkingMethods } from './head-marking.ts';
 import {
   DEMO_ACCOUNTS,
   createDemoHeadGateway,
   createHeadBindingDemoMethods,
-} from '../demo/head-binding-demo.mjs';
-import { headStageState } from './head-stage.mjs';
-import { applicationRoutes } from './http-application.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { registryForWorkspace } from '../cabinet-route.mjs';
+} from '../demo/head-binding-demo.ts';
+import { headStageState } from './head-stage.ts';
+import { applicationRoutes } from './http-application.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { registryForWorkspace } from '../cabinet-route.ts';
 
 class E extends Error {
   constructor(code, message) {

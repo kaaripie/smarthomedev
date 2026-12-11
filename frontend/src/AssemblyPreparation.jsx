@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { BodyS, Button, Card, Checkbox, H5, Table } from '@salutejs/sdds-serv';
-import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
-import { deviceModel } from './api/device-models.mjs';
-import { objectOf } from './assembly_finish/kit-document.mjs';
-import { apartmentMeta } from './registry/apartment-params.mjs';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.ts';
+import { deviceModel } from './api/device-models.ts';
+import { objectOf } from './assembly_finish/kit-document.ts';
+import { apartmentMeta } from './registry/apartment-params.ts';
 import { ClaimApartment } from './ClaimApartment.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 

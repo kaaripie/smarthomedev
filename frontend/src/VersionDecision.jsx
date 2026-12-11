@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, H5, TextField } from '@salutejs/sdds-serv';
-import { decisionTarget } from './decision-view.mjs';
-import { serviceDecisionWait, approvalWaitText } from './template-versions.mjs';
+import { decisionTarget } from './decision-view.ts';
+import { serviceDecisionWait, approvalWaitText } from './template-versions.ts';
 
 const workLabel = (kind) =>
   kind === 'service' ? 'Сервис' : kind === 'rework' ? 'Доработка' : 'Работы по сборке';

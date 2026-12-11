@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeadStageMethods, headStageState } from './head-stage.mjs';
-import { createHeadStageApi, headStageDemoState } from '../demo/head-stage-api.mjs';
-import { createHeadMarkingMethods } from './head-marking.mjs';
-import { createWorkSessionMethods, headIdentityState } from './work-session.mjs';
+import { createHeadStageMethods, headStageState } from './head-stage.ts';
+import { createHeadStageApi, headStageDemoState } from '../demo/head-stage-api.ts';
+import { createHeadMarkingMethods } from './head-marking.ts';
+import { createWorkSessionMethods, headIdentityState } from './work-session.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

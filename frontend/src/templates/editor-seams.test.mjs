@@ -1,9 +1,9 @@
 // Швы редактора и области templates (proto showVersionReport / versionDecisions 8.12).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTemplateMethods } from './application-methods.mjs';
-import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
-import { templatesState } from './fixtures/templates-state.mjs';
+import { createTemplateMethods } from './application-methods.ts';
+import { createTemplateEditorMethods } from '../template_editor/application-methods.ts';
+import { templatesState } from './fixtures/templates-state.ts';
 import { readFileSync } from 'node:fs';
 
 class ApiError extends Error {

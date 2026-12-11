@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishFlowAdapter } from '../api/device-pairing.mjs';
-import { assemblyCompletionBlocker } from './completion.mjs';
-import { assemblyFinishView, finishFlowAdapterFrom, finishGate } from './projection.mjs';
-import { finishDemoState, T0 } from './test-fixtures.mjs';
-import { createAssemblyFinishMethods, demoScenarioRunner } from './methods.mjs';
-import { createMemoryPhotoBlobs } from './photo-blobs.mjs';
+import { finishFlowAdapter } from '../api/device-pairing.ts';
+import { assemblyCompletionBlocker } from './completion.ts';
+import { assemblyFinishView, finishFlowAdapterFrom, finishGate } from './projection.ts';
+import { finishDemoState, T0 } from './test-fixtures.ts';
+import { createAssemblyFinishMethods, demoScenarioRunner } from './methods.ts';
+import { createMemoryPhotoBlobs } from './photo-blobs.ts';
 
 // Защитные классы мастера на реальном адаптере UC-08 (не на тестовом defaultFlowAdapter).
 const flow = finishFlowAdapterFrom(finishFlowAdapter);

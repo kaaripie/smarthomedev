@@ -1,4 +1,4 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, BodyXS, Button, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
 import {
@@ -7,14 +7,14 @@ import {
   templateEditorHref,
 } from '../template_editor/TemplateEditorRoute.jsx';
 import { CabinetTable } from '../CabinetData.jsx';
-import { catalogV812 } from '../template_editor/catalog.mjs';
+import { catalogV812 } from '../template_editor/catalog.ts';
 import { VersionReport } from './VersionReport.jsx';
-import { configDiff, reportRows } from './report.mjs';
-import { PUBLISH_TEXTS } from './publish.mjs';
-import { DECISION_TEXTS } from './decisions.mjs';
+import { configDiff, reportRows } from './report.ts';
+import { PUBLISH_TEXTS } from './publish.ts';
+import { DECISION_TEXTS } from './decisions.ts';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
-import { deleteDraftTexts, previousPublished } from './editor-flow.mjs';
-import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.mjs';
+import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
 import './templates.css';
 
 /**

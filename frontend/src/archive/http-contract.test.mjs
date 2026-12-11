@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { createHttpApplicationApi } from '../api/http-application.mjs';
+import { createHttpApplicationApi } from '../api/http-application.ts';
 
 // Independently authored wire specimen. Not constructed with archiveProjection,
 // captureReadyRecord, kitDocumentModel, createDemoApplicationApi or browser storage.

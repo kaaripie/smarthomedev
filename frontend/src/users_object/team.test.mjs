@@ -2,10 +2,10 @@
 // Самодостаточно: только модули области и общее состояние эмулятора.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError } from '../api/demo.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { createUsersObjectMethods, ensureUsersObjectState } from './methods.mjs';
-import { teamMessages, teamUi } from './team-texts.mjs';
+import { ApiError } from '../api/demo.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { createUsersObjectMethods, ensureUsersObjectState } from './methods.ts';
+import { teamMessages, teamUi } from './team-texts.ts';
 
 function harness(mutate = () => {}) {
   let state = ensureUsersObjectState(initialRegistryState());

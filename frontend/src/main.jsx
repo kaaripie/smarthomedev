@@ -16,19 +16,19 @@ import {
   PopupProvider,
 } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
-import { useRegistry } from './useRegistry.mjs';
+import { useRegistry } from './useRegistry.ts';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
 import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
-import { reportAccess } from './registry/report.mjs';
+import { reportAccess } from './registry/report.ts';
 import { AddApartmentDialog } from './registry/AddApartmentDialog.jsx';
 import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
-import { apartmentMeta, engineerCapable } from './registry/apartment-params.mjs';
+import { apartmentMeta, engineerCapable } from './registry/apartment-params.ts';
 import { NotificationsProvider } from '@salutejs/sdds-serv';
 import { CabinetNotifyScope, useCabinetNotify } from './notify.jsx';
-import { notifyFailure } from './notice-channel.mjs';
+import { notifyFailure } from './notice-channel.ts';
 import { Cabinet } from './Cabinet.jsx';
-import { registryForWorkspace } from './cabinet-route.mjs';
+import { registryForWorkspace } from './cabinet-route.ts';
 import { RegistrySelect as Pick } from './registry/RegistrySelect.jsx';
 import {
   filterRegistryRows,
@@ -40,17 +40,17 @@ import {
   templateViews,
   projectionLag,
   templateStates,
-} from './registry-view.mjs';
+} from './registry-view.ts';
 import './styles.css';
 import './installer-card.css';
-import { demoBuild } from './build-mode.mjs';
-import { parseResidentRoute } from './resident/route.mjs';
+import { demoBuild } from './build-mode.ts';
+import { parseResidentRoute } from './resident/route.ts';
 import { useResidentRegistry } from './resident/ResidentRegistry.jsx';
 import {
   DEVELOPER_DEFAULT_TAB,
   DEVELOPER_TABS,
   developerTabMatches,
-} from './resident/developer-tabs.mjs';
+} from './resident/developer-tabs.ts';
 
 // Публичные страницы жителя загружаются отдельно и не получают сессию сотрудника.
 const ResidentApp = lazy(() =>

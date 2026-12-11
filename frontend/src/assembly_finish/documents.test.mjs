@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pdfChunks, sealPageSize, wrapChars, wrapWords } from './kit-pdf.mjs';
-import { kitDocumentModel, PROCEDURE, sealModel } from './kit-document.mjs';
-import { finishDemoState } from './test-fixtures.mjs';
+import { pdfChunks, sealPageSize, wrapChars, wrapWords } from './kit-pdf.ts';
+import { kitDocumentModel, PROCEDURE, sealModel } from './kit-document.ts';
+import { finishDemoState } from './test-fixtures.ts';
 
 const text = (chunks) =>
   chunks.map((c) => (typeof c === 'string' ? c : new TextDecoder('latin1').decode(c))).join('');

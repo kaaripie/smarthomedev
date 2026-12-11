@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { crc32, xlsxBytes } from './xlsx.mjs';
-import { readXlsxZip, xlsxRows } from './xlsx-read.mjs';
-import { importTemplateSheets } from './apartment-rules.mjs';
+import { crc32, xlsxBytes } from './xlsx.ts';
+import { readXlsxZip, xlsxRows } from './xlsx-read.ts';
+import { importTemplateSheets } from './apartment-rules.ts';
 
 const enc = new TextEncoder();
 

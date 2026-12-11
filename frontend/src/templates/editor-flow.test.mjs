@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deleteDraftTexts, previousPublished } from './editor-flow.mjs';
-import { createTemplateMethods } from './application-methods.mjs';
-import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
-import { leaveConfirmed, setLeaveGuard } from '../leave-guard.mjs';
-import { templatesState } from './fixtures/templates-state.mjs';
+import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
+import { createTemplateMethods } from './application-methods.ts';
+import { createTemplateEditorMethods } from '../template_editor/application-methods.ts';
+import { leaveConfirmed, setLeaveGuard } from '../leave-guard.ts';
+import { templatesState } from './fixtures/templates-state.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

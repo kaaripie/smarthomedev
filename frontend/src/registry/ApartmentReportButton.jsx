@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '@salutejs/sdds-serv';
-import { REPORT_TITLE, buildApartmentReport, reportBytes } from './report.mjs';
-import { downloadBytes } from './download.mjs';
+import { REPORT_TITLE, buildApartmentReport, reportBytes } from './report.ts';
+import { downloadBytes } from './download.ts';
 import './registry.css';
 
 // Кнопка «Сохранить отчёт» в шапке реестра. rows — все строки, полученные из API ЛК

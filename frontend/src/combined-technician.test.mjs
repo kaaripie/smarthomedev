@@ -1,13 +1,13 @@
-import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from './api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi } from './api/application.mjs';
-import { assemblyManifest, preparationChecks } from './api/assembly-start.mjs';
-import { initialRegistryState } from './demo/initial-state.mjs';
-import { ensureUsersObjectState } from './users_object/methods.mjs';
-import { registryForWorkspace } from './cabinet-route.mjs';
-import { filterRegistryRows } from './registry-view.mjs';
-import { technicianAccess } from './technician-access.mjs';
+import { createApplicationApi } from './api/application.ts';
+import { assemblyManifest, preparationChecks } from './api/assembly-start.ts';
+import { initialRegistryState } from './demo/initial-state.ts';
+import { ensureUsersObjectState } from './users_object/methods.ts';
+import { registryForWorkspace } from './cabinet-route.ts';
+import { filterRegistryRows } from './registry-view.ts';
+import { technicianAccess } from './technician-access.ts';
 
 const key = 'smarthome-sdds-registry-v1',
   scope = { objectId: 'o1' };

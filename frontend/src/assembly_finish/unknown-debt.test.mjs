@@ -1,15 +1,15 @@
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { devicePositions, pairingSession } from '../api/device-pairing.mjs';
+import { devicePositions, pairingSession } from '../api/device-pairing.ts';
 import {
   createDemoDevicePairingApi,
   createDemoPairingGateway,
   devicePairingDemoState,
-} from '../demo/device-pairing-demo.mjs';
-import { deviceCheckView, positionDone, resetDeviceResults } from '../api/device-checks.mjs';
-import { finishFlowAdapterFrom, finishGate } from './projection.mjs';
-import { finishFlowAdapter } from '../api/device-pairing.mjs';
+} from '../demo/device-pairing-demo.ts';
+import { deviceCheckView, positionDone, resetDeviceResults } from '../api/device-checks.ts';
+import { finishFlowAdapterFrom, finishGate } from './projection.ts';
+import { finishFlowAdapter } from '../api/device-pairing.ts';
 
 // Решение root для среза: неизвестный исход применения настроек — «требуется сверка» конкретного
 // экземпляра, а не брак. Замена другим экземпляром разрешена и не наследует старый результат;

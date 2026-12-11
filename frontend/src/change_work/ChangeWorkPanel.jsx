@@ -1,17 +1,17 @@
 /**
  * UC-12 · Экран исполнения работы по смене шаблона (proto changePanel + changeConfigDialog
  * kind='replace'). Все решения о доступности — из rules.changeWorkView; команды проверяются
- * повторно на стороне ЛК (methods.mjs). Цели и отчёт configDiff — из previewTemplateReplacement
+ * повторно на стороне ЛК (methods.ts). Цели и отчёт configDiff — из previewTemplateReplacement
  * (в реестре только последние версии семейств, а диалогу нужны все опубликованные шаблоны).
  */
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
-import { TEXT, changeWorkView } from './rules.mjs';
-import { useReplacementPreview } from './useReplacementPreview.mjs';
-import { finishFlowAdapterFrom, finishGate } from '../assembly_finish/projection.mjs';
-import { finishFlowAdapter } from '../api/device-pairing.mjs';
+import { TEXT, changeWorkView } from './rules.ts';
+import { useReplacementPreview } from './useReplacementPreview.ts';
+import { finishFlowAdapterFrom, finishGate } from '../assembly_finish/projection.ts';
+import { finishFlowAdapter } from '../api/device-pairing.ts';
 import './change-work.css';
 
 const flow = finishFlowAdapterFrom(finishFlowAdapter);

@@ -6,7 +6,7 @@ import './registry-view.test.mjs';
 import './api.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed, can, stage, reason, applyBatch, inTab } from './domain.mjs';
+import { seed, can, stage, reason, applyBatch, inTab } from './domain.ts';
 test('roles: templates only engineer, workers include admin', () => {
   assert.equal(can('rp', 'template'), false);
   assert.equal(can('engineer', 'template'), true);

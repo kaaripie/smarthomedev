@@ -2,13 +2,13 @@
 // ответ сохранения не перезаписывает более поздний черновик и не снимает признак изменений.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTemplateMethods } from '../templates/application-methods.mjs';
+import { createTemplateMethods } from '../templates/application-methods.ts';
 import {
   createTemplateEditorApplicationClient,
   createTemplateEditorMethods,
-} from './application-methods.mjs';
-import { createEditorSession } from './editor-session.mjs';
-import { templatesState } from '../templates/fixtures/templates-state.mjs';
+} from './application-methods.ts';
+import { createEditorSession } from './editor-session.ts';
+import { templatesState } from '../templates/fixtures/templates-state.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

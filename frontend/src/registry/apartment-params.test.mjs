@@ -1,19 +1,19 @@
 // «Параметры квартиры» (v8.12 canEditApartmentParams/saveApartmentParams) на границе API ЛК:
 // роль и объект только из сессии, состояния квартиры, порядок проверок, ревизия без частичной
 // записи, перечитывание после перезагрузки, отражение в реестре и отчёте.
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { applicationRoutes, createHttpApplicationApi } from '../api/http-application.mjs';
-import { registryForWorkspace } from '../cabinet-route.mjs';
-import { buildApartmentReport, REPORT_COLUMNS } from './report.mjs';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { applicationRoutes, createHttpApplicationApi } from '../api/http-application.ts';
+import { registryForWorkspace } from '../cabinet-route.ts';
+import { buildApartmentReport, REPORT_COLUMNS } from './report.ts';
 import {
   apartmentMeta,
   apartmentParamsError,
   canEditApartmentParams,
   paramsTexts,
-} from './apartment-params.mjs';
+} from './apartment-params.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function storage() {

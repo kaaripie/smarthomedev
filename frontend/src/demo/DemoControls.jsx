@@ -1,6 +1,6 @@
 import React from 'react';
 import { BodyS, Button, Dropdown, Select } from '@salutejs/sdds-serv';
-import { roles } from '../domain.mjs';
+import { roles } from '../domain.ts';
 
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
   const options = accounts.map((account) => ({

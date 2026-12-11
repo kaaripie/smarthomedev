@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
 import { Dialog, ErrorNote, Field, Heading, Loading, useApiQuery } from './common.jsx';
-import { ui } from './texts.mjs';
+import { ui } from './texts.ts';
 import './users-object.css';
 
 function Input({ label, value, onChange, maxLength, readOnly, disabled }) {

@@ -2,10 +2,10 @@
 // идентичности, обязательная ревизия в ответе на команду. Сервер Go повторяет эти правила.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applicationRoutes, createHttpApplicationApi } from '../api/http-application.mjs';
-import { createLazyApplicationApi } from '../api/application.mjs';
-import { residentInvitationRequestFields, residentInvitationRoutes } from './routes.mjs';
-import { createResidentInvitationMethods } from './invitation-methods.mjs';
+import { applicationRoutes, createHttpApplicationApi } from '../api/http-application.ts';
+import { createLazyApplicationApi } from '../api/application.ts';
+import { residentInvitationRequestFields, residentInvitationRoutes } from './routes.ts';
+import { createResidentInvitationMethods } from './invitation-methods.ts';
 
 function fakeFetch(respond) {
   const calls = [];

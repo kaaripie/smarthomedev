@@ -1,7 +1,7 @@
 // Сквозь демо-адаптер ЛК (тот же путь, что UI): поля сессии не перетирают данные команд.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
 
 function adapter() {
   const mem = new Map();

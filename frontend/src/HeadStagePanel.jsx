@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
-import { deviceModel } from './api/device-models.mjs';
+import { deviceModel } from './api/device-models.ts';
 import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
 import { headBadge, HeadBindingPanel } from './HeadBindingPanel.jsx';

@@ -3,15 +3,15 @@
 // не дополняются. Ожидания по названиям – для примеров этого сида, правила – по 8.12.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateRegistryState } from './registry-state.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { assemblyManifest } from './assembly-start.mjs';
-import { createDemoApi } from './demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { can } from '../domain.mjs';
-import { catalogV812 } from '../template_editor/catalog.mjs';
-import { validateTemplate } from '../template_editor/validate.mjs';
-import { templateEditorScenarioHooks } from '../scenarios/v8_12.mjs';
+import { migrateRegistryState } from './registry-state.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { assemblyManifest } from './assembly-start.ts';
+import { createDemoApi } from './demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { can } from '../domain.ts';
+import { catalogV812 } from '../template_editor/catalog.ts';
+import { validateTemplate } from '../template_editor/validate.ts';
+import { templateEditorScenarioHooks } from '../scenarios/v8_12.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function storage(value) {

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApi } from './api/demo.mjs';
-import { initialRegistryState } from './demo/initial-state.mjs';
-import { headIdentityState } from './api/work-session.mjs';
+import { createDemoApi } from './api/demo.ts';
+import { initialRegistryState } from './demo/initial-state.ts';
+import { headIdentityState } from './api/work-session.ts';
 
 function setup(patch = {}) {
   const state = initialRegistryState();

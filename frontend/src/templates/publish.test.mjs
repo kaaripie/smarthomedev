@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTemplateMethods } from './application-methods.mjs';
-import { PUBLISH_TEXTS } from './publish.mjs';
-import { DECISION_TEXTS } from './decisions.mjs';
-import { changeWorkCategories, configDiff, REPORT_TEXTS } from './report.mjs';
-import { createTemplateEditorMethods } from '../template_editor/application-methods.mjs';
-import { createTemplateEditorApplicationClient } from '../template_editor/application-methods.mjs';
-import { createEditorSession } from '../template_editor/editor-session.mjs';
-import { catalogV812 } from '../template_editor/catalog.mjs';
-import { templatesState } from './fixtures/templates-state.mjs';
+import { createTemplateMethods } from './application-methods.ts';
+import { PUBLISH_TEXTS } from './publish.ts';
+import { DECISION_TEXTS } from './decisions.ts';
+import { changeWorkCategories, configDiff, REPORT_TEXTS } from './report.ts';
+import { createTemplateEditorMethods } from '../template_editor/application-methods.ts';
+import { createTemplateEditorApplicationClient } from '../template_editor/application-methods.ts';
+import { createEditorSession } from '../template_editor/editor-session.ts';
+import { catalogV812 } from '../template_editor/catalog.ts';
+import { templatesState } from './fixtures/templates-state.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

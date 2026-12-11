@@ -12,8 +12,8 @@ import {
   RosterObjectsDialog,
 } from './EmployeeDialogs.jsx';
 import { AccountRolesDialog } from './UsersPage.jsx';
-import { teamUi } from './team-texts.mjs';
-import { ui } from './texts.mjs';
+import { teamUi } from './team-texts.ts';
+import { ui } from './texts.ts';
 import './users-object.css';
 
 function EmployeeObjects({ item }) {

@@ -1,7 +1,7 @@
 import { NegativeNotice } from './notify.jsx';
 import React, { useRef, useState } from 'react';
 import { BodyS, Button } from '@salutejs/sdds-serv';
-import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.mjs';
+import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.ts';
 
 export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
   const frame = useRef(null);

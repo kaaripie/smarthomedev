@@ -1,11 +1,11 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 // Страница «Отгрузки» (UC-17). Эталон – прототип v8.12: shipments(), openShipmentForm,
 // confirmShipment, finishShipment, showShipmentChanged. Все данные и решения – только через
 // операции API ЛК (listShipmentCandidates, listShipments, checkShipment, createShipment);
 // компонент не обращается к УД и не вычисляет готовность сам – показывает ответ сервера.
 import { NegativeNotice } from '../notify.jsx';
 import { CabinetTable } from '../CabinetData.jsx';
-import { formatCalendarDate } from '../cabinet-dates.mjs';
+import { formatCalendarDate } from '../cabinet-dates.ts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
@@ -26,7 +26,7 @@ import {
   shipmentTexts,
   validateShipmentDraft,
   isShipmentDate,
-} from './shipment-rules.mjs';
+} from './shipment-rules.ts';
 import './shipments.css';
 
 const pad = (value) => String(value).padStart(2, '0');

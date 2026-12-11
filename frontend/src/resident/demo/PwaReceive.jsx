@@ -1,12 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { residentApi as defaultApi } from '../resident-api.mjs';
+import { residentApi as defaultApi } from '../resident-api.ts';
 import {
   ResidentScreen,
   failureOf,
   usePublicResource,
   useSecretPageHead,
 } from '../ResidentApp.jsx';
-import { receiptScreen, technicalScreen } from '../view.mjs';
+import { receiptScreen, technicalScreen } from '../view.ts';
 
 // Эмуляция PWA «Салют» по ссылке получения дома (#/receive/<token>) — только демо-сборка.
 // В продукте эту страницу показывает приложение Салют, а факт получения приходит в ЛК от УД.

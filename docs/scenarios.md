@@ -46,6 +46,6 @@
 
 ## Дополнение к HTTP-контракту базового среза
 
-Новые POST-маршруты: `/commands/update-apartment-params` для `apartmentId, floor, section, extra, expectedRevision`; `/previews/manual-return` для проверки доступа и состояния по `objectId, rowId`; `/commands/start-manual-return` для `objectId, rowId, basis, expectedRevision`. Идентичность и объект проверяет сервер: поля сессии из JSON не являются полномочиями. Подробные правила сверяются с [параметрами](../frontend/src/registry/apartment-params.mjs) и [возвратом до отгрузки](../frontend/src/returns/manual-return.mjs).
+Новые POST-маршруты: `/commands/update-apartment-params` для `apartmentId, floor, section, extra, expectedRevision`; `/previews/manual-return` для проверки доступа и состояния по `objectId, rowId`; `/commands/start-manual-return` для `objectId, rowId, basis, expectedRevision`. Идентичность и объект проверяет сервер: поля сессии из JSON не являются полномочиями. Подробные правила сверяются с [параметрами](../frontend/src/registry/apartment-params.ts) и [возвратом до отгрузки](../frontend/src/returns/manual-return.ts).
 
 Открытый долг доступности: окно назначения сотрудника на SDDS SmallModal не гарантирует `role=dialog` и доступное имя. Не путать успешный тест по другим селекторам с выполнением требований доступности. Статический Pages не подтверждает прямой серверный запрет: отдельный loopback проверяет синтетические HTTP-сессии, а не авторизацию этой же квартиры на Go-сервере.

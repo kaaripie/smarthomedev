@@ -6,9 +6,9 @@ import {
   isOpenServiceRequest,
   serviceStatusLabel,
   validateServiceRequest,
-} from './service-rules.mjs';
-import { createServiceRequestMethods, createServiceRequestService } from './service-api.mjs';
-import { serviceHarnessState } from './fixtures/service-state.test-data.mjs';
+} from './service-rules.ts';
+import { createServiceRequestMethods, createServiceRequestService } from './service-api.ts';
+import { serviceHarnessState } from './fixtures/service-state.test-data.ts';
 
 class ApiError extends Error {
   constructor(code, message) {
@@ -446,7 +446,7 @@ test('демо-адаптер: роль из вызова, область – и
 });
 
 test('связанная с обновлением заявка: создаёт scenarios, решает застройщик, старт/автозавершение', async () => {
-  const linked = await import('./service-linked.mjs');
+  const linked = await import('./service-linked.ts');
   let state = serviceHarnessState();
   const request = linked.openLinkedServiceRequest(state, {
     rowId: 'a030',
@@ -509,7 +509,7 @@ test('связанная с обновлением заявка: создаёт 
 });
 
 test('связанная заявка: отмена работы до начала → «Отозвана»; отклонение отменяет «Назначена»', async () => {
-  const linked = await import('./service-linked.mjs');
+  const linked = await import('./service-linked.ts');
   const state = serviceHarnessState();
   linked.openLinkedServiceRequest(state, {
     rowId: 'a030',
@@ -546,7 +546,7 @@ test('связанная заявка: отмена работы до начал
 });
 
 test('архив жителя: все мутации по заявке fail closed RESIDENT_ACCEPTED, без записи', async () => {
-  const linked = await import('./service-linked.mjs');
+  const linked = await import('./service-linked.ts');
   const { service, saves } = fixture((s) => {
     for (const id of ['a031', 'a033', 'a034']) s.rows.find((row) => row.id === id).resident = true;
     s.services.find((item) => item.id === 'SRV-104').workId = 'W9';
@@ -621,8 +621,8 @@ test('завершение fail closed: без подключённых пров
 });
 
 test('зеркало: workCase «В работе» – общий признак активной квартиры, приглашение блокируется', async () => {
-  const rules = await import('./service-rules.mjs');
-  const { activeApartment } = await import('../api/work-session.mjs');
+  const rules = await import('./service-rules.ts');
+  const { activeApartment } = await import('../api/work-session.ts');
   const state = serviceHarnessState();
   const row = state.rows.find((item) => item.id === 'a031');
   assert.deepEqual(

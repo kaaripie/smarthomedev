@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.mjs';
+import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.ts';
 
 const context = () => ({
   canWork: true,

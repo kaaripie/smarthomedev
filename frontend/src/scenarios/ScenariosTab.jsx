@@ -6,11 +6,11 @@ import { CabinetDisclosure } from '../CabinetData.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
-import { scenarioEditor as E, scenarioModel as M } from './v8_12.mjs';
-import { EDITOR_TEXT, LIST_TEXT, TRANSFER_STUB } from './texts.mjs';
+import { scenarioEditor as E, scenarioModel as M } from './v8_12.ts';
+import { EDITOR_TEXT, LIST_TEXT, TRANSFER_STUB } from './texts.ts';
 import { ModeBadge } from './ModeBadge.jsx';
 import { ScenarioEditorDialog } from './ScenarioEditorDialog.jsx';
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import './scenarios.css';
 
 function DeviceRef({ label }) {

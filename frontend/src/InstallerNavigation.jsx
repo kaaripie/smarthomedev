@@ -9,7 +9,7 @@ import {
   Indicator,
   Steps,
 } from '@salutejs/sdds-serv';
-import { assemblyStages } from './assembly-route.mjs';
+import { assemblyStages } from './assembly-route.ts';
 
 export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);

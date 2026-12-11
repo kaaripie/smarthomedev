@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 test('Реестр показывает долгую паузу в отдельном фильтре и не меняет более свежую', async ({

@@ -4,8 +4,8 @@ import { useCabinetNotify } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, TextField } from '@salutejs/sdds-serv';
 import { ErrorNote, Field, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
-import { teamUi } from './team-texts.mjs';
-import { messages, ui } from './texts.mjs';
+import { teamUi } from './team-texts.ts';
+import { messages, ui } from './texts.ts';
 import './users-object.css';
 
 /**

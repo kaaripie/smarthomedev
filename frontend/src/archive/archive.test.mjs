@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoStore } from '../api/demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { createHttpApplicationApi } from '../api/http-application.mjs';
-import { captureReadyRecord, workspacePositions } from './ready-record.mjs';
+import { createDemoStore } from '../api/demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { createHttpApplicationApi } from '../api/http-application.ts';
+import { captureReadyRecord, workspacePositions } from './ready-record.ts';
 
 const request = { objectId: 'o1', rowId: 'a7' };
 test('карточка и готовый снимок берут S/N и MAC только у текущего подтверждённого экземпляра', () => {

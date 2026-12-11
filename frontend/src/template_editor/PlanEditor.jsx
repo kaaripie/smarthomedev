@@ -21,7 +21,7 @@ import {
   pointerToPercent,
   unpinnedPositions,
   unpinnedRooms,
-} from './layout.mjs';
+} from './layout.ts';
 import { Pick } from './Pick.jsx';
 import { EditorModal } from './EditorDialogs.jsx';
 

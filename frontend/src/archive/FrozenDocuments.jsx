@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@salutejs/sdds-serv';
 import { useCabinetNotify } from '../notify.jsx';
-import { downloadBlob, kitDocumentPdfBlob, sealPdfBlob } from '../assembly_finish/kit-pdf.mjs';
+import { downloadBlob, kitDocumentPdfBlob, sealPdfBlob } from '../assembly_finish/kit-pdf.ts';
 
 export function FrozenDocuments({ workspace, readArchive }) {
   const notify = useCabinetNotify(),

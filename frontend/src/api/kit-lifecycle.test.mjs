@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshCabinetState } from '../demo/initial-state.mjs';
+import { freshCabinetState } from '../demo/initial-state.ts';
 import {
   kitStatuses,
   mayTransition,
@@ -8,7 +8,7 @@ import {
   projectKitFlags,
   statusAfterCommand,
   unpackStoredKitState,
-} from './kit-lifecycle.mjs';
+} from './kit-lifecycle.ts';
 
 test('every canonical status round-trips; storage contains no independent status switches', () => {
   for (const k of Object.keys(kitStatuses)) {

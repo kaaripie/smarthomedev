@@ -5,14 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { createHttpApplicationApi } from '../api/http-application.mjs';
-import { registryForWorkspace } from '../cabinet-route.mjs';
+import { createHttpApplicationApi } from '../api/http-application.ts';
+import { registryForWorkspace } from '../cabinet-route.ts';
 import {
   apartmentParamsError,
   apartmentParamsRequestFields,
   paramsBlocker,
   paramsTexts,
-} from './apartment-params.mjs';
+} from './apartment-params.ts';
 
 async function stand() {
   const state = {

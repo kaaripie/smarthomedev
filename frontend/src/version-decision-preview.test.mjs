@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApi } from './api/demo.mjs';
-import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
-import { seedVersionEpisodes } from './templates/fixtures/version-episodes.mjs';
+import { createDemoApi } from './api/demo.ts';
+import { unpackStoredKitState } from './api/kit-lifecycle.ts';
+import { seedVersionEpisodes } from './templates/fixtures/version-episodes.ts';
 
 // v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
 // сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).

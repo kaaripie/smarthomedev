@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge } from '@salutejs/sdds-serv';
-import { MODE, modeBadgeLabel } from './texts.mjs';
+import { MODE, modeBadgeLabel } from './texts.ts';
 
 /** Мини-бейдж режима сценария (scenarioSmallBadge): «Локальный» / «Онлайн». */
 export function ModeBadge({ mode }) {

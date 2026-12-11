@@ -1,7 +1,7 @@
-import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
 import { finishSeedViaDeviceApi } from '../helpers/finish-seed.mjs';
-import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.mjs';
+import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 // UC-09/UC-10 в основном приложении: роль «Наладчик», карточка квартиры 201, шаги 4–5.

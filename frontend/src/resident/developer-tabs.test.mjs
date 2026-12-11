@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVELOPER_TABS, DEVELOPER_DEFAULT_TAB, developerTabMatches } from './developer-tabs.mjs';
+import { DEVELOPER_TABS, DEVELOPER_DEFAULT_TAB, developerTabMatches } from './developer-tabs.ts';
 
 test('вкладки застройщика — как apartmentTabs() прототипа для side developer', () => {
   assert.deepEqual(Object.entries(DEVELOPER_TABS), [

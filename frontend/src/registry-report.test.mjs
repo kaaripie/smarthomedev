@@ -7,10 +7,10 @@ import {
   reportBytes,
   reportAccess,
   reportClock,
-} from './registry/report.mjs';
-import { createDemoApi } from './api/demo.mjs';
-import { createHttpApplicationApi } from './api/http-application.mjs';
-import { readZip } from './registry/zip-reader.mjs';
+} from './registry/report.ts';
+import { createDemoApi } from './api/demo.ts';
+import { createHttpApplicationApi } from './api/http-application.ts';
+import { readZip } from './registry/zip-reader.ts';
 
 const object = { id: 'o1', name: 'ЖК «Северный» · корпус 1' };
 const now = new Date('2026-12-08T21:30:05Z');

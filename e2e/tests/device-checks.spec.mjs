@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { devicePairingDemoState } from '../../frontend/src/demo/device-pairing-demo.mjs';
+import { devicePairingDemoState } from '../../frontend/src/demo/device-pairing-demo.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';

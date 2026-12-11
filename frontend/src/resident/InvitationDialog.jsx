@@ -2,7 +2,7 @@ import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, BodyS, Button, H4, Modal, TextArea, TextField } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
-import { INVITATION_LIFETIMES } from './invitation-rules.mjs';
+import { INVITATION_LIFETIMES } from './invitation-rules.ts';
 import {
   absoluteLink,
   copyText,
@@ -10,10 +10,10 @@ import {
   saveInviteImage,
   saveInviteText,
   shareText,
-} from './invite-share.mjs';
+} from './invite-share.ts';
 import './invitation.css';
-import { createLatestLoader } from './latest-loader.mjs';
-import { visibleInvitation, visibleShare } from './visible-invitation.mjs';
+import { createLatestLoader } from './latest-loader.ts';
+import { visibleInvitation, visibleShare } from './visible-invitation.ts';
 
 // Модальное окно «Навигационное приглашение · квартира N» (openResidentInvite прототипа).
 // Все решения — на стороне API ЛК: окно только показывает карточку приглашения и

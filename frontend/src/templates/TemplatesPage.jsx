@@ -1,4 +1,4 @@
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import RefreshOutline from '@salutejs/sdds-icons/16/RefreshOutline';
@@ -16,7 +16,7 @@ import {
   Table,
   TextField,
 } from '@salutejs/sdds-serv';
-import { useTemplateFamilies } from './useTemplateFamilies.mjs';
+import { useTemplateFamilies } from './useTemplateFamilies.ts';
 import './templates.css';
 
 /**

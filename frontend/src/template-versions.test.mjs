@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invitationStatus, navigationState } from './resident/invitation-rules.mjs';
+import { invitationStatus, navigationState } from './resident/invitation-rules.ts';
 import {
   activeChange,
   decideVersion,
@@ -8,7 +8,7 @@ import {
   projectTemplateState,
   publishVersion,
   synchronizeUnstarted,
-} from './template-versions.mjs';
+} from './template-versions.ts';
 
 // Каждая следующая версия добавляет датчик: разница требует работ наладчика (v8.12 commitChange).
 const v = (version, extra = {}) => ({

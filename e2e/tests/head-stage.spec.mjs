@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { headStageDemoState } from '../../frontend/src/demo/head-stage-api.mjs';
-import { headIdentityState } from '../../frontend/src/api/work-session.mjs';
+import { headStageDemoState } from '../../frontend/src/demo/head-stage-api.ts';
+import { headIdentityState } from '../../frontend/src/api/work-session.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assemblyStage, assemblyStages } from './assembly-route.mjs';
+import { assemblyStage, assemblyStages } from './assembly-route.ts';
 
 test('route contains five stages and assignment does not start assembly', () => {
   assert.equal(assemblyStages.length, 5);

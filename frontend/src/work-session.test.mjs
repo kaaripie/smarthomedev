@@ -1,10 +1,10 @@
-import { unpackStoredKitState } from './api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from './api/kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from './demo/initial-state.mjs';
-import { createDemoApi } from './api/demo.mjs';
-import { activeApartment } from './api/work-session.mjs';
-import { longPauseDeadline } from './api/production-calendar.mjs';
+import { initialRegistryState } from './demo/initial-state.ts';
+import { createDemoApi } from './api/demo.ts';
+import { activeApartment } from './api/work-session.ts';
+import { longPauseDeadline } from './api/production-calendar.ts';
 
 function setup(patch = {}, otherPatch = {}) {
   const state = initialRegistryState();

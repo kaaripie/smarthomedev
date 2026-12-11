@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { positionChannels, logicalDefaultName, channelLabel } from './device-models.mjs';
+import { positionChannels, logicalDefaultName, channelLabel } from './device-models.ts';
 
 const legacy = { code: 'S1', type: 'S', model: 'SBDV-00200-white' };
 

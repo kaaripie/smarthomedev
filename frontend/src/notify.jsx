@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
-import { listenNotices } from './notice-channel.mjs';
+import { listenNotices } from './notice-channel.ts';
 import { useNotifications } from '@salutejs/sdds-serv';
 import CloseOutline from '@salutejs/sdds-icons/16/CloseOutline';
 import DoneCircleFill from '@salutejs/sdds-icons/16/DoneCircleFill';

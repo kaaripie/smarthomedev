@@ -11,8 +11,8 @@ import {
   retryFinalCheck,
   setFinalCheck,
   setFinalCount,
-} from './final-checks.mjs';
-import { ctx, kitFixture, passAll, sent } from './test-fixtures.mjs';
+} from './final-checks.ts';
+import { ctx, kitFixture, passAll, sent } from './test-fixtures.ts';
 
 test('порядок строк совпадает с прототипом', () => {
   assert.deepEqual(

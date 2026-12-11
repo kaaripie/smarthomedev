@@ -15,9 +15,9 @@ import {
   syncPacking,
   uploadPhoto,
   validatePhoto,
-} from './packing.mjs';
-import { finalReady } from './final-checks.mjs';
-import { kitFixture, passAll } from './test-fixtures.mjs';
+} from './packing.ts';
+import { finalReady } from './final-checks.ts';
+import { kitFixture, passAll } from './test-fixtures.ts';
 
 const T0 = Date.parse('2026-12-08T10:00:00.000Z');
 const at = (sec) => new Date(T0 + sec * 1000).toISOString();

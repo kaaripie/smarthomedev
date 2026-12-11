@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshCabinetState, initialRegistryState } from './initial-state.mjs';
-import { deviceStageView } from '../api/device-checks.mjs';
-import { migrateRegistryState } from '../api/registry-state.mjs';
+import { freshCabinetState, initialRegistryState } from './initial-state.ts';
+import { deviceStageView } from '../api/device-checks.ts';
+import { migrateRegistryState } from '../api/registry-state.ts';
 
 test('новая учебная 201 содержит неполную наладку, а 301 хранит экземпляры готового комплекта', () => {
   const state = freshCabinetState();

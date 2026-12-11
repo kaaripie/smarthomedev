@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDemoApplicationApi } from './demo/application-api.mjs';
-import { createRegistryReader } from './registry-reader.mjs';
-import { projectionLag } from './registry-view.mjs';
-import { developerTabMatches } from './resident/developer-tabs.mjs';
-import { createDemoPublicLk } from './resident/demo/public-lk.mjs';
-import { createResidentApi } from './resident/resident-api.mjs';
+import { createDemoApplicationApi } from './demo/application-api.ts';
+import { createRegistryReader } from './registry-reader.ts';
+import { projectionLag } from './registry-view.ts';
+import { developerTabMatches } from './resident/developer-tabs.ts';
+import { createDemoPublicLk } from './resident/demo/public-lk.ts';
+import { createResidentApi } from './resident/resident-api.ts';
 
 const session = { actorId: 'manager', role: 'manager' };
 const reg = (revision, s = session) => ({ revision, rows: [], session: s });

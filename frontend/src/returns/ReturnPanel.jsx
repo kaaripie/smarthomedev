@@ -2,7 +2,7 @@ import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
 import { Button, Checkbox, Tabs, TabItem, TextArea } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
-import { pauseReasons, workTypes } from './episode.mjs';
+import { pauseReasons, workTypes } from './episode.ts';
 const options = (names) => names.map((value) => ({ value, label: value }));
 
 export function ReturnPanel({ apartment, model }) {

@@ -1,14 +1,14 @@
 // UC-18 поверх опубликованного R4: application API ЛК (доверенная сессия демо-логина),
 // сид нового демо, наследие сохранённых данных, назначение, связь с решением по версии.
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi } from '../api/application.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { createDemoStore } from '../api/demo.mjs';
-import { serviceInviteBlocker } from './service-rules.mjs';
-import { createServiceRequestService } from './service-api.mjs';
-import { assemblyCompletionBlocker } from '../assembly_finish/completion.mjs';
+import { createApplicationApi } from '../api/application.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { createDemoStore } from '../api/demo.ts';
+import { serviceInviteBlocker } from './service-rules.ts';
+import { createServiceRequestService } from './service-api.ts';
+import { assemblyCompletionBlocker } from '../assembly_finish/completion.ts';
 
 // v8.12 commitChange: версия без вмешательства наладчика применяется «без работ», поэтому для
 // сценариев с работами целевая версия добавляет устройство (configDiff «Физический состав»).
@@ -383,11 +383,11 @@ test('проекция приглашений застройщика: заявк
 // Пломба настоящим писателем assembly_finish (reconcile → completePacking), без подстановки полей.
 async function sealedA3() {
   const { createAssemblyFinishMethods, demoScenarioRunner } = await import(
-    '../assembly_finish/methods.mjs'
+    '../assembly_finish/methods.ts'
   );
-  const { assemblyFinishView } = await import('../assembly_finish/projection.mjs');
-  const { finishDemoState, T0 } = await import('../assembly_finish/test-fixtures.mjs');
-  const { createMemoryPhotoBlobs } = await import('../assembly_finish/photo-blobs.mjs');
+  const { assemblyFinishView } = await import('../assembly_finish/projection.ts');
+  const { finishDemoState, T0 } = await import('../assembly_finish/test-fixtures.ts');
+  const { createMemoryPhotoBlobs } = await import('../assembly_finish/photo-blobs.ts');
   class ApiError extends Error {
     constructor(code, message) {
       super(message);

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServiceRequestService } from './service-api.mjs';
-import { serviceHarnessState } from './fixtures/service-state.test-data.mjs';
+import { createServiceRequestService } from './service-api.ts';
+import { serviceHarnessState } from './fixtures/service-state.test-data.ts';
 import {
   serviceCommandMatches,
   serviceRequestMatches,
   serviceViewMatches,
-} from './service-contract.mjs';
+} from './service-contract.ts';
 
 class ApiError extends Error {
   constructor(code, message) {
@@ -236,8 +236,8 @@ test('контракт команд: тот же requestId и объект, ст
 });
 
 test('HTTP-транспорт: чужой/внедрённый ответ getApartmentService → CONTRACT; команда → OUTCOME_UNKNOWN', async () => {
-  const { createHttpApplicationApi } = await import('../api/http-application.mjs');
-  const fixtures = await import('./fixtures/service-contract.test-data.mjs');
+  const { createHttpApplicationApi } = await import('../api/http-application.ts');
+  const fixtures = await import('./fixtures/service-contract.test-data.ts');
   const identity = {
     actorId: 'server-user',
     role: 'tech',

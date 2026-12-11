@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
-import { configuration } from './template-versions.mjs';
-import { headIdentityState, workSessionReason } from './api/work-session.mjs';
-import { headMarkingState } from './api/head-marking.mjs';
+import { configuration } from './template-versions.ts';
+import { headIdentityState, workSessionReason } from './api/work-session.ts';
+import { headMarkingState } from './api/head-marking.ts';
 import { HeadMarking } from './HeadMarking.jsx';
-import { headProgress } from './head-progress.mjs';
+import { headProgress } from './head-progress.ts';
 
 export function WorkControls({ apartment, model, actorId, role }) {
   const [preview, setPreview] = useState(null);

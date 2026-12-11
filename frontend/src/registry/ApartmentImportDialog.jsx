@@ -11,10 +11,10 @@ import {
   importRowsFromSheet,
   importTemplateSheets,
   texts,
-} from './apartment-rules.mjs';
-import { xlsxRows } from './xlsx-read.mjs';
-import { xlsxBytes } from './xlsx.mjs';
-import { downloadBytes } from './download.mjs';
+} from './apartment-rules.ts';
+import { xlsxRows } from './xlsx-read.ts';
+import { xlsxBytes } from './xlsx.ts';
+import { downloadBytes } from './download.ts';
 
 function Result({ item }) {
   if (item.status === 'new') return <Badge text="Новая" view="positive" size="s" />;

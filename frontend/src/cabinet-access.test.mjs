@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApplicationApi } from './api/application.mjs';
-import { readCabinetRoute, registryForWorkspace } from './cabinet-route.mjs';
+import { createApplicationApi } from './api/application.ts';
+import { readCabinetRoute, registryForWorkspace } from './cabinet-route.ts';
 
 function memory() {
   const data = new Map();

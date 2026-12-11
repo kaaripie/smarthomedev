@@ -1,11 +1,11 @@
 import { useCabinetNotify, NegativeNotice } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, BodyS, Button, Dropdown, H3, Select } from '@salutejs/sdds-serv';
-import { applicationApi } from './api/application.mjs';
-import { demoBuild } from './build-mode.mjs';
+import { applicationApi } from './api/application.ts';
+import { demoBuild } from './build-mode.ts';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
-import { cabinetHash, readCabinetRoute, validateWorkspace } from './cabinet-route.mjs';
-import { leaveConfirmed, releaseIfConfirmed, setLeaveGuard } from './leave-guard.mjs';
+import { cabinetHash, readCabinetRoute, validateWorkspace } from './cabinet-route.ts';
+import { leaveConfirmed, releaseIfConfirmed, setLeaveGuard } from './leave-guard.ts';
 import { ShipmentsPage } from './shipments_service/ShipmentsPage.jsx';
 import { TemplatesSection } from './templates/TemplatesSection.jsx';
 import { WorkArchivePage } from './archive/WorkArchive.jsx';

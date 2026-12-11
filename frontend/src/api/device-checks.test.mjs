@@ -1,14 +1,14 @@
-import { unpackStoredKitState } from './kit-lifecycle.mjs';
+import { unpackStoredKitState } from './kit-lifecycle.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishFlowAdapter } from './device-pairing.mjs';
+import { finishFlowAdapter } from './device-pairing.ts';
 import {
   createDemoDevicePairingApi,
   createDemoPairingGateway,
   devicePairingDemoState,
-} from '../demo/device-pairing-demo.mjs';
-import { createWorkSessionMethods } from './work-session.mjs';
-import { DEVICE_OPERATION_WAIT } from './pairing-pause.mjs';
+} from '../demo/device-pairing-demo.ts';
+import { createWorkSessionMethods } from './work-session.ts';
+import { DEVICE_OPERATION_WAIT } from './pairing-pause.ts';
 import {
   CHECK_TEXT,
   OPERATION_TEXT,
@@ -17,10 +17,10 @@ import {
   deviceStageBlockers,
   deviceStageView,
   ingestDeviceEvent,
-} from './device-checks.mjs';
-import { devicePositions, pairingSession } from './device-pairing.mjs';
-import { publicSettingsDebts } from './device-checks.mjs';
-import { createDemoApi } from './demo.mjs';
+} from './device-checks.ts';
+import { devicePositions, pairingSession } from './device-pairing.ts';
+import { publicSettingsDebts } from './device-checks.ts';
+import { createDemoApi } from './demo.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 

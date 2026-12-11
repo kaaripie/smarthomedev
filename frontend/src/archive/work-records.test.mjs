@@ -5,12 +5,12 @@ import {
   workArchiveView,
   archiveResponseMatches,
   filterWorkRecords,
-} from './work-records.mjs';
-import { workArchiveBytes } from './work-report.mjs';
-import { readXlsxZip } from '../registry/xlsx-read.mjs';
-import { createApplicationApi } from '../api/application.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { storeKitState } from '../api/kit-lifecycle.mjs';
+} from './work-records.ts';
+import { workArchiveBytes } from './work-report.ts';
+import { readXlsxZip } from '../registry/xlsx-read.ts';
+import { createApplicationApi } from '../api/application.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { storeKitState } from '../api/kit-lifecycle.ts';
 
 const make = () => {
   const state = initialRegistryState();

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canWork, createAssemblyFinishMethods, demoScenarioRunner } from './methods.mjs';
-import { assemblyFinishView, currentResults, finishKit, invalidateFinish } from './projection.mjs';
-import { failFinalCheck } from './final-checks.mjs';
-import { finishDemoState, T0 } from './test-fixtures.mjs';
-import { createMemoryPhotoBlobs } from './photo-blobs.mjs';
-import { assemblyCompletionBlocker } from './completion.mjs';
-import { createManualReturns } from '../returns/manual-return.mjs';
-import { packingProof } from '../returns/packing-proof.mjs';
-import { finishDisassembly } from '../change_work/engine.mjs';
-import { createShipmentService } from '../shipments_service/shipment-api.mjs';
+import { canWork, createAssemblyFinishMethods, demoScenarioRunner } from './methods.ts';
+import { assemblyFinishView, currentResults, finishKit, invalidateFinish } from './projection.ts';
+import { failFinalCheck } from './final-checks.ts';
+import { finishDemoState, T0 } from './test-fixtures.ts';
+import { createMemoryPhotoBlobs } from './photo-blobs.ts';
+import { assemblyCompletionBlocker } from './completion.ts';
+import { createManualReturns } from '../returns/manual-return.ts';
+import { packingProof } from '../returns/packing-proof.ts';
+import { finishDisassembly } from '../change_work/engine.ts';
+import { createShipmentService } from '../shipments_service/shipment-api.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

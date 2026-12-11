@@ -3,11 +3,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, H4, Modal } from '@salutejs/sdds-serv';
 import { BADGE_VIEWS, InvitationDialog } from './InvitationDialog.jsx';
 import './invitation.css';
-import { createLatestLoader } from './latest-loader.mjs';
+import { createLatestLoader } from './latest-loader.ts';
 
 const SKIP = Symbol('resident-overview-disabled');
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
-import { INVITATION_FILTERS, invitationMatches, residentSearchText } from './registry-search.mjs';
+import { INVITATION_FILTERS, invitationMatches, residentSearchText } from './registry-search.ts';
 
 // Приглашения жителя в списке квартир застройщика (apartmentTable, invitationCell,
 // responsibleCell, inviteRowButton, openTakeSelected, openAssignResponsible прототипа).

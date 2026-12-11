@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { NegativeNotice } from '../notify.jsx';
-import { notifyFailure } from '../notice-channel.mjs';
+import { notifyFailure } from '../notice-channel.ts';
 import {
   Badge,
   BodyS,
@@ -23,7 +23,7 @@ import {
   TextField,
 } from '@salutejs/sdds-serv';
 import { CabinetDisclosure } from '../CabinetData.jsx';
-import { useTemplateEditor } from './useTemplateEditor.mjs';
+import { useTemplateEditor } from './useTemplateEditor.ts';
 import { TemplateTree as Tree } from './TemplateTree.jsx';
 import {
   channelShort,
@@ -33,11 +33,11 @@ import {
   headField,
   physicalChannels,
   roomName,
-} from './compatibility.mjs';
-import { isHead, model, typeName } from './catalog.mjs';
-import { DRAFT_TEXT } from './draft-model.mjs';
-import { SETTINGS_TEXT, settingRows } from './settings.mjs';
-import { LAYOUT_TEXT, vlab as versionLabel } from './layout.mjs';
+} from './compatibility.ts';
+import { isHead, model, typeName } from './catalog.ts';
+import { DRAFT_TEXT } from './draft-model.ts';
+import { SETTINGS_TEXT, settingRows } from './settings.ts';
+import { LAYOUT_TEXT, vlab as versionLabel } from './layout.ts';
 import { LayoutRevisionDialog, PlanEditor, RevisionHistory } from './PlanEditor.jsx';
 import { Pick } from './Pick.jsx';
 import { AddDeviceDialog, AddRoomDialog, ConfirmDialog, RoomDialog } from './EditorDialogs.jsx';

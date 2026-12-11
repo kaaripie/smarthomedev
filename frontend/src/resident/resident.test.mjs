@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isNavigationToken, parseResidentRoute, residentHash } from './route.mjs';
+import { isNavigationToken, parseResidentRoute, residentHash } from './route.ts';
 import {
   ResidentApiError,
   projectResidentPage,
   projectResidentReceipt,
   safeReceiptUrl,
-} from './contract.mjs';
+} from './contract.ts';
 import {
   RESIDENT_CONFIRM_PATH,
   RESIDENT_PAGE_PATH,
   RESIDENT_REJECT_PATH,
   createHttpResidentApi,
-} from './http-resident-api.mjs';
+} from './http-resident-api.ts';
 import {
   apartmentMeta,
   countdownText,
@@ -23,7 +23,7 @@ import {
   wrongApartmentScreen,
   technicalScreen,
   telHref,
-} from './view.mjs';
+} from './view.ts';
 
 const TOKEN = 'a'.repeat(36);
 const NOW = Date.parse('2026-12-08T12:00:00Z');

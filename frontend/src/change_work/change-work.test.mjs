@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoStore, ApiError } from '../api/demo.mjs';
-import { headStageDemoState } from '../demo/head-stage-api.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { createChangeWorkMethods } from './methods.mjs';
+import { createDemoStore, ApiError } from '../api/demo.ts';
+import { headStageDemoState } from '../demo/head-stage-api.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { createChangeWorkMethods } from './methods.ts';
 import {
   STATUS,
   TEXT,
@@ -11,7 +11,7 @@ import {
   changeWorkBlocksAssembly,
   changeWorkView,
   replacementTargets,
-} from './rules.mjs';
+} from './rules.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function setup(mutate = (s) => s, options = {}) {

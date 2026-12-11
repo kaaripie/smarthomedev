@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createTemplateMethods } from './application-methods.mjs';
-import { APPLIED_TEXTS, IMPORT_MAX_BYTES, IMPORT_TEXTS } from './import.mjs';
+import { createTemplateMethods } from './application-methods.ts';
+import { APPLIED_TEXTS, IMPORT_MAX_BYTES, IMPORT_TEXTS } from './import.ts';
 import {
   createTemplateEditorApplicationClient,
   createTemplateEditorMethods,
-} from '../template_editor/application-methods.mjs';
-import { createEditorSession } from '../template_editor/editor-session.mjs';
-import { templateApplicationRoutes } from './routes.mjs';
-import { templateOperations } from './contract.mjs';
-import { templatesState } from './fixtures/templates-state.mjs';
+} from '../template_editor/application-methods.ts';
+import { createEditorSession } from '../template_editor/editor-session.ts';
+import { templateApplicationRoutes } from './routes.ts';
+import { templateOperations } from './contract.ts';
+import { templatesState } from './fixtures/templates-state.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

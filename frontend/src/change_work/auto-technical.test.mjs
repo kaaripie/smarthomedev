@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileUpdateTechnical } from './auto-technical.mjs';
+import { reconcileUpdateTechnical } from './auto-technical.ts';
 
 function fixture() {
   const row = {

@@ -8,8 +8,8 @@ import {
   importCounts,
   importRowsFromSheet,
   importTemplateSheets,
-} from './apartment-rules.mjs';
-import { createApartmentMethods } from './apartment-server.mjs';
+} from './apartment-rules.ts';
+import { createApartmentMethods } from './apartment-server.ts';
 
 class ApiError extends Error {
   constructor(code, message) {

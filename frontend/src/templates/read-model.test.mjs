@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { templatesState } from './fixtures/templates-state.mjs';
-import { createTemplateMethods, templatesActor, templatesView } from './application-methods.mjs';
+import { templatesState } from './fixtures/templates-state.ts';
+import { createTemplateMethods, templatesActor, templatesView } from './application-methods.ts';
 import {
   buildTemplateFamilyList,
   formatCompactDate,
@@ -10,8 +10,8 @@ import {
   versionDecisionRequired,
   versionLabel,
   versionUse,
-} from './read-model.mjs';
-import { templateOperations } from './contract.mjs';
+} from './read-model.ts';
+import { templateOperations } from './contract.ts';
 
 function list(state, actorId, q = '', objectId = 'o1') {
   const view = templatesView(state);

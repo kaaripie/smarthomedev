@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { freshCabinetState, initialRegistryState } from '../../frontend/src/demo/initial-state.mjs';
-import { packKitState } from '../../frontend/src/api/kit-lifecycle.mjs';
+import { freshCabinetState, initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
+import { packKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decisionTarget } from './decision-view.mjs';
+import { decisionTarget } from './decision-view.ts';
 
 const current = { id: 'old', obj: 'o1', family: 'f1', version: 2, published: true };
 const target = { ...current, id: 'new', version: 3 };

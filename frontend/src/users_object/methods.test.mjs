@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError } from '../api/demo.mjs';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { createUsersObjectMethods, ensureUsersObjectState } from './methods.mjs';
-import { usersObjectRoutes, usersObjectRequestFields } from './routes.mjs';
-import { messages } from './texts.mjs';
+import { ApiError } from '../api/demo.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { createUsersObjectMethods, ensureUsersObjectState } from './methods.ts';
+import { usersObjectRoutes, usersObjectRequestFields } from './routes.ts';
+import { messages } from './texts.ts';
 
 function harness(mutate = () => {}) {
   let state = ensureUsersObjectState(initialRegistryState());
@@ -535,7 +535,7 @@ test('getProfile/updateClientContact: контакт только у менед�
 });
 
 test('контракт: каждая операция описана для Go-сервера', async () => {
-  const { operations } = await import('./contract.mjs');
+  const { operations } = await import('./contract.ts');
   assert.equal(operations.length, Object.keys(usersObjectRoutes).length);
   for (const op of operations) {
     for (const field of ['tag', 'summary', 'roles', 'response', 'errors', 'rules'])

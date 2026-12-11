@@ -1,14 +1,14 @@
 import { CabinetDisclosure } from './CabinetData.jsx';
-import { demoBuild } from './build-mode.mjs';
-import { installerTools } from './installer-tools.mjs';
+import { demoBuild } from './build-mode.ts';
+import { installerTools } from './installer-tools.ts';
 import React, { useState } from 'react';
 import { Badge, BodyS, Button } from '@salutejs/sdds-serv';
-import { configuration } from './template-versions.mjs';
-import { devicePairingView, PAIRING_TEXT, statusElsewhere } from './api/device-pairing.mjs';
-import { deviceModel, showsSerial } from './api/device-models.mjs';
+import { configuration } from './template-versions.ts';
+import { devicePairingView, PAIRING_TEXT, statusElsewhere } from './api/device-pairing.ts';
+import { deviceModel, showsSerial } from './api/device-models.ts';
 import { DeviceCheckSteps } from './DeviceCheckSteps.jsx';
-import { CHECK_TEXT } from './api/device-checks.mjs';
-import { useDeviceOperationPoll } from './useDeviceOperation.mjs';
+import { CHECK_TEXT } from './api/device-checks.ts';
+import { useDeviceOperationPoll } from './useDeviceOperation.ts';
 
 const tone = { Готово: 'positive', Назначен: 'accent', 'Не назначен': 'default' };
 

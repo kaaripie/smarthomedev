@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoStore } from './demo.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { workspaceMatches } from './assembly-workspace-contract.mjs';
-import { assemblyWorkspace } from './assembly-workspace.mjs';
+import { createDemoStore } from './demo.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { workspaceMatches } from './assembly-workspace-contract.ts';
+import { assemblyWorkspace } from './assembly-workspace.ts';
 
 const actors = ['admin', 'rp', 'engineer', 'w1', 'w2', 'rp2', 'dev', 'manager'];
 const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K11', 'K14'];

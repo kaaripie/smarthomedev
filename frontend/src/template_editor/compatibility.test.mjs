@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG_VERSION, DEVICE_CATALOG } from './device-catalog.mjs';
+import { CATALOG_VERSION, DEVICE_CATALOG } from './device-catalog.ts';
 import {
   createCatalog,
   catalogV812,
@@ -9,7 +9,7 @@ import {
   positionTypeForModel,
   protocolName,
   model,
-} from './catalog.mjs';
+} from './catalog.ts';
 import {
   MESSAGES,
   supportsModel,
@@ -36,7 +36,7 @@ import {
   validateNewPosition,
   materializePosition,
   compatibilityIssues,
-} from './compatibility.mjs';
+} from './compatibility.ts';
 
 const cat = catalogV812();
 const clone = (o) => JSON.parse(JSON.stringify(o));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { colName, crc32, xlsxBytes, xmlEscape, zipStored } from './registry/xlsx.mjs';
-import { readZip } from './registry/zip-reader.mjs';
+import { colName, crc32, xlsxBytes, xmlEscape, zipStored } from './registry/xlsx.ts';
+import { readZip } from './registry/zip-reader.ts';
 
 test('crc32 совпадает с эталоном', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);

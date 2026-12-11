@@ -2,11 +2,11 @@
 // перечитывание хранилища, устаревший снимок, HTTP-маршруты.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
-import { migrateRegistryState } from '../api/registry-state.mjs';
-import { createLazyApplicationApi } from '../api/application.mjs';
-import { applicationRoutes } from '../api/http-application.mjs';
-import { registryForWorkspace } from '../cabinet-route.mjs';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
+import { migrateRegistryState } from '../api/registry-state.ts';
+import { createLazyApplicationApi } from '../api/application.ts';
+import { applicationRoutes } from '../api/http-application.ts';
+import { registryForWorkspace } from '../cabinet-route.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 function storage() {

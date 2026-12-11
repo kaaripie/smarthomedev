@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headProgress } from './head-progress.mjs';
+import { headProgress } from './head-progress.ts';
 
 test('each Hn reports the first unfinished business action without changing its input', () => {
   const items = [

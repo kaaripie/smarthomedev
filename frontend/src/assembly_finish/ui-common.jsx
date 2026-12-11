@@ -1,8 +1,8 @@
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import React from 'react';
 import { BodyS } from '@salutejs/sdds-serv';
-import { personName } from './kit-document.mjs';
-import { assemblyFinishView } from './projection.mjs';
+import { personName } from './kit-document.ts';
+import { assemblyFinishView } from './projection.ts';
 
 /** «Имя · дата» (flowStamp). */
 export function stampText(registry, item) {

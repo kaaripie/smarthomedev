@@ -9,12 +9,12 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
-import { createDemoApplicationApi } from '../../frontend/src/demo/application-api.mjs';
-import { applicationRoutes } from '../../frontend/src/api/http-application.mjs';
-import { createDemoStore } from '../../frontend/src/api/demo.mjs';
-import { ensureUsersObjectState } from '../../frontend/src/users_object/methods.mjs';
-import { configuration } from '../../frontend/src/template-versions.mjs';
-import { headIdentityState } from '../../frontend/src/api/work-session.mjs';
+import { createDemoApplicationApi } from '../../frontend/src/demo/application-api.ts';
+import { applicationRoutes } from '../../frontend/src/api/http-application.ts';
+import { createDemoStore } from '../../frontend/src/api/demo.ts';
+import { ensureUsersObjectState } from '../../frontend/src/users_object/methods.ts';
+import { configuration } from '../../frontend/src/template-versions.ts';
+import { headIdentityState } from '../../frontend/src/api/work-session.ts';
 
 export const API_BASE = '/api/cabinet/v1';
 const COOKIE = 'lk_stand_session';

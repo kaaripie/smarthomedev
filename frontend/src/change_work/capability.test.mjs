@@ -1,9 +1,9 @@
-import { unpackStoredKitState } from '../api/kit-lifecycle.mjs';
+import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from '../demo/initial-state.mjs';
-import { ensureUsersObjectState } from '../users_object/methods.mjs';
-import { createDemoApplicationApi } from '../demo/application-api.mjs';
+import { initialRegistryState } from '../demo/initial-state.ts';
+import { ensureUsersObjectState } from '../users_object/methods.ts';
+import { createDemoApplicationApi } from '../demo/application-api.ts';
 
 // UC-12 и общая серверная capability (v8.12 allow('engineer') = любая роль учётной записи,
 // has('tech') + назначенный наладчик). Роли — только от сессии, не из тела запроса;
