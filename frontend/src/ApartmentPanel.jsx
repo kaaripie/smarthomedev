@@ -103,9 +103,8 @@ export function ApartmentPanel({
             <H4 id="apartment-heading" ref={heading} role="heading" aria-level={2} tabIndex={-1}>
               Квартира {apartment.number}
             </H4>
-            <BodyS className="muted apartment-meta">{apartmentMeta(apartment)}</BodyS>
-            <BodyS className="muted">
-              KIT-{apartment.number}
+            <BodyS className="muted apartment-meta">
+              {[apartmentMeta(apartment), `KIT-${apartment.number}`].filter(Boolean).join(' · ')}
               {workspace?.template && (
                 <>
                   {' '}
@@ -126,7 +125,7 @@ export function ApartmentPanel({
             <div className="installer-status">
               <div>
                 <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
-                <Badge text={apartment.deliveryLabel} view="secondary" size="s" />
+                <Badge text={apartment.deliveryLabel} view="secondary" size="s" className="installer-delivery-badge" />
               </div>
               <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>
             </div>

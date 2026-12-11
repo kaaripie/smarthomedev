@@ -70,7 +70,11 @@ test('пять этапов новой демо-квартиры: осмотр �
       await expect(drawer.getByRole('region', { name: 'Головная позиция H1' })).toContainText(
         'LAB-201-',
       );
-    else await expect(drawer.getByText('Можно просмотреть этап.', { exact: false })).toBeVisible();
+    const badge = drawer.locator('.installer-stage-caption').getByText('Этап еще недоступен');
+    if (i > 1) await expect(badge).toBeVisible();
+    else await expect(badge).toHaveCount(0);
+    await expect(drawer.getByText(/Можно просмотреть этап|Этап (проверки|упаковки) сейчас недоступен/i)).toHaveCount(0);
+    await expect(tab).toHaveAccessibleDescription(/^(Подтверждено|Текущий шаг|Не подтверждено)$/);
     if (i === 0)
       await expect(drawer.getByRole('columnheader', { name: 'Количество' })).toBeVisible();
     if (i === 1) {
@@ -132,6 +136,19 @@ for (const width of [1440, 1024, 768, 390])
     await page.goto('/');
     await actor(page, 'Наладчик');
     const drawer = await open(page, '201');
+    await expect(drawer.locator('.apartment-intro .apartment-meta')).toContainText('KIT-201');
+    await expect(drawer.locator('.installer-delivery-badge')).toBeVisible();
+    const back = button(drawer, 'Вернуться в реестр');
+    await expect(button(drawer, 'Приостановить')).toHaveCSS(
+      'height',
+      await back.evaluate((n) => getComputedStyle(n).height),
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const caption = drawer.locator('.installer-tab-caption').first();
+    const label = await caption.locator('span').boundingBox();
+    const status = await caption.locator('small').boundingBox();
+    expect(Math.abs(status.x - label.x)).toBeLessThanOrEqual(1);
+    expect(status.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
     await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
     const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
     const panel = drawer.locator('.installer-position');

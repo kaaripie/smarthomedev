@@ -1,0 +1,32 @@
+.installer-stage-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.installer-stage-caption h2 {
+  margin: 0;
+}
+.installer-steps button[role='tab'] {
+  height: auto;
+  white-space: normal;
+}
+.installer-tab-caption {
+  display: grid;
+  justify-items: start;
+  text-align: start;
+}
+.installer-tab-caption small {
+  font-weight: normal;
+  color: var(--cab-readable-secondary);
+}
+.apartment-intro {
+  min-width: 0;
+}
+.apartment-intro .apartment-meta {
+  overflow-wrap: anywhere;
+}
+.installer-status .installer-delivery-badge {
+  background-color: var(--surface-transparent-secondary);
+  border-radius: 999px;
+}

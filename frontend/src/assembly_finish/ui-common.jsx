@@ -88,5 +88,8 @@ export function Blockers({ blockers, done }) {
 }
 
 export function Reason({ text }) {
+  if (/^Этап (?:проверки|проверок|упаковки) сейчас недоступен[.!]?$/iu.test(text?.trim() || '')) {
+    return null;
+  }
   return text ? <BodyS className="finish-reason">{text}</BodyS> : null;
 }

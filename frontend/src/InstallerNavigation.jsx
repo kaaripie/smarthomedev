@@ -28,6 +28,7 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
         role="tab"
         id={'stage-' + stage.key}
         aria-label={stage.title}
+        aria-describedby={'stage-status-' + stage.key}
         aria-controls="assembly-content"
         aria-selected={i === index}
         disabled={busy}
@@ -49,16 +50,20 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
           }
         }}
       >
-        {stage.title}
+        <span className="installer-tab-caption">
+          <span>{stage.title}</span>
+          <small id={'stage-status-' + stage.key}>
+            {confirmed[i]
+              ? 'Подтверждено'
+              : stage.key === openKey
+                ? 'Текущий шаг'
+                : 'Не подтверждено'}
+          </small>
+        </span>
       </Button>
     ),
     indicator: i + 1,
     disabled: busy,
-    content: confirmed[i]
-      ? 'Подтверждено'
-      : stage.key === openKey
-        ? 'Текущий шаг'
-        : 'Не подтверждено',
     status: i === index ? 'active' : confirmed[i] ? 'completed' : 'inactive',
   }));
   return (
@@ -70,7 +75,6 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
         orientation={vertical ? 'vertical' : 'horizontal'}
         view="accent"
         size="s"
-        hasContent="all"
         items={items}
         onChange={(_, i) => onSelect(i)}
       />

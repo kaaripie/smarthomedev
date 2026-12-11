@@ -20,7 +20,7 @@ export function StageSessionControls({
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
       {reason && <BodyS>{reason}</BodyS>}
       <Button
-        size="xs"
+        size="s"
         view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
@@ -149,8 +149,8 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
             key={`${actorId}:${model.registry.revision}:${identity.token}`}
             apartment={apartment}
             model={model}
-            actorId={actorId}
             role={role}
+            actorId={actorId}
             code={position.code}
             view={marking}
           />
@@ -226,7 +226,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
           <BodyS>
             {preview.kind === 'identity'
               ? `${position.code}: ${identity.binding.model}, S/N ${identity.binding.sn}`
-              : `${preview.request.passed ? 'Пройдено' : 'Не пройдено'}: ${preview.request.observed}`}
+              : `${position.code}: ${preview.request.passed ? 'Пройдено' : 'Не пройдено'}`}
           </BodyS>
           <Button
             size="xs"

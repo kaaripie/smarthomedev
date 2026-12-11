@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Checkbox } from '@salutejs/sdds-serv';
+import { Badge, Card, Checkbox } from '@salutejs/sdds-serv';
 import { PhotoThumb } from './assembly_finish/PackingPanel.jsx';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
 import { CabinetSegments } from './CabinetSegments.jsx';
@@ -13,6 +13,7 @@ import { FrozenDocuments } from './archive/FrozenDocuments.jsx';
 import { ScenarioRecipe } from './assembly_finish/ScenarioRecipe.jsx';
 import './assembly-workspace.css';
 import './compact-tables.css';
+import './installer-captions.css';
 
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 const remembered = new Map();
@@ -131,20 +132,13 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
         onSelect={select}
       />
       <section id="assembly-content" role="tabpanel" aria-labelledby={'stage-' + selected}>
-        {!frozen && selected !== current && !write && (
-          <p className="installer-hint">
-            Можно просмотреть этап. Для выполнения вернитесь к первому неподтверждённому:{' '}
-            <Button
-              size="xs"
-              view="clear"
-              onClick={() => select(assemblyStages.findIndex((s) => s.key === current))}
-            >
-              {assemblyStages.find((s) => s.key === current)?.title}
-            </Button>
-          </p>
-        )}
         <header className="installer-stage-title">
-          <h2>{stage.title}</h2>
+          <div className="installer-stage-caption">
+            <h2>{stage.title}</h2>
+            {!frozen && !confirmed[index] && selected !== current && !write && (
+              <Badge size="s" view="secondary" text="Этап еще недоступен" />
+            )}
+          </div>
           <p>{stage.description}</p>
         </header>
         {selected === 'preparation' && <AssemblyPreparation {...shared} model={model} />}
@@ -185,9 +179,7 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
                     {chosen.room ? ' · ' + chosen.room : ''}
                     {chosen.parent ? ' · ' + chosen.parent : ''}
                   </p>
-                  <p>
-                    S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}
-                  </p>
+                  <p>S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}</p>
                   {activeChannel && (
                     <p>
                       {activeChannel.name}
