@@ -8,28 +8,39 @@ for (const width of [375, 768, 1440]) {
     await page.getByRole('tree').getByText('РП застройщика', { exact: true }).click();
     await page.getByRole('link', { name: 'Работы', exact: true }).click();
     const archive = page.getByRole('region', { name: 'Архив работ' });
+    await expect(archive.getByRole('heading', { name: 'Работы', level: 1, exact: true })).toBeVisible();
+    const subtitle = archive.locator('header').getByText(/^Работ: \d+$/);
+    await expect(subtitle).toBeVisible();
+    const total = await subtitle.innerText();
     const options = { name: /^Раскрыть SRV-101 ·/ };
     const button = archive.getByRole('button', options);
     const row = archive.getByRole('row').filter({ has: page.getByRole('button', options) });
     const cells = row.getByRole('cell');
     const cell = cells.nth(1);
     await expect(button).toBeVisible();
-    const token = (property, name) => cell.evaluate((el, [prop, variable]) => {
-      if (!getComputedStyle(el).getPropertyValue(variable).trim()) throw Error(variable);
-      const probe = document.createElement('span');
-      probe.style.setProperty(prop, `var(${variable})`);
-      el.append(probe);
-      const value = getComputedStyle(probe).getPropertyValue(prop);
-      probe.remove();
-      return value;
-    }, [property, name]);
+    const token = (property, name) =>
+      cell.evaluate(
+        (el, [prop, variable]) => {
+          if (!getComputedStyle(el).getPropertyValue(variable).trim()) throw Error(variable);
+          const probe = document.createElement('span');
+          probe.style.setProperty(prop, `var(${variable})`);
+          el.append(probe);
+          const value = getComputedStyle(probe).getPropertyValue(prop);
+          probe.remove();
+          return value;
+        },
+        [property, name],
+      );
     const label = button.getByText(await button.innerText(), { exact: true }).first();
     const text = (await label.count()) ? label : button;
     for (const prop of ['font-size', 'line-height']) {
       const body = await token(prop, `--plasma-typo-body-s-${prop}`);
       await expect(cell).toHaveCSS(prop, body);
       await expect(text).toHaveCSS(prop, body);
-      await expect(row.locator('small').first()).toHaveCSS(prop, await token(prop, `--plasma-typo-body-xs-${prop}`));
+      await expect(row.locator('.work-secondary').first()).toHaveCSS(
+        prop,
+        await token(prop, `--plasma-typo-body-xs-${prop}`),
+      );
     }
     await expect.poll(async () => Math.round((await button.boundingBox()).height)).toBe(24);
     await expect.poll(async () => (await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -38,7 +49,8 @@ for (const width of [375, 768, 1440]) {
     }
     const shade = await token('background-color', '--surface-transparent-secondary');
     await page.mouse.move(0, 0);
-    const colors = () => cells.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+    const colors = () =>
+      cells.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
     const initial = await colors();
     expect(initial).not.toContain(shade);
     const active = initial.map(() => shade);
@@ -53,5 +65,9 @@ for (const width of [375, 768, 1440]) {
     await expect(archive.getByRole('region', { name: 'Подробности SRV-101' })).toBeVisible();
     await button.press('Enter');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await archive.getByRole('textbox', { name: 'Номер квартиры', exact: true }).fill('000000');
+    await expect(archive.getByText('Нет записей по выбранным условиям')).toBeVisible();
+    await expect(subtitle).toHaveText(total);
+    await expect(archive.getByRole('button', { name: 'Обновить данные', exact: true })).toBeVisible();
   });
 }

@@ -1,6 +1,8 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState, useId } from 'react';
-import { BodyS, Button, H3, TextField } from '@salutejs/sdds-serv';
+import { BodyS, BodyXS, Button, H4, TextField } from '@salutejs/sdds-serv';
+import { Heading } from '../users_object/common.jsx';
+import '../users_object/users-object.css';
 import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { downloadBytes } from '../registry/download.mjs';
@@ -23,15 +25,16 @@ const moscow = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 });
 function stamp(value) {
-  if (!value) return 'Нет данных';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('.');
+  if (!value) return <BodyS>Нет данных</BodyS>;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return <BodyS>{value.split('-').reverse().join('.')}</BodyS>;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) return <BodyS>{value}</BodyS>;
   const [day, clock] = moscow.format(date).split(', ');
   return (
     <time dateTime={value}>
-      {day}
-      <small>{clock} МСК</small>
+      <BodyS as="span">{day}</BodyS>
+      <BodyXS className="work-secondary">{clock} МСК</BodyXS>
     </time>
   );
 }
@@ -120,7 +123,11 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           .filter(Boolean),
       ),
     ].sort();
-  const col = (id, label) => ({ id, label, renderCell: (_, r) => r[id] || 'Нет данных' });
+  const col = (id, label) => ({
+    id,
+    label,
+    renderCell: (_, r) => <BodyS>{r[id] || 'Нет данных'}</BodyS>,
+  });
   const columns = [
     {
       id: 'number',
@@ -144,8 +151,10 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       label: 'Участники',
       renderCell: (_, r) => (
         <div>
-          Инициатор: {r.author || 'Нет данных'}
-          <small>Исполнитель: {r.currentWorker || 'Нет данных'}</small>
+          <BodyS>Инициатор: {r.author || 'Нет данных'}</BodyS>
+          <BodyXS className="work-secondary">
+            Исполнитель: {r.currentWorker || 'Нет данных'}
+          </BodyXS>
         </div>
       ),
     },
@@ -164,10 +173,11 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   }
   return (
     <section className="work-archive" aria-label="Архив работ">
-      <header className="page-heading">
-        <H3 as="h1">Работы</H3>
-        <div className="actions">
-          <Button size="s" view="secondary" text="Обновить данные" onClick={onRefresh} />
+      <Heading
+        title="Работы"
+        subtitle={data ? `Работ: ${data.records.length}` : undefined}
+        onRefresh={onRefresh}
+        actions={
           <Button
             size="s"
             view="secondary"
@@ -175,8 +185,8 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
             disabled={!data || !!invalid}
             onClick={save}
           />
-        </div>
-      </header>
+        }
+      />
       <div className="work-filter-grid">
         <TextField
           size="s"
@@ -204,27 +214,27 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       </CabinetDisclosure>
       {error && <NegativeNotice text={error} />}
       {invalid && <NegativeNotice text="Дата окончания раньше даты начала" />}
-      {!error && !data && <p role="status">Загрузка архива…</p>}
+      {!error && !data && <BodyS role="status">Загрузка архива…</BodyS>}
       {data && !invalid && (
         <>
           <div className="table-wrap">
-            <CabinetTable label="Реестр работ" size="s" data={rows} columns={columns} />
+            <CabinetTable label="Реестр работ" size="m" data={rows} columns={columns} />
           </div>
           <BodyS role="status">
             {rows.length ? 'Записей: ' + rows.length : 'Нет записей по выбранным условиям'}
           </BodyS>
           {full && (
             <section id={details} aria-label={'Подробности ' + full.id}>
-              <h2>
+              <H4 role="heading" aria-level={2}>
                 {full.id} · квартира {full.number}
-              </h2>
+              </H4>
               <dl>
                 {Object.entries(workColumns).map(([k, label]) => (
                   <React.Fragment key={k}>
                     <dt>{label}</dt>
                     <dd>
                       {full[k]
-                        ? full[k].split('\n').map((s, i) => <div key={i}>{s}</div>)
+                        ? full[k].split('\n').map((s, i) => <BodyS key={i}>{s}</BodyS>)
                         : 'Нет данных'}
                     </dd>
                   </React.Fragment>
