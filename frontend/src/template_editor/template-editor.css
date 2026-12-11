@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 .te-muted {
   color: var(--cab-readable-secondary);
@@ -81,12 +82,15 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 .te-card-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .te-grid2 {
   display: grid;
@@ -109,9 +113,12 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
 }
 .te-saveline {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   border-top: 1px solid var(--outline-solid-secondary, #e5e7eb);
@@ -165,8 +172,9 @@
   max-width: 560px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
 }
-/* Узкий экран: вкладки прокручиваются внутри своей полосы, страница вправо не уезжает. */
-.te-main > [role='tablist'] {
+/* Включая вкладки сведений и логических каналов выбранного устройства. */
+.te-main [role='tablist'] {
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
 }
@@ -176,7 +184,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .te-grid2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .te-danger,
@@ -380,6 +388,7 @@
 .te-pin-note-text {
   margin: 4px 0 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .te-row-spread {
   display: flex;
