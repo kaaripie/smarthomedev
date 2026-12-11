@@ -3,6 +3,7 @@ import { NegativeNotice } from '../notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
 import { ui } from './texts.ts';
+import { ConfirmButton } from '../DangerButton.jsx';
 
 // Чтение через API: устаревшие ответы отбрасываются, ошибки показываются, reload() – повтор.
 export function useApiQuery(load, deps) {
@@ -104,9 +105,9 @@ export function Dialog({ id, title, children, onClose, confirm, extra, wide = fa
           {extra}
           <Button size="s" view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
-            <Button
+            <ConfirmButton
               size="s"
-              view={confirm.danger ? 'critical' : 'accent'}
+              danger={confirm.danger}
               text={confirm.label}
               disabled={confirm.disabled}
               onClick={confirm.onClick}

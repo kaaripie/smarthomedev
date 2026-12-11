@@ -39,7 +39,9 @@ test('группы: создание из устройств разных ком
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await newDraft(page);
-  const actions = tree(page).locator('.te-tree-actions');
+  // Инженер видит все комнаты, включая пустые.
+  await expect(tree(page).getByRole('tab', { name: 'Без комнаты · 0' })).toBeVisible();
+  const actions = tree(page).locator('.structure-actions');
   await expect(button(actions, '＋ Комната')).toBeVisible();
   const boxes = await actions
     .getByRole('button')
@@ -161,8 +163,15 @@ test('группы: наладчик видит группу только пап
   const nav = card.getByRole('complementary', { name: 'Комнаты и устройства' });
   const folder = nav.getByRole('group', { name: 'Группа «Свет»' });
   await expect(folder).toBeVisible();
-  await expect(folder).toContainText('Группа · Свет');
+  // Заголовок папки – как в редакторе: название группы и подпись «Группа · N устройств».
+  await expect(folder).toContainText('Свет');
+  await expect(folder).toContainText('Группа · 2 устройства');
   await expect(folder).toContainText('Ночник в холле');
+  // Пустые комнаты (и пустая «Без комнаты») наладчику не показываются.
+  const rooms = nav.getByRole('tab');
+  await expect(rooms).not.toHaveCount(0);
+  await expect(nav.getByRole('tab', { name: /^Без комнаты/ })).toHaveCount(0);
+  await expect(nav.getByRole('tab', { name: / · 0$/ })).toHaveCount(0);
   await expect(folder.getByRole('button', { name: /Настройк|Расформ|Убрать/ })).toHaveCount(0);
   await expect(card.getByText('Расформировать группу')).toHaveCount(0);
 });

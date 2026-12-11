@@ -12,19 +12,19 @@ for (const width of [375, 768, 1024, 1440]) {
       }
       const tree = page.getByRole('complementary', { name: 'Структура квартиры' });
       const settingsName = await tree
-        .locator('.te-room')
-        .filter({ has: page.locator('.te-device-action') })
+        .locator('.structure-room')
+        .filter({ has: page.locator('.structure-item') })
         .first()
-        .locator('.te-room-settings')
+        .locator('.structure-room-settings')
         .getAttribute('aria-label');
       expect(settingsName).toBeTruthy();
-      const room = tree.locator('.te-room').filter({
+      const room = tree.locator('.structure-room').filter({
         has: page.getByRole('button', { name: settingsName, exact: true }),
       });
       await expect(room).toHaveCount(1);
       const toggle = room.getByRole('tab');
-      const settings = room.locator('.te-room-settings');
-      const line = room.locator('.te-device-line').first();
+      const settings = room.locator('.structure-room-settings');
+      const line = room.locator('.structure-line').first();
       await expect(line).toBeVisible();
       await expect(line).toHaveCSS('column-gap', '4px');
       await expect(room.locator('ul')).toHaveCSS('padding-inline-start', '8px');
@@ -34,11 +34,11 @@ for (const width of [375, 768, 1024, 1440]) {
         new RegExp(draft ? '^Настроить комнату «' : '^Сведения о комнате «'),
       );
       await expect(tree.locator('button button')).toHaveCount(0);
-      const deviceBoxes = await room.locator('.te-device-action').evaluateAll((nodes) =>
+      const deviceBoxes = await room.locator('li > .structure-item').evaluateAll((nodes) =>
         nodes.map((node) => {
           const box = node.getBoundingClientRect();
-          const code = node.querySelector('.te-device-line').firstElementChild.getBoundingClientRect();
-          const text = node.querySelector('.te-node-text').getBoundingClientRect();
+          const code = node.querySelector('.structure-line').firstElementChild.getBoundingClientRect();
+          const text = node.querySelector('.structure-text').getBoundingClientRect();
           return { left: box.left, right: box.right, gap: text.left - code.right };
         }),
       );
@@ -77,7 +77,7 @@ for (const width of [375, 768, 1024, 1440]) {
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await expect(line).toBeVisible();
       expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
-      const device = room.locator('.te-device-action').last();
+      const device = room.locator('li > .structure-item').last();
       await device.click();
       await expect(device).toHaveAttribute('aria-current', 'true');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

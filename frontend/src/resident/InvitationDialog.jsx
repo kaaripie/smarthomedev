@@ -14,6 +14,7 @@ import {
 import './invitation.css';
 import { createLatestLoader } from './latest-loader.ts';
 import { visibleInvitation, visibleShare } from './visible-invitation.ts';
+import { DangerButton } from '../DangerButton.jsx';
 
 // Модальное окно «Навигационное приглашение · квартира N» (openResidentInvite прототипа).
 // Все решения — на стороне API ЛК: окно только показывает карточку приглашения и
@@ -157,9 +158,8 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
   if (ask) {
     footer = (
       <>
-        <Button
+        <DangerButton
           size="s"
-          view="critical"
           text={ask === 'revoke' ? 'Отозвать' : 'Перевыпустить'}
           disabled={busy}
           onClick={() => command(ask)}
@@ -199,13 +199,7 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
           </>
         )}
         {view?.canRevoke && (
-          <Button
-            size="s"
-            view="critical"
-            text="Отозвать"
-            disabled={busy}
-            onClick={() => setAsk('revoke')}
-          />
+          <DangerButton size="s" text="Отозвать" disabled={busy} onClick={() => setAsk('revoke')} />
         )}
         <Button size="s" view="secondary" text="Закрыть" onClick={onClose} />
       </>

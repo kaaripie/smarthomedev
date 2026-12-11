@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, H4, Modal, TextArea } from '@salutejs/sdds-serv';
 import { pauseReasons, workTypes } from '../returns/episode.ts';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.ts';
+import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
 import './shipments.css';
 import './service.css';
 
@@ -54,9 +55,9 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
         <div className="shipments-modal-body">{children}</div>
         <div className="shipments-modal-footer">
           <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
-          <Button
+          <ConfirmButton
             size="s"
-            view={danger ? 'critical' : 'accent'}
+            danger={danger}
             text={submit}
             disabled={busy}
             onClick={onSubmit}
@@ -131,15 +132,10 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           />
         )}
         {allowed.has('reject') && (
-          <Button
-            size="s"
-            view="critical"
-            text="Отклонить"
-            onClick={() => actions.decide('reject')}
-          />
+          <DangerButton size="s" text="Отклонить" onClick={() => actions.decide('reject')} />
         )}
         {allowed.has('withdraw') && (
-          <Button size="s" view="critical" text="Отозвать заявку" onClick={actions.withdraw} />
+          <DangerButton size="s" text="Отозвать заявку" onClick={actions.withdraw} />
         )}
         {allowed.has('assignWorker') &&
           renderAssignWorker?.({ apartmentId: view.apartmentId, worker: request.worker })}

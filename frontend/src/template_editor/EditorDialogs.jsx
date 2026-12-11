@@ -17,6 +17,7 @@ import {
   groupRoomItems,
   groupsOf,
 } from './groups.ts';
+import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
 
 /** Модалка SDDS в принятом в репозитории виде (как ShipmentModal). */
 export function EditorModal({ id, title, children, footer, onClose }) {
@@ -394,13 +395,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
         footer={
           <>
             <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
-            <Button
-              size="s"
-              view="critical"
-              className="te-danger"
-              text="Удалить комнату"
-              onClick={() => onRemove(roomId)}
-            />
+            <DangerButton size="s" text="Удалить комнату" onClick={() => onRemove(roomId)} />
           </>
         }
       >
@@ -427,13 +422,7 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
       onClose={onClose}
       footer={
         <>
-          <Button
-            size="s"
-            view="critical"
-            className="te-danger"
-            text="Удалить комнату"
-            onClick={() => setConfirmRemove(true)}
-          />
+          <DangerButton size="s" text="Удалить комнату" onClick={() => setConfirmRemove(true)} />
           <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
           <Button size="s" view="accent" text="Сохранить" onClick={() => onRename(roomId, name)} />
         </>
@@ -448,8 +437,8 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
   );
 }
 
-/** Замена нативного confirm() прототипа: тот же текст, кнопки «Отмена» / «ОК». */
-export function ConfirmDialog({ id, text, onConfirm, onClose }) {
+/** Замена нативного confirm() прототипа: тот же текст, кнопки «Отмена» / «ОК» (danger – опасное «ОК»). */
+export function ConfirmDialog({ id, text, danger = false, onConfirm, onClose }) {
   return (
     <EditorModal
       id={id}
@@ -458,7 +447,7 @@ export function ConfirmDialog({ id, text, onConfirm, onClose }) {
       footer={
         <>
           <Button size="s" view="clear" text="Отмена" onClick={onClose} />
-          <Button size="s" view="accent" text="ОК" onClick={onConfirm} />
+          <ConfirmButton size="s" danger={danger} text="ОК" onClick={onConfirm} />
         </>
       }
     >

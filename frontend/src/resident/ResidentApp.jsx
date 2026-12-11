@@ -14,6 +14,7 @@ import {
   wrongApartmentScreen,
 } from './view.ts';
 import { qrDataUrl } from './qr.ts';
+import { DangerButton } from '../DangerButton.jsx';
 import './resident.css';
 
 // Публичная навигационная страница жителя (#/resident/<token>, #resident/<token>).
@@ -88,7 +89,7 @@ function Countdown({ validUntil }) {
   return <span>{countdownText(validUntil, now)}</span>;
 }
 
-const VIEWS = { primary: 'accent', secondary: 'secondary', danger: 'critical' };
+const VIEWS = { primary: 'accent', secondary: 'secondary' };
 
 const absolute = (url) => (url.startsWith('#') ? new URL(url, window.location.href).href : url);
 
@@ -171,9 +172,10 @@ export function ResidentScreen({ screen, onAction, busyAction, offline, onRetry,
         {screen.actions.map((action) => {
           if (action.id !== 'reload' && !onAction) return null;
           const busy = busyAction === action.id;
+          const ActionButton = action.view === 'danger' ? DangerButton : Button;
           return (
             <div className="resident-action" key={action.id}>
-              <Button
+              <ActionButton
                 stretching="filled"
                 size="l"
                 view={VIEWS[action.view] ?? 'accent'}

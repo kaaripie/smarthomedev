@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
 import { FINAL_TEXT } from '../scenarios/texts.ts';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
+import { DangerButton } from '../DangerButton.jsx';
 
 const RUN_TEXT = {
   unavailable: 'Запуск сценария из кабинета пока недоступен: в API умного дома нет такой операции',
@@ -70,9 +71,8 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
             индивидуальные проверки сохранятся.
           </BodyS>
           <div className="actions">
-            <Button
+            <DangerButton
               size="s"
-              view="critical"
               text="Снять результаты и повторить"
               disabled={model.busy}
               onClick={() => {
@@ -92,6 +92,8 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
       {tests.rows.map((row, i) => {
         const recipe = model.workspace.checks.find((c) => c.key === row.key)?.recipe;
         const f = row.failure;
+        // Отмеченное несоответствие – в стиле опасного действия, иначе обычная вторичная кнопка.
+        const FaultButton = f ? DangerButton : Button;
         const yes = row.checked;
         const canConfirm = row.allowed && row.requirementMet && !f && !model.busy;
         return (
@@ -211,10 +213,10 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     }
                   />
                 )}
-                <Button
+                <FaultButton
                   size="s"
                   text="Не соответствует"
-                  view={f ? 'critical' : 'secondary'}
+                  view="secondary"
                   disabled={!row.allowed || model.busy}
                   onClick={() => setNegative({ key: row.key, text: '' })}
                 />

@@ -16,6 +16,7 @@ import {
 } from './checks.ts';
 import { CHECKS_TEXT, EDITOR_TEXT, OPTIONS, engineerCheckBadge } from './texts.ts';
 import { notifyFailure } from '../notice-channel.ts';
+import { DangerButton } from '../DangerButton.jsx';
 import './scenarios.css';
 
 function AutoChecksHint({ t }) {
@@ -147,9 +148,8 @@ export function ChecksTab({ draft: t, readOnly, onChange, nextId }) {
                     text={CHECKS_TEXT.edit}
                     onClick={() => setDialog({ index: i })}
                   />
-                  <Button
+                  <DangerButton
                     size="s"
-                    view="critical"
                     text={CHECKS_TEXT.remove}
                     onClick={() => apply(removeEngineerCheck(t, i).patch)}
                   />

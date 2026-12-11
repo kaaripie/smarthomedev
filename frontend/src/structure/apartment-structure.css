@@ -1,0 +1,145 @@
+/* «Структура квартиры» – общий вид редактора шаблона и карточки наладки (ApartmentStructure). */
+.structure-tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2x);
+  min-width: 0;
+  padding: var(--spacing-8x);
+  background: var(--surface-solid-card);
+  border: 1px solid var(--outline-solid-secondary);
+  border-radius: 12px;
+}
+.structure-tree > h4 {
+  margin-bottom: var(--spacing-2x);
+}
+.structure-muted {
+  color: var(--cab-readable-secondary);
+}
+
+/* «＋ Комната», «＋ Устройство», «＋ Группа» – в одну строку шапки структуры (только редактор). */
+.structure-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--spacing-2x);
+  margin-bottom: var(--spacing-2x);
+}
+.structure-actions > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--spacing-4x);
+}
+
+/* Комната: аккордеон SDDS с уменьшенным отступом сверху. */
+.structure-tree .structure-room {
+  --plasma-accordion-item-padding-vertical: var(--spacing-3x);
+  min-width: 0;
+}
+.structure-tree .structure-room-title {
+  min-width: 0;
+}
+.structure-tree .structure-room [role='tab'] > :first-child {
+  min-width: 0;
+}
+.structure-room-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2x);
+  max-width: 100%;
+}
+.structure-room-name {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.structure-room-heading .structure-room-settings {
+  flex-shrink: 0;
+}
+/* SDDS clips collapsed bodies but keeps descendants mounted. Hide them from focus too. */
+.structure-tree .structure-room [aria-hidden='true'][aria-labelledby] {
+  visibility: hidden;
+}
+.structure-tree .structure-room .accordion-item-body {
+  padding-inline: 0;
+}
+.structure-tree .structure-empty {
+  /* На уровне ярлыков кода: отступ списка + внутренний отступ строки. */
+  padding-inline-start: var(--spacing-8x);
+}
+
+/* Списки устройств комнаты и группы. */
+.structure-tree ul.structure-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1x);
+  margin: 0 0 var(--spacing-2x);
+  padding-inline: var(--spacing-4x) 0;
+  list-style: none;
+}
+
+/* Строка устройства и заголовок группы: одна высота, внутренний отступ от края выделения. */
+.structure-item.structure-item {
+  height: auto;
+  min-height: 3rem;
+  padding: var(--spacing-3x) var(--spacing-4x);
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+/* Содержимое кнопки SDDS – на всю ширину, без центрирования. */
+.structure-item.structure-item > * {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.structure-line {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2x);
+  width: 100%;
+  min-width: 0;
+}
+.structure-line > :first-child {
+  /* Ярлыки кода одной ширины (H1, S1, Ms1): названия начинаются на одной вертикали. */
+  flex-shrink: 0;
+  justify-content: center;
+  min-width: 2.25rem;
+}
+.structure-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--spacing-1x);
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.structure-line .structure-status {
+  flex-shrink: 0;
+  margin-inline-start: var(--spacing-2x);
+}
+
+/* Группа-папка: заголовок без места под иконку и полоса слева от её устройств. */
+.structure-tree .structure-group {
+  margin-block: var(--spacing-2x);
+}
+.structure-tree .structure-group-head {
+  display: flex;
+  align-items: center;
+  border-radius: var(--plasma-button-radius, 8px);
+}
+.structure-tree .structure-group-name {
+  font-weight: 600;
+}
+.structure-tree ul.structure-group-members {
+  margin: 0 0 0 var(--spacing-2x);
+  padding-inline: var(--spacing-4x) 0;
+  border-inline-start: 2px solid var(--outline-accent);
+}
+
+.structure-footer {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--spacing-2x);
+  padding-top: var(--spacing-4x);
+  border-top: 1px solid var(--outline-solid-secondary);
+}

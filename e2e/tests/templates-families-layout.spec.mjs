@@ -50,7 +50,7 @@ for (const width of [1440, 390])
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Черновик');
     const remove = rows.first().getByRole('button', { name: 'Удалить', exact: true });
-    // Деструктивные действия – SDDS view="critical" (заливка), как и в подтверждении.
+    // Деструктивные действия – DangerButton: заливка вторичной кнопки, как и в подтверждении.
     for (const action of [remove, find('Удалить шаблон')]) {
       await expect(action).not.toHaveCSS('background-color', /transparent|, 0\)$/);
     }

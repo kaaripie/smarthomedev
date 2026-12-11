@@ -11,6 +11,7 @@ import { EDITOR_TEXT, LIST_TEXT, TRANSFER_STUB } from './texts.ts';
 import { ModeBadge } from './ModeBadge.jsx';
 import { ScenarioEditorDialog } from './ScenarioEditorDialog.jsx';
 import { notifyFailure } from '../notice-channel.ts';
+import { DangerButton } from '../DangerButton.jsx';
 import './scenarios.css';
 
 function DeviceRef({ label }) {
@@ -118,7 +119,7 @@ function RemovalDialog({ prompt, onConfirm, onClose }) {
         <>
           <Button size="s" view="secondary" text={EDITOR_TEXT.close} onClick={onClose} />
           {prompt.kind === 'confirm' ? (
-            <Button size="s" view="critical" text={prompt.confirmLabel} onClick={onConfirm} />
+            <DangerButton size="s" text={prompt.confirmLabel} onClick={onConfirm} />
           ) : null}
         </>
       }
@@ -224,12 +225,7 @@ export function ScenariosTab({ draft: t, readOnly, onChange, nextId }) {
                         text={LIST_TEXT.edit}
                         onClick={() => openEditor({ index: i })}
                       />
-                      <Button
-                        size="s"
-                        view="critical"
-                        text={LIST_TEXT.remove}
-                        onClick={() => askRemove(i)}
-                      />
+                      <DangerButton size="s" text={LIST_TEXT.remove} onClick={() => askRemove(i)} />
                     </>
                   ) : (
                     <Button

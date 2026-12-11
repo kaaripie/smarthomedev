@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Accordion,
-  AccordionItem,
-  Button,
-  Card,
-  Cell,
-  Chip,
-  Indicator,
-  Steps,
-} from '@salutejs/sdds-serv';
+import { Button, Steps } from '@salutejs/sdds-serv';
 import { assemblyStages } from './assembly-route.ts';
+import { ApartmentStructure } from './structure/ApartmentStructure.jsx';
+import {
+  installerCounters,
+  installerKey,
+  installerStructure,
+} from './structure/structure-model.ts';
 
 export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
@@ -83,113 +80,30 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
 }
 
 export function PositionTree({ groups, positions, chosen, channel, counters, busy, onChoose }) {
-  const sections = Array.from(groups).filter(([, nodes]) => nodes.length);
-  return (
-    <aside aria-label="Комнаты и устройства">
-      <Card orientation="vertical" className="installer-card installer-tree">
-        <h3>Структура квартиры</h3>
-        <small>
-          Физических приборов: {counters.physicalBound} из {counters.physicalTotal} назначено
-        </small>
-        <small>
-          Логических устройств: {counters.logicalDone} из {counters.logicalTotal} проверено
-        </small>
-        <Accordion size="s" stretching="filled" defaultActiveEventKey={sections.map((_, i) => i)}>
-          {sections.map(([id, nodes], i) => (
-            <AccordionItem
-              key={id ?? 'other'}
-              eventKey={i}
-              title={id || 'Без комнаты'}
-              defaultIconPlacement="left"
-            >
-              {folders(nodes).map(([group, members]) =>
-                group ? (
-                  <div
-                    key={'group:' + group}
-                    className="installer-group"
-                    role="group"
-                    aria-label={'Группа «' + group + '»'}
-                  >
-                    <small className="installer-group-title">{'Группа · ' + group}</small>
-                    {members.map(renderNode)}
-                  </div>
-                ) : (
-                  members.map(renderNode)
-                ),
-              )}
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </Card>
-    </aside>
+  const rooms = installerStructure(groups, positions, {
+    code: chosen?.code ?? null,
+    channel: channel ?? null,
+  });
+  const byKey = new Map(
+    Array.from(groups.values())
+      .flat()
+      .map((n) => [installerKey(n), n]),
   );
-
-  function renderNode(node) {
-    const p = positions.find((item) => item.code === node.code) || {};
-    const head = p.head;
-    const sn = p.sn;
-    const title = node.name || p.name || p.model;
-    const type = node.type;
-    const detail = sn ? 'S/N: ' + sn : node.bound ? 'Подключено' : 'Экземпляр не назначен';
-    const choose = () => {
-      if (!busy) onChoose(node, head);
-    };
-    return (
-      <Cell
-        key={node.code + ':' + node.channel}
-        role="button"
-        aria-label={
-          node.code +
-          ' · ' +
-          title +
-          ' ' +
-          type +
-          ' ' +
-          detail +
-          ' · ' +
-          (node.done ? 'Проверено' : node.bound ? 'Назначено' : 'Не назначено')
-        }
-        className="installer-node"
-        size="xs"
-        stretching="filled"
-        tabIndex={busy ? -1 : 0}
-        aria-disabled={busy}
-        aria-pressed={node.code === chosen?.code && (node.channel ?? null) === (channel ?? null)}
-        onClick={choose}
-        onKeyDown={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') {
-            e.preventDefault();
-            choose();
-          }
-        }}
-        contentLeft={
-          <Chip as="span" readOnly hasClear={false} size="xxs" view="secondary" text={node.code} />
-        }
-        contentRight={
-          <Indicator
-            size="s"
-            view={node.done ? 'positive' : node.bound ? 'accent' : 'inactive'}
-            aria-hidden="true"
-          />
-        }
-      >
-        <div className="installer-node-text">
-          <strong>{title}</strong>
-          <small>{type + (p.parent ? ' · ' + p.parent : '')}</small>
-          <small>{detail}</small>
-        </div>
-      </Cell>
-    );
-  }
-}
-
-/** Узлы комнаты: сначала вне групп, затем группы-папки (для наладчика группа – только папка). */
-function folders(nodes) {
-  const out = new Map([['', []]]);
-  for (const node of nodes) {
-    const key = node.group || '';
-    if (!out.has(key)) out.set(key, []);
-    out.get(key).push(node);
-  }
-  return Array.from(out).filter(([, list]) => list.length);
+  return (
+    <ApartmentStructure
+      label="Комнаты и устройства"
+      headingLevel={3}
+      className="installer-tree"
+      rooms={rooms}
+      footer={installerCounters(counters)}
+      selection="pressed"
+      disabled={busy}
+      onSelect={(key) => {
+        const node = byKey.get(key);
+        if (!node || busy) return;
+        const p = positions.find((item) => item.code === node.code) || {};
+        onChoose(node, p.head);
+      }}
+    />
+  );
 }

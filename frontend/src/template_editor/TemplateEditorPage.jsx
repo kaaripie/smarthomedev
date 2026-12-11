@@ -25,6 +25,7 @@ import {
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import { useTemplateEditor } from './useTemplateEditor.ts';
 import { TemplateTree as Tree } from './TemplateTree.jsx';
+import { StructureRow } from '../structure/ApartmentStructure.jsx';
 import {
   channelShort,
   deviceDescriptor,
@@ -56,6 +57,7 @@ import {
   groupRoomItems,
 } from './groups.ts';
 import { GROUP_SELECTION } from './editor-session.ts';
+import { DangerButton } from '../DangerButton.jsx';
 import './template-editor.css';
 
 const TABS = [
@@ -233,25 +235,18 @@ function GroupCard({ cat, session, draft, group, readOnly }) {
           {group.members.map((key) => {
             const ep = endpoint(cat, draft, key);
             return (
-              <li key={key}>
-                <Button
-                  type="button"
-                  size="s"
-                  view="clear"
-                  className="te-device-action"
-                  onClick={() => session.select(key)}
-                >
-                  <span className="te-device-line">
-                    <Badge size="s" view="default" text={ep?.code || key} />
-                    <span className="te-node-text">
-                      <BodyS as="span">{ep?.name || key}</BodyS>
-                      <BodyXS as="span" className="te-muted">
-                        {ep ? deviceDescriptor(cat, ep) : ''}
-                      </BodyXS>
-                    </span>
-                  </span>
-                </Button>
-              </li>
+              <StructureRow
+                key={key}
+                entry={{
+                  key,
+                  code: ep?.code || key,
+                  head: false,
+                  title: ep?.name || key,
+                  lines: [ep ? deviceDescriptor(cat, ep) : ''],
+                  selected: false,
+                }}
+                onSelect={(k) => session.select(k)}
+              />
             );
           })}
         </ul>
@@ -261,10 +256,8 @@ function GroupCard({ cat, session, draft, group, readOnly }) {
       </section>
       {readOnly ? null : (
         <div className="te-saveline">
-          <Button
+          <DangerButton
             size="s"
-            view="critical"
-            className="te-danger"
             text="Расформировать группу"
             onClick={() => session.requestDissolve(group.id)}
           />
@@ -301,10 +294,8 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
   const tab = hasInd ? devtab : 'main';
   const saveline = readOnly ? null : (
     <div className="te-saveline">
-      <Button
+      <DangerButton
         size="s"
-        view="critical"
-        className="te-danger"
         text="Удалить устройство"
         onClick={() => session.requestDelete(p.code)}
       />
@@ -536,7 +527,8 @@ export function TemplateEditorPage({
   const caps = view.capabilities || {};
   const vlab = versionLabel(view.template);
   const revision = state.revisionMode;
-  const confirm = (text, onYes) => setDialog({ kind: 'confirm', text, onYes });
+  const confirm = (text, onYes, danger = false) =>
+    setDialog({ kind: 'confirm', text, onYes, danger });
   // Кнопка действия области templates есть, только если его разрешил сервер (capabilities) и
   // оболочка подключила рабочий обработчик (availableActions); заглушек нет (templates d3ce62e).
   // «Правка размещения» — встроенный режим редактора: нужна только capability.
@@ -574,6 +566,7 @@ export function TemplateEditorPage({
             g.name +
             '»? Устройства останутся в комнате группы. Сценарии с этой группой нужно будет изменить до публикации.',
           () => session.dissolveGroup(id),
+          true,
         );
     },
   };
@@ -647,6 +640,7 @@ export function TemplateEditorPage({
           <ConfirmDialog
             id="te-confirm"
             text={dialog.text}
+            danger={dialog.danger}
             onClose={() => setDialog(null)}
             onConfirm={() => {
               dialog.onYes();
@@ -752,10 +746,8 @@ export function TemplateEditorPage({
                 />
               ) : null}
               {can('deleteDraft') ? (
-                <Button
+                <DangerButton
                   size="s"
-                  view="critical"
-                  className="te-danger"
                   text="Удалить черновик"
                   onClick={() => action('deleteDraft')}
                 />
@@ -900,6 +892,7 @@ export function TemplateEditorPage({
         <ConfirmDialog
           id="te-confirm"
           text={dialog.text}
+          danger={dialog.danger}
           onClose={() => setDialog(null)}
           onConfirm={() => {
             dialog.onYes();
@@ -911,6 +904,7 @@ export function TemplateEditorPage({
         <ConfirmDialog
           id="te-confirm-delete"
           text={dialog.plan.confirm}
+          danger
           onClose={() => setDialog(null)}
           onConfirm={() => {
             session.confirmDelete(dialog.plan);

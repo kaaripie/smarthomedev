@@ -9,6 +9,7 @@ import { deviceModel, showsSerial } from './api/device-models.ts';
 import { DeviceCheckSteps } from './DeviceCheckSteps.jsx';
 import { CHECK_TEXT } from './api/device-checks.ts';
 import { useDeviceOperationPoll } from './useDeviceOperation.ts';
+import { DangerButton } from './DangerButton.jsx';
 
 const tone = { Готово: 'positive', Назначен: 'accent', 'Не назначен': 'default' };
 
@@ -176,10 +177,9 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
         <section className="confirmation" aria-label="Заменить устройство">
           <h5>Заменить устройство</h5>
           <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
-          <Button
+          <DangerButton
             size="xs"
             text="Отключить устройство"
-            view="critical"
             disabled={!resetEnabled}
             onClick={() =>
               run((api) =>
@@ -198,10 +198,9 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               <span>
                 {extra.name} · {extra.deviceId}
               </span>
-              <Button
+              <DangerButton
                 text="Убрать из комплекта"
                 size="xs"
-                view="critical"
                 disabled={
                   model.busy ||
                   !model.workspace.stages.devices.allowedActions.includes('removeExtraDevice')
@@ -219,10 +218,9 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
         <section className="confirmation" aria-label="Исключить лишнее устройство">
           <h5>Исключить лишнее устройство</h5>
           <BodyS>{PAIRING_TEXT.removeExtra}</BodyS>
-          <Button
+          <DangerButton
             size="xs"
             text="Прибор убран, исключить"
-            view="critical"
             disabled={model.busy}
             onClick={() =>
               run((api) =>

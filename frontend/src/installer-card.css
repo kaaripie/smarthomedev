@@ -93,10 +93,7 @@ main .apartment-panel {
   max-inline-size: 100%;
   overflow-x: auto;
 }
-.installer-tree h3 {
-  white-space: normal;
-}
-.installer-card:is(.installer-tree, .installer-position, .prep-address, .prep-tasks) {
+.installer-card:is(.installer-position, .prep-address, .prep-tasks) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -119,8 +116,7 @@ main .apartment-panel {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.installer-steps small,
-.installer-tree small {
+.installer-steps small {
   display: block;
   color: var(--cab-readable-secondary);
   font-size: var(--cab-type-secondary);
@@ -144,24 +140,8 @@ main .apartment-panel {
   gap: 12px;
   align-items: start;
 }
-.installer-tree h3,
 .prep-address h3 {
   margin-bottom: 8px;
-}
-.installer-tree .installer-node {
-  position: relative;
-  width: 100%;
-  padding: 5px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.installer-node > * {
-  min-width: 0;
-}
-.installer-tree .installer-node[aria-pressed='true'] {
-  background: var(--cab-step-fill);
-  border-color: var(--outline-info-minor);
 }
 .installer-channels {
   display: flex;
@@ -280,12 +260,6 @@ main .apartment-panel {
 .channel-event-line time {
   font-variant-numeric: tabular-nums;
 }
-.installer-node-text {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-  overflow-wrap: anywhere;
-}
 .installer-position .device-instructions {
   list-style: none;
   padding-inline-start: 0;
@@ -297,7 +271,7 @@ main .apartment-panel {
 }
 .installer-dialog
   .installer-workspace
-  :is(.finish-card h2, .installer-tree h3, .prep-address h3, .device-card-head h4) {
+  :is(.finish-card h2, .prep-address h3, .device-card-head h4) {
   font-size: var(--plasma-typo-h5-font-size);
   font-weight: var(--plasma-typo-h5-bold-font-weight);
 }
@@ -377,14 +351,4 @@ main .apartment-panel {
   .installer-pause .confirmation {
     inset-inline-start: 0;
   }
-}
-/* Группа устройств шаблона – только папка: подзаголовок и полоса слева от её устройств. */
-.installer-tree .installer-group {
-  margin: 4px 0 4px 2px;
-  padding-inline-start: 6px;
-  border-inline-start: 2px solid var(--outline-accent);
-}
-.installer-tree .installer-group-title {
-  padding: 2px 5px;
-  font-weight: 600;
 }

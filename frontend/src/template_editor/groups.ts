@@ -396,14 +396,18 @@ export function roomTree(cat: Catalog, t: Template, roomId: string) {
 
 /** Описание группы: «Выключатель · 3 устройства». */
 export function groupDescriptor(cat: Catalog, g: DeviceGroup) {
-  const n = g.members.length;
+  return groupTypeName(cat, g.type) + ' · ' + devicesCount(g.members.length);
+}
+
+/** «1 устройство», «3 устройства», «5 устройств». */
+export function devicesCount(n: number) {
   const word =
     n % 10 === 1 && n % 100 !== 11
       ? 'устройство'
       : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)
         ? 'устройства'
         : 'устройств';
-  return groupTypeName(cat, g.type) + ' · ' + n + ' ' + word;
+  return n + ' ' + word;
 }
 
 export { clone as cloneGroups };

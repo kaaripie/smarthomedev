@@ -17,6 +17,7 @@ import {
   TextField,
 } from '@salutejs/sdds-serv';
 import { useTemplateFamilies } from './useTemplateFamilies.ts';
+import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
 import './templates.css';
 
 /**
@@ -47,7 +48,7 @@ export function TemplatesDialog({
   title,
   children,
   confirmLabel,
-  confirmView = 'accent',
+  danger = false,
   wide = false,
   busy,
   onConfirm,
@@ -72,7 +73,13 @@ export function TemplatesDialog({
         <div className="templates-modal-footer">
           <Button type="button" size="s" view="secondary" text="Закрыть" onClick={onClose} />
           {confirmLabel ? (
-            <Button type="submit" size="s" view={confirmView} text={confirmLabel} disabled={busy} />
+            <ConfirmButton
+              type="submit"
+              size="s"
+              danger={danger}
+              text={confirmLabel}
+              disabled={busy}
+            />
           ) : null}
         </div>
       </form>
@@ -101,15 +108,8 @@ function NameField({ label, value, onChange, placeholder }) {
 function ActionButton({ subject, action, text, onClick, view = 'secondary', size = 'xs' }) {
   if (!subject.allowedActions.includes(action) || !onClick) return null;
   // Как в 8.12: недоступная кнопка просто disabled, без подсказки.
-  return (
-    <Button
-      size={size}
-      view={action === 'delete' ? 'critical' : view}
-      text={text}
-      disabled={Boolean(subject.blockers[action])}
-      onClick={onClick}
-    />
-  );
+  const props = { size, text, disabled: Boolean(subject.blockers[action]), onClick };
+  return action === 'delete' ? <DangerButton {...props} /> : <Button {...props} view={view} />;
 }
 
 function FamilyBlock({ family, manage, act, external }) {
@@ -531,7 +531,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           id="templates-delete-family"
           title="Удалить шаблон"
           confirmLabel="Удалить шаблон"
-          confirmView="critical"
+          danger
           busy={busy}
           onClose={close}
           onConfirm={() => run('deleteTemplateFamily', { familyId: dialog.family.familyId })}
@@ -546,7 +546,7 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
           id="templates-delete-version"
           title="Удалить версию"
           confirmLabel="Удалить"
-          confirmView="critical"
+          danger
           busy={busy}
           onClose={close}
           onConfirm={() =>

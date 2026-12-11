@@ -14,6 +14,7 @@ import {
   hubsFound,
 } from './api/head-binding.ts';
 import { RegistryModal } from './registry/RegistryModal.jsx';
+import { DangerButton } from './DangerButton.jsx';
 import './head-binding.css';
 
 const DELAY = 650; // как setTimeout(…, 650) в v8.12
@@ -186,10 +187,9 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
           footer={
             <>
               <Button size="s" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
-              <Button
+              <DangerButton
                 size="s"
                 text={T.wrongConfirm}
-                view="critical"
                 disabled={(model.replaceBusy ?? model.busy) || wrong.expectedRevision !== revision}
                 onClick={() => {
                   const expectedRevision = wrong.expectedRevision;

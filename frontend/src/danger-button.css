@@ -1,0 +1,15 @@
+/* DangerButton: поверх view="secondary" SDDS меняются только цвета через переменные кнопки.
+   Критический токен темнится к text-primary так же, как --cab-readable-warning: чистый
+   --text-negative на вторичной заливке даёт 3,7:1, смесь – не ниже 5:1 (WCAG AA). */
+.cab-danger-button.cab-danger-button {
+  --cab-danger-ink: color-mix(in srgb, var(--text-negative-active) 80%, var(--text-primary));
+  --plasma-button-color: var(--cab-danger-ink);
+  --plasma-button-text-color: var(--cab-danger-ink);
+  --plasma-button-icon-color: var(--cab-danger-ink);
+  --plasma-button-value-color: var(--cab-danger-ink);
+  --plasma-button-color-hover: var(--cab-danger-ink);
+  --plasma-button-color-active: var(--cab-danger-ink);
+  --plasma-button-spinner-color: var(--cab-danger-ink);
+  --plasma-button-background-color-hover: var(--surface-transparent-negative);
+  --plasma-button-background-color-active: var(--surface-transparent-negative-hover);
+}

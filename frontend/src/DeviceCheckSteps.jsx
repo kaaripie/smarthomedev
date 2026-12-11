@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
 import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.ts';
 import { createDeviceLabelHtml } from './device-label-document.ts';
+import { DangerButton } from './DangerButton.jsx';
 
 // UC-08: шаги 2–4 карточки конечного прибора (settingsStepHTML, flowPositionPanelBase,
 // channelPanel, compactPhysicalLabels прототипа v8.12). Все изменения — команды applicationApi.
@@ -390,10 +391,9 @@ export function DeviceCheckSteps({
                   onChange={(event) => setObserved(event.target.value)}
                 />
                 <div className="actions">
-                  <Button
+                  <DangerButton
                     size="xs"
                     text="Зафиксировать"
-                    view="critical"
                     disabled={busy || !observed.trim()}
                     onClick={() => {
                       setFailing(null);

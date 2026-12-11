@@ -354,7 +354,6 @@ export function TemplatesSection({
           id="templates-import"
           title={importReview.title}
           confirmLabel={importReview.submit}
-          confirmView="accent"
           busy={busy}
           onClose={() => setImportReview(null)}
           onConfirm={confirmImport}
@@ -453,7 +452,6 @@ export function TemplatesSection({
           id="templates-publish"
           title={publishDialog.title}
           confirmLabel={publishDialog.submit}
-          confirmView="accent"
           wide={Boolean(publishDialog.report)}
           busy={busy}
           onClose={() => setPublishDialog(null)}
