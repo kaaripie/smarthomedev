@@ -201,7 +201,7 @@ test('негатив: «Не соответствует» блокирует э�
   ).toBeDisabled();
   // Упаковка и пломба недоступны: вкладка только для просмотра, команд пломбы нет.
   await tab(dialog, 'Упаковка').click();
-  await expect(dialog.getByRole('tabpanel')).toContainText('Можно просмотреть этап.');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Этап еще недоступен');
   await expect(dialog.getByRole('checkbox', { name: /Пломба физически наклеена/ })).toBeDisabled();
   await tab(dialog, 'Проверка комплекта').click();
   await online.getByRole('button', { name: 'Не соответствует', exact: true }).click();

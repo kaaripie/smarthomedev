@@ -114,7 +114,7 @@ test('preparation gates start, cancels without writes and persists a confirmed s
     'true',
   );
   await expect(dialog.getByRole('tabpanel')).toContainText('S1');
-  await expect(dialog.getByRole('tabpanel')).toContainText('Можно просмотреть этап.');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Этап еще недоступен');
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
   await tabs.getByRole('tab', { name: 'Подготовка', exact: true }).click();
   async function toggle(checkbox) {
