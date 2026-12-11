@@ -168,6 +168,22 @@ export interface Room {
   [extra: string]: unknown;
 }
 
+/**
+ * Группа устройств шаблона (template.groups[]): исполнительные логические каналы одного типа
+ * каталога в одной комнате. Участник – ключ канала ('S1' или 'S1~2'), канал – не более чем в
+ * одной группе, участников не меньше двух. Комната участников всегда равна комнате группы.
+ */
+export interface DeviceGroup {
+  id: string;
+  name: string;
+  /** Комната группы (не r0). */
+  room: string;
+  /** typeId каталога, общий для всех участников. */
+  type: string;
+  /** Ключи логических каналов в порядке добавления. */
+  members: string[];
+}
+
 /** Обязательная проверка головного устройства Hn (template.headCheckPlan.checks[]). */
 export interface HeadCheck {
   id: string;
@@ -250,6 +266,8 @@ export interface ScenarioAction {
   device?: string;
   command?: string;
   channel?: number;
+  /** group: id группы шаблона (DeviceGroup.id) */
+  group?: string;
 }
 
 /** Сценарий в произвольной (в том числе прежней) форме — вход нормализации. */
@@ -323,6 +341,8 @@ export interface Template {
   layoutAt?: string;
   positions: Position[];
   rooms?: Room[];
+  /** Группы устройств (DeviceGroup); отсутствие поля равно пустому списку. */
+  groups?: DeviceGroup[];
   codeSeq?: Record<string, number>;
   scenarios?: StoredScenario[];
   image?: string | null;

@@ -10,6 +10,13 @@ import {
   logicalPositions,
 } from './compatibility.ts';
 import { Pick } from './Pick.jsx';
+import {
+  GROUP_NAME_MAX,
+  GROUP_TEXT,
+  groupDialogState,
+  groupRoomItems,
+  groupsOf,
+} from './groups.ts';
 
 /** Модалка SDDS в принятом в репозитории виде (как ShipmentModal). */
 export function EditorModal({ id, title, children, footer, onClose }) {
@@ -214,6 +221,100 @@ export function AddDeviceDialog({ cat, draft, busy, onToast, onSubmit, onClose }
   );
 }
 
+const candidateItems = (list) => list.map((c) => ({ value: c.key, label: c.label }));
+
+/**
+ * «Добавить группу»: название и комната, затем первое устройство (задаёт тип), затем поле
+ * для следующего устройства – пока есть свободные устройства этого типа. В конце «Сохранить».
+ */
+export function AddGroupDialog({ cat, draft, onSubmit, onClose }) {
+  const [name, setName] = useState('');
+  const [room, setRoom] = useState('');
+  const [members, setMembers] = useState([]);
+  const view = useMemo(
+    () => groupDialogState(cat, draft, { name, room, members }),
+    [cat, draft, name, room, members],
+  );
+  const choose = (i, key) => {
+    if (i === 0) {
+      // Первое устройство задаёт тип: при смене типа остальные выборы сбрасываются.
+      const next = groupDialogState(cat, draft, { members: [key] });
+      const keep = members.slice(1).filter((m) => next.next.some((c) => c.key === m));
+      setMembers([key, ...keep]);
+    } else setMembers([...members.slice(0, i), key, ...members.slice(i + 1)]);
+  };
+  // Пункты поля i: свободные каналы типа, не выбранные в других полях, и текущий выбор.
+  const itemsFor = (i) => {
+    if (i === 0) return candidateItems(view.first);
+    const pool = groupDialogState(cat, draft, { members: [members[0]] }).next;
+    return candidateItems(pool.filter((c) => c.key === members[i] || !members.includes(c.key)));
+  };
+  const fields = view.showNext ? [...members, ''] : members.length ? members : [''];
+  return (
+    <EditorModal
+      id="te-add-group"
+      title="Добавить группу"
+      onClose={onClose}
+      footer={
+        <>
+          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
+          <Button
+            size="s"
+            view="accent"
+            text="Сохранить"
+            disabled={!view.canSave}
+            onClick={() => onSubmit({ name, room, members })}
+          />
+        </>
+      }
+    >
+      <div className="te-grid2">
+        <TextInput
+          label="Название группы"
+          value={name}
+          maxLength={GROUP_NAME_MAX}
+          placeholder="Например, Весь свет"
+          onChange={setName}
+        />
+        <Pick
+          id="te-group-room"
+          label="Комната группы"
+          value={room}
+          placeholder="Выберите комнату"
+          items={groupRoomItems(draft)}
+          onChange={setRoom}
+        />
+      </div>
+      {view.first.length ? (
+        <>
+          {fields.map((key, i) => (
+            <Pick
+              key={i}
+              id={'te-group-member-' + (i + 1)}
+              label={'Устройство ' + (i + 1)}
+              value={key}
+              placeholder={
+                i ? 'Добавьте устройство типа «' + view.typeName + '»' : 'Выберите устройство'
+              }
+              items={itemsFor(i)}
+              onChange={(next) => choose(i, next)}
+            />
+          ))}
+          <BodyXS className="te-muted">
+            {view.type
+              ? 'Тип группы: ' +
+                view.typeName +
+                '. После сохранения устройства перейдут в комнату группы.'
+              : 'Первое устройство задаёт тип группы. В группу входят только исполнительные устройства одного типа.'}
+          </BodyXS>
+        </>
+      ) : (
+        <BodyS className="te-muted">{GROUP_TEXT.noCandidates}</BodyS>
+      )}
+    </EditorModal>
+  );
+}
+
 /** «Добавить комнату» (addRoom/commitRoom). */
 export function AddRoomDialog({ onSubmit, onClose }) {
   const [name, setName] = useState('');
@@ -307,6 +408,16 @@ export function RoomDialog({ cat, draft, roomId, readOnly, onRename, onRemove, o
           Устройства ({physical}) не удаляются: они перейдут в «Без комнаты». Коды, родительские
           головы, настройки и сценарии сохранятся.
         </BodyS>
+        {groupsOf(draft).some((g) => g.room === roomId) ? (
+          <BodyS>
+            {'Группы комнаты будут расформированы: ' +
+              groupsOf(draft)
+                .filter((g) => g.room === roomId)
+                .map((g) => '«' + g.name + '»')
+                .join(', ') +
+              '.'}
+          </BodyS>
+        ) : null}
       </EditorModal>
     );
   return (

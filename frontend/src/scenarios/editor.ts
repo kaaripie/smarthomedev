@@ -18,7 +18,7 @@ import {
   type ScenarioModel,
   type ScenarioTemplate,
 } from './model.ts';
-import { EDITOR_TEXT, OPTIONS, REMOVE_TEXT } from './texts.ts';
+import { EDITOR_TEXT, LIST_TEXT, OPTIONS, REMOVE_TEXT } from './texts.ts';
 
 /** Сторона сценария: ЕСЛИ (conditions) или ТОГДА (actions). */
 export type ScenarioSide = 'conditions' | 'actions';
@@ -106,6 +106,11 @@ export function createScenarioEditor(m: ScenarioModel) {
       const p = m.scenarioActuators(t)[0];
       if (!p) return null;
       item = { kind, device: p.code, command: 'on', channel: 1 };
+    } else if (kind === 'group') {
+      // Цель – группа устройств шаблона; команды – общие для её типа (вкл./выкл.).
+      const g = m.scenarioGroupTargets(t)[0];
+      if (!g) return null;
+      item = { kind, group: g.id, command: 'on' };
     } else if (kind === 'speaker') item = { kind, mode: 'say', target: 'all', text: '' };
     else if (['scenario_status', 'run_scenario'].includes(kind))
       item = {
@@ -122,7 +127,11 @@ export function createScenarioEditor(m: ScenarioModel) {
   /** Недоступные пункты меню добавления (нет датчиков/исполнителей/колонок в шаблоне). */
   const addMenuDisabled = (t: ScenarioTemplate) => ({
     conditions: { device: !m.scenarioSensors(t).length },
-    actions: { device: !m.scenarioActuators(t).length, speaker: !m.scenarioSpeakers(t).length },
+    actions: {
+      device: !m.scenarioActuators(t).length,
+      group: !m.scenarioGroupTargets(t).length,
+      speaker: !m.scenarioSpeakers(t).length,
+    },
   });
 
   function setJoin(buffer: ScenarioBuffer, slot: number, value: unknown) {
@@ -229,6 +238,20 @@ export function createScenarioEditor(m: ScenarioModel) {
   const conditionDeviceOptions = (t: ScenarioTemplate) =>
     m.sortedEndpoints(t, m.scenarioSensors(t));
   const actionDeviceOptions = (t: ScenarioTemplate) => m.sortedEndpoints(t, m.scenarioActuators(t));
+  /**
+   * Группы-цели действия: { value: id, name, room }. Группа, которой больше нет (расформирована),
+   * остаётся первым пунктом с пометкой – ошибка видна до публикации.
+   */
+  const groupTargetOptions = (t: ScenarioTemplate, current = '') => {
+    const list = m.scenarioGroupTargets(t).map((g) => ({
+      value: g.id,
+      name: g.name,
+      room: m.roomName(t, g.room),
+    }));
+    return current && !list.some((x) => x.value === current)
+      ? [{ value: current, name: LIST_TEXT.groupNotFound, room: '' }, ...list]
+      : list;
+  };
   /** Колонки: «Все колонки» доступно только для режима «Произнесёт фразу». */
   const speakerTargetOptions = (t: ScenarioTemplate, mode: string) => [
     ...(mode === 'say'
@@ -341,6 +364,7 @@ export function createScenarioEditor(m: ScenarioModel) {
     targetScenario,
     conditionDeviceOptions,
     actionDeviceOptions,
+    groupTargetOptions,
     speakerTargetOptions,
     targetScenarioOptions,
     conditionValueOptions,

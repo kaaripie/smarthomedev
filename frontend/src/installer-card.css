@@ -378,3 +378,13 @@ main .apartment-panel {
     inset-inline-start: 0;
   }
 }
+/* Группа устройств шаблона – только папка: подзаголовок и полоса слева от её устройств. */
+.installer-tree .installer-group {
+  margin: 4px 0 4px 2px;
+  padding-inline-start: 6px;
+  border-inline-start: 2px solid var(--outline-accent);
+}
+.installer-tree .installer-group-title {
+  padding: 2px 5px;
+  font-weight: 600;
+}

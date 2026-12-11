@@ -33,12 +33,15 @@ export const SCENARIO_ERRORS = {
   targetScenario: 'Выберите существующий сценарий проекта',
   unknownAction: 'Неизвестный тип действия',
   cycle: 'Сценарии не должны запускать друг друга по кругу или сами себя',
+  groupMissing: 'Группа устройств не найдена или расформирована',
+  groupCommand: (name: string) => 'Проверьте команду группы: ' + name,
   oneHead: 'Устройства локального сценария должны принадлежать одной голове',
 };
 
 export const ROW_TYPE: Record<string, string> = {
   phrase: 'Фраза',
   device: 'Устройство',
+  group: 'Группа',
   datetime: 'Дата и время',
   weekly: 'Время и день',
   push: 'Push',
@@ -135,6 +138,7 @@ export const ADD_MENU = {
   ],
   actions: [
     ['device', 'Устройство'],
+    ['group', 'Группа устройств'],
     ['push', 'Push-уведомление'],
     ['sms', 'SMS'],
     ['delay', 'Задержка'],
@@ -158,6 +162,7 @@ export const LIST_TEXT = {
   noPosition: 'Нет позиции',
   noRoom: 'Без комнаты',
   scenarioNotFound: 'Сценарий не найден',
+  groupNotFound: 'Группа расформирована',
 };
 
 export const REMOVE_TEXT = {

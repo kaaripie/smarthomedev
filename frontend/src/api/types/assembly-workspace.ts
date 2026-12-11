@@ -155,6 +155,8 @@ export interface WorkspaceNode {
   type: string;
   bound: boolean;
   done: boolean;
+  /** Группа устройств шаблона, в которую входит канал ('' – нет): для наладчика только папка. */
+  group: string;
 }
 
 export type WorkspaceSource = 'live' | 'snapshot' | 'missing';

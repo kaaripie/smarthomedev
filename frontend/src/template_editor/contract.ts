@@ -100,6 +100,34 @@ export const templateEditorSchemas = Object.freeze({
           },
         },
       },
+      groups: {
+        type: 'array',
+        maxItems: 100,
+        description:
+          'Группы устройств: исполнительные логические каналы одного typeId в комнате группы (≥ 2, канал – в одной группе). На сборке сервер создаёт их в УД.',
+        items: {
+          type: 'object',
+          required: ['id', 'name', 'room', 'type', 'members'],
+          properties: {
+            id: { type: 'string', description: 'grp{N}, уникален в шаблоне' },
+            name: {
+              type: 'string',
+              maxLength: 80,
+              description: 'Уникально в шаблоне без регистра',
+            },
+            room: { type: 'string', description: 'id комнаты, не r0; комната всех участников' },
+            type: { type: 'string', description: 'typeId каталога исполнительного типа' },
+            members: {
+              type: 'array',
+              minItems: 2,
+              items: {
+                type: 'string',
+                description: 'Ключ логического канала: {code} | {code}~{index}',
+              },
+            },
+          },
+        },
+      },
       codeSeq: { type: 'object', additionalProperties: { type: 'integer' } },
       pins: { type: 'array' },
       pinSize: { enum: ['S', 'L'] },
@@ -282,7 +310,8 @@ export const templateEditorOperations = Object.freeze([
     ],
     rules: [
       'Бизнес-валидация (validateTemplate) сохранение НЕ блокирует — как в прототипе; проверяется при публикации.',
-      'VALIDATION TEMPLATE_STRUCTURE: лимиты (позиции ≤300, комнаты ≤100), комната r0, известная модель того же типа, известные комнаты, формат кода, каналы по числу logicalDevices.',
+      'VALIDATION TEMPLATE_STRUCTURE: лимиты (позиции ≤300, комнаты ≤100), комната r0, известная модель того же типа, известные комнаты, формат кода, каналы по числу logicalDevices, форма groups (≤100, известная комната).',
+      'Правила групп (один тип, ≥ 2 каналов, канал в одной группе, комната канала = комнате группы) проверяет validateTemplate при публикации; правка групп – обычная правка черновика (новая версия шаблона).',
       'id, family, obj, version, published и атрибуция берутся с сервера, из тела игнорируются.',
       'Пустые комментарии к ярлыкам удаляются; штамп updated* ставится, только если содержимое изменилось.',
       'Аудит «Сохранён черновик {name} v{N}» — при каждом сохранении.',

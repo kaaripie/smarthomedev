@@ -40,7 +40,22 @@ import { SETTINGS_TEXT, settingRows } from './settings.ts';
 import { LAYOUT_TEXT, vlab as versionLabel } from './layout.ts';
 import { LayoutRevisionDialog, PlanEditor, RevisionHistory } from './PlanEditor.jsx';
 import { Pick } from './Pick.jsx';
-import { AddDeviceDialog, AddRoomDialog, ConfirmDialog, RoomDialog } from './EditorDialogs.jsx';
+import {
+  AddDeviceDialog,
+  AddGroupDialog,
+  AddRoomDialog,
+  ConfirmDialog,
+  RoomDialog,
+} from './EditorDialogs.jsx';
+import {
+  GROUP_NAME_MAX,
+  GROUP_TEXT,
+  groupById,
+  groupDescriptor,
+  groupOfKey,
+  groupRoomItems,
+} from './groups.ts';
+import { GROUP_SELECTION } from './editor-session.ts';
 import './template-editor.css';
 
 const TABS = [
@@ -88,7 +103,7 @@ function ReadonlyText({ label, value }) {
 }
 
 /** Название логического устройства: ввод в локальном поле, в буфер — при уходе из поля (stash). */
-function NameField({ value, disabled, onCommit }) {
+function NameField({ value, disabled, onCommit, maxLength = 120 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
@@ -98,10 +113,13 @@ function NameField({ value, disabled, onCommit }) {
         labelPlacement="outer"
         aria-label="Название"
         value={text}
-        maxLength={120}
+        maxLength={maxLength}
         disabled={disabled}
         onChange={(event) => setText(event.target.value)}
-        onBlur={() => onCommit(text)}
+        onBlur={() => {
+          // Отклонённое название (пустое, повтор) возвращается к сохранённому.
+          if (onCommit(text)?.ok === false) setText(value);
+        }}
       />
     </div>
   );
@@ -181,7 +199,89 @@ function SubTabs({ items, value, onChange }) {
   );
 }
 
+/** Настройки группы (справа при выборе заголовка группы): название, комната, расформирование. */
+function GroupCard({ cat, session, draft, group, readOnly }) {
+  return (
+    <div className="te-card" data-testid="group-card">
+      <div className="te-card-head">
+        <div>
+          <H4>{group.name}</H4>
+          <BodyS className="te-muted">{'Группа · ' + groupDescriptor(cat, group)}</BodyS>
+        </div>
+        <Badge text="Целевая конфигурация" view="accent" size="s" />
+      </div>
+      <div className="te-grid2">
+        <NameField
+          key={group.id}
+          value={group.name}
+          maxLength={GROUP_NAME_MAX}
+          disabled={readOnly}
+          onCommit={(name) => session.updateGroup(group.id, { name })}
+        />
+        <Pick
+          id="te-group-room-edit"
+          label="Комната"
+          value={group.room}
+          items={groupRoomItems(draft)}
+          disabled={readOnly}
+          onChange={(room) => session.updateGroup(group.id, { room })}
+        />
+      </div>
+      <section className="te-physical">
+        <H5>Устройства группы</H5>
+        <ul className="te-group-list">
+          {group.members.map((key) => {
+            const ep = endpoint(cat, draft, key);
+            return (
+              <li key={key}>
+                <Button
+                  type="button"
+                  size="s"
+                  view="clear"
+                  className="te-device-action"
+                  onClick={() => session.select(key)}
+                >
+                  <span className="te-device-line">
+                    <Badge size="s" view="default" text={ep?.code || key} />
+                    <span className="te-node-text">
+                      <BodyS as="span">{ep?.name || key}</BodyS>
+                      <BodyXS as="span" className="te-muted">
+                        {ep ? deviceDescriptor(cat, ep) : ''}
+                      </BodyXS>
+                    </span>
+                  </span>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+        <BodyXS className="te-muted">
+          Комната меняется у всей группы: устройства группы переходят в неё вместе.
+        </BodyXS>
+      </section>
+      {readOnly ? null : (
+        <div className="te-saveline">
+          <Button
+            size="s"
+            view="critical"
+            className="te-danger"
+            text="Расформировать группу"
+            onClick={() => session.requestDissolve(group.id)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab }) {
+  if (selected.startsWith(GROUP_SELECTION)) {
+    const group = groupById(draft, selected.slice(GROUP_SELECTION.length));
+    if (group)
+      return (
+        <GroupCard cat={cat} session={session} draft={draft} group={group} readOnly={readOnly} />
+      );
+  }
   const ep = endpoint(cat, draft, selected);
   if (!ep)
     return (
@@ -265,6 +365,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
     </div>
   );
   function mainFields() {
+    const group = groupOfKey(draft, ep.key);
     return (
       <>
         <div className="te-grid2">
@@ -279,10 +380,34 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
             label="Комната"
             value={ep.room}
             items={rooms}
-            disabled={readOnly}
+            disabled={readOnly || Boolean(group)}
             onChange={(room) => session.updateLogical(ep.key, { room })}
           />
         </div>
+        {group ? (
+          <div className="te-group-note" data-testid="device-group">
+            <BodyS>
+              {'Входит в группу «' + group.name + '». '}
+              <span className="te-muted">{GROUP_TEXT.roomLocked}</span>
+            </BodyS>
+            <div className="te-actions">
+              <Button
+                size="s"
+                view="secondary"
+                text="Настройки группы"
+                onClick={() => session.select(GROUP_SELECTION + group.id)}
+              />
+              {readOnly ? null : (
+                <Button
+                  size="s"
+                  view="secondary"
+                  text="Убрать из группы"
+                  onClick={() => session.removeFromGroup(ep.key)}
+                />
+              )}
+            </div>
+          </div>
+        ) : null}
         <section className="te-physical">
           <H5>Физическое устройство {p.code}</H5>
           <div className="te-grid2">
@@ -440,6 +565,16 @@ export function TemplateEditorPage({
     requestDelete(code) {
       const plan = session.planDelete(code);
       if (plan.ok) setDialog({ kind: 'confirmDelete', plan });
+    },
+    requestDissolve(id) {
+      const g = groupById(stateRef.current.draft, id);
+      if (g)
+        confirm(
+          'Расформировать группу «' +
+            g.name +
+            '»? Устройства останутся в комнате группы. Сценарии с этой группой нужно будет изменить до публикации.',
+          () => session.dissolveGroup(id),
+        );
     },
   };
 
@@ -669,6 +804,7 @@ export function TemplateEditorPage({
           onRoom={(id) => setDialog({ kind: 'room', id })}
           onAddRoom={() => setDialog({ kind: 'addRoom' })}
           onAddDevice={() => setDialog({ kind: 'addDevice' })}
+          onAddGroup={() => setDialog({ kind: 'addGroup' })}
         />
         <div className="te-main">
           <Tabs view="divider" aria-label="Разделы шаблона">
@@ -717,6 +853,19 @@ export function TemplateEditorPage({
           onSubmit={async (input) => {
             const r = await session.addPosition(input);
             if (r.ok) {
+              setDialog(null);
+              setTab('devices');
+            }
+          }}
+        />
+      ) : null}
+      {dialog?.kind === 'addGroup' ? (
+        <AddGroupDialog
+          cat={cat}
+          draft={draft}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => {
+            if (session.createGroup(input).ok) {
               setDialog(null);
               setTab('devices');
             }

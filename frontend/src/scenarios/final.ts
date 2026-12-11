@@ -217,7 +217,7 @@ export function scenarioBound(
   const boundSpeaker = m.scenarioSpeakers(t).some((p) => bound?.[p.code]);
   return (
     !m.scenarioErrors(sc, t).length &&
-    m.scenarioReferences(sc).every((c) => !!bound?.[c]) &&
+    m.scenarioReferences(sc, t).every((c) => !!bound?.[c]) &&
     (!sc.actions.some((x) => x.kind === 'speaker' && x.target === 'all') || boundSpeaker)
   );
 }

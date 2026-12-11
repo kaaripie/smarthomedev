@@ -299,6 +299,27 @@ function ActionFields({ t, buffer, x, i, ro, update }) {
         <BodyS className="sc-unit">{EDITOR_TEXT.delayUnit}</BodyS>
       </>
     );
+  if (x.kind === 'group')
+    return (
+      <>
+        <DevicePick
+          id={'scActGroup' + i}
+          label="Группа устройств"
+          endpoints={E.groupTargetOptions(t, x.group)}
+          value={x.group}
+          disabled={ro}
+          onChange={(group) => patch({ group })}
+        />
+        <Choice
+          id={'scActCommand' + i}
+          label="Команда"
+          items={pairs(OPTIONS.command)}
+          value={x.command}
+          disabled={ro}
+          onChange={(command) => patch({ command })}
+        />
+      </>
+    );
   if (['push', 'sms'].includes(x.kind))
     return (
       <Field

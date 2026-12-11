@@ -5,6 +5,7 @@ import type { Template } from '../types/domain.ts';
 import { model, isHead, positionTypeForModel } from './catalog.ts';
 import { headSelectionAllowed, logicalPositions } from './compatibility.ts';
 import { PIN_NOTE_MAX } from './layout.ts';
+import { groupIssues } from './groups.ts';
 
 // select всегда с options, number — с min/max (compileSetting); v — значение из шаблона как есть.
 const badParam = (q: CompiledSetting, v: unknown) =>
@@ -90,6 +91,7 @@ export function validateTemplate(
       }
     }
   }
+  errors.push(...groupIssues(cat, t));
   errors.push(...scenarioErrors(t));
   return [...new Set(errors)];
 }

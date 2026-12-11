@@ -178,6 +178,7 @@ const envelope = shape({
       type: string,
       bound: bool,
       done: bool,
+      group: string,
     }),
   ),
 });

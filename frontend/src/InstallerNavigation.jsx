@@ -102,80 +102,94 @@ export function PositionTree({ groups, positions, chosen, channel, counters, bus
               title={id || 'Без комнаты'}
               defaultIconPlacement="left"
             >
-              {nodes.map((node) => {
-                const p = positions.find((item) => item.code === node.code) || {};
-                const head = p.head;
-                const sn = p.sn;
-                const title = node.name || p.name || p.model;
-                const type = node.type;
-                const detail = sn
-                  ? 'S/N: ' + sn
-                  : node.bound
-                    ? 'Подключено'
-                    : 'Экземпляр не назначен';
-                const choose = () => {
-                  if (!busy) onChoose(node, head);
-                };
-                return (
-                  <Cell
-                    key={node.code + ':' + node.channel}
-                    role="button"
-                    aria-label={
-                      node.code +
-                      ' · ' +
-                      title +
-                      ' ' +
-                      type +
-                      ' ' +
-                      detail +
-                      ' · ' +
-                      (node.done ? 'Проверено' : node.bound ? 'Назначено' : 'Не назначено')
-                    }
-                    className="installer-node"
-                    size="xs"
-                    stretching="filled"
-                    tabIndex={busy ? -1 : 0}
-                    aria-disabled={busy}
-                    aria-pressed={
-                      node.code === chosen?.code && (node.channel ?? null) === (channel ?? null)
-                    }
-                    onClick={choose}
-                    onKeyDown={(e) => {
-                      if (e.key === ' ' || e.key === 'Enter') {
-                        e.preventDefault();
-                        choose();
-                      }
-                    }}
-                    contentLeft={
-                      <Chip
-                        as="span"
-                        readOnly
-                        hasClear={false}
-                        size="xxs"
-                        view="secondary"
-                        text={node.code}
-                      />
-                    }
-                    contentRight={
-                      <Indicator
-                        size="s"
-                        view={node.done ? 'positive' : node.bound ? 'accent' : 'inactive'}
-                        aria-hidden="true"
-                      />
-                    }
+              {folders(nodes).map(([group, members]) =>
+                group ? (
+                  <div
+                    key={'group:' + group}
+                    className="installer-group"
+                    role="group"
+                    aria-label={'Группа «' + group + '»'}
                   >
-                    <div className="installer-node-text">
-                      <strong>{title}</strong>
-                      <small>{type + (p.parent ? ' · ' + p.parent : '')}</small>
-                      <small>{detail}</small>
-                    </div>
-                  </Cell>
-                );
-              })}
+                    <small className="installer-group-title">{'Группа · ' + group}</small>
+                    {members.map(renderNode)}
+                  </div>
+                ) : (
+                  members.map(renderNode)
+                ),
+              )}
             </AccordionItem>
           ))}
         </Accordion>
       </Card>
     </aside>
   );
+
+  function renderNode(node) {
+    const p = positions.find((item) => item.code === node.code) || {};
+    const head = p.head;
+    const sn = p.sn;
+    const title = node.name || p.name || p.model;
+    const type = node.type;
+    const detail = sn ? 'S/N: ' + sn : node.bound ? 'Подключено' : 'Экземпляр не назначен';
+    const choose = () => {
+      if (!busy) onChoose(node, head);
+    };
+    return (
+      <Cell
+        key={node.code + ':' + node.channel}
+        role="button"
+        aria-label={
+          node.code +
+          ' · ' +
+          title +
+          ' ' +
+          type +
+          ' ' +
+          detail +
+          ' · ' +
+          (node.done ? 'Проверено' : node.bound ? 'Назначено' : 'Не назначено')
+        }
+        className="installer-node"
+        size="xs"
+        stretching="filled"
+        tabIndex={busy ? -1 : 0}
+        aria-disabled={busy}
+        aria-pressed={node.code === chosen?.code && (node.channel ?? null) === (channel ?? null)}
+        onClick={choose}
+        onKeyDown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            choose();
+          }
+        }}
+        contentLeft={
+          <Chip as="span" readOnly hasClear={false} size="xxs" view="secondary" text={node.code} />
+        }
+        contentRight={
+          <Indicator
+            size="s"
+            view={node.done ? 'positive' : node.bound ? 'accent' : 'inactive'}
+            aria-hidden="true"
+          />
+        }
+      >
+        <div className="installer-node-text">
+          <strong>{title}</strong>
+          <small>{type + (p.parent ? ' · ' + p.parent : '')}</small>
+          <small>{detail}</small>
+        </div>
+      </Cell>
+    );
+  }
+}
+
+/** Узлы комнаты: сначала вне групп, затем группы-папки (для наладчика группа – только папка). */
+function folders(nodes) {
+  const out = new Map([['', []]]);
+  for (const node of nodes) {
+    const key = node.group || '';
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(node);
+  }
+  return Array.from(out).filter(([, list]) => list.length);
 }

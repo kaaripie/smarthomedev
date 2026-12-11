@@ -403,3 +403,18 @@
 .te-change-report {
   background: #f8fafc;
 }
+/* Устройство в группе: пометка и действия группы под полями «Основное». */
+.te-group-note {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border-inline-start: 2px solid var(--outline-accent);
+  background: var(--surface-transparent-accent);
+  border-radius: 8px;
+}
+.te-group-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}

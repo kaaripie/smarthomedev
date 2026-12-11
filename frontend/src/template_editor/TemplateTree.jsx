@@ -3,10 +3,72 @@ import { Accordion, AccordionItem, Badge, BodyS, BodyXS, Button, H4 } from '@sal
 import SettingsOutline from '@salutejs/sdds-icons/16/SettingsOutline';
 import { deviceDescriptor, logicalPositions } from './compatibility.ts';
 import { isHead } from './catalog.ts';
+import { groupDescriptor, roomTree } from './groups.ts';
+import { GROUP_SELECTION } from './editor-session.ts';
 import './template-tree.css';
 
-function Room({ cat, room, items, selected, readOnly, onSelect, onRoom }) {
+function DeviceItem({ cat, ep, selected, onSelect }) {
+  return (
+    <li>
+      <Button
+        type="button"
+        size="s"
+        stretching="filled"
+        view={ep.key === selected ? 'secondary' : 'clear'}
+        className="te-device-action"
+        aria-current={ep.key === selected ? 'true' : undefined}
+        onClick={() => onSelect(ep.key)}
+      >
+        <span className="te-device-line">
+          <Badge size="s" view={isHead(cat, ep) ? 'accent' : 'default'} text={ep.code} />
+          <span className="te-node-text">
+            <BodyS as="span">{ep.name}</BodyS>
+            <BodyXS as="span" className="te-muted">
+              {deviceDescriptor(cat, ep)}
+            </BodyXS>
+          </span>
+        </span>
+      </Button>
+    </li>
+  );
+}
+
+/** Группа в структуре: заголовок (открывает настройки группы) и полоса слева от устройств. */
+function GroupNode({ cat, node, selected, onSelect }) {
+  const key = GROUP_SELECTION + node.group.id;
+  return (
+    <li className="te-group" data-group={node.group.id}>
+      <Button
+        type="button"
+        size="s"
+        stretching="filled"
+        view={key === selected ? 'secondary' : 'clear'}
+        className="te-device-action te-group-action"
+        aria-current={key === selected ? 'true' : undefined}
+        aria-label={'Группа «' + node.group.name + '»'}
+        onClick={() => onSelect(key)}
+      >
+        <span className="te-node-text">
+          <BodyS as="span" className="te-group-name">
+            {node.group.name}
+          </BodyS>
+          <BodyXS as="span" className="te-muted">
+            {'Группа · ' + groupDescriptor(cat, node.group)}
+          </BodyXS>
+        </span>
+      </Button>
+      <ul className="te-group-members" aria-label={'Устройства группы «' + node.group.name + '»'}>
+        {node.items.map((ep) => (
+          <DeviceItem key={ep.key} cat={cat} ep={ep} selected={selected} onSelect={onSelect} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function Room({ cat, draft, room, selected, readOnly, onSelect, onRoom }) {
   const id = useId();
+  const tree = roomTree(cat, draft, room.id);
   const action = readOnly ? 'Сведения о комнате' : 'Настроить комнату';
   return (
     <Accordion size="s" className="te-room" defaultActiveEventKey={[id]}>
@@ -16,7 +78,7 @@ function Room({ cat, room, items, selected, readOnly, onSelect, onRoom }) {
         titleProps={{ className: 'te-room-title-slot' }}
         title={
           <span className="te-room-heading">
-            <span className="te-room-name">{room.name + ' · ' + items.length}</span>
+            <span className="te-room-name">{room.name + ' · ' + tree.count}</span>
             <Button
               type="button"
               size="xxs"
@@ -34,30 +96,19 @@ function Room({ cat, room, items, selected, readOnly, onSelect, onRoom }) {
           </span>
         }
       >
-        {items.length ? (
+        {tree.count ? (
           <ul>
-            {items.map((ep) => (
-              <li key={ep.key}>
-                <Button
-                  type="button"
-                  size="s"
-                  stretching="filled"
-                  view={ep.key === selected ? 'secondary' : 'clear'}
-                  className="te-device-action"
-                  aria-current={ep.key === selected ? 'true' : undefined}
-                  onClick={() => onSelect(ep.key)}
-                >
-                  <span className="te-device-line">
-                    <Badge size="s" view={isHead(cat, ep) ? 'accent' : 'default'} text={ep.code} />
-                    <span className="te-node-text">
-                      <BodyS as="span">{ep.name}</BodyS>
-                      <BodyXS as="span" className="te-muted">
-                        {deviceDescriptor(cat, ep)}
-                      </BodyXS>
-                    </span>
-                  </span>
-                </Button>
-              </li>
+            {tree.loose.map((ep) => (
+              <DeviceItem key={ep.key} cat={cat} ep={ep} selected={selected} onSelect={onSelect} />
+            ))}
+            {tree.groups.map((node) => (
+              <GroupNode
+                key={node.group.id}
+                cat={cat}
+                node={node}
+                selected={selected}
+                onSelect={onSelect}
+              />
             ))}
           </ul>
         ) : (
@@ -77,6 +128,7 @@ export function TemplateTree({
   onRoom,
   onAddRoom,
   onAddDevice,
+  onAddGroup,
 }) {
   const logical = logicalPositions(cat, draft);
   return (
@@ -85,17 +137,18 @@ export function TemplateTree({
         Структура квартиры
       </H4>
       {readOnly ? null : (
-        <div className="te-actions">
-          <Button size="s" view="secondary" text="＋ Комната" onClick={onAddRoom} />
-          <Button size="s" view="secondary" text="＋ Устройство" onClick={onAddDevice} />
+        <div className="te-actions te-tree-actions">
+          <Button size="xs" view="secondary" text="＋ Комната" onClick={onAddRoom} />
+          <Button size="xs" view="secondary" text="＋ Устройство" onClick={onAddDevice} />
+          <Button size="xs" view="secondary" text="＋ Группа" onClick={onAddGroup} />
         </div>
       )}
       {(draft.rooms || []).map((room) => (
         <Room
           key={room.id}
           cat={cat}
+          draft={draft}
           room={room}
-          items={logical.filter((ep) => ep.room === room.id)}
           selected={selected}
           readOnly={readOnly}
           onSelect={onSelect}

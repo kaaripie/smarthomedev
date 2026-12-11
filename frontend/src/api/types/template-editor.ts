@@ -1,6 +1,8 @@
 // DTO области «Редактор шаблона»: схемы templateEditorSchemas (template_editor/contract.ts) и
 // проверка ответа клиентом (validateTemplateEditorView в template_editor/api.ts).
 import type { Template } from '../../types/domain.ts';
+/** Группа устройств шаблона (Template.groups[]), см. templateEditorSchemas.Template.groups. */
+export type { DeviceGroup } from '../../types/domain.ts';
 
 export type TemplateEditorMode = 'edit' | 'view';
 

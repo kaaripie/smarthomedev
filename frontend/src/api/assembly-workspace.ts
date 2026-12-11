@@ -64,6 +64,17 @@ const stages = () =>
 
 // Доступ к объекту и конкретной квартире проверяет вызывающий серверный метод.
 // Никакие actorId, роль, права или привязки из тела команды здесь не используются.
+/**
+ * Название группы устройств шаблона для узла наладки: ключ канала '{code}~{index}' или '{code}'.
+ * Наладчик видит группу только папкой в структуре; назначение экземпляров не меняется.
+ */
+function groupNames(t: Pick<Template, 'groups'> | null | undefined) {
+  const byKey = new Map<string, string>();
+  for (const g of t?.groups || []) for (const key of g.members) byKey.set(key, g.name);
+  return (code: string, channel?: unknown) =>
+    byKey.get(channel ? code + '~' + channel : code) || '';
+}
+
 export function assemblyWorkspace(
   state: CabinetState,
   row: Row,
@@ -152,6 +163,10 @@ export function assemblyWorkspace(
       recipe: c.recipe || null,
     }));
     dto.packing = row.readySnapshot!.facts?.packing || [];
+    // Группы – из той же версии конфигурации, что и сохранённый состав.
+    const groupName = groupNames(
+      template && String(template.version) === String(saved.version) ? template : null,
+    );
     dto.nodes = dto.positions.flatMap((p) =>
       (p.channels.length ? p.channels : [null]).map((c) => ({
         code: p.code,
@@ -162,6 +177,7 @@ export function assemblyWorkspace(
         type: p.head ? 'Головное устройство' : c ? 'Канал ' + c.index : 'Устройство',
         bound: true,
         done: true,
+        group: groupName(p.code, c?.index),
       })),
     );
     if (saved.document) permit(byStage.packing, 'downloadKit');
@@ -183,6 +199,7 @@ export function assemblyWorkspace(
     return dto;
   }
   const definition = template || ({} as Template);
+  const groupName = groupNames(definition);
   const facts = workspaceFacts(state, row);
   dto.checks = facts.checks;
   dto.packing = facts.packing;
@@ -201,6 +218,7 @@ export function assemblyWorkspace(
         : deviceModel(positionByCode.get(n.code)?.model as string).typeName || 'Устройство',
     bound: Boolean(n.bound),
     done: Boolean(n.done),
+    group: groupName(n.code, n.channel),
   }));
   const activeStage = service
     ? row.phase || 'devices'

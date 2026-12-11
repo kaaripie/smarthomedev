@@ -11,6 +11,7 @@ import {
   planModelChange,
   planParentChange,
 } from './compatibility.ts';
+import { dropRoomGroups, groupOfKey, pruneGroups } from './groups.ts';
 
 export const DRAFT_TEXT = Object.freeze({
   roomNameRequired: 'Введите название',
@@ -97,6 +98,7 @@ export function normalizeDraft(cat: Catalog, t: Template) {
 export function nextDraftId(t: Template, prefix: string, idSeed = 0) {
   const ids = [
     ...(t.rooms || []),
+    ...(t.groups || []),
     ...(t.scenarios || []),
     ...(t.engineerChecks || []),
     // offlineChecks в типе не описан (unknown): элементы — записи с id.
@@ -156,17 +158,22 @@ export function renameRoom(t: Template, id: string, rawName: unknown) {
   };
 }
 
-/** Удаление комнаты (removeRoom): устройства и каналы → «Без комнаты», ярлык комнаты удаляется. */
+/**
+ * Удаление комнаты (removeRoom): устройства и каналы → «Без комнаты», ярлык комнаты удаляется.
+ * Группы комнаты расформировываются (у группы нет комнаты «Без комнаты»).
+ */
 export function removeRoom(t: Template, id: string) {
   // Черновик редактора нормализован (normalizeDraft): rooms задан.
   const rooms = t.rooms!;
   const room = rooms.find((r) => r.id === id);
   if (id === 'r0' || !room) return { ok: true as const, noop: true, draft: t };
   const move = <X extends { room?: string }>(x: X): X => (x.room === id ? { ...x, room: 'r0' } : x);
+  const { draft: rest, dissolved } = dropRoomGroups(t, id);
   return {
     ok: true as const,
+    dissolved,
     draft: {
-      ...t,
+      ...rest,
       rooms: rooms.filter((r: Room) => r.id !== id),
       positions: t.positions.map((p) => {
         const next = move(p);
@@ -199,6 +206,8 @@ export function updateLogical(
   const ep = endpoint(cat, t, key);
   if (!ep) return t;
   const p = ep.physical;
+  // Комната канала из группы задаётся группой (updateGroup), здесь не меняется.
+  if (room !== undefined && groupOfKey(t, ep.key)) room = undefined;
   if (isHead(cat, p)) {
     // Модель головной позиции есть в каталоге (isHead).
     const next = { ...p, name: model(cat, p.model)!.name, room: room ?? p.room };
@@ -234,7 +243,7 @@ export function changeModel(cat: Catalog, t: Template, code: string, modelId: st
   // ok: planModelChange вернул position.
   return {
     ok: true as const,
-    draft: replacePosition(t, r.position as Position),
+    draft: pruneGroups(cat, replacePosition(t, r.position as Position)).draft,
     message: r.message,
   };
 }
@@ -289,14 +298,17 @@ export function planDeletePosition(
     confirm: DRAFT_TEXT.deleteConfirm(cat, p),
     apply: () => {
       const positions = t.positions.filter((x) => x.code !== code);
+      // Каналы удалённого устройства уходят из групп; группа меньше двух каналов удаляется.
+      const { draft, dissolved } = pruneGroups(cat, {
+        ...t,
+        positions,
+        pins: (t.pins || []).filter(
+          (x) => x.code !== code && !String(x.code).startsWith(code + '~'),
+        ),
+      });
       return {
-        draft: {
-          ...t,
-          positions,
-          pins: (t.pins || []).filter(
-            (x) => x.code !== code && !String(x.code).startsWith(code + '~'),
-          ),
-        },
+        draft,
+        dissolved,
         selected: positions[0]?.code || '',
         message: DRAFT_TEXT.deleted(code),
       };

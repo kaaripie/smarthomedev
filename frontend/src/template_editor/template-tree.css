@@ -53,3 +53,28 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* «＋ Комната», «＋ Устройство», «＋ Группа» – в одну строку шапки структуры. */
+.te-tree .te-tree-actions {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.te-tree .te-tree-actions > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+/* Группа: заголовок и полоса слева от её устройств (токен акцентной обводки SDDS). */
+.te-tree .te-group {
+  margin-block: 4px;
+}
+.te-tree .te-group-action .te-node-text {
+  display: grid;
+}
+.te-tree .te-group-name {
+  font-weight: 600;
+}
+.te-tree ul.te-group-members {
+  margin: 0 0 0 4px;
+  padding-inline: 8px 0;
+  border-inline-start: 2px solid var(--outline-accent);
+}

@@ -198,6 +198,39 @@ export function structureIssues(cat: Catalog, t: Template) {
         fields[at + '.channels'] = 'Каналы не соответствуют модели: ' + p.code;
     }
   });
+  Object.assign(fields, groupStructureIssues(t, roomIds));
+  return fields;
+}
+
+/**
+ * Форма групп устройств (template.groups): список до 100 записей { id, name ≤ 80, room, type,
+ * members[] строк }. Правила групп (тип, ≥ 2 каналов, комнаты) – в validateTemplate при публикации.
+ */
+export function groupStructureIssues(t: Template, roomIds: Set<string>) {
+  const fields: Record<string, string> = {};
+  if (t.groups === undefined) return fields;
+  if (!Array.isArray(t.groups) || t.groups.length > 100) {
+    fields.groups = 'Некорректный список групп';
+    return fields;
+  }
+  const ids = new Set<string>();
+  t.groups.forEach((g, i) => {
+    const ok =
+      g &&
+      typeof g === 'object' &&
+      typeof g.id === 'string' &&
+      /^[A-Za-z0-9_-]{1,40}$/.test(g.id) &&
+      !ids.has(g.id) &&
+      typeof g.name === 'string' &&
+      g.name.length <= 80 &&
+      typeof g.type === 'string' &&
+      roomIds.has(g.room) &&
+      Array.isArray(g.members) &&
+      g.members.length <= 300 &&
+      g.members.every((m) => typeof m === 'string' && m.length <= 40);
+    if (!ok) fields[`groups[${i}]`] = 'Некорректная группа устройств';
+    ids.add(g?.id);
+  });
   return fields;
 }
 

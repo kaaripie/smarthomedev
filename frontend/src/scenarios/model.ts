@@ -16,7 +16,9 @@ import { LIST_TEXT, MODE, SCENARIO_ERRORS as E } from './texts.ts';
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 /** Шаблон в той мере, в какой его читает модель сценариев. */
-export type ScenarioTemplate = Partial<Pick<Template, 'positions' | 'rooms' | 'scenarios'>>;
+export type ScenarioTemplate = Partial<
+  Pick<Template, 'positions' | 'rooms' | 'scenarios' | 'groups'>
+>;
 type MaybeTemplate = ScenarioTemplate | null | undefined;
 /** Строка сценария до нормализации: поля прежних форматов не типизированы. */
 type LooseRow = Record<string, unknown>;
@@ -41,7 +43,17 @@ export interface NormalizedScenario extends ScenarioInput {
 export type ScenarioModel = ReturnType<typeof createScenarioModel>;
 const STATE = ['switch', 'relay'];
 const SENSOR = ['switch', 'relay', 'motion', 'leak', 'door', 'climate'];
-const COMMAND_KINDS = ['device', 'push', 'sms', 'speaker', 'scenario_status', 'run_scenario'];
+const COMMAND_KINDS = [
+  'device',
+  'group',
+  'push',
+  'sms',
+  'speaker',
+  'scenario_status',
+  'run_scenario',
+];
+/** Команды группы: общие для её типа (исполнительные switch/relay – вкл./выкл.). */
+const GROUP_COMMANDS = ['on', 'off'];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function createScenarioModel(catalog: DeviceCatalogAdapter) {
@@ -113,6 +125,31 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
     // Больше одного канала бывает только у найденной позиции.
     return physicalChannels(p) > 1 ? channelKey(p as Position, n) : code;
   }
+
+  // ---------- Группы устройств (цель команды) ----------
+  const groups = (t: MaybeTemplate) => (Array.isArray(t?.groups) ? t.groups : []);
+
+  /**
+   * Группа шаблона как цель команды: участники { device, channel } и признак ok – группа
+   * существует, в ней ≥ 2 каналов и все они исполнительные (вкл./выкл.).
+   */
+  function groupTarget(t: MaybeTemplate, id: string | undefined) {
+    const group = groups(t).find((g) => g.id === id);
+    if (!group) return null;
+    const members = group.members.map(readEndpoint);
+    const ps = members.map((x) => position(t, x.device));
+    const ok =
+      members.length >= 2 &&
+      ps.every(
+        (p, i) =>
+          p && STATE.includes(categoryOf(p)) && scenarioChannels(p).includes(members[i].channel),
+      );
+    return { group, members, positions: ps.filter((p): p is Position => Boolean(p)), ok };
+  }
+
+  /** Группы, доступные целью действия «Устройство» (значение пункта – 'group:' + id). */
+  const scenarioGroupTargets = (t: MaybeTemplate) =>
+    groups(t).filter((g) => groupTarget(t, g.id)?.ok);
 
   // ---------- События и тексты ----------
   function scenarioDefaultEvent(p: Position | undefined) {
@@ -264,6 +301,8 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
           target: String(a.target || 'all'),
           text: String(a.text || '').trim(),
         };
+      if (kind === 'group')
+        return { kind, group: String(a.group || ''), command: String(a.command || '') };
       if (['scenario_status', 'run_scenario'].includes(kind))
         return {
           kind,
@@ -363,6 +402,11 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
         const p = scenarioActuators(t).find((p2) => p2.code === a.device);
         if (!p || !['on', 'off'].includes(a.command) || !scenarioChannels(p).includes(a.channel))
           errors.push(E.deviceAction(a.device));
+      } else if (a.kind === 'group') {
+        // Расформированная или изменённая группа – ошибка в предпросмотре публикации.
+        const g = groupTarget(t, a.group);
+        if (!g?.ok) errors.push(E.groupMissing);
+        else if (!GROUP_COMMANDS.includes(a.command)) errors.push(E.groupCommand(g.group.name));
       } else if (['push', 'sms'].includes(a.kind)) {
         if (!a.text || a.text.length > 1000) errors.push(E.messageText(a.kind));
       } else if (a.kind === 'delay') {
@@ -388,6 +432,11 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
         ...sc.actions.filter((a) => a.kind === 'device'),
       ]
         .map((x) => position(t, x.device as string))
+        .concat(
+          sc.actions
+            .filter((a) => a.kind === 'group')
+            .flatMap((a) => groupTarget(t, a.group)?.positions || []),
+        )
         .filter((p): p is Position => Boolean(p));
       const heads = new Set(refs.map((p) => p.parent || p.code));
       if (heads.size > 1) errors.push(E.oneHead);
@@ -396,13 +445,19 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
   }
 
   // ---------- Ссылки на позиции и другие сценарии ----------
-  /** Коды позиций, на которые ссылается сценарий (устройства условий/действий и колонки). */
-  function scenarioReferences(raw: ScenarioInput) {
+  /**
+   * Коды позиций, на которые ссылается сценарий (устройства условий/действий и колонки).
+   * С шаблоном t – и устройства групп-целей.
+   */
+  function scenarioReferences(raw: ScenarioInput, t?: MaybeTemplate) {
     return [
       ...new Set(
         [
           ...(raw.conditions || []).filter((c) => c.kind === 'device').map((c) => c.device),
           ...(raw.actions || []).filter((a) => a.kind === 'device').map((a) => a.device),
+          ...(raw.actions || [])
+            .filter((a) => a.kind === 'group')
+            .flatMap((a) => groupTarget(t, a.group)?.members.map((x) => x.device) || []),
           ...(raw.actions || [])
             .filter((a) => a.kind === 'speaker' && a.target !== 'all')
             .map((a) => a.target),
@@ -535,6 +590,16 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
           target: scenarioDeviceLabel(t, x.device as string, x.channel),
           detail: scenarioActionText(x),
         };
+      if (x.kind === 'group') {
+        const g = groupTarget(t, x.group)?.group;
+        return {
+          kind: x.kind,
+          target: g
+            ? { name: g.name, room: roomName(t, g.room) }
+            : { name: LIST_TEXT.groupNotFound, room: '' },
+          detail: scenarioActionText(x),
+        };
+      }
       if (x.kind === 'speaker')
         return {
           kind: x.kind,
@@ -811,6 +876,8 @@ export function createScenarioModel(catalog: DeviceCatalogAdapter) {
     catalog,
     templateScenarioErrors,
     scenarioActuators,
+    groupTarget,
+    scenarioGroupTargets,
     scenarioSensors,
     scenarioSpeakers,
     scenarioChannels,

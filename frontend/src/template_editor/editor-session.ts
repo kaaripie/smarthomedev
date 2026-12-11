@@ -19,6 +19,7 @@ import {
   nextDraftId,
 } from './draft-model.ts';
 import { updateSetting } from './settings.ts';
+import * as groups from './groups.ts';
 import { validateTemplate } from './validate.ts';
 import * as layout from './layout.ts';
 import type { Catalog } from './catalog.ts';
@@ -69,6 +70,9 @@ export interface EditorSessionOptions {
 
 type PinnedTemplate = Parameters<typeof layout.addDevicePin>[0];
 type DeletePlan = ReturnType<typeof planDeletePosition>;
+
+/** Префикс выделения группы в структуре: selected = 'group:' + id. */
+export const GROUP_SELECTION = 'group:';
 
 export function createEditorSession({
   api,
@@ -173,7 +177,44 @@ export function createEditorSession({
     removeRoom(id: string) {
       if (!editable()) return { ok: false };
       const r = removeRoom(draft(), id);
-      if (!r.noop) edit(r.draft);
+      const gone = (r as { dissolved?: string[] }).dissolved || [];
+      if (!r.noop)
+        edit(
+          r.draft,
+          gone.length ? { toast: toast(gone.map(groups.GROUP_TEXT.dissolved).join('. ')) } : {},
+        );
+      return r;
+    },
+
+    // ---------- Группы устройств (groups.ts) ----------
+    /** «Сохранить» в модалке «Добавить группу»: выделяется новая группа. */
+    createGroup(input: { name?: unknown; room?: string; members?: string[] }) {
+      if (!editable()) return { ok: false };
+      const r = groups.createGroup(cat, draft(), input, session.nextId('grp'));
+      if (r.ok) edit(r.draft, { selected: GROUP_SELECTION + r.group.id, toast: toast(r.message) });
+      else say(r.message);
+      return r;
+    },
+    updateGroup(id: string, patch: { name?: unknown; room?: string }) {
+      if (!editable()) return { ok: false };
+      const r = groups.updateGroup(cat, draft(), id, patch);
+      if (!r.ok) {
+        if (r.message) say(r.message);
+      } else if (!r.noop) edit(r.draft);
+      return r;
+    },
+    dissolveGroup(id: string) {
+      if (!editable()) return { ok: false };
+      const g = groups.groupById(draft(), id);
+      const r = groups.dissolveGroup(draft(), id);
+      if (r.ok)
+        edit(r.draft, { selected: g?.members[0] || state.selected, toast: toast(r.message) });
+      return r;
+    },
+    removeFromGroup(key: string) {
+      if (!editable()) return { ok: false };
+      const r = groups.removeFromGroup(draft(), key);
+      if (r.ok) edit(r.draft, { toast: toast(r.message) });
       return r;
     },
 
@@ -356,8 +397,9 @@ export function createEditorSession({
     },
     confirmDelete(plan: DeletePlan | null | undefined) {
       if (!editable() || !plan?.ok) return;
-      const { draft: next, selected, message } = plan.apply();
-      edit(next, { selected, toast: toast(message) });
+      const { draft: next, selected, message, dissolved } = plan.apply();
+      const text = [message, ...dissolved.map(groups.GROUP_TEXT.dissolvedLast)].join('. ');
+      edit(next, { selected, toast: toast(text) });
     },
 
     /**
