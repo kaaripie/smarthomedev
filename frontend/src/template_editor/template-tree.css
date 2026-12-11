@@ -19,6 +19,10 @@
 .te-room-heading .te-room-settings {
   flex-shrink: 0;
 }
+/* SDDS clips collapsed bodies but keeps descendants mounted. Hide them from focus too. */
+.te-tree .te-room [aria-hidden='true'][aria-labelledby] {
+  visibility: hidden;
+}
 .te-tree .te-room .accordion-item-body {
   padding-inline: 0;
 }
