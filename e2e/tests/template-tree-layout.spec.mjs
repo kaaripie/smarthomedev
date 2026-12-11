@@ -11,7 +11,17 @@ for (const width of [375, 768, 1024, 1440]) {
         await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeVisible();
       }
       const tree = page.getByRole('complementary', { name: 'Структура квартиры' });
-      const room = tree.locator('.te-room').filter({ has: page.locator('.te-device-action') }).first();
+      const settingsName = await tree
+        .locator('.te-room')
+        .filter({ has: page.locator('.te-device-action') })
+        .first()
+        .locator('.te-room-settings')
+        .getAttribute('aria-label');
+      expect(settingsName).toBeTruthy();
+      const room = tree.locator('.te-room').filter({
+        has: page.getByRole('button', { name: settingsName, exact: true }),
+      });
+      await expect(room).toHaveCount(1);
       const toggle = room.getByRole('tab');
       const settings = room.locator('.te-room-settings');
       const line = room.locator('.te-device-line').first();
@@ -53,11 +63,20 @@ for (const width of [375, 768, 1024, 1440]) {
       }
       expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
       await toggle.click({ position: { x: 2, y: 2 } });
+      await expect(room).toHaveCount(1);
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(line).not.toBeVisible();
+      await settings.focus();
+      await settings.press('Enter');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await page.getByRole('dialog').getByRole('button', { name: 'Закрыть', exact: true }).click();
       await expect(line).not.toBeVisible();
       await toggle.focus();
       await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await expect(line).toBeVisible();
+      expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
       const device = room.locator('.te-device-action').last();
       await device.click();
       await expect(device).toHaveAttribute('aria-current', 'true');

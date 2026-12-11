@@ -105,6 +105,7 @@ async function expectControlsInside(row) {
     }),
   );
   expect(boxes).toHaveLength(4);
+  expect(Math.abs(boxes[0].x - bounds.x)).toBeLessThanOrEqual(1);
   for (const box of boxes) {
     expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1);
     expect(box.right).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
@@ -158,7 +159,6 @@ for (const width of [1440, 1024, 768, 390])
     expect(markingActions.y).toBeGreaterThanOrEqual(markingTitle.y + markingTitle.height - 1);
     for (const row of [controls, marks]) {
       await expect(row).toHaveCSS('flex-wrap', 'wrap');
-      await expect(row).toHaveCSS('justify-content', 'flex-start');
       await expectControlsInside(row);
     }
     if (width === 390) {
