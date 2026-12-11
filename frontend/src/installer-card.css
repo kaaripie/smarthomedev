@@ -84,7 +84,7 @@ main .apartment-panel {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 0;
-  border-bottom: 2px solid currentColor;
+  border-bottom: 0;
   font-size: var(--cab-type-body);
 }
 .installer-steps {
@@ -246,8 +246,8 @@ main .apartment-panel {
 .installer-position .channel-reaction,
 .installer-position .device-marking {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: var(--cab-control-space);
 }
 .channel-reaction > small,
@@ -258,26 +258,27 @@ main .apartment-panel {
 }
 .channel-control-row {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--cab-control-space);
+}
+.installer-position .device-marking .installer-mark-actions {
+  justify-content: flex-start;
+}
+.installer-position .flow-check {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.installer-position .flow-check label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .installer-position .channel-event-line {
   margin-block: var(--cab-control-space);
 }
 .channel-event-line time {
   font-variant-numeric: tabular-nums;
-}
-@media (max-width: 1150px) {
-  .installer-position .channel-reaction,
-  .installer-position .device-marking {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .channel-control-row,
-  .device-marking .installer-mark-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
 }
 .installer-node-text {
   display: grid;

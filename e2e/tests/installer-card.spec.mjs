@@ -95,47 +95,96 @@ test('пять этапов новой демо-квартиры: осмотр �
   }
   expect(errors).toEqual([]);
 });
-test('проверка клавиши и общая маркировка: одна строка действий на 1440, перенос на 390', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await actor(page, 'Наладчик');
-  const drawer = await open(page, '201');
-  await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
-  const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
-  const panel = drawer.locator('.installer-position');
-  await expect(channel.getByRole('heading')).toHaveCount(1);
-  await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
-  await expect(panel.getByRole('tab', { name: 'Состояние и история этапа' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
+
+async function expectControlsInside(row) {
+  const bounds = await row.boundingBox();
+  const boxes = await row.locator(':scope > *').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom };
+    }),
   );
-  const rows = [
-    channel.locator('.channel-control-row'),
-    panel.locator('.device-marking .installer-mark-actions'),
-  ];
-  for (const row of rows) {
-    const middles = await row.locator(':scope > *').evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const r = node.getBoundingClientRect();
-        return r.top + r.height / 2;
-      }),
-    );
-    expect(middles).toHaveLength(4);
-    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
+  expect(boxes).toHaveLength(4);
+  for (const box of boxes) {
+    expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1);
+    expect(box.right).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
   }
-  await panel.screenshot({
-    path: 'test-results/channel-position-1440.png',
-    animations: 'disabled',
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const overlapX = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+      expect(overlapX > 1 && overlapY > 1).toBe(false);
+    }
+  }
+  return boxes;
+}
+
+for (const width of [1440, 1024, 768, 390])
+  test('проверка клавиши и маркировка: блоки и перенос по ширине карточки, ' + width, async ({
+    page,
+  }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    await actor(page, 'Наладчик');
+    const drawer = await open(page, '201');
+    await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
+    const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
+    const panel = drawer.locator('.installer-position');
+    await expect(channel.getByRole('heading')).toHaveCount(1);
+    await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
+    await expect(drawer.locator('.installer-step-head')).toHaveCSS('border-bottom-width', '0px');
+    await expect(panel.getByRole('tab', { name: 'Состояние и история этапа' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const raw = () => page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'));
+    const before = await raw();
+    const reaction = channel.locator('.channel-reaction');
+    const controls = reaction.locator('.channel-control-row');
+    const marking = panel.locator('.device-marking');
+    const marks = marking.locator('.installer-mark-actions');
+    const title = await channel.getByRole('heading').boundingBox();
+    const hint = await reaction.locator(':scope > small').boundingBox();
+    const actions = await controls.boundingBox();
+    expect(hint.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+    expect(actions.y).toBeGreaterThanOrEqual(hint.y + hint.height - 1);
+    const markingTitle = await marking.locator(':scope > div').first().boundingBox();
+    const markingActions = await marks.boundingBox();
+    expect(markingActions.y).toBeGreaterThanOrEqual(markingTitle.y + markingTitle.height - 1);
+    for (const row of [controls, marks]) {
+      await expect(row).toHaveCSS('flex-wrap', 'wrap');
+      await expect(row).toHaveCSS('justify-content', 'flex-start');
+      await expectControlsInside(row);
+    }
+    if (width === 390) {
+      const steps = drawer.getByRole('tablist', { name: 'Этапы наладки' });
+      await expect(steps).toHaveAttribute('aria-orientation', 'vertical');
+      await expect(steps).toHaveCSS('flex-direction', 'column');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width + 1,
+    );
+    await panel.screenshot({
+      path: 'test-results/channel-position-' + width + '.png',
+      animations: 'disabled',
+    });
+    for (const row of [controls, marks]) {
+      await row.evaluate((node) => {
+        node.style.maxInlineSize = 'min(260px, 100%)';
+      });
+      const boxes = await expectControlsInside(row);
+      expect(Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y))).toBeGreaterThan(
+        3,
+      );
+    }
+    expect(await raw()).toBe(before);
+    expect(errors).toEqual([]);
   });
-  await page.setViewportSize({ width: 390, height: 844 });
-  const steps = drawer.getByRole('tablist', { name: 'Этапы наладки' });
-  await expect(steps).toHaveAttribute('aria-orientation', 'vertical');
-  await expect(steps).toHaveCSS('flex-direction', 'column');
-  await expect(channel).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
-  await channel.screenshot({ path: 'test-results/channel-check-390.png', animations: 'disabled' });
-});
 
 for (const width of [1440, 768, 390])
   test('оболочка, шаблоны и карточка менеджера: ' + width, async ({ page }) => {
