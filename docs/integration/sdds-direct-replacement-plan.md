@@ -13,14 +13,14 @@
 
 ## Пакеты
 
-| Пакет | Что меняем | Где | SDDS |
-| --- | --- | --- | --- |
-| S1 | Мини-баннер подтверждения и `RegistryToast` | `Cabinet.jsx`, `registry/RegistryToast.jsx`, `main.jsx` и вызовы `setNotice`/`toast` | Notification. Отдельная задача: `task-notifications.md` |
-| S2 | 5 нативных `<table>` | `users_object/TeamEditorDialog.jsx` (2), `AllPeoplePage.jsx`, `UsersPage.jsx`, `change_work/ChangeWorkPanel.jsx` | Table, size s |
-| S3 | 10 `<details>` | `DevicePairingPanel.jsx` (2), `demo/DemoControls.jsx`, `Cabinet.jsx`, `main.jsx`, `scenarios/ScenariosTab.jsx`, `scenarios/ChecksTab.jsx`, `users_object/AllPeoplePage.jsx`, `change_work/ChangeWorkPanel.jsx`, `assembly_finish/ui-common.jsx` | Accordion. Для меню действий (`Cabinet.jsx`, `DemoControls.jsx`) – Dropdown |
-| S4 | 4 нативных `<select>` | `shipments_service/ServicePanel.jsx`, `ServiceAssignWorker.jsx`, `resident/ResidentRegistry.jsx`, `InvitationDialog.jsx` | Select |
-| S5 | 6 `<textarea>` | `returns/ReturnPanel.jsx`, `shipments_service/ServicePanel.jsx` (3), `ShipmentsPage.jsx`, `resident/InvitationDialog.jsx` | TextArea |
-| S6 | Кнопки-ссылки и действия: 12 `<button>` | `AssemblyWorkspace.jsx`, `InstallerNavigation.jsx`, `returns/ReturnPanel.jsx` (2), `archive/ArchiveCard.jsx` (4), `resident/ResidentApp.jsx`, `ApartmentPanel.jsx`, `template_editor/TemplateEditorPage.jsx` (2 из 3) | Button (view secondary, clear или negative), Link, IconButton |
+| Пакет | Что меняем                                  | Где                                                                                                                                                                                                                                             | SDDS                                                                        |
+| ----- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| S1    | Мини-баннер подтверждения и `RegistryToast` | `Cabinet.jsx`, `registry/RegistryToast.jsx`, `main.jsx` и вызовы `setNotice`/`toast`                                                                                                                                                            | Notification. Отдельная задача: `task-notifications.md`                     |
+| S2    | 5 нативных `<table>`                        | `users_object/TeamEditorDialog.jsx` (2), `AllPeoplePage.jsx`, `UsersPage.jsx`, `change_work/ChangeWorkPanel.jsx`                                                                                                                                | Table, size s                                                               |
+| S3    | 10 `<details>`                              | `DevicePairingPanel.jsx` (2), `demo/DemoControls.jsx`, `Cabinet.jsx`, `main.jsx`, `scenarios/ScenariosTab.jsx`, `scenarios/ChecksTab.jsx`, `users_object/AllPeoplePage.jsx`, `change_work/ChangeWorkPanel.jsx`, `assembly_finish/ui-common.jsx` | Accordion. Для меню действий (`Cabinet.jsx`, `DemoControls.jsx`) – Dropdown |
+| S4    | 4 нативных `<select>`                       | `shipments_service/ServicePanel.jsx`, `ServiceAssignWorker.jsx`, `resident/ResidentRegistry.jsx`, `InvitationDialog.jsx`                                                                                                                        | Select                                                                      |
+| S5    | 6 `<textarea>`                              | `returns/ReturnPanel.jsx`, `shipments_service/ServicePanel.jsx` (3), `ShipmentsPage.jsx`, `resident/InvitationDialog.jsx`                                                                                                                       | TextArea                                                                    |
+| S6    | Кнопки-ссылки и действия                    | Карточка наладки, навигация наладчика, возврат, карточка квартиры, страница жителя и редактор шаблона                                                                                                                                           | Button (view secondary, clear или negative), Link, IconButton               |
 
 ## Не входит: прямой замены нет
 
