@@ -6,6 +6,7 @@
 import type { Template } from '../types/domain.ts';
 import type {
   LayoutRevisionPreview,
+  LayoutRevisionResult,
   PublishLayoutRevisionResult,
   ReservedPositionCode,
   TemplateEditorView,
@@ -147,7 +148,11 @@ export function createTemplateEditorApi(call: TemplateEditorCall) {
       });
       // validateTemplateEditorView отклоняет не-объект.
       const raw = body as Loose;
-      return { ...validateTemplateEditorView(body), result: raw.result, message: raw.message };
+      return {
+        ...validateTemplateEditorView(body),
+        result: raw.result as LayoutRevisionResult,
+        message: raw.message,
+      };
     },
   });
 }

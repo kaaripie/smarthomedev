@@ -21,6 +21,7 @@ import type { Catalog } from './catalog.ts';
 import type { TemplateEditorHandlerBody, TemplateEditorHandlerRequest } from './demo-handlers.ts';
 import type {
   LayoutRevisionPreview,
+  LayoutRevisionResult,
   PublishLayoutRevisionResult,
   ReservedPositionCode,
 } from '../api/types/index.ts';
@@ -278,7 +279,7 @@ export function createTemplateEditorApplicationClient(
       const raw = body as Loose;
       return {
         ...view,
-        result: raw.result,
+        result: raw.result as LayoutRevisionResult,
         message: raw.message,
       } as PublishLayoutRevisionResult;
     },

@@ -39,7 +39,10 @@ export interface TemplateEditorView {
 export interface ReservedPositionCode {
   code: string;
   positionId: string;
-  /** Вне схемы ReservedPositionCode: эмулятор возвращает ревизию, сеанс редактора её принимает. */
+  /**
+   * Ревизия после резерва. Необязательна: клиент не проверяет её наличие, сеанс редактора
+   * принимает её, только если она ровно на 1 больше загруженной.
+   */
   revision?: number;
 }
 
@@ -52,8 +55,25 @@ export interface LayoutRevisionPreview {
   revision: number;
 }
 
+/** Итог выпуска редакции размещения: число комплектов и черновиков по категориям. */
+export interface LayoutRevisionResult {
+  /** Снимок обновлён (не опечатан и не отгружен). */
+  updated: number;
+  /** Опечатан, не отгружен: правка ждёт. */
+  ready: number;
+  /** Отгружен: правка ждёт. */
+  shipped: number;
+  /** Из updated: был сформирован документ квартиры. */
+  reset: number;
+  /** Черновики новой версии, в которые правка перенесена. */
+  drafts: number;
+  /** Черновики новой версии, куда правку нужно перенести вручную. */
+  behind: number;
+}
+
 /** Ответ publishLayoutRevision: TemplateEditorView и итог выпуска. */
 export interface PublishLayoutRevisionResult extends TemplateEditorView {
-  result: unknown;
+  /** Клиент не проверяет форму: значение передаётся экрану как есть. */
+  result: LayoutRevisionResult;
   message: unknown;
 }

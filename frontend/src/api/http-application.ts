@@ -533,6 +533,8 @@ export function createHttpApplicationApi({
           !serviceCommandMatches(name, result, payload, session!)
         )
           throw unknownOutcome();
+        // Предпросмотр назначения: ревизия, к которой он привязан (её отправляет assign).
+        if (name === 'previewAssignment' && !revision(result.revision)) throw contractError();
         if (name === 'getManualReturn' && !returnViewMatches(result, payload, session!))
           throw contractError();
         if (

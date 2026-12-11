@@ -1,7 +1,7 @@
 /**
  * Контракт API ЛК области «Редактор шаблона» (операции этой поставки).
  * Формат — как в templates/contract.ts (operationId, method, path, tag, summary, roles, request,
- * response, errors, rules). Базовый путь /api/lk/v1. Ручки УД не вызываются: шаблон — данные ЛК.
+ * response, errors, rules). Базовый путь /api/cabinet/v1. Ручки УД не вызываются: шаблон — данные ЛК.
  * Полный список операций области — inventory/template_editor.md, раздел 5.
  */
 
@@ -148,7 +148,11 @@ export const templateEditorSchemas = Object.freeze({
   ReservedPositionCode: {
     type: 'object',
     required: ['code', 'positionId'],
-    properties: { code: { type: 'string' }, positionId: { type: 'string' } },
+    properties: {
+      code: { type: 'string' },
+      positionId: { type: 'string' },
+      revision: { type: 'integer', minimum: 0, description: 'ревизия после резерва' },
+    },
   },
   SaveTemplateDraftRequest: {
     type: 'object',
