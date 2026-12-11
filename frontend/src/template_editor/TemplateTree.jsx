@@ -51,7 +51,9 @@ function Room({ cat, room, items, selected, readOnly, onSelect, onRoom }) {
                     <Badge size="s" view={isHead(cat, ep) ? 'accent' : 'default'} text={ep.code} />
                     <span className="te-node-text">
                       <BodyS as="span">{ep.name}</BodyS>
-                      <BodyXS as="span" className="te-muted">{deviceDescriptor(cat, ep)}</BodyXS>
+                      <BodyXS as="span" className="te-muted">
+                        {deviceDescriptor(cat, ep)}
+                      </BodyXS>
                     </span>
                   </span>
                 </Button>

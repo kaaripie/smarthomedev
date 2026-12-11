@@ -221,7 +221,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
           </div>
           <Badge text="Целевая конфигурация" view="accent" size="s" />
         </div>
-        <SubTabs items={[["main", "Основное"]]} value="main" />
+        <SubTabs items={[['main', 'Основное']]} value="main" />
         <div className="te-grid2">
           <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
           <ReadonlyText label="Код позиции" value={p.code} />
