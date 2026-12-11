@@ -152,9 +152,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       renderCell: (_, r) => (
         <div>
           <BodyS>Инициатор: {r.author || 'Нет данных'}</BodyS>
-          <BodyXS className="work-secondary">
-            Исполнитель: {r.currentWorker || 'Нет данных'}
-          </BodyXS>
+          <BodyXS className="work-secondary">Исполнитель: {r.currentWorker || 'Нет данных'}</BodyXS>
         </div>
       ),
     },
@@ -234,7 +232,9 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
                     <dt>{label}</dt>
                     <dd>
                       {full[k]
-                        ? full[k].split('\n').map((s, i) => <BodyS key={i}>{s}</BodyS>)
+                        ? full[k].split('\n').map((s, i) => (
+                            <BodyS key={i}>{s}</BodyS>
+                          ))
                         : 'Нет данных'}
                     </dd>
                   </React.Fragment>
