@@ -96,9 +96,9 @@ export interface CheckedResponses {
  * не проверяет: экран доверяет серверу. Кандидаты на проверку при сверке с Go-бекендом.
  */
 export interface UncheckedResponses {
-  /** Проверяется только revision. */
+  /** Обязательна revision; role, kind, items проверяются, если пришли. */
   previewAssignment: AssignmentPreview;
-  /** Проверяется только revision (как у любой команды). */
+  /** Обязательна revision; changedIds (подмножество ids) и skipped – если пришли. */
   assign: AssignmentResult;
   /** Проверяются только revision, account.id, role, selectedObjectId. */
   getWorkspace: CabinetWorkspace;

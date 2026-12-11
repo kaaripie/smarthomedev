@@ -312,6 +312,47 @@ export function validateRegistry(
   return body;
 }
 
+const absentOr = (value: unknown, check: (value: unknown) => boolean) =>
+  value === undefined || check(value);
+
+function assignmentItem(value: unknown) {
+  return (
+    record(value) &&
+    text(value.id) &&
+    absentOr(value.eligible, (v) => typeof v === 'boolean') &&
+    absentOr(value.reason, (v) => typeof v === 'string') &&
+    absentOr(value.number, (v) => typeof v === 'string' || typeof v === 'number')
+  );
+}
+
+// Ответ previewAssignment: revision обязательна, прочие поля – если пришли.
+function assignmentPreviewMatches(
+  result: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  session: Pick<Session, 'role'>,
+) {
+  return (
+    revision(result.revision) &&
+    absentOr(result.role, (v) => v === session.role) &&
+    absentOr(result.kind, (v) => v === payload.kind) &&
+    absentOr(result.items, (v) => Array.isArray(v) && v.every(assignmentItem))
+  );
+}
+
+// Ответ assign: changedIds – подмножество запрошенных ids, skipped – строки предпросмотра.
+function assignmentResultMatches(
+  result: Record<string, unknown>,
+  payload: Record<string, unknown>,
+) {
+  const ids = Array.isArray(payload.ids) ? payload.ids : [];
+  return (
+    absentOr(
+      result.changedIds,
+      (v) => Array.isArray(v) && v.every((id) => text(id) && ids.includes(id)),
+    ) && absentOr(result.skipped, (v) => Array.isArray(v) && v.every(assignmentItem))
+  );
+}
+
 function apiBase(value: unknown) {
   if (!text(value)) throw new ApplicationApiError('CONFIG', 'Не задан адрес API кабинета');
   const relative = value.startsWith('/') && !value.startsWith('//');
@@ -533,8 +574,12 @@ export function createHttpApplicationApi({
           !serviceCommandMatches(name, result, payload, session!)
         )
           throw unknownOutcome();
-        // Предпросмотр назначения: ревизия, к которой он привязан (её отправляет assign).
-        if (name === 'previewAssignment' && !revision(result.revision)) throw contractError();
+        // Предпросмотр назначения: ревизия, к которой он привязан (её отправляет assign);
+        // остальные поля проверяются, только если пришли.
+        if (name === 'previewAssignment' && !assignmentPreviewMatches(result, payload, session!))
+          throw contractError();
+        // Назначение применено (revision есть), но поля не по контракту – результат неизвестен.
+        if (name === 'assign' && !assignmentResultMatches(result, payload)) throw unknownOutcome();
         if (name === 'getManualReturn' && !returnViewMatches(result, payload, session!))
           throw contractError();
         if (

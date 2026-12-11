@@ -255,23 +255,44 @@ const hasRole = (session: RoleSession, role: Role) =>
 export const assignedWorker = (row: Row, session: RoleSession) =>
   hasRole(session, 'tech') && Boolean(row.worker) && row.worker === session.actorId;
 
+/** Причина отказа startServiceWork: reason, текст и details – какая проверка не прошла. */
+export interface StartServiceBlocker {
+  reason: 'NOT_STARTABLE' | 'LINKED_TO_UPDATE' | 'VERSION_PENDING';
+  message: string;
+  details: {
+    check: 'request' | 'status' | 'worker' | 'safePoint' | 'linkedWork' | 'versionDecision';
+    status?: string | null;
+    workId?: string;
+  };
+}
+
 export function startServiceBlocker(
   request: ServiceRequest | null | undefined,
   row: Row,
   session: RoleSession,
   context: Pick<CabinetState, 'pairingSearches' | 'templates'>,
-) {
-  if (
-    !request ||
-    request.status !== serviceStatuses.approved ||
-    !assignedWorker(row, session) ||
-    safePointReason(context, row)
-  ) {
-    return { reason: 'NOT_STARTABLE', message: serviceTexts.notStartable };
-  }
-  if (request.workId) return { reason: 'LINKED_TO_UPDATE', message: serviceTexts.linkedToUpdate };
+): StartServiceBlocker | null {
+  const notStartable = (check: StartServiceBlocker['details']['check']): StartServiceBlocker => ({
+    reason: 'NOT_STARTABLE',
+    message: serviceTexts.notStartable,
+    details: { check, status: request?.status ?? null },
+  });
+  if (!request) return notStartable('request');
+  if (request.status !== serviceStatuses.approved) return notStartable('status');
+  if (!assignedWorker(row, session)) return notStartable('worker');
+  if (safePointReason(context, row)) return notStartable('safePoint');
+  if (request.workId)
+    return {
+      reason: 'LINKED_TO_UPDATE',
+      message: serviceTexts.linkedToUpdate,
+      details: { check: 'linkedWork', workId: request.workId },
+    };
   if (safePending(row, context.templates || []))
-    return { reason: 'VERSION_PENDING', message: completionBlockerTexts.VERSION_PENDING };
+    return {
+      reason: 'VERSION_PENDING',
+      message: completionBlockerTexts.VERSION_PENDING,
+      details: { check: 'versionDecision' },
+    };
   return null;
 }
 

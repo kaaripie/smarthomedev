@@ -327,7 +327,11 @@ test('сервис начинает только назначенный нала
     'CONFLICT',
     'Начать работу может назначенный наладчик после подтверждения заявки',
   );
-  await rejects(service.startServiceWork(rp, ref), 'CONFLICT', null, 'NOT_STARTABLE');
+  await assert.rejects(service.startServiceWork(rp, ref), {
+    code: 'CONFLICT',
+    reason: 'NOT_STARTABLE',
+    details: { check: 'worker', status: 'Подтверждена' },
+  });
   const view = await service.getApartmentService(tech, { objectId: 'o1', apartmentId: 'a034' });
   assert.deepEqual(view.open.allowedActions, ['start']);
   assert.equal(view.open.blockers.start, undefined);
@@ -481,11 +485,13 @@ test('связанная с обновлением заявка: создаёт 
   );
   await service.approveServiceRequest(dev, { objectId: 'o1', requestId: 'SRV-106' });
   assert.equal(state.rows.find((row) => row.id === 'a030').workCase.status, 'Подтверждена');
-  await rejects(
+  await assert.rejects(
     service.startServiceWork(session('tech', 'tech2'), { objectId: 'o1', requestId: 'SRV-106' }),
-    'CONFLICT',
-    null,
-    'LINKED_TO_UPDATE',
+    {
+      code: 'CONFLICT',
+      reason: 'LINKED_TO_UPDATE',
+      details: { check: 'linkedWork', workId: 'W1' },
+    },
   );
   linked.startLinkedService(state, {
     workId: 'W1',

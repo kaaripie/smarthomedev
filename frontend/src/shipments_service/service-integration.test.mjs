@@ -258,6 +258,7 @@ test('К10 ожидает одобрения без записи решения;
   await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-104' }), {
     code: 'CONFLICT',
     reason: 'VERSION_PENDING',
+    details: { check: 'versionDecision' },
   });
   await as('engineer');
   const registry = await api.getRegistry(o1);

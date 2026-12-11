@@ -482,8 +482,7 @@ export function createServiceRequestService({
       if (blocker) {
         throw fail(ApiError, 'CONFLICT', blocker.message, {
           reason: blocker.reason,
-          // startServiceBlocker не возвращает details: поле ответа всегда null (как в JS).
-          details: (blocker as { details?: unknown }).details || null,
+          details: blocker.details,
         });
       }
       // Исполнитель заявки = назначенный наладчик, начавший работу (startServiceBlocker уже

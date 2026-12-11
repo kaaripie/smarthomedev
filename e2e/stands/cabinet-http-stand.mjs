@@ -24,8 +24,16 @@ const statusOf = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   BLOCKED: 409,
+  UNSUPPORTED: 409,
   VALIDATION: 422,
+  // Предметные коды исполнителя: клиент поднимает reason в код при 422/409.
+  INSTALLER_REQUIRED: 422,
+  INSTALLER_LOCKED: 409,
+  // Целостность и сбой хранилища – ошибка сервера.
+  CORRUPT: 500,
+  STORAGE: 503,
 };
+const reasonCodes = new Set(['INSTALLER_REQUIRED', 'INSTALLER_LOCKED']);
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -213,7 +221,10 @@ export function createCabinetHttpStand() {
         } catch (failure) {
           const status = statusOf[failure?.code];
           reply = status
-            ? error(status, failure.code, failure.message, failure)
+            ? error(status, failure.code, failure.message, {
+                reason: failure.reason ?? (reasonCodes.has(failure.code) ? failure.code : null),
+                details: failure.details,
+              })
             : error(500, 'INTERNAL', 'Внутренняя ошибка стенда');
         }
         if (!reply) reply = await serveStatic(dist, new URL(req.url, 'http://stand').pathname);

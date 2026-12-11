@@ -1,9 +1,11 @@
 /**
  * Контракт API ЛК области «Редактор шаблона» (операции этой поставки).
  * Формат — как в templates/contract.ts (operationId, method, path, tag, summary, roles, request,
- * response, errors, rules). Базовый путь /api/cabinet/v1. Ручки УД не вызываются: шаблон — данные ЛК.
+ * response, errors, rules). Базовый путь /api/cabinet/v1, пути и метод – из routes.ts (POST JSON,
+ * objectId и templateId – поля тела). Ручки УД не вызываются: шаблон — данные ЛК.
  * Полный список операций области — inventory/template_editor.md, раздел 5.
  */
+import { templateEditorApplicationRoutes as routes } from './routes.ts';
 
 export const TEMPLATE_EDITOR_MODES = Object.freeze(['edit', 'view']);
 
@@ -27,6 +29,9 @@ export const TEMPLATE_EDITOR_REASONS = Object.freeze({
 });
 
 const template = { $ref: '#/components/schemas/Template' };
+// Область запроса: в теле каждой операции редактора.
+const scope = { objectId: { type: 'string' }, templateId: { type: 'string' } };
+const scopeRequired = ['objectId', 'templateId'];
 
 export const templateEditorSchemas = Object.freeze({
   Template: {
@@ -140,10 +145,15 @@ export const templateEditorSchemas = Object.freeze({
       catalogVersion: { type: 'string' },
     },
   },
+  TemplateEditorRequest: {
+    type: 'object',
+    required: scopeRequired,
+    properties: scope,
+  },
   ReservePositionCodeRequest: {
     type: 'object',
-    required: ['typeKey'],
-    properties: { typeKey: { type: 'string' } },
+    required: [...scopeRequired, 'typeKey'],
+    properties: { ...scope, typeKey: { type: 'string' } },
   },
   ReservedPositionCode: {
     type: 'object',
@@ -156,15 +166,15 @@ export const templateEditorSchemas = Object.freeze({
   },
   SaveTemplateDraftRequest: {
     type: 'object',
-    required: ['template', 'expectedRevision'],
-    properties: { template, expectedRevision: { type: 'integer', minimum: 0 } },
+    required: [...scopeRequired, 'template', 'expectedRevision'],
+    properties: { ...scope, template, expectedRevision: { type: 'integer', minimum: 0 } },
   },
   LayoutRevisionRequest: {
     type: 'object',
-    required: ['template'],
+    required: [...scopeRequired, 'template'],
     description:
       'Шаблон целиком (как в редакторе); отличаться от опубликованного может только слой размещения: pins, image, pinSize',
-    properties: { template },
+    properties: { ...scope, template },
   },
   LayoutRevisionPreview: {
     type: 'object',
@@ -189,8 +199,9 @@ export const templateEditorSchemas = Object.freeze({
   },
   PublishLayoutRevisionRequest: {
     type: 'object',
-    required: ['template', 'reason', 'expectedRevision'],
+    required: [...scopeRequired, 'template', 'reason', 'expectedRevision'],
     properties: {
+      ...scope,
       template,
       reason: { type: 'string', minLength: 1, maxLength: 300 },
       expectedRevision: { type: 'integer', minimum: 0 },
@@ -208,12 +219,12 @@ const commonErrors = [
 export const templateEditorOperations = Object.freeze([
   {
     operationId: 'getTemplateEditor',
-    method: 'GET',
-    path: '/objects/{objectId}/templates/{templateId}/editor',
+    method: 'POST',
+    path: routes.getTemplateEditor,
     tag: 'templateEditor',
     summary: 'Версия шаблона для редактора или просмотра и права текущего сотрудника',
     roles: ['admin', 'rp', 'engineer'],
-    request: { params: { objectId: { type: 'string' }, templateId: { type: 'string' } } },
+    request: { body: 'TemplateEditorRequest' },
     response: { 200: 'TemplateEditorView' },
     errors: [...commonErrors, { code: 'FORBIDDEN', reason: 'TEMPLATE_READ_DENIED' }],
     rules: [
@@ -228,16 +239,15 @@ export const templateEditorOperations = Object.freeze([
   {
     operationId: 'reserveTemplatePositionCode',
     method: 'POST',
-    path: '/objects/{objectId}/templates/{templateId}/position-codes',
+    path: routes.reserveTemplatePositionCode,
     tag: 'templateEditor',
     summary:
       'Выдать код и positionId новой позиции. Код «сгорает» сразу, даже если черновик не сохранят',
     roles: ['engineer'],
     request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
       body: 'ReservePositionCodeRequest',
     },
-    response: { 201: 'ReservedPositionCode' },
+    response: { 200: 'ReservedPositionCode' },
     errors: [
       ...commonErrors,
       { code: 'FORBIDDEN', reason: 'TEMPLATE_EDIT_DENIED' },
@@ -252,13 +262,12 @@ export const templateEditorOperations = Object.freeze([
   },
   {
     operationId: 'saveTemplateDraft',
-    method: 'PUT',
-    path: '/objects/{objectId}/templates/{templateId}/draft',
+    method: 'POST',
+    path: routes.saveTemplateDraft,
     tag: 'templateEditor',
     summary: 'Сохранить рабочий черновик целиком («Сохранить черновик»)',
     roles: ['engineer'],
     request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
       body: 'SaveTemplateDraftRequest',
     },
     response: { 200: 'TemplateEditorView' },
@@ -282,12 +291,11 @@ export const templateEditorOperations = Object.freeze([
   {
     operationId: 'previewLayoutRevision',
     method: 'POST',
-    path: '/objects/{objectId}/templates/{templateId}/layout-revisions/preview',
+    path: routes.previewLayoutRevision,
     tag: 'templateEditor',
     summary: 'Окно «Выпуск редакции vN.M»: что изменилось и какие комплекты затронет',
     roles: ['engineer'],
     request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
       body: 'LayoutRevisionRequest',
     },
     response: { 200: 'LayoutRevisionPreview' },
@@ -307,67 +315,11 @@ export const templateEditorOperations = Object.freeze([
   {
     operationId: 'publishLayoutRevision',
     method: 'POST',
-    path: '/objects/{objectId}/templates/{templateId}/layout-revisions',
+    path: routes.publishLayoutRevision,
     tag: 'templateEditor',
     summary: 'Опубликовать редакцию размещения vN.M',
     roles: ['engineer'],
     request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
-      body: 'PublishLayoutRevisionRequest',
-    },
-    response: { 200: 'TemplateEditorView' },
-    errors: [
-      ...commonErrors,
-      { code: 'FORBIDDEN', reason: 'LAYOUT_REVISION_DENIED' },
-      { code: 'CONFLICT', reason: 'STALE_REVISION' },
-      { code: 'VALIDATION', reason: 'LAYOUT_REASON_REQUIRED' },
-      { code: 'VALIDATION', reason: 'LAYOUT_REASON_TOO_LONG' },
-      { code: 'VALIDATION', reason: 'LAYOUT_NOT_ONLY_SHORT' },
-      { code: 'VALIDATION', reason: 'LAYOUT_NO_CHANGES' },
-      { code: 'VALIDATION', reason: 'TEMPLATE_STRUCTURE' },
-    ],
-    rules: [
-      'Шаблон: rev+1, layoutAt, revision {rev, at, by, byName, reason, summary}; предыдущие редакции не хранятся.',
-      'Неопечатанные комплекты: размещение копируется в snapshot (и changeWork.target той же версии), layoutNote {seen:false}; документ квартиры становится недействительным по layoutKey (tpl|rev) — его формируют заново.',
-      'Опечатанные/отгруженные комплекты блокированы: не меняются, получают пометку layoutPending.',
-      'Черновики следующих версий семьи: размещение переносится, если не правилось относительно базы; иначе layoutBehind (повторить вручную).',
-      'Аудит «Опубликована редакция …»; ответ содержит result {updated, ready, shipped, reset, drafts, behind} и message для тоста.',
-    ],
-  },
-  {
-    operationId: 'previewLayoutRevision',
-    method: 'POST',
-    path: '/objects/{objectId}/templates/{templateId}/layout-revisions/preview',
-    tag: 'templateEditor',
-    summary: 'Окно «Выпуск редакции vN.M»: что изменилось и какие комплекты затронет',
-    roles: ['engineer'],
-    request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
-      body: 'LayoutRevisionRequest',
-    },
-    response: { 200: 'LayoutRevisionPreview' },
-    errors: [
-      ...commonErrors,
-      { code: 'FORBIDDEN', reason: 'LAYOUT_REVISION_DENIED' },
-      { code: 'VALIDATION', reason: 'LAYOUT_NOT_ONLY' },
-      { code: 'VALIDATION', reason: 'LAYOUT_NO_CHANGES' },
-      { code: 'VALIDATION', reason: 'TEMPLATE_STRUCTURE' },
-    ],
-    rules: [
-      'Доступно инженеру объекта для последней опубликованной версии семьи (canLayoutRevision).',
-      'Отличие от опубликованной версии допускается только в pins/image/pinSize (nonLayout); пустые комментарии отбрасываются.',
-      'Квартиры версии без жильцов: updated = !sealed && !shipped; ready = sealed && !shipped; shipped.',
-    ],
-  },
-  {
-    operationId: 'publishLayoutRevision',
-    method: 'POST',
-    path: '/objects/{objectId}/templates/{templateId}/layout-revisions',
-    tag: 'templateEditor',
-    summary: 'Опубликовать редакцию размещения vN.M',
-    roles: ['engineer'],
-    request: {
-      params: { objectId: { type: 'string' }, templateId: { type: 'string' } },
       body: 'PublishLayoutRevisionRequest',
     },
     response: { 200: 'TemplateEditorView' },

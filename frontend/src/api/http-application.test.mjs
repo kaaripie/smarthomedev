@@ -304,3 +304,54 @@ test('device operation status is a passive GET that keeps the uncertainty flag',
     (e) => e.code === 'REFRESH_REQUIRED',
   );
 });
+
+test('previewAssignment и assign: поля проверяются, только если пришли', async () => {
+  const input = { kind: 'worker', ids: ['a1'] };
+  for (const body of [
+    { revision: 8 },
+    {
+      revision: 8,
+      role: session.role,
+      kind: 'worker',
+      items: [{ id: 'a1', number: '101', eligible: true }],
+    },
+  ]) {
+    const { api } = fixture(() => json(body));
+    await api.getRegistry();
+    assert.deepEqual(await api.previewAssignment(input), body);
+  }
+  for (const body of [
+    {},
+    { revision: -1 },
+    { revision: 8, role: 'admin' },
+    { revision: 8, kind: 'template' },
+    { revision: 8, items: {} },
+    { revision: 8, items: [{ id: '' }] },
+    { revision: 8, items: [{ id: 'a1', eligible: 'yes' }] },
+  ]) {
+    const { api } = fixture(() => json(body));
+    await api.getRegistry();
+    await assert.rejects(api.previewAssignment(input), { code: 'CONTRACT' });
+  }
+  for (const body of [
+    { revision: 8 },
+    { revision: 8, changedIds: ['a1'], skipped: [] },
+    { revision: 8, changedIds: [], skipped: [{ id: 'a1', eligible: false, reason: 'Нет' }] },
+  ]) {
+    const { api } = fixture(() => json(body));
+    await api.getRegistry();
+    assert.deepEqual(await api.assign({ ...input, targetId: 'w1', expectedRevision: 7 }), body);
+  }
+  for (const body of [
+    { revision: 8, changedIds: ['a2'] },
+    { revision: 8, changedIds: 'a1' },
+    { revision: 8, skipped: [{}] },
+  ]) {
+    const { api } = fixture(() => json(body));
+    await api.getRegistry();
+    await assert.rejects(api.assign({ ...input, targetId: 'w1', expectedRevision: 7 }), {
+      code: 'OUTCOME_UNKNOWN',
+    });
+    await assert.rejects(api.startAssembly({}), { code: 'REFRESH_REQUIRED' });
+  }
+});
