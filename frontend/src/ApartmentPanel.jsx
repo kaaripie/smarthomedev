@@ -125,7 +125,12 @@ export function ApartmentPanel({
             <div className="installer-status">
               <div>
                 <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
-                <Badge text={apartment.deliveryLabel} view="secondary" size="s" className="installer-delivery-badge" />
+                <Badge
+                  text={apartment.deliveryLabel}
+                  view="secondary"
+                  size="s"
+                  className="installer-delivery-badge"
+                />
               </div>
               <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>
             </div>

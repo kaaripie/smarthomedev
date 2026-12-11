@@ -179,7 +179,9 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
                     {chosen.room ? ' · ' + chosen.room : ''}
                     {chosen.parent ? ' · ' + chosen.parent : ''}
                   </p>
-                  <p>S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}</p>
+                  <p>
+                    S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}
+                  </p>
                   {activeChannel && (
                     <p>
                       {activeChannel.name}
