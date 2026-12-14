@@ -90,9 +90,7 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
         <span className={`service-status service-status-${statusTone(request)}`}>
           {request.statusLabel}
         </span>
-        {active && request.paused && (
-          <Badge text="Работа приостановлена" view="warning" size="s" />
-        )}
+        {active && request.paused && <Badge text="Работа приостановлена" view="warning" size="s" />}
         <span className="shipments-muted">
           Место: <b>{request.place}</b>
         </span>
