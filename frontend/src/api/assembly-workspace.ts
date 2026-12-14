@@ -68,7 +68,7 @@ const stages = () =>
  * Название группы устройств шаблона для узла наладки: ключ канала '{code}~{index}' или '{code}'.
  * Наладчик видит группу только папкой в структуре; назначение экземпляров не меняется.
  */
-function groupNames(t: Pick<Template, 'groups'> | null | undefined) {
+function groupNames(t: { groups?: Array<{ name: string; members: string[] }> } | null | undefined) {
   const byKey = new Map<string, string>();
   for (const g of t?.groups || []) for (const key of g.members) byKey.set(key, g.name);
   return (code: string, channel?: unknown) =>
@@ -163,9 +163,15 @@ export function assemblyWorkspace(
       recipe: c.recipe || null,
     }));
     dto.packing = row.readySnapshot!.facts?.packing || [];
-    // Группы – из той же версии конфигурации, что и сохранённый состав.
+    // Группы – из снимка готовности (та же версия, что и сохранённый состав). Снимок без
+    // поля groups (записан до него): текущая конфигурация, только если её версия совпадает.
+    const readyGroups = row.readySnapshot!.groups;
     const groupName = groupNames(
-      template && String(template.version) === String(saved.version) ? template : null,
+      Array.isArray(readyGroups)
+        ? { groups: readyGroups }
+        : template && String(template.version) === String(saved.version)
+          ? template
+          : null,
     );
     dto.nodes = dto.positions.flatMap((p) =>
       (p.channels.length ? p.channels : [null]).map((c) => ({

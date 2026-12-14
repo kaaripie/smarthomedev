@@ -84,3 +84,28 @@ test('Отсутствие архивной записи не стирает ф�
   assert.equal(dto.hasComposition, true);
   assert.deepEqual(dto.positions, []);
 });
+test('Замороженная карточка: группы – из снимка готовности, даже если версия конфигурации другая', async () => {
+  const { api, store } = setup();
+  const { session } = await api.getRegistry();
+  const state = store.read();
+  const row = state.rows.find((r) => r.resident && r.readySnapshot);
+  assert.ok(row);
+  const base = assemblyWorkspace(state, row, session);
+  const node = base.nodes.find((n) => n.type !== 'Головное устройство');
+  assert.ok(node);
+  const key = node.channel ? node.code + '~' + node.channel : node.code;
+  row.readySnapshot.groups = [{ name: 'Свет', members: [key] }];
+  // Живая конфигурация квартиры ушла на другую версию и без этой группы.
+  row.snapshot = { ...(row.snapshot || {}), version: 999, groups: [] };
+  const frozen = assemblyWorkspace(state, row, session);
+  assert.equal(frozen.source, 'snapshot');
+  const same = (n) => n.code === node.code && n.channel === node.channel;
+  assert.equal(frozen.nodes.find(same).group, 'Свет');
+  assert.equal(frozen.nodes.filter((n) => n.group).length, 1);
+  // Снимок, записанный до поля groups: версия не совпадает – групп нет, чужие не подставляются.
+  delete row.readySnapshot.groups;
+  assert.deepEqual(
+    assemblyWorkspace(state, row, session).nodes.filter((n) => n.group),
+    [],
+  );
+});

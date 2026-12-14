@@ -78,6 +78,8 @@ export interface FinalKit {
   engineerChecks?: EngineerCheck[];
   legacyIssues?: Record<string, { detail: string }> | null;
   positions?: Array<{ code: string; type?: string; [extra: string]: unknown }>;
+  /** Группы устройств снимка: резервный scenarioBound раскрывает действия «группа». */
+  groups?: Array<{ id: string; members: string[] }>;
   bound?: Record<string, string>;
   extras?: number;
   templateId?: string | null;
@@ -251,11 +253,26 @@ export function finalCheckRows(kit: FinalKit): FinalCheckRow[] {
   return rows;
 }
 
-/** Коды устройств, на которые ссылается сценарий (условия и действия). */
-export function scenarioReferences(scenario: FinalScenarioRef | null | undefined) {
+/**
+ * Коды устройств, на которые ссылается сценарий: устройства условий и действий, участники
+ * групп-целей (ключ «код~канал» → код) и колонка-цель, как scenarioReferences модели сценариев.
+ */
+export function scenarioReferences(
+  scenario: FinalScenarioRef | null | undefined,
+  groups: FinalKit['groups'] = [],
+) {
   const codes = new Set<string>();
-  for (const item of [...(scenario?.conditions || []), ...(scenario?.actions || [])]) {
-    if (item && typeof item.device === 'string' && item.device) codes.add(item.device);
+  const add = (code: unknown) => {
+    if (typeof code === 'string' && code) codes.add(code);
+  };
+  for (const item of [...(scenario?.conditions || []), ...(scenario?.actions || [])])
+    add(item?.device);
+  for (const action of scenario?.actions || []) {
+    if (action?.kind === 'group') {
+      const group = (groups || []).find((g) => g.id === action.group);
+      for (const key of group?.members || []) add(String(key).split('~')[0]);
+    }
+    if (action?.kind === 'speaker' && action.target !== 'all') add(action.target);
   }
   return [...codes];
 }
@@ -268,7 +285,11 @@ export function scenarioBound(kit: FinalKit, scenario: FinalScenarioRef | undefi
   if (typeof kit.isScenarioBound === 'function') return Boolean(kit.isScenarioBound(scenario));
   if (!scenario || scenario.invalid) return false;
   const bound = kit.bound || {};
-  if (!scenarioReferences(scenario).every((code) => Boolean(bound[code]))) return false;
+  // Цель «группа» без группы в снимке не проверить – сценарий не готов (как scenarioErrors модели).
+  const groupIds = new Set((kit.groups || []).map((g) => g.id));
+  if ((scenario.actions || []).some((x) => x.kind === 'group' && !groupIds.has(x.group as string)))
+    return false;
+  if (!scenarioReferences(scenario, kit.groups).every((code) => Boolean(bound[code]))) return false;
   const needsSpeaker = (scenario.actions || []).some(
     (x) => x.kind === 'speaker' && x.target === 'all',
   );

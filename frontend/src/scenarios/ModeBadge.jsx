@@ -10,7 +10,12 @@ export function ModeBadge({ mode }) {
       className={'sc-mode ' + (local ? 'local' : 'online')}
       data-mode={local ? 'local' : 'online'}
     >
-      <Badge text={modeBadgeLabel(mode)} view={local ? 'default' : 'accent'} size="s" />
+      <Badge
+        text={modeBadgeLabel(mode)}
+        view={local ? 'default' : 'accent'}
+        appearance="transparent"
+        size="s"
+      />
     </span>
   );
 }

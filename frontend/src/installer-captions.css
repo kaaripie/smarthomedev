@@ -26,7 +26,3 @@
 .apartment-intro .apartment-meta {
   overflow-wrap: anywhere;
 }
-.installer-status .installer-delivery-badge {
-  background-color: var(--surface-transparent-secondary);
-  border-radius: 999px;
-}

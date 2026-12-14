@@ -59,22 +59,30 @@ export function seedInstallerExamples(state: CabinetState) {
         if (ready || (id === 'a4' && i === 0)) {
           const { token } = headIdentityState(state, row, worker, p.code);
           if (token) {
-            row.headIdentityChecks = {
-              ...row.headIdentityChecks,
-              // Учебная запись стенда: только токен сверки, исполнитель и время.
-              [p.code]: { token, actorId: worker, at } as HeadIdentityRecord,
+            // Учебная запись стенда в той же форме, что пишут сверка и маркировка API ЛК.
+            const check: HeadIdentityRecord = {
+              code: p.code,
+              token,
+              actorId: worker,
+              at,
+              revision: 0,
+              templateId: row.tpl,
+              templateVersion: row.version,
+              deviceId: info.deviceId,
+              sn: info.sn,
+              model: info.model,
             };
+            row.headIdentityChecks = { ...row.headIdentityChecks, [p.code]: check };
             if (ready)
               row.headMarkings = {
                 ...row.headMarkings,
                 [p.code]: {
-                  token,
-                  actorId: worker,
-                  at,
+                  ...check,
                   printed: true,
                   deviceLabel: true,
                   slotLabel: true,
-                } as HeadIdentityRecord,
+                  evidence: 'manual-application-confirmation',
+                },
               };
           }
         }

@@ -21,7 +21,7 @@ function Result({ item }) {
   if (item.status === 'exists')
     return (
       <>
-        <Badge text="Уже существует" view="default" size="s" />
+        <Badge text="Уже существует" view="warning" size="s" />
         <small>Не изменится</small>
       </>
     );

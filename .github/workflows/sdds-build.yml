@@ -103,3 +103,45 @@ jobs:
             frontend/npm-audit-status.txt
           if-no-files-found: warn
           retention-days: 7
+
+  # HTTP-сборка кабинета (VITE_API_MODE=http) против контрактного стенда API ЛК: ~1 мин.
+  http_stand:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix e2e --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: e2e
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: HTTP stand browser assertions
+        working-directory: e2e
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          ./node_modules/.bin/playwright test -c playwright.http-stand.config.mjs 2>&1 | tee reports/http-stand.log
+      - name: Check tracked dependencies unchanged
+        if: always()
+        run: git diff --exit-code -- frontend tooling e2e/package.json e2e/package-lock.json
+      - name: Upload HTTP stand evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdds-http-stand-results
+          path: |
+            e2e/reports/http-stand.log
+            e2e/test-results/http/
+          if-no-files-found: warn
+          retention-days: 7

@@ -136,7 +136,7 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
           <div className="installer-stage-caption">
             <h2>{stage.title}</h2>
             {!frozen && !confirmed[index] && selected !== current && !write && (
-              <Badge size="s" view="secondary" text="Этап еще недоступен" />
+              <Badge size="s" appearance="transparent" text="Этап еще недоступен" />
             )}
           </div>
           <p>{stage.description}</p>

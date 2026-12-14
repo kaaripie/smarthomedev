@@ -30,7 +30,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post('/stand/reset')).ok()).toBe(true);
 });
 
-test('HTTP: передать → отозвать → история → передать → решить → назначить → старт без записи', async ({
+test('HTTP: передать → отозвать → история → передать → решить → назначить → старт параллельно сборке', async ({
   page,
 }, info) => {
   const requests = [];
@@ -85,18 +85,17 @@ test('HTTP: передать → отозвать → история → пер�
   await button(form, 'Применить (1)').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Наладчик: Наладчик 1');
 
-  // Наладчик занят квартирой 201: отказ сервера, ни одной записи.
+  // Начатый сервис не занимает лимит «одна активная квартира» (docs/scenarios.md, UC18):
+  // у наладчика идёт сборка 201, сервис 302 начинается параллельно, 201 не меняется.
   await login(page, 'w1');
   card = await openApartment(page, '302');
   const before = await standState(page.request);
   await button(card, 'Начать работу по сервису').click();
-  await expect(
-    page
-      .getByRole('alert', { name: 'Уведомление' })
-      .filter({ hasText: 'Сначала приостановите квартиру 201' }),
-  ).toBeVisible();
-  expect((await standState(page.request)).revision).toBe(before.revision);
-  await page.screenshot({ path: info.outputPath('http-service-blocked.png') });
+  const active = card.getByRole('status', { name: 'Сервис' });
+  await expect(active).toContainText('Исполняется');
+  await expect(active).toContainText('работа начата');
+  await expect(page.getByRole('alert', { name: 'Уведомление' })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('http-service-started.png') });
 
   const saved = await standState(page.request);
   const first = saved.services.find((item) => item.id === 'SRV-104');
@@ -104,12 +103,18 @@ test('HTTP: передать → отозвать → история → пер�
   expect([first.status, first.by]).toEqual(['Отозвана', 'dev']);
   // Эталон: назначение меняет исполнителя квартиры; исполнитель заявки фиксируется при старте.
   expect([second.status, second.by, second.decision.by, second.startedBy]).toEqual([
-    'Подтверждена',
+    'Работы начаты',
     'dev',
     'rp',
-    undefined,
+    'w1',
   ]);
+  expect(saved.revision).toBeGreaterThan(before.revision);
   expect(saved.rows.find((row) => row.id === 'a6')).toMatchObject({ service: true, worker: 'w1' });
+  expect(saved.rows.find((row) => row.id === 'a6').workCase.status).toBe('В работе');
+  // Сборка 201 (a3) у того же наладчика не тронута.
+  expect(saved.rows.find((row) => row.id === 'a3')).toEqual(
+    before.rows.find((row) => row.id === 'a3'),
+  );
   // Данные страниц – только API ЛК этого origin (вне origin – лишь шрифты темы SDDS); демо-хранилища нет.
   const origin = new URL(page.url()).origin;
   expect(

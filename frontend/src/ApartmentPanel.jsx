@@ -127,7 +127,7 @@ export function ApartmentPanel({
                 <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
                 <Badge
                   text={apartment.deliveryLabel}
-                  view="secondary"
+                  appearance="transparent"
                   size="s"
                   className="installer-delivery-badge"
                 />

@@ -224,7 +224,7 @@ function FamilyBlock({ family, manage, act, external }) {
         <div className="templates-family-header">
           <div>
             <H4 as="h2">{family.name}</H4>
-            {family.archived && <Badge size="s" view="secondary" text="Архивный" />}
+            {family.archived && <Badge size="s" appearance="transparent" text="Архивный" />}
             <BodyXS className="templates-family-attribution">
               Последнее изменение: <Person attribution={family.attribution} /> ·{' '}
               {family.attribution.dateLabel}

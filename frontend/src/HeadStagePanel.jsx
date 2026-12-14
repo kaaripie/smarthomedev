@@ -106,7 +106,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
             <h4>
               {position.code} · {position.name || position.model}
             </h4>
-            <Badge size="s" text={badge.text} view={badge.view} />
+            <Badge size="s" text={badge.text} view={badge.view} appearance={badge.appearance} />
           </header>
           <HeadBindingPanel
             apartment={apartment}

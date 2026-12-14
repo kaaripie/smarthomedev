@@ -1,7 +1,7 @@
 import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox } from '@salutejs/sdds-serv';
+import { Badge, Button, Checkbox } from '@salutejs/sdds-serv';
 import { catalogV812, model as catalogModel, typeName } from '../template_editor/catalog.ts';
 import { physicalChannels } from '../template_editor/compatibility.ts';
 import { LABELS } from './packing.ts';
@@ -113,9 +113,12 @@ function PhotoBlock({ ctx, kind, num, title, hint, children }) {
     <div className="packing-material pack-photo-block">
       <h3>
         {num}. {title}{' '}
-        <span className={'badge' + (done ? ' green' : open ? ' blue' : '')}>
-          {done ? 'есть' : open ? 'нужно сейчас' : 'ожидает этапа'}
-        </span>
+        <Badge
+          size="s"
+          view={done ? 'positive' : open ? 'accent' : 'default'}
+          appearance="transparent"
+          text={done ? 'есть' : open ? 'нужно сейчас' : 'ожидает этапа'}
+        />
       </h3>
       <p className="muted">{hint}</p>
       <div className="pack-photos">{children}</div>

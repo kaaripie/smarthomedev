@@ -138,6 +138,7 @@ export function finishKit(state: CabinetState, row: Row) {
     templateId: t.id,
     version: t.version,
     positions: t.positions || [],
+    groups: t.groups || [],
     bound,
     identities: ids,
     scenarios: t.scenarios || [],

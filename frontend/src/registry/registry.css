@@ -45,6 +45,12 @@
   flex-direction: column;
   gap: 6px;
 }
+/* readOnly SDDS: та же заливка, что у редактируемых полей (тема даёт ей 10 % и поле сливается
+   с фоном модалки); цвет текста, отсутствие фокуса и каретки – штатные readOnly SDDS. */
+.registry-fields .registry-field > div {
+  --plasma-textfield-readonly-opacity: 1;
+  --plasma-textfield-bg-color-readonly: var(--surface-transparent-primary);
+}
 .registry-import-result small {
   display: block;
 }

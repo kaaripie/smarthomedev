@@ -69,6 +69,11 @@ export function captureReadyRecord({
     version: scalar(template.version ?? row.version),
     worker: scalar(workerName),
     positions: workspacePositions(row, template),
+    // Группы-папки той же версии, что и состав: карточка наладчика берёт их только отсюда.
+    groups: list(template.groups).map((g) => ({
+      name: scalar(g.name),
+      members: list(g.members).map(scalar),
+    })),
     ...(facts ? { facts } : {}),
     history: list(row.finishJournal)
       .filter((entry: { text?: unknown } | null) => entry?.text)

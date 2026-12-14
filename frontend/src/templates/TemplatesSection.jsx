@@ -15,6 +15,7 @@ import { DECISION_TEXTS } from './decisions.ts';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
+import { kitViews } from '../registry-view.ts';
 import './templates.css';
 
 /**
@@ -31,7 +32,6 @@ export const EDITOR_ACTIONS = Object.freeze([
   'decisions',
 ]);
 let reportCatalog = null;
-const kitViews = { packed: 'positive', pause: 'warning', design: 'warning' };
 
 /** Файл → { name, size, text } для проверки сервером; файл больше лимита не читается. */
 async function fileForImport(file) {
@@ -412,7 +412,12 @@ export function TemplatesSection({
                   id: 'kitLabel',
                   label: applied.columns[1],
                   renderCell: (label, row) => (
-                    <Badge size="s" view={kitViews[row.kitKey] || 'default'} text={label} />
+                    <Badge
+                      size="s"
+                      view={kitViews[row.kitKey] || 'default'}
+                      appearance="transparent"
+                      text={label}
+                    />
                   ),
                 },
                 {
@@ -421,7 +426,14 @@ export function TemplatesSection({
                   renderCell: (label, row) => (
                     <Badge
                       size="s"
-                      view={row.delivery === 'resident' ? 'positive' : 'default'}
+                      view={
+                        row.delivery === 'resident'
+                          ? 'positive'
+                          : row.delivery === 'shipped'
+                            ? 'accent'
+                            : 'default'
+                      }
+                      appearance="transparent"
                       text={label}
                     />
                   ),

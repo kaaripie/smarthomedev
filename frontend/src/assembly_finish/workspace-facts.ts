@@ -1,7 +1,7 @@
 import type { CabinetState, Row, ScenarioInput } from '../types/domain.ts';
 import type { ScenarioTemplate } from '../scenarios/model.ts';
 import { currentResults, finishKit, scenarioModel } from './projection.ts';
-import { finalChecksView, type FinalKit } from './final-checks.ts';
+import { finalChecksView } from './final-checks.ts';
 import { LABELS, type PackingPhoto, type PackingState } from './packing.ts';
 
 function recipe(snapshot: ScenarioTemplate, scenario: ScenarioInput | undefined) {
@@ -42,10 +42,7 @@ export function workspaceFacts(state: CabinetState, row: Row) {
     checks: (results?.rows || []).map((r) => ({
       key: r.key,
       name: r.name,
-      // finishKit не возвращает legacyIssues: чтение сохранено как в исходном коде.
-      description: Object.hasOwn((kit as FinalKit).legacyIssues || {}, r.key)
-        ? ''
-        : r.description || '',
+      description: r.description || '',
       recipe: recipe(kit!.snapshot, r.scenario),
       scenario: r.kind === 'scenario' || r.kind === 'local-scenario',
       status: (r.checked ? 'passed' : r.failure ? 'failed' : 'pending') as

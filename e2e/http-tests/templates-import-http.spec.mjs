@@ -6,7 +6,7 @@ const file = readFileSync(
   new URL('../../frontend/src/templates/fixtures/import/hall.json', import.meta.url),
 );
 
-test('HTTP: инженер видит квартиры версии и импортирует независимый черновик; admin не может вызвать эти операции напрямую', async ({
+test('HTTP: инженер видит квартиры версии и импортирует независимый черновик; admin читает квартиры версии, но не может импортировать напрямую', async ({
   page,
 }) => {
   const request = page.request;
@@ -30,8 +30,17 @@ test('HTTP: инженер видит квартиры версии и импо�
   await page.goto('/stand/login?actor=admin');
   const session = await (await request.get(api + '/session')).json();
   const registry = await (await request.get(api + '/registry?objectId=o1')).json();
+  const call = (path, args) =>
+    request.post(api + path, {
+      headers: { 'X-CSRF-Token': session.csrfToken },
+      data: { objectId: 'o1', ...args },
+    });
+  // Квартиры версии – право чтения шаблонов объекта (F10a): администратору доступно.
+  const applied = await call('/queries/template-applied-apartments', { templateId: 't1' });
+  expect(applied.status()).toBe(200);
+  expect((await applied.json()).rows.length).toBeGreaterThan(0);
+  // Проверка и импорт файлов – право записи (только инженер).
   for (const [path, args] of [
-    ['/queries/template-applied-apartments', { templateId: 't1' }],
     [
       '/queries/template-import-preview',
       { files: [{ name: 'hall.json', size: file.length, text: file.toString() }] },
@@ -45,11 +54,9 @@ test('HTTP: инженер видит квартиры версии и импо�
       },
     ],
   ]) {
-    const result = await request.post(api + path, {
-      headers: { 'X-CSRF-Token': session.csrfToken },
-      data: { objectId: 'o1', ...args },
-    });
+    const result = await call(path, args);
     expect(result.status()).toBe(403);
+    expect((await result.json()).error.reason).toBe('TEMPLATES_WRITE_DENIED');
   }
   const after = await (await request.get(api + '/registry?objectId=o1')).json();
   expect(after.revision).toBe(registry.revision);

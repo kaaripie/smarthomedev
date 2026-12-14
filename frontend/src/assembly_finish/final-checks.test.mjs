@@ -9,6 +9,8 @@ import {
   recordScenarioRun,
   repeatFinalChecks,
   retryFinalCheck,
+  scenarioBound,
+  scenarioReferences,
   setFinalCheck,
   setFinalCount,
 } from './final-checks.ts';
@@ -191,4 +193,24 @@ test('входные данные не мутируются', () => {
   const r = emptyFinalResults();
   setFinalCount(kit, r, '3', ctx);
   assert.equal(r.finalCount, '');
+});
+
+test('резервный scenarioBound раскрывает группу и колонку-цель, как модель сценариев', () => {
+  const scenario = {
+    id: 'g1',
+    name: 'Свет гостиной',
+    conditions: [{ kind: 'phrase', text: 'свет' }],
+    actions: [
+      { kind: 'group', group: 'grp1', command: 'on' },
+      { kind: 'speaker', target: 'H2', text: 'Готово' },
+    ],
+  };
+  const groups = [{ id: 'grp1', members: ['S1~1', 'S2~2'] }];
+  assert.deepEqual(scenarioReferences(scenario, groups), ['S1', 'S2', 'H2']);
+  const bound = { H1: 'DEV-H1', H2: 'DEV-H2', S1: 'DEV-S1', S2: 'DEV-S2' };
+  assert.equal(scenarioBound(kitFixture({ groups, bound }), scenario), true);
+  // Участник группы не привязан → сценарий не готов к запуску.
+  assert.equal(scenarioBound(kitFixture({ groups, bound: { ...bound, S2: '' } }), scenario), false);
+  // Группы нет в снимке → не готов.
+  assert.equal(scenarioBound(kitFixture({ groups: [], bound }), scenario), false);
 });

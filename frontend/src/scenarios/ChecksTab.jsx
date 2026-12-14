@@ -136,6 +136,7 @@ export function ChecksTab({ draft: t, readOnly, onChange, nextId }) {
                 <Badge
                   text={badge.label}
                   view={badge.tone === 'blue' ? 'accent' : 'default'}
+                  appearance="transparent"
                   size="s"
                 />
               </div>

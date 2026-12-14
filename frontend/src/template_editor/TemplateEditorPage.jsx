@@ -678,7 +678,7 @@ export function TemplateEditorPage({
             {readOnly ? (
               <>
                 {vlab + ' · ' + (draft.published ? 'Опубликованная версия' : 'Черновик') + ' · '}
-                <Badge text="Только чтение" view="default" size="s" />
+                <Badge text="Только чтение" view="default" appearance="transparent" size="s" />
               </>
             ) : (
               <>

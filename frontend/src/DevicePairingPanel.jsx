@@ -48,7 +48,12 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
             <h4>
               {position.code} · {position.name || deviceModel(position.model).name}
             </h4>
-            <Badge text={position.status} view={tone[position.status]} size="s" />
+            <Badge
+              text={position.status}
+              view={tone[position.status]}
+              appearance={position.status === 'Не назначен' ? 'transparent' : undefined}
+              size="s"
+            />
           </div>
           <BodyS>
             {[

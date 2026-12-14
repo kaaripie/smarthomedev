@@ -23,7 +23,7 @@ export function headBadge(view, done) {
   if (done) return { text: 'Готово', view: 'positive' };
   return view?.binding
     ? { text: 'Назначен', view: 'accent' }
-    : { text: 'Не назначен', view: 'default' };
+    : { text: 'Не назначен', view: 'default', appearance: 'transparent' };
 }
 
 const refocus = new Set();
