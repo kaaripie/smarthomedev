@@ -8,6 +8,7 @@ import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useState } from 'react';
 import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, selectedValue, keepDialogOnListEscape } from '../ui/select-list.ts';
 import { TEXT, changeWorkView } from './rules.ts';
 import { useReplacementPreview } from './useReplacementPreview.ts';
 import { finishFlowAdapterFrom, finishGate } from '../assembly_finish/projection.ts';
@@ -78,19 +79,24 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
     );
   }
   const reviewedId = preview.target.id;
+  const targetItems = preview.targets.map((t) => ({ value: t.id, label: t.label }));
   return (
     <section className="cw-form" aria-label={TEXT.dialogTitle}>
       <H5 role="heading" aria-level={4}>
         {TEXT.dialogTitle}
       </H5>
-      <div className="cw-select">
+      <div className="cw-select" onKeyDown={keepDialogOnListEscape}>
         <Select
+          {...SELECT_LIST_PROPS}
           size="s"
           label={TEXT.targetLabel}
           labelPlacement="outer"
-          items={preview.targets.map((t) => ({ value: t.id, label: t.label }))}
+          items={targetItems}
           value={reviewedId}
-          onChange={(value) => typeof value === 'string' && setTargetId(value)}
+          onChange={(...args) => {
+            const next = selectedValue(args, targetItems);
+            if (next !== undefined) setTargetId(next);
+          }}
         />
       </div>
       <TextArea

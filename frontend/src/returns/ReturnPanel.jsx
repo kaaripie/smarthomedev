@@ -75,6 +75,7 @@ export function ReturnPanel({ apartment, model }) {
           apartment.changeWork?.status !== 'Назначена' && (
             <Button
               size="s"
+              view="secondary"
               text="Начать доработку"
               disabled={model.busy || apartment.templateState?.key === 'decision'}
               onClick={() => update('begin')}
@@ -86,6 +87,7 @@ export function ReturnPanel({ apartment, model }) {
         {view.active.state === 'Пауза' && view.active.canPerform && (
           <Button
             size="s"
+            view="secondary"
             text="Продолжить доработку"
             disabled={model.busy}
             onClick={() => update('resume')}
@@ -101,6 +103,7 @@ export function ReturnPanel({ apartment, model }) {
             />
             <Button
               size="s"
+              view="secondary"
               text="Приостановить доработку"
               disabled={!pauseReason || model.busy}
               onClick={() => update('pause', { reason: pauseReason })}

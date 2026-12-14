@@ -41,6 +41,7 @@ import {
   projectionLag,
   templateStates,
 } from './registry-view.ts';
+import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
 import './styles.css';
 import './installer-card.css';
 import { demoBuild } from './build-mode.ts';
@@ -892,7 +893,9 @@ createRoot(document.getElementById('root')).render(
   <PopupProvider>
     <NotificationsProvider placement="bottom-right">
       <CabinetNotifyScope>
-        <Root />
+        <ErrorBoundary scope="page">
+          <Root />
+        </ErrorBoundary>
       </CabinetNotifyScope>
     </NotificationsProvider>
   </PopupProvider>,

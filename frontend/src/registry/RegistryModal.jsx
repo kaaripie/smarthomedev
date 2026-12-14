@@ -1,23 +1,21 @@
 import React from 'react';
-import { H4, Modal } from '@salutejs/sdds-serv';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import './registry.css';
 
 // Диалог в форме modal() v8.12: заголовок, тело, футер «Закрыть» + основное действие.
+// Поверхность и отступы – общие (CabinetModal), здесь только ширина и раскладка.
 export function RegistryModal({ id, title, children, footer, onClose, wide = false }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <section
-        className={`registry-modal${wide ? ' registry-modal-wide' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-      >
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="registry-modal-body">{children}</div>
-        <div className="registry-modal-footer">{footer}</div>
-      </section>
-    </Modal>
+    <CabinetModal
+      id={id}
+      title={title}
+      footer={footer}
+      onClose={onClose}
+      className={`registry-modal${wide ? ' registry-modal-wide' : ''}`}
+      bodyClassName="registry-modal-body"
+      footerClassName="registry-modal-footer"
+    >
+      {children}
+    </CabinetModal>
   );
 }

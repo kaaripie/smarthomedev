@@ -3,6 +3,7 @@
 import { CabinetTable } from '../CabinetData.jsx';
 import React, { useRef, useState } from 'react';
 import { Button, Select, TextField } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, selectedValue } from '../ui/select-list.ts';
 import { Dialog, ErrorNote, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import { TeamEditorDialog } from './TeamEditorDialog.jsx';
 import { teamUi } from './team-texts.ts';
@@ -36,6 +37,10 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
   if (team.error && !team.data) return <ErrorNote error={team.error} />;
   if (!team.data) return <Loading />;
   const data = team.data;
+  const roleItems = data.roleFilterOptions.map((o) => ({
+    value: o.id || ALL_ROLES,
+    label: o.label,
+  }));
 
   function close() {
     setDialog(null);
@@ -109,11 +114,12 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
           onChange={(e) => setQ(e.target.value)}
         />
         <Select
+          {...SELECT_LIST_PROPS}
           aria-label={ui.roleFilterLabel}
-          items={data.roleFilterOptions.map((o) => ({ value: o.id || ALL_ROLES, label: o.label }))}
+          items={roleItems}
           value={filterRole || ALL_ROLES}
           onChange={(...args) => {
-            const next = args.find((item) => typeof item === 'string');
+            const next = selectedValue(args, roleItems);
             if (next !== undefined) setFilterRole(next === ALL_ROLES ? '' : next);
           }}
         />

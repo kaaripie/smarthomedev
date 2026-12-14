@@ -1,5 +1,6 @@
 import React from 'react';
 import { BodyS, Button, Dropdown, Select } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS } from '../ui/select-list.ts';
 import { roles } from '../domain.ts';
 
 export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
@@ -14,6 +15,7 @@ export function DemoAccountBar({ accounts, actorId, disabled, onChange }) {
   return (
     <div className="role">
       <Select
+        {...SELECT_LIST_PROPS}
         aria-label="Демонстрационный аккаунт"
         size="s"
         items={options}

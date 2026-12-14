@@ -1,5 +1,6 @@
 import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import RefreshOutline from '@salutejs/sdds-icons/16/RefreshOutline';
 import {
@@ -12,7 +13,6 @@ import {
   H3,
   H4,
   Link,
-  Modal,
   Table,
   TextField,
 } from '@salutejs/sdds-serv';
@@ -55,22 +55,20 @@ export function TemplatesDialog({
   onClose,
 }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <form
-        className={wide ? 'templates-modal templates-modal-wide' : 'templates-modal'}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy) onConfirm();
-        }}
-      >
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="templates-modal-body">{children}</div>
-        <div className="templates-modal-footer">
+    <CabinetModal
+      id={id}
+      title={title}
+      onClose={onClose}
+      as="form"
+      className={wide ? 'templates-modal templates-modal-wide' : 'templates-modal'}
+      bodyClassName="templates-modal-body"
+      footerClassName="templates-modal-footer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) onConfirm();
+      }}
+      footer={
+        <>
           <Button type="button" size="s" view="secondary" text="Закрыть" onClick={onClose} />
           {confirmLabel ? (
             <ConfirmButton
@@ -81,9 +79,11 @@ export function TemplatesDialog({
               disabled={busy}
             />
           ) : null}
-        </div>
-      </form>
-    </Modal>
+        </>
+      }
+    >
+      {children}
+    </CabinetModal>
   );
 }
 

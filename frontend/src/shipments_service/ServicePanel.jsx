@@ -6,8 +6,9 @@ import { NegativeNotice } from '../notify.jsx';
 // (getApartmentService → allowedActions/blockers); компонент их только показывает.
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, Checkbox, H4, Modal, TextArea } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, Checkbox, TextArea } from '@salutejs/sdds-serv';
 import { pauseReasons, workTypes } from '../returns/episode.ts';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.ts';
 import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
@@ -42,18 +43,15 @@ function statusTone(request) {
 
 function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onClose }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <section
-        className="shipments-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-      >
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="shipments-modal-body">{children}</div>
-        <div className="shipments-modal-footer">
+    <CabinetModal
+      id={id}
+      title={title}
+      onClose={onClose}
+      className="shipments-modal"
+      bodyClassName="shipments-modal-body"
+      footerClassName="shipments-modal-footer"
+      footer={
+        <>
           <Button size="s" view="secondary" text="Закрыть" disabled={busy} onClick={onClose} />
           <ConfirmButton
             size="s"
@@ -62,9 +60,11 @@ function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onC
             disabled={busy}
             onClick={onSubmit}
           />
-        </div>
-      </section>
-    </Modal>
+        </>
+      }
+    >
+      {children}
+    </CabinetModal>
   );
 }
 

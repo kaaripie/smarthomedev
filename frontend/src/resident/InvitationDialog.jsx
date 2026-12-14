@@ -1,6 +1,7 @@
 import { NegativeNotice } from '../notify.jsx';
+import { CabinetModalFrame } from '../ui/CabinetModal.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, Modal, TextArea, TextField } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, TextArea, TextField } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { INVITATION_LIFETIMES } from './invitation-rules.ts';
 import {
@@ -207,113 +208,99 @@ export function InvitationDialog({ api, rowId, latest, onClose, onChanged, notif
   }
 
   return (
-    <Modal
-      id="resident-invite"
-      opened
-      withBlur
-      closeOnEsc
-      closeOnOverlayClick={false}
-      onClose={onClose}
-    >
-      <section
-        className="invite-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="resident-invite-title"
-      >
-        <H4 id="resident-invite-title" role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="invite-modal-body">
-          {!view && !error && <BodyS>Загружаем приглашение…</BodyS>}
-          {error && <NegativeNotice text={error} />}
-          {view && (
-            <>
-              <div className="invite-status">
-                <Badge
-                  text={view.status.label}
-                  view={BADGE_VIEWS[view.status.color]}
-                  appearance="transparent"
-                  size="s"
-                  data-status={view.status.key}
-                />
-                <span>{invitationExpiryLine(view, share?.timeZone)}</span>
-              </div>
-              <p className="invite-muted">Ответственный менеджер: {responsibleText(view)}</p>
-              {view.blocker && <p className="invite-notice warn">{view.blocker.message}</p>}
-              {ask && <p>{CONFIRMS[ask](n)}</p>}
-              {share && (
-                <div className="invite-columns">
-                  <section>
-                    <h3>Ссылка для жителя</h3>
-                    <TextField
-                      readOnly
-                      value={absoluteLink(share.url)}
-                      aria-label="Навигационная ссылка"
-                    />
-                    <div className="invite-actions">
-                      <Button
-                        view="secondary"
-                        size="s"
-                        text="Скопировать текст"
-                        disabled={!view.usable}
-                        onClick={copy}
-                      />
-                      <Button
-                        view="secondary"
-                        size="s"
-                        text="Сохранить .txt"
-                        disabled={!view.usable}
-                        onClick={() => saveInviteText(view)}
-                      />
-                    </div>
-                    <TextArea
-                      ref={textRef}
-                      readOnly
-                      rows={9}
-                      value={text}
-                      aria-label="Текст приглашения"
-                    />
-                  </section>
-                  <section>
-                    <h3>Приглашение с QR</h3>
-                    {image && (
-                      <img className="invite-image" src={image} alt="Навигационное приглашение" />
-                    )}
-                    <div className="invite-actions">
-                      <Button
-                        view="secondary"
-                        size="s"
-                        text="Сохранить PNG"
-                        disabled={!view.usable}
-                        onClick={() => saveInviteImage(view)}
-                      />
-                    </div>
-                  </section>
-                </div>
-              )}
-              {share && (
-                <div className="invite-preview">
-                  <Button
-                    size="s"
-                    view="secondary"
-                    text="Посмотреть страницу жителя"
-                    onClick={() =>
-                      window.open(absoluteLink(share.url), '_blank', 'noopener,noreferrer')
-                    }
+    <CabinetModalFrame id="resident-invite" className="invite-modal" onClose={onClose}>
+      <H4 id="resident-invite-title" role="heading" aria-level={2}>
+        {title}
+      </H4>
+      <div className="invite-modal-body">
+        {!view && !error && <BodyS>Загружаем приглашение…</BodyS>}
+        {error && <NegativeNotice text={error} />}
+        {view && (
+          <>
+            <div className="invite-status">
+              <Badge
+                text={view.status.label}
+                view={BADGE_VIEWS[view.status.color]}
+                appearance="transparent"
+                size="s"
+                data-status={view.status.key}
+              />
+              <span>{invitationExpiryLine(view, share?.timeZone)}</span>
+            </div>
+            <p className="invite-muted">Ответственный менеджер: {responsibleText(view)}</p>
+            {view.blocker && <p className="invite-notice warn">{view.blocker.message}</p>}
+            {ask && <p>{CONFIRMS[ask](n)}</p>}
+            {share && (
+              <div className="invite-columns">
+                <section>
+                  <h3>Ссылка для жителя</h3>
+                  <TextField
+                    readOnly
+                    value={absoluteLink(share.url)}
+                    aria-label="Навигационная ссылка"
                   />
-                </div>
-              )}
-              <p className="invite-muted">
-                Долгосрочная ссылка ведёт на навигационную страницу. Ссылка получения дома выдаётся
-                только после подтверждения адреса и действует 10 минут. В прототипе вызов УД,
-                авторизация PWA и получение дома эмулируются.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="invite-modal-footer">{footer}</div>
-      </section>
-    </Modal>
+                  <div className="invite-actions">
+                    <Button
+                      view="secondary"
+                      size="s"
+                      text="Скопировать текст"
+                      disabled={!view.usable}
+                      onClick={copy}
+                    />
+                    <Button
+                      view="secondary"
+                      size="s"
+                      text="Сохранить .txt"
+                      disabled={!view.usable}
+                      onClick={() => saveInviteText(view)}
+                    />
+                  </div>
+                  <TextArea
+                    ref={textRef}
+                    readOnly
+                    rows={9}
+                    value={text}
+                    aria-label="Текст приглашения"
+                  />
+                </section>
+                <section>
+                  <h3>Приглашение с QR</h3>
+                  {image && (
+                    <img className="invite-image" src={image} alt="Навигационное приглашение" />
+                  )}
+                  <div className="invite-actions">
+                    <Button
+                      view="secondary"
+                      size="s"
+                      text="Сохранить PNG"
+                      disabled={!view.usable}
+                      onClick={() => saveInviteImage(view)}
+                    />
+                  </div>
+                </section>
+              </div>
+            )}
+            {share && (
+              <div className="invite-preview">
+                <Button
+                  size="s"
+                  view="secondary"
+                  text="Посмотреть страницу жителя"
+                  onClick={() =>
+                    window.open(absoluteLink(share.url), '_blank', 'noopener,noreferrer')
+                  }
+                />
+              </div>
+            )}
+            <p className="invite-muted">
+              Долгосрочная ссылка ведёт на навигационную страницу. Ссылка получения дома выдаётся
+              только после подтверждения адреса и действует 10 минут. В прототипе вызов УД,
+              авторизация PWA и получение дома эмулируются.
+            </p>
+          </>
+        )}
+      </div>
+      <div className="invite-modal-footer">{footer}</div>
+    </CabinetModalFrame>
   );
 }

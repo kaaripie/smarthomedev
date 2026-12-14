@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { BodyS, BodyXS, Button, H4, H5, Modal, TextField } from '@salutejs/sdds-serv';
+import { BodyS, BodyXS, Button, H5, TextField } from '@salutejs/sdds-serv';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import { newTypeGroups } from './catalog.ts';
 import {
   addDialogState,
@@ -19,18 +20,20 @@ import {
 } from './groups.ts';
 import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
 
-/** Модалка SDDS в принятом в репозитории виде (как ShipmentModal). */
+/** Модалка редактора: общая оболочка кабинета (CabinetModal). */
 export function EditorModal({ id, title, children, footer, onClose }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <section className="te-modal" role="dialog" aria-modal="true" aria-labelledby={id + '-title'}>
-        <H4 id={id + '-title'} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="te-modal-body">{children}</div>
-        <div className="te-modal-footer">{footer}</div>
-      </section>
-    </Modal>
+    <CabinetModal
+      id={id}
+      title={title}
+      footer={footer}
+      onClose={onClose}
+      className="te-modal"
+      bodyClassName="te-modal-body"
+      footerClassName="te-modal-footer"
+    >
+      {children}
+    </CabinetModal>
   );
 }
 
@@ -69,9 +72,13 @@ export function AddDeviceDialog({ cat, draft, busy, onToast, onSubmit, onClose }
     [cat, draft, type, parent, modelId],
   );
   // Логические устройства перестраиваются только при реальной смене модели (renderNewChannels).
+  // Ключ модели нормализуется к строке: для головы и неизвестного типа view.model может быть
+  // undefined, а в состоянии хранится '' – без нормализации сравнение никогда не сходится,
+  // и setNames в рендере зацикливает React (#301, «белая страница»).
+  const modelKey = view.model || '';
   const channels =
-    names.model === view.model ? names.channels : (view.channels || []).map((c) => ({ ...c }));
-  if (names.model !== view.model) setNames({ model: view.model || '', channels });
+    names.model === modelKey ? names.channels : (view.channels || []).map((c) => ({ ...c }));
+  if (names.model !== modelKey) setNames({ model: modelKey, channels });
 
   const typeItems = newTypeGroups(cat).flatMap((g) => [
     { group: true, label: g.label },
@@ -79,6 +86,7 @@ export function AddDeviceDialog({ cat, draft, busy, onToast, onSubmit, onClose }
   ]);
 
   const changeType = (next) => {
+    if (!cat.positionTypes[next] || next === type) return;
     setType(next);
     setParent(undefined);
     setModelId('');

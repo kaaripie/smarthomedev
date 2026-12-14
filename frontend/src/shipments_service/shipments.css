@@ -1,9 +1,9 @@
-.shipments-page,
-.shipments-modal {
+.shipments-page {
   font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
 }
+
 .shipments-page {
   display: grid;
   gap: var(--cab-section-space);
@@ -74,15 +74,7 @@
   overflow-wrap: anywhere;
 }
 .shipments-modal {
-  box-sizing: border-box;
-  padding: 24px;
-  border-radius: 20px;
-  background: var(--background-primary, #fff);
-  color: var(--text-primary);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
   width: min(720px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
 }
 .shipments-modal-body {
   display: grid;

@@ -1,0 +1,18 @@
+/*
+ * Единая поверхность модалок кабинета поверх блюра оверлея SDDS: непрозрачный
+ * --surface-solid-card, отступы, радиус, тень, шрифт. Ширину и раскладку (grid/flex,
+ * gap) задаёт класс конкретного окна; фон, отступы и тень в нём не переопределяются.
+ */
+.cab-modal {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface-solid-card, #fff);
+  color: var(--text-primary);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+  font-family: var(--cab-font-text);
+  font-size: 14px;
+  line-height: 1.5;
+}

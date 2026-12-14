@@ -1,0 +1,6 @@
+.cab-error-boundary {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  color: var(--text-primary);
+}

@@ -1,17 +1,6 @@
 /* Окно навигационного приглашения и элементы реестра приглашений (токены SDDS Serv). */
 .invite-modal {
-  box-sizing: border-box;
   width: min(1040px, 96vw);
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
-  padding: 20px 22px;
-  border-radius: 20px;
-  background: var(--background-primary, #fff);
-  color: var(--text-primary);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
-  font-family: var(--cab-font-text);
-  font-size: 14px;
-  line-height: 1.5;
 }
 .invite-modal-body {
   display: grid;

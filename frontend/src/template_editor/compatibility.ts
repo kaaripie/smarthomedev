@@ -369,7 +369,7 @@ export function addDialogState(
 ) {
   const def = cat.positionTypes[input.type];
   const heads = headsOf(cat, t);
-  if (!def) return { kind: 'unknown', primaryDisabled: true };
+  if (!def) return { kind: 'unknown', model: '', models: [], primaryDisabled: true };
   if (def.category === 'head')
     return { kind: 'head', model: def.model, parent: '', primaryDisabled: false };
   const parent = input.parent ?? heads[0]?.code ?? '';

@@ -2,6 +2,7 @@
 // Эталон – прототип v8.12: info(), saveObjectInfo(), hotel(), newObject().
 import React, { useEffect, useState } from 'react';
 import { BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, keepDialogOnListEscape } from '../ui/select-list.ts';
 import { Dialog, ErrorNote, Field, Heading, Loading, useApiQuery } from './common.jsx';
 import { ui } from './texts.ts';
 import './users-object.css';
@@ -150,6 +151,7 @@ export function ObjectInfoPage({ api, identity = {}, objectId, onChanged, onRefr
           </div>
           <Button
             size="s"
+            view="accent"
             text="Сохранить контакты организации"
             disabled={busy}
             onClick={saveContact}
@@ -232,18 +234,21 @@ export function AddObjectDialog({ api, identity = {}, revision, onCreated, onClo
     >
       <div className="uo-fields">
         <Field label={ui.fieldType}>
-          <Select
-            aria-label={ui.fieldType}
-            items={[
-              { value: 'apt', label: ui.aptSubtitle },
-              { value: 'hotel', label: ui.hotelSubtitle },
-            ]}
-            value={form.type}
-            onChange={(...args) => {
-              const next = args.find((item) => item === 'apt' || item === 'hotel');
-              if (next) set('type')(next);
-            }}
-          />
+          <div onKeyDown={keepDialogOnListEscape}>
+            <Select
+              {...SELECT_LIST_PROPS}
+              aria-label={ui.fieldType}
+              items={[
+                { value: 'apt', label: ui.aptSubtitle },
+                { value: 'hotel', label: ui.hotelSubtitle },
+              ]}
+              value={form.type}
+              onChange={(...args) => {
+                const next = args.find((item) => item === 'apt' || item === 'hotel');
+                if (next) set('type')(next);
+              }}
+            />
+          </div>
         </Field>
         <Input label={ui.fieldName} value={form.name} maxLength={160} onChange={set('name')} />
         <Input

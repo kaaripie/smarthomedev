@@ -1,10 +1,10 @@
-.uo-page,
-.uo-modal {
+.uo-page {
   font-family: var(--cab-font-text);
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);
 }
+
 .uo-page {
   display: grid;
   gap: 16px;
@@ -96,13 +96,7 @@
 .uo-modal {
   display: grid;
   gap: 16px;
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--surface-solid-card, #fff);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.16);
   width: min(560px, calc(100vw - 48px));
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
 }
 .uo-modal-body {
   display: grid;

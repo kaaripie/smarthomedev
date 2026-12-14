@@ -1,5 +1,6 @@
 import React from 'react';
 import { Select } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, keepDialogOnListEscape } from '../ui/select-list.ts';
 import { pickedOption } from '../registry-view.ts';
 export function RegistrySelect({
   label,
@@ -12,8 +13,9 @@ export function RegistrySelect({
   disabled = false,
 }) {
   return (
-    <div>
+    <div onKeyDown={keepDialogOnListEscape}>
       <Select
+        {...SELECT_LIST_PROPS}
         disabled={disabled}
         label={showLabel ? label : undefined}
         aria-label={label}
@@ -22,7 +24,6 @@ export function RegistrySelect({
         labelPlacement="outer"
         items={options}
         value={value}
-        mode="radio"
         onChange={(...args) => {
           const v = pickedOption(args, options);
           if (v !== undefined) onChange(v);

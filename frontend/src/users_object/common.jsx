@@ -1,7 +1,9 @@
 // Общие элементы предметных страниц UC-01. Данные – только из applicationApi (props.api).
 import { NegativeNotice } from '../notify.jsx';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, Checkbox, H3, H4, Modal, Note, Select } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, Checkbox, H3, H4, Note, Select } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, selectedValue, keepDialogOnListEscape } from '../ui/select-list.ts';
 import { ui } from './texts.ts';
 import { ConfirmButton } from '../DangerButton.jsx';
 
@@ -82,26 +84,16 @@ export function Dialog({ id, title, children, onClose, confirm, extra, wide = fa
   return (
     // key={id}: SDDS регистрирует окно по id при монтировании; смена шага (форма → «уже существует»,
     // выбор → подтверждение) без перемонтирования ломает закрытие по Esc.
-    <Modal
+    <CabinetModal
       key={id}
       id={id}
-      opened
-      withBlur
-      closeOnEsc
-      closeOnOverlayClick={false}
+      title={title}
       onClose={onClose}
-    >
-      <section
-        className={`uo-modal${wide ? ' uo-modal-wide' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-      >
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="uo-modal-body">{children}</div>
-        <div className="uo-modal-footer">
+      className={`uo-modal${wide ? ' uo-modal-wide' : ''}`}
+      bodyClassName="uo-modal-body"
+      footerClassName="uo-modal-footer"
+      footer={
+        <>
           {extra}
           <Button size="s" view="secondary" text={ui.close} onClick={onClose} />
           {confirm && (
@@ -113,9 +105,11 @@ export function Dialog({ id, title, children, onClose, confirm, extra, wide = fa
               onClick={confirm.onClick}
             />
           )}
-        </div>
-      </section>
-    </Modal>
+        </>
+      }
+    >
+      {children}
+    </CabinetModal>
   );
 }
 
@@ -142,14 +136,16 @@ export function Field({ label, help, children }) {
 // SDDS Select не показывает пустое значение: '' контракта ↔ служебное значение в UI.
 const EMPTY_VALUE = '__all__';
 export function FilterSelect({ label, options, value, onChange }) {
+  const items = options.map((o) => ({ value: o.id || EMPTY_VALUE, label: o.label }));
   return (
-    <div className="uo-filter" role="group" aria-label={label}>
+    <div className="uo-filter" role="group" aria-label={label} onKeyDown={keepDialogOnListEscape}>
       <Select
+        {...SELECT_LIST_PROPS}
         aria-label={label}
-        items={options.map((o) => ({ value: o.id || EMPTY_VALUE, label: o.label }))}
+        items={items}
         value={value || EMPTY_VALUE}
         onChange={(...args) => {
-          const next = args.find((item) => typeof item === 'string');
+          const next = selectedValue(args, items);
           if (next !== undefined) onChange(next === EMPTY_VALUE ? '' : next);
         }}
       />

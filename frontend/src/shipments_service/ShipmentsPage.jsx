@@ -6,6 +6,7 @@ import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import { CabinetTable } from '../CabinetData.jsx';
 import { formatCalendarDate } from '../cabinet-dates.ts';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
@@ -16,7 +17,6 @@ import {
   DatePicker,
   H3,
   H4,
-  Modal,
   TextArea,
 } from '@salutejs/sdds-serv';
 import {
@@ -50,20 +50,17 @@ function KitBadge() {
 
 function ShipmentModal({ id, title, children, footer, onClose }) {
   return (
-    <Modal id={id} opened withBlur closeOnEsc closeOnOverlayClick={false} onClose={onClose}>
-      <section
-        className="shipments-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-      >
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="shipments-modal-body">{children}</div>
-        <div className="shipments-modal-footer">{footer}</div>
-      </section>
-    </Modal>
+    <CabinetModal
+      id={id}
+      title={title}
+      footer={footer}
+      onClose={onClose}
+      className="shipments-modal"
+      bodyClassName="shipments-modal-body"
+      footerClassName="shipments-modal-footer"
+    >
+      {children}
+    </CabinetModal>
   );
 }
 

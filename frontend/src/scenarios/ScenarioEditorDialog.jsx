@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { notifyFailure } from '../notice-channel.ts';
 import { BodyS, Button, H5, Select, TextField } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS, selectedValue, keepDialogOnListEscape } from '../ui/select-list.ts';
 import { EditorModal } from '../template_editor/EditorDialogs.jsx';
 import { scenarioEditor as E, scenarioModel as M } from './v8_12.ts';
 import { ADD_MENU, EDITOR_TEXT, OPTIONS, WEEKDAYS, rowTypeLabel } from './texts.ts';
@@ -20,8 +21,9 @@ const pairs = (list) => list.map(([value, label]) => ({ value, label }));
  */
 function Choice({ id, label, value, items, onChange, disabled, renderItem, renderValue }) {
   return (
-    <div className="sc-choice sc-label-hidden" data-choice={id}>
+    <div className="sc-choice sc-label-hidden" data-choice={id} onKeyDown={keepDialogOnListEscape}>
       <Select
+        {...SELECT_LIST_PROPS}
         id={id}
         size="s"
         label={label}
@@ -33,8 +35,9 @@ function Choice({ id, label, value, items, onChange, disabled, renderItem, rende
         renderItem={renderItem}
         renderValue={renderValue}
         listWidth="auto"
-        onChange={(v) => {
-          if (typeof v === 'string' && v !== value) onChange(v);
+        onChange={(...args) => {
+          const v = selectedValue(args, items);
+          if (v !== undefined && v !== value) onChange(v);
         }}
       />
     </div>

@@ -95,12 +95,6 @@
   flex-direction: column;
   gap: 16px;
   width: min(640px, 90vw);
-  max-height: 80vh;
-  overflow: auto;
-  padding: 24px;
-  background: var(--background-primary, #fff);
-  border-radius: 20px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
 }
 .te-modal-body {
   display: flex;

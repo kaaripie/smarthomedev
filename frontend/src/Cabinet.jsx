@@ -1,6 +1,8 @@
 import { useCabinetNotify, NegativeNotice } from './notify.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, BodyS, Button, Dropdown, H3, Select } from '@salutejs/sdds-serv';
+import { SELECT_LIST_PROPS } from './ui/select-list.ts';
+import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
 import { applicationApi } from './api/application.ts';
 import { demoBuild } from './build-mode.ts';
 import { DemoAccountBar, DemoResetMenu } from './demo/DemoControls.jsx';
@@ -278,6 +280,7 @@ export function Cabinet({ RegistrySection }) {
             </span>
             <div className="cab-objects">
               <Select
+                {...SELECT_LIST_PROPS}
                 aria-label="Выбор объекта"
                 size="s"
                 disabled={busy || (!workspace.objects.length && !workspace.canCreateObject)}
@@ -379,86 +382,93 @@ export function Cabinet({ RegistrySection }) {
           )}
         </main>
       ) : sectionAllowed && page === 'apartments' ? (
-        <RegistrySection
-          key={routeKey}
-          api={api}
-          workspace={workspace}
-          detail={detail}
-          onOpenApartment={(id) => {
-            const list = cabinetHash(objectId, 'apartments');
-            if (location.hash !== list) history.replaceState(null, '', list);
-            history.pushState({ fromRegistry: true }, '', list + '/' + encodeURIComponent(id));
-            setDetail(id);
-          }}
-          onCloseApartment={() => {
-            if (history.state?.fromRegistry) history.back();
-            else {
-              history.replaceState(null, '', cabinetHash(objectId, 'apartments'));
-              setDetail(undefined);
+        <ErrorBoundary key={routeKey} scope="page">
+          <RegistrySection
+            key={routeKey}
+            api={api}
+            workspace={workspace}
+            detail={detail}
+            onOpenApartment={(id) => {
+              const list = cabinetHash(objectId, 'apartments');
+              if (location.hash !== list) history.replaceState(null, '', list);
+              history.pushState({ fromRegistry: true }, '', list + '/' + encodeURIComponent(id));
+              setDetail(id);
+            }}
+            onCloseApartment={() => {
+              if (history.state?.fromRegistry) history.back();
+              else {
+                history.replaceState(null, '', cabinetHash(objectId, 'apartments'));
+                setDetail(undefined);
+              }
+            }}
+            onRefresh={refresh}
+            onSwitchActor={switchActor}
+            onTransfer={
+              workspace.capabilities.shipments === 'write'
+                ? (ids) => {
+                    setShipmentSelection(ids);
+                    navigate(objectId, 'shipments', { keepSelection: true });
+                  }
+                : null
             }
-          }}
-          onRefresh={refresh}
-          onSwitchActor={switchActor}
-          onTransfer={
-            workspace.capabilities.shipments === 'write'
-              ? (ids) => {
-                  setShipmentSelection(ids);
-                  navigate(objectId, 'shipments', { keepSelection: true });
-                }
-              : null
-          }
-        />
+          />
+        </ErrorBoundary>
       ) : (
         <main key={routeKey} className="cab-section">
-          {!templateList &&
-            !(sectionAllowed && ['shipments', 'works', 'info', 'users'].includes(page)) &&
-            !(allPeopleAllowed && page === 'allpeople') && (
-              <div className="page-toolbar">
-                <BodyS className="cab-crumb">
-                  {object?.name || 'Кабинет'} /{' '}
-                  {sections.find((item) => item.id === page)?.label ||
-                    workspace.profileMenu.find((item) => item.id === page)?.label ||
-                    'Раздел'}
+          <ErrorBoundary scope="page">
+            {!templateList &&
+              !(sectionAllowed && ['shipments', 'works', 'info', 'users'].includes(page)) &&
+              !(allPeopleAllowed && page === 'allpeople') && (
+                <div className="page-toolbar">
+                  <BodyS className="cab-crumb">
+                    {object?.name || 'Кабинет'} /{' '}
+                    {sections.find((item) => item.id === page)?.label ||
+                      workspace.profileMenu.find((item) => item.id === page)?.label ||
+                      'Раздел'}
+                  </BodyS>
+                  {!(profileAllowed && page === 'profile') && (
+                    <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
+                  )}
+                </div>
+              )}
+            {page === 'profile' && profileAllowed ? (
+              <ProfilePage
+                {...pageProps}
+                onOpenAllPeople={allPeopleAllowed ? openAllPeople : null}
+              />
+            ) : page === 'allpeople' && allPeopleAllowed ? (
+              <AllPeoplePage {...pageProps} />
+            ) : sectionAllowed && page === 'works' ? (
+              <WorkArchivePage {...pageProps} />
+            ) : !sectionAllowed ? (
+              <>
+                <H3 as="h1">Раздел недоступен</H3>
+                <BodyS>
+                  {workspace.screen?.hint || 'Выберите доступный объект и раздел в шапке кабинета.'}
                 </BodyS>
-                {!(profileAllowed && page === 'profile') && (
-                  <Button view="secondary" size="s" text="Обновить данные" onClick={refresh} />
-                )}
-              </div>
+              </>
+            ) : page === 'users' ? (
+              <UsersPage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
+            ) : page === 'info' ? (
+              <ObjectInfoPage {...pageProps} />
+            ) : page === 'templates' ? (
+              <TemplatesSection
+                {...ctx}
+                templateId={templateDetailId}
+                onRefresh={refresh}
+                listHash={cabinetHash(objectId, 'templates')}
+                registerLeaveGuard={setLeaveGuard}
+              />
+            ) : (
+              <ShipmentsPage
+                {...ctx}
+                onRefresh={refresh}
+                objectName={object.name}
+                initialSelection={shipmentSelection}
+                onSelectionChange={setShipmentSelection}
+              />
             )}
-          {page === 'profile' && profileAllowed ? (
-            <ProfilePage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
-          ) : page === 'allpeople' && allPeopleAllowed ? (
-            <AllPeoplePage {...pageProps} />
-          ) : sectionAllowed && page === 'works' ? (
-            <WorkArchivePage {...pageProps} />
-          ) : !sectionAllowed ? (
-            <>
-              <H3 as="h1">Раздел недоступен</H3>
-              <BodyS>
-                {workspace.screen?.hint || 'Выберите доступный объект и раздел в шапке кабинета.'}
-              </BodyS>
-            </>
-          ) : page === 'users' ? (
-            <UsersPage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
-          ) : page === 'info' ? (
-            <ObjectInfoPage {...pageProps} />
-          ) : page === 'templates' ? (
-            <TemplatesSection
-              {...ctx}
-              templateId={templateDetailId}
-              onRefresh={refresh}
-              listHash={cabinetHash(objectId, 'templates')}
-              registerLeaveGuard={setLeaveGuard}
-            />
-          ) : (
-            <ShipmentsPage
-              {...ctx}
-              onRefresh={refresh}
-              objectName={object.name}
-              initialSelection={shipmentSelection}
-              onSelectionChange={setShipmentSelection}
-            />
-          )}
+          </ErrorBoundary>
         </main>
       )}
     </>

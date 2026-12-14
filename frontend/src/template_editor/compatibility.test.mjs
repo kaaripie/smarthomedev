@@ -440,6 +440,18 @@ test('диалог: тип по умолчанию и отсутствие го�
   assert.deepEqual(st.models, []);
 });
 
+test('диалог: пустой или неизвестный тип даёт пустые строки, а не undefined', () => {
+  // Снятие выбора в SDDS Select приходит как ''. Диалог сравнивает модель со строкой
+  // в состоянии: undefined здесь зацикливал рендер (белая страница редактора).
+  for (const type of ['', 'нет-такого-типа']) {
+    const st = addDialogState(cat, template(), { type });
+    assert.equal(st.kind, 'unknown');
+    assert.equal(st.model, '');
+    assert.deepEqual(st.models, []);
+    assert.equal(st.primaryDisabled, true);
+  }
+});
+
 test('диалог: выбор модели, названия каналов, поле головы', () => {
   const t = template();
   const none = addDialogState(cat, t, { type: 'S' });

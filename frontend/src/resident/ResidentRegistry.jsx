@@ -1,6 +1,7 @@
 import { useCabinetNotify, NegativeNotice } from '../notify.jsx';
+import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, H4, Modal } from '@salutejs/sdds-serv';
+import { Badge, Button } from '@salutejs/sdds-serv';
 import { BADGE_VIEWS, InvitationDialog } from './InvitationDialog.jsx';
 import './invitation.css';
 import { createLatestLoader } from './latest-loader.ts';
@@ -63,25 +64,17 @@ function ResponsibleCell({ view }) {
 
 function SmallModal({ id, title, children, footer, onClose }) {
   return (
-    <Modal
+    <CabinetModal
       id={id}
-      opened
-      withBlur
-      closeOnEsc
-      closeOnOverlayClick={false}
+      title={title}
+      footer={footer}
       onClose={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={`${id}-title`}
+      className="invite-modal invite-modal-small"
+      bodyClassName="invite-modal-body"
+      footerClassName="invite-modal-footer"
     >
-      <div className="invite-modal invite-modal-small">
-        <H4 id={`${id}-title`} role="heading" aria-level={2}>
-          {title}
-        </H4>
-        <div className="invite-modal-body">{children}</div>
-        <div className="invite-modal-footer">{footer}</div>
-      </div>
-    </Modal>
+      {children}
+    </CabinetModal>
   );
 }
 
