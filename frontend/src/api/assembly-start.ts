@@ -113,7 +113,7 @@ export function assemblyStartReason(state: CabinetState, row: Row, actorId: stri
     return 'Сначала решение инженера по версии шаблона';
   }
   const occupied = activeApartment(state, actorId, row.id);
-  if (occupied) return `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`;
+  if (occupied) return `Сначала завершите или приостановите квартиру ${occupied.number}`;
   return assemblyManifest(row, state.templates).reason;
 }
 

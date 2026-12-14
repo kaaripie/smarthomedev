@@ -167,9 +167,8 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
         )}
         {active && (allowed.has('pause') || request.blockers?.pause) && (
           <span title={request.blockers?.pause?.message || undefined}>
-            <Button
+            <DangerButton
               size="s"
-              view="secondary"
               text="Приостановить работу"
               disabled={actions.busy || !allowed.has('pause')}
               onClick={actions.pause}
@@ -180,16 +179,14 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           <span title={request.blockers?.resume?.message || undefined}>
             <Button
               size="s"
-              view="secondary"
+              view="accent"
               text="Продолжить работу"
               disabled={actions.busy || !allowed.has('resume')}
               onClick={actions.resume}
             />
           </span>
         )}
-        {active && request.blockers?.resume && (
-          <span className="shipments-muted">{request.blockers.resume.message}</span>
-        )}
+        {/* Причину продолжения показывает плашка карточки «Продолжить нельзя» (resumeBlocker). */}
         {active && linked && (
           <span className="shipments-muted">
             Сервис завершится автоматически после всех работ по обновлению шаблона.

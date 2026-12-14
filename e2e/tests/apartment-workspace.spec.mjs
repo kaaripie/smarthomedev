@@ -76,11 +76,11 @@ for (const [role, id, foreign] of [
         await expect(card.locator('.installer-position')).toContainText('MAC:');
       }
       if (foreign) {
-        await expect(
-          card.getByRole('button', {
-            name: /^(Начать работу|Взять квартиру себе|Запустить поиск|Заменить устройство|Сформировать PDF)$/,
-          }),
-        ).toHaveCount(0);
+        // Карточка целиком: рабочие кнопки чужой роли не скрыты, а недоступны.
+        const work = card.getByRole('button', {
+          name: /^(Начать работу|Взять квартиру себе|Запустить поиск|Заменить устройство|Сформировать PDF)$/,
+        });
+        for (const item of await work.all()) await expect(item).toBeDisabled();
       }
     }
     expect(await saved(page)).toBe(before);

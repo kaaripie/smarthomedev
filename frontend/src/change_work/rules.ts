@@ -20,6 +20,8 @@ import { reportRows } from '../templates/report.ts';
 import { diffOf, intervention, isHeadPosition, workCaseKind } from './engine.ts';
 import { activeApartment } from '../api/work-session.ts';
 import { detachPlan } from './transition.ts';
+import { hasWorkReason, sessionBlockers } from '../api/session-blockers.ts';
+import type { SessionBlocker } from '../api/session-blockers.ts';
 
 export { activeChange, hasBegun };
 
@@ -147,6 +149,9 @@ export const caseKind = workCaseKind;
 export function changeActorReason(state: CabinetState, row: Row, role: Role, actorId: string) {
   if (role !== 'tech') return 'Рабочее действие доступно только наладчику';
   if (!row || row.resident) return TEXT.startBlocked;
+  // Выполнять и завершать работу по изменению без основания нельзя (снимает администратор или РП).
+  if (activeChange(row) && !hasWorkReason(row.changeWork!.reason))
+    return sessionBlockers.reasonRequired().message;
   if (row.needsReassignment) return 'Требует переназначения';
   if (manualRework(row) && row.returnToWork!.startedAt && row.paused) return 'Доработка на паузе';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
@@ -223,21 +228,38 @@ const serviceCaseStatus = (row: Row) =>
 
 /** proto startChangeWork. */
 export function startReason(state: CabinetState, row: Row, role: Role, actorId: string) {
+  return startBlocker(state, row, role, actorId)?.message || '';
+}
+
+/** Почему нельзя начать работу по изменению: та же причина, но с кодом и тем, кто её снимает. */
+export function startBlocker(
+  state: CabinetState,
+  row: Row,
+  role: Role,
+  actorId: string,
+): SessionBlocker | null {
   const work = row?.changeWork;
-  if (!work || work.status !== STATUS.assigned) return TEXT.startBlocked;
-  if (
-    (manualRework(row) || row.workCase?.kind === 'service') &&
-    pendingVersionDecision(row, state.templates)
-  )
-    return 'Сначала инженер должен принять решение по версии';
+  if (!work || work.status !== STATUS.assigned)
+    return { ...sessionBlockers.invalidState(), message: TEXT.startBlocked };
+  if (!hasWorkReason(work.reason)) return sessionBlockers.reasonRequired();
+  if (manualRework(row) || row.workCase?.kind === 'service') {
+    const pending = pendingVersionDecision(row, state.templates);
+    if (pending) return sessionBlockers.pendingDecision(pending.version);
+  }
   const actor = changeActorReason(state, row, role, actorId);
-  if (actor)
-    return actor === 'Действие доступно только назначенному наладчику' ? TEXT.startBlocked : actor;
+  if (actor) {
+    if (actor === 'Требует переназначения') return sessionBlockers.reassignment();
+    if (actor === safePointReason(state, row)) return sessionBlockers.safePoint(actor);
+    return sessionBlockers.notAssignee(
+      actor === 'Действие доступно только назначенному наладчику' ? TEXT.startBlocked : actor,
+    );
+  }
   const service = serviceCaseStatus(row);
-  if (service && !['Подтверждена', 'В работе'].includes(service)) return TEXT.serviceNotConfirmed;
+  if (service && !['Подтверждена', 'В работе'].includes(service))
+    return { ...sessionBlockers.serviceContext(), message: TEXT.serviceNotConfirmed };
   const other = activeApartment(state, actorId, row.id);
-  if (other) return 'Сначала приостановите квартиру ' + other.number;
-  return '';
+  if (other) return sessionBlockers.otherApartment(other.id, String(other.number));
+  return null;
 }
 
 /** proto finishDisassembly. */
@@ -403,6 +425,7 @@ export function changeWorkView(
     diff: diffRows(work.diff),
     start: {
       ...action(startReason(state, row, techRole, actor)),
+      blocker: startBlocker(state, row, techRole, actor),
       visible: isTech,
     },
     cancel: { ...action(cancelReason(row, guardRole)), visible: isEngineer },

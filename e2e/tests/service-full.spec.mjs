@@ -478,6 +478,9 @@ test('квартира из главной: параметры сохраняю�
   const rp = await openApartment(page, 'РП интегратора');
   await button(rp, 'Вернуть в работу').click();
   await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
+  // Основание обязательно: строка из пробелов – тоже пустое основание.
+  await rp.getByLabel('Основание возврата').fill('   ');
+  await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
   await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
   await button(rp, 'Подтвердить возврат').click();
   await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');

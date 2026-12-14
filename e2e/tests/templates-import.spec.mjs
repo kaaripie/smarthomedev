@@ -87,14 +87,14 @@ test('templates: apartment count opens apartments, kit stage and delivery of the
   page,
 }) => {
   await page.goto('/#/objects/o1/templates');
-  await page.getByRole('button', { name: /^Квартиры с версией v2: 5$/ }).click();
+  await page.getByRole('button', { name: /^Квартиры с версией v2: 6$/ }).click();
   const applied = dialog(page);
   await expect(applied.getByRole('heading', { name: 'Однокомнатная · v2' })).toBeVisible();
   await expect(applied).toContainText(
-    'Применён к квартирам: 5. Учтено фактическое назначение этой версии; публикация других версий не меняет число.',
+    'Применён к квартирам: 6. Учтено фактическое назначение этой версии; публикация других версий не меняет число.',
   );
   const rows = applied.locator('tbody tr');
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await expect(rows.filter({ hasText: '201' })).toContainText('В работе');
   await expect(rows.filter({ hasText: '401' })).toContainText('У жителя');
   await expect(rows.filter({ hasText: '302' })).toContainText('У застройщика');
@@ -110,7 +110,7 @@ test('templates: administrator has no import but can read the apartments of a ve
   await expect(page.getByText('Однокомнатная').first()).toBeVisible();
   await expect(button(page, 'Импорт файлов')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Квартиры с версией v2: 5', exact: true }),
+    page.getByRole('button', { name: 'Квартиры с версией v2: 6', exact: true }),
   ).toBeVisible();
 });
 
@@ -145,10 +145,10 @@ test('templates import and apartments fit a 375 px screen', async ({ page }) => 
     page.getByRole('status').filter({ hasText: 'Импортировано черновиков: 1' }),
   ).toBeVisible();
 
-  const count = page.getByRole('button', { name: /^Квартиры с версией v2: 5$/ });
+  const count = page.getByRole('button', { name: /^Квартиры с версией v2: 6$/ });
   await count.scrollIntoViewIfNeeded();
   await count.click();
-  await expect(dialog(page).locator('tbody tr')).toHaveCount(5);
+  await expect(dialog(page).locator('tbody tr')).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await button(dialog(page), 'Закрыть').click();
   await expect(dialog(page)).toHaveCount(0);

@@ -11,6 +11,7 @@ import {
   changeWorkBlocksAssembly,
   changeWorkView,
   replacementTargets,
+  startBlocker,
 } from './rules.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
@@ -272,7 +273,19 @@ test('дочерние приборы возвращаются раньше го
 });
 
 test('назначение: права, обоснование, житель, активная работа, отгруженный без модуля заявок', async () => {
-  const ctx = setup();
+  // a10 – прежняя доработка K6 без эпизода ручного возврата.
+  const ctx = setup((s) => {
+    const a10 = s.rows.find((x) => x.id === 'a10');
+    delete a10.returnToWork;
+    Object.assign(a10, {
+      kitStatus: 'K6',
+      rework: true,
+      started: false,
+      paused: false,
+      sealed: false,
+    });
+    return s;
+  });
   await reject(assignA3(ctx, { role: 'tech', actorId: 'w1' }), 'FORBIDDEN', /инженера/);
   await reject(assignA3(ctx, { reason: '   ' }), 'VALIDATION', /обоснование/);
   await reject(assignA3(ctx, { targetId: 't1' }), 'VALIDATION');
@@ -366,6 +379,7 @@ test('доработка по версии (update): выборочное при
     r.changeWork = {
       id: 'tw9',
       kind: 'update',
+      reason: 'Версия v3: S1 снят с проекта',
       status: STATUS.assigned,
       source: structuredClone(r.snapshot || s.templates.find((t) => t.id === 't1')),
       target,
@@ -484,3 +498,19 @@ test('отгруженный: связанная сервисная заявка
   assert.equal(after.status, 'Отозвана');
   assert.equal(ctx.row('a6').changeWork.status, STATUS.canceled);
 });
+
+test('работа по изменению без обоснования не начинается: WORK_REASON_REQUIRED, снимает администратор или РП', async () => {
+  const ctx = setup((s) => {
+    const r = s.rows.find((x) => x.id === 'a3');
+    const source = structuredClone(r.snapshot || s.templates.find((t) => t.id === 't1'));
+    r.changeWork = { id: 'tw9', kind: 'update', status: STATUS.assigned, reason: '  ', source, target: { ...source, id: 't1-v3', version: 3 }, diff: [], returned: {}, checks: {} };
+    s.workSequence = 9;
+    return s;
+  });
+  const blocker = startBlocker(ctx.store.read(), ctx.row(), 'tech', 'w1');
+  assert.equal(blocker.code, 'WORK_REASON_REQUIRED');
+  assert.deepEqual(blocker.resolver.roles, ['admin', 'rp']);
+  const before = ctx.rev();
+  await reject(ctx.api.startChangeWork({ ...tech, rowId: 'a3', expectedRevision: before }), 'BLOCKED', /Не указано основание работ/);
+  assert.equal(ctx.rev(), before);
+}); // prettier-ignore

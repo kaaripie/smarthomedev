@@ -192,7 +192,20 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   pauseOther: { rowId: string; number: string } | null;
   /** Почему приостановленный комплект нельзя продолжить и кто это снимает; null — можно. */
   resumeBlocker: SessionBlocker | null;
+  /** Основание открытой доработки или работы по изменению: кто назначил, когда, что менять. */
+  workBasis: WorkspaceWorkBasis[];
   nodes: WorkspaceNode[];
+}
+
+export interface WorkspaceWorkBasis {
+  kind: 'rework' | 'change';
+  id: string;
+  /** «Доработка» или «Работа по изменению шаблона» / «Обновление версии». */
+  title: string;
+  /** Что менять и почему; пустая строка — основания нет (это блокировка WORK_REASON_REQUIRED). */
+  reason: string;
+  author: string;
+  at: string;
 }
 
 /** Запрос getApartmentWorkspace. */

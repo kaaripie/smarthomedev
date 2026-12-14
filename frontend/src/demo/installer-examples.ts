@@ -21,10 +21,10 @@ export function seedInstallerExamples(state: CabinetState) {
     !available.resident
   )
     delete available.worker;
-  for (const id of ['a3', 'a4', 'a5']) {
+  for (const id of ['a3', 'a4', 'a5', 'a10', 'a9']) {
     const row = state.rows.find((item) => item.id === id);
     if (!row?.snapshot?.positions?.length) continue;
-    // Учебные квартиры a3–a5 назначены наладчику в демо-сиде.
+    // Учебные квартиры a3–a5, a9 и a10 назначены наладчику в демо-сиде.
     const worker = row.worker as string;
     const at = row.readySnapshot?.at || '2026-11-14T08:00:00.000Z';
     const ready = Boolean(row.sealed);
@@ -141,6 +141,7 @@ export function seedInstallerExamples(state: CabinetState) {
   }
   seedFailedChannelCheck(state);
   seedPendingVersionDecision(state);
+  seedManualRework(state);
   return state;
 }
 
@@ -317,4 +318,38 @@ function seedPendingVersionDecision(state: CabinetState) {
   );
   row.phase = 'heads';
   pausedBy(row, '2026-12-09T09:30:00.000Z', 'Вышла новая версия шаблона, ждём решения инженера');
+}
+
+/** Основание демо-доработки 502: что менять, где и почему. */
+export const DEMO_REWORK_BASIS =
+  'Заменить выключатель S2 в детской: брак клавиши, обнаружен на приёмке';
+
+/**
+ * Квартира 502 (Наладчик 2): комплект собран и опломбирован, РП вернул его в работу
+ * (как startManualReturn) с конкретным основанием. Доработка назначена, но не начата.
+ */
+function seedManualRework(state: CabinetState) {
+  const row = state.rows.find((item) => item.id === 'a10');
+  if (!row?.sealed || !row.readySnapshot || row.returnToWork) return;
+  const at = '2026-11-18T10:30:00.000Z';
+  row.returnToWork = {
+    id: 'RET-502-1',
+    kind: 'manual',
+    byRole: 'rp',
+    initialWorker: row.worker as string,
+    status: 'Активен',
+    basis: DEMO_REWORK_BASIS,
+    worker: row.worker as string,
+    previousConfig: { tpl: row.tpl, version: row.version, snapshot: clone(row.snapshot) },
+    by: 'rp',
+    byName: 'РП Демо',
+    at,
+    newBox: false,
+    previousReadyAt: row.readySnapshot.at,
+  };
+  Object.assign(row, { started: true, paused: true, kitStatus: 'K6' });
+  row.finishJournal = [
+    ...(row.finishJournal || []),
+    { key: 'return-start', text: 'Назначена доработка комплекта', by: 'rp', at, revision: 0 },
+  ];
 }

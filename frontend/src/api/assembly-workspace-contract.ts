@@ -55,6 +55,7 @@ const blockerCodes = [
   'NO_PUBLISHED_TEMPLATE',
   'TEMPLATE_DECISION_REQUIRED',
   'OTHER_ACTIVE_APARTMENT',
+  'WORK_REASON_REQUIRED',
 ];
 const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
 const resolverAction: Test = (v) =>
@@ -203,6 +204,16 @@ const envelope = shape({
   returnPanel: bool,
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
   resumeBlocker: (v) => v === null || blocker(v),
+  workBasis: array(
+    shape({
+      kind: (v) => ['rework', 'change'].includes(v as string),
+      id: string,
+      title: string,
+      reason: (v) => typeof v === 'string',
+      author: string,
+      at: string,
+    }),
+  ),
   nodes: array(
     shape({
       code: string,

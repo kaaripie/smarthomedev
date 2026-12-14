@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createManualReturns, finalizeManualReturn } from './manual-return.ts';
+import {
+  createManualReturns,
+  finalizeManualReturn,
+  reworkAuthor,
+  reworkBlocker,
+} from './manual-return.ts';
 import { createShipmentService } from '../shipments_service/shipment-api.ts';
 class E extends Error {
   constructor(code, message) {
@@ -144,11 +149,90 @@ test('новая версия блокирует старт, а деактиви
   const req = { rowId: 'a', expectedRevision: 2 };
   await assert.rejects(
     f.api.updateManualReturn({ ...req, action: 'begin' }),
-    /принять решение по версии/,
+    /Ждём решения инженера по версии шаблона v2/,
   );
   assert.deepEqual(f.read(), s);
   Object.assign(f.person, { id: 'engineer', roles: ['engineer'] });
   await f.api.updateManualReturn({ ...req, action: 'cancel' });
   assert.equal(f.read().rows[0].returnToWork.finishedBy, 'engineer');
   assert.deepEqual(f.read().rows[0].packing, s.rows[0].packing);
+});
+
+test('без основания доработку не начать, не отчитаться и не завершить: блокировка WORK_REASON_REQUIRED', async () => {
+  const f = fixture();
+  await f.start();
+  const s = f.read();
+  s.rows[0].returnToWork.basis = '   ';
+  f.save(s);
+  const blocker = reworkBlocker(s, s.rows[0], s.rows[0].returnToWork);
+  assert.equal(blocker.code, 'WORK_REASON_REQUIRED');
+  assert.equal(blocker.resolver.label, 'администратор или РП');
+  assert.deepEqual(blocker.resolver.roles, ['admin', 'rp']);
+  Object.assign(f.person, { id: 'w', roles: ['tech'] });
+  await assert.rejects(
+    f.api.updateManualReturn({ rowId: 'a', expectedRevision: 2, action: 'begin' }),
+    {
+      code: 'BLOCKED',
+      message: /Не указано основание работ/,
+    },
+  );
+  assert.deepEqual(f.read(), s);
+  const started = f.read();
+  Object.assign(started.rows[0].returnToWork, {
+    startedAt: 'x',
+    workList: 'Замена S2',
+    workTypes: ['Сервисные'],
+  });
+  started.rows[0].paused = false;
+  f.save(started);
+  await assert.rejects(
+    f.api.updateManualReturn({
+      rowId: 'a',
+      expectedRevision: 2,
+      action: 'report',
+      workList: 'Замена S2',
+      workTypes: ['Сервисные'],
+    }),
+    { code: 'BLOCKED', message: /Не указано основание работ/ },
+  );
+  assert.throws(
+    () => finalizeManualReturn(f.read().rows[0], 'w', 'next', 3),
+    /Не указано основание работ/,
+  );
+});
+
+test('доработка: другая активная квартира исполнителя блокирует начало со ссылкой на неё', async () => {
+  const f = fixture();
+  await f.start();
+  const s = f.read();
+  s.rows.push({
+    id: 'b',
+    number: '402',
+    obj: 'o',
+    tpl: 't',
+    version: 1,
+    worker: 'w',
+    started: true,
+  });
+  f.save(s);
+  const blocker = reworkBlocker(s, s.rows[0], s.rows[0].returnToWork);
+  assert.equal(blocker.code, 'OTHER_ACTIVE_APARTMENT');
+  assert.equal(blocker.message, 'Сначала завершите или приостановите квартиру 402');
+  assert.deepEqual(blocker.resolver.action, { kind: 'openApartment', rowId: 'b', number: '402' });
+  Object.assign(f.person, { id: 'w', roles: ['tech'] });
+  await assert.rejects(
+    f.api.updateManualReturn({ rowId: 'a', expectedRevision: 2, action: 'begin' }),
+    {
+      code: 'BLOCKED',
+      message: 'Сначала завершите или приостановите квартиру 402',
+    },
+  );
+});
+
+test('автор доработки не бывает пустым: имя, справочник, роль, запасная подпись', () => {
+  const state = { people: [{ id: 'p1', name: 'Ирина Котова' }] };
+  assert.equal(reworkAuthor(state, { byName: ' РП Демо ', by: 'p1' }), 'РП Демо');
+  assert.equal(reworkAuthor(state, { byName: '', by: 'p1' }), 'Ирина Котова');
+  assert.match(reworkAuthor(state, { by: 'x', byRole: 'rp' }), /\S/);
+  assert.equal(reworkAuthor(state, { by: 'x' }), 'Сотрудник интегратора');
 });

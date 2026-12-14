@@ -13,9 +13,9 @@ test('HTTP: инженер видит квартиры версии и импо�
   expect((await request.post('/stand/reset')).ok()).toBe(true);
   await page.goto('/stand/login?actor=engineer');
   await page.getByRole('link', { name: 'Шаблоны', exact: true }).click();
-  await page.getByRole('button', { name: 'Квартиры с версией v2: 5' }).click();
+  await page.getByRole('button', { name: 'Квартиры с версией v2: 6' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('tbody tr')).toHaveCount(5);
+  await expect(dialog.locator('tbody tr')).toHaveCount(6);
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Импорт файлов' }).click();

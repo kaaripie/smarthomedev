@@ -77,7 +77,11 @@ test('Карточка: прежняя готовность не читает ж
   assert.deepEqual(missing.stages.packing.allowedActions, []);
 });
 test('Отсутствие архивной записи не стирает факт выбранного состава и не достраивает архив', async () => {
-  const { api } = setup();
+  const { api, store } = setup();
+  // Отгруженный комплект без архивной записи (демо-сид 501 её имеет – убираем).
+  const state = store.read();
+  delete state.rows.find((r) => r.id === 'a9').readySnapshot;
+  store.save(state);
   await api.switchDemoAccount({ actorId: 'manager' });
   const dto = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a9' });
   assert.equal(dto.source, 'missing');

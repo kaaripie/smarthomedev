@@ -55,7 +55,7 @@ for (const width of [1440, 390])
       await expect(action).not.toHaveCSS('background-color', /transparent|, 0\)$/);
     }
     await expect(rows.last()).toContainText('Опубликована');
-    const count = table.getByRole('button', { name: 'Квартиры с версией v2: 5' });
+    const count = table.getByRole('button', { name: 'Квартиры с версией v2: 6' });
     await expect(count).toHaveAttribute('aria-haspopup', 'dialog');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -92,5 +92,5 @@ for (const width of [1440, 390])
     );
     await confirmation.getByRole('button', { name: 'Закрыть' }).click();
     await count.click();
-    await expect(page.getByRole('dialog')).toContainText('Применён к квартирам: 5');
+    await expect(page.getByRole('dialog')).toContainText('Применён к квартирам: 6');
   });

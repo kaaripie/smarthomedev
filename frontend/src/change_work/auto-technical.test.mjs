@@ -8,6 +8,7 @@ function fixture() {
     worker: 'w1',
     changeWork: {
       kind: 'update',
+      reason: 'Новая версия шаблона: добавлена проверка датчика',
       status: 'Применена',
       target: { id: 'next' },
       tasks: ['проверка'],

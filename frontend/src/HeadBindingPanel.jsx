@@ -39,9 +39,13 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   const field = useRef(null);
   const rowId = apartment.id;
 
+  // Привязку выполняет только наладчик; остальные роли видят карточку только для чтения
+  // (сверка ниже показывает модель и S/N) и не запрашивают рабочее состояние стенда.
+  const worker = role === 'tech' || Boolean(model.positionPolicy?.allowedActions?.length);
   useEffect(() => {
     let alive = true;
     setFailure('');
+    if (!worker) return undefined;
     model.api
       .getHeadBinding({ role, actorId, rowId, code })
       .then((result) => {
@@ -54,7 +58,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
     return () => {
       alive = false;
     };
-  }, [model.api, revision, role, actorId, rowId, code]);
+  }, [model.api, revision, role, actorId, rowId, code, worker]);
 
   // Смена позиции, квартиры, аккаунта или ревизии прерывает эмулируемое ожидание (как flowOperation).
   useEffect(() => {
@@ -73,6 +77,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
     field.current.focus();
     field.current.select?.();
   }, [editable, rowId, code]);
+  if (!worker) return null;
   if (failure) return <NegativeNotice text={failure} />;
   if (!view) return <BodyS>Загрузка состояния привязки…</BodyS>;
   if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;

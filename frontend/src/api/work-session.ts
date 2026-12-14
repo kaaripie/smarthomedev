@@ -153,6 +153,19 @@ export function resumeBlocker(
   return workSessionBlocker(state, row, row.worker, 'resume');
 }
 
+/** Как resumeBlocker, но для сервисного контекста отгруженной квартиры (продолжение сервиса). */
+export function serviceResumeBlocker(
+  state: CabinetState,
+  row: Row,
+  viewer: { actorId: string; role: string },
+): SessionBlocker | null {
+  if (!row?.paused || !row.started || !row.shipped || row.resident) return null;
+  if (row.needsReassignment) return sessionBlockers.reassignment();
+  if (!row.worker) return sessionBlockers.notAssignee('Наладчик не назначен');
+  if (viewer.role === 'tech' && viewer.actorId !== row.worker) return sessionBlockers.notAssignee();
+  return workSessionBlocker(state, row, row.worker, 'resume');
+}
+
 const record = (value: unknown): value is Record<string, unknown> =>
   (value && typeof value === 'object' && !Array.isArray(value)) as boolean;
 const text = (value: unknown): value is string =>

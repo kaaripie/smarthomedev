@@ -221,6 +221,17 @@ test('decision API: invalid roles, targets, resident and choice never write', as
 
 test('decision API: legacy rework without its own episode is not silently replaced', async () => {
   const { api, storage, request } = await setup();
+  const legacy = unpackStoredKitState(JSON.parse(storage.raw));
+  const a10 = legacy.rows.find((row) => row.id === 'a10');
+  delete a10.returnToWork;
+  Object.assign(a10, {
+    kitStatus: 'K6',
+    rework: true,
+    started: false,
+    paused: false,
+    sealed: false,
+  });
+  storage.raw = JSON.stringify(legacy);
   const raw = storage.raw;
   for (const rowId of ['a10']) {
     await assert.rejects(api.decideTemplateVersion({ ...request, rowId }), { code: 'UNSUPPORTED' });

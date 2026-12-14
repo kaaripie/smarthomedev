@@ -4,6 +4,7 @@ import { deviceModel } from './api/device-models.ts';
 import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
 import { headBadge, HeadBindingPanel } from './HeadBindingPanel.jsx';
+import { SessionButton } from './DangerButton.jsx';
 
 export function StageSessionControls({
   apartment,
@@ -20,9 +21,9 @@ export function StageSessionControls({
   return (
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
       {reason && showReason && <BodyS>{reason}</BodyS>}
-      <Button
+      <SessionButton
+        paused={apartment.paused}
         size="s"
-        view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
         onClick={() => {

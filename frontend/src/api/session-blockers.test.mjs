@@ -1,11 +1,12 @@
 // Структурные блокировки паузы и продолжения: код, текст (прежняя строка) и кто снимает.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialRegistryState } from '../demo/initial-state.ts';
+import { freshCabinetState, initialRegistryState } from '../demo/initial-state.ts';
 import { createDemoApplicationApi } from '../demo/application-api.ts';
 import { attentionReasons } from '../registry-view.ts';
 import { resumeBlockerText, sessionBlockers } from './session-blockers.ts';
 import { resumeBlocker, workSessionBlocker, workSessionReason } from './work-session.ts';
+import { workspaceMatches } from './assembly-workspace-contract.ts';
 
 const paused = (patch = {}) => {
   const state = initialRegistryState();
@@ -27,7 +28,7 @@ test('каждая блокировка: код, прежний текст и р
     [sessionBlockers.noTemplate(), 'NO_PUBLISHED_TEMPLATE', 'Не назначен опубликованный шаблон', ['engineer']],
     [sessionBlockers.pendingDecision(3), 'TEMPLATE_DECISION_REQUIRED', 'Ждём решения инженера по версии шаблона v3', ['engineer']],
     [sessionBlockers.unappliedDecision(3), 'TEMPLATE_DECISION_REQUIRED', 'Сначала решение инженера по версии шаблона', ['engineer']],
-    [sessionBlockers.otherApartment('a3', '201'), 'OTHER_ACTIVE_APARTMENT', 'Сначала завершите или безопасно приостановите квартиру 201', ['tech']],
+    [sessionBlockers.otherApartment('a3', '201'), 'OTHER_ACTIVE_APARTMENT', 'Сначала завершите или приостановите квартиру 201', ['tech']],
     [sessionBlockers.safePoint('Дождитесь завершения поиска'), 'SAFE_POINT', 'Дождитесь завершения поиска', ['tech']],
   ]; // prettier-ignore
   for (const [blocker, expected, message, roles] of cases) {
@@ -160,4 +161,48 @@ test('демо: 402 продолжается без блокировки, 503 ж
     );
     assert.equal(flat503.allowedActions.includes('resume'), false, actorId);
   }
+}); // prettier-ignore
+
+test('демо: доработка 502 – основание в DTO, OTHER_ACTIVE_APARTMENT при активной 402, полная карточка', async () => {
+  const map = new Map();
+  const api = createDemoApplicationApi({
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+  });
+  await api.switchDemoAccount({ actorId: 'rp' });
+  let flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
+  assert.deepEqual(flat.workBasis.map(({ kind, id, reason, author, at }) => ({ kind, id, reason, author, at })), [{
+    kind: 'rework',
+    id: 'RET-502-1',
+    reason: 'Заменить выключатель S2 в детской: брак клавиши, обнаружен на приёмке',
+    author: 'РП Демо',
+    at: '2026-11-18T10:30:00.000Z',
+  }]);
+  assert.equal(flat.resumeBlocker, null);
+  // Карточка не урезается: не исполнитель видит панели этапов только для чтения.
+  const row402 = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a8' });
+  assert.ok(row402.headControls, 'headControls для РП');
+  assert.ok(row402.deviceControls, 'deviceControls для РП');
+  await api.switchDemoAccount({ actorId: 'w2' });
+  const { revision } = await api.getRegistry();
+  await api.changeWorkSession({ role: 'tech', actorId: 'w2', rowId: 'a8', action: 'resume', expectedRevision: revision });
+  flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
+  assert.equal(flat.resumeBlocker?.code, 'OTHER_ACTIVE_APARTMENT');
+  assert.equal(
+    resumeBlockerText(flat.resumeBlocker),
+    'Продолжить нельзя: сначала завершите или приостановите квартиру 402. Снимает: наладчик: приостановите или завершите квартиру 402.',
+  );
+}); // prettier-ignore
+
+test('демо: доработка без основания – WORK_REASON_REQUIRED проходит контракт рабочего пространства', async () => {
+  const state = freshCabinetState();
+  state.rows.find((r) => r.id === 'a10').returnToWork.basis = '   ';
+  const map = new Map([['smarthome-sdds-registry-v1', JSON.stringify(state)]]);
+  const api = createDemoApplicationApi({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) });
+  await api.switchDemoAccount({ actorId: 'w2' });
+  const flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
+  assert.equal(flat.resumeBlocker?.code, 'WORK_REASON_REQUIRED');
+  assert.equal(resumeBlockerText(flat.resumeBlocker), 'Продолжить нельзя: не указано основание работ: что и почему менять. Снимает: администратор или РП.');
+  assert.equal(flat.workBasis[0].reason, '');
+  assert.equal(workspaceMatches(flat, { objectId: 'o1', rowId: 'a10' }, { actorId: 'w2', role: 'tech' }), true);
 }); // prettier-ignore

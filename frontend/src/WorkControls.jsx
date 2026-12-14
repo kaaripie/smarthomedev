@@ -5,6 +5,7 @@ import { headIdentityState, workSessionReason } from './api/work-session.ts';
 import { headMarkingState } from './api/head-marking.ts';
 import { HeadMarking } from './HeadMarking.jsx';
 import { headProgress } from './head-progress.ts';
+import { SessionButton } from './DangerButton.jsx';
 
 export function WorkControls({ apartment, model, actorId, role }) {
   const [preview, setPreview] = useState(null);
@@ -56,9 +57,9 @@ export function WorkControls({ apartment, model, actorId, role }) {
       <BodyS>{apartment.paused ? 'Работа приостановлена.' : 'Сборка в работе.'}</BodyS>
       <BodyS>Прогресс сохраняется. Незавершённые операции нельзя остановить этой кнопкой.</BodyS>
       {reason && <BodyS>{reason}</BodyS>}
-      <Button
+      <SessionButton
+        paused={apartment.paused}
         size="s"
-        view="secondary"
         text={label}
         disabled={model.busy || Boolean(reason)}
         onClick={() => offer('session', { action }, `${label}: квартира ${apartment.number}`)}

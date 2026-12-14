@@ -18,6 +18,7 @@ import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
+import { WorkBasis } from './WorkBasis.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -50,6 +51,8 @@ export function ApartmentPanel({
   const actorId = model.registry.session.actorId;
   const editable = workspace?.allowedActions.includes('editParameters');
   const sessionAction = apartment.paused ? 'resume' : 'pause';
+  // В доработке паузой и продолжением управляет блок «Доработка» (свои кнопки и причина).
+  const manualRework = workspace?.workBasis?.some((item) => item.kind === 'rework');
   const canPause =
     workspace &&
     (workspace.allowedActions.includes(sessionAction) || workspace.blockers[sessionAction]);
@@ -137,7 +140,7 @@ export function ApartmentPanel({
               </div>
               <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>
             </div>
-            {canPause && (
+            {canPause && !manualRework && (
               <StageSessionControls
                 key={actorId + apartment.id}
                 apartment={apartment}
@@ -162,6 +165,7 @@ export function ApartmentPanel({
         </div>
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
+        {workspace?.workBasis?.length > 0 && !previous && <WorkBasis items={workspace.workBasis} />}
         {workspace?.resumeBlocker && !previous && (
           <ResumeBlockerNotice
             blocker={workspace.resumeBlocker}
@@ -184,7 +188,7 @@ export function ApartmentPanel({
             {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
             {!apartment.resident && !previous && responsibleStrip}
             {workspace?.returnPanel && (
-              <ReturnPanel key={scope} apartment={apartment} model={model} />
+              <ReturnPanel key={apartment.id + ':' + actorId} apartment={apartment} model={model} />
             )}
             {!sharesServiceBar && snapshotAction}
             {!apartment.resident && !previous && (

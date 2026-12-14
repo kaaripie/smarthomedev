@@ -1,0 +1,27 @@
+/* Блок «Доработка»: отступы и ширины по токенам SDDS. */
+.return-panel {
+  display: grid;
+  gap: var(--spacing-4x);
+  margin: var(--spacing-6x) 0;
+}
+.return-panel h3 {
+  margin: 0;
+}
+.return-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4x);
+}
+.return-actions:empty {
+  display: none;
+}
+.return-pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-4x) var(--spacing-6x);
+}
+.return-pause-select {
+  flex: 0 1 20rem;
+  min-width: 15rem;
+}

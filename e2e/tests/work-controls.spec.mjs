@@ -123,9 +123,10 @@ test('unknown binding is not presented as a successful transfer', async ({ page 
 test('another active apartment blocks resume', async ({ page }) => {
   const dialog = await open(page, { paused: true }, true);
   await expect(button(dialog, 'Продолжить работу')).toBeDisabled();
-  await expect(
-    dialog.getByRole('group', { name: 'Управление сборкой', exact: true }),
-  ).toContainText('102');
+  // Причину и ссылку на другую квартиру показывает плашка блокировки.
+  const note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
+  await expect(note).toHaveAttribute('data-code', 'OTHER_ACTIVE_APARTMENT');
+  await expect(note).toContainText('квартиру 102');
 });
 
 for (const kind of ['pause', 'identity']) {

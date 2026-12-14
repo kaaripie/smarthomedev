@@ -1,0 +1,17 @@
+.work-basis {
+  display: grid;
+  gap: var(--spacing-4x);
+  margin: var(--spacing-6x) 0;
+}
+.work-basis-item {
+  display: grid;
+  gap: var(--spacing-2x);
+  padding: var(--spacing-6x) var(--spacing-8x);
+  border: 1px solid var(--outline-solid-secondary);
+  border-radius: var(--border-radius-m, 12px);
+  background: var(--surface-solid-card);
+}
+.work-basis-reason {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}

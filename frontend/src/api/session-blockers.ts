@@ -21,7 +21,8 @@ export type SessionBlockerCode =
   | 'NOT_PAUSED'
   | 'NO_PUBLISHED_TEMPLATE'
   | 'TEMPLATE_DECISION_REQUIRED'
-  | 'OTHER_ACTIVE_APARTMENT';
+  | 'OTHER_ACTIVE_APARTMENT'
+  | 'WORK_REASON_REQUIRED';
 
 /** Действие кабинета, которое снимает блокировку (кнопка или ссылка в плашке карточки). */
 export type SessionResolverAction =
@@ -147,14 +148,24 @@ export const sessionBlockers = {
   }),
   otherApartment: (rowId: string, number: string): SessionBlocker => ({
     code: 'OTHER_ACTIVE_APARTMENT',
-    message: `Сначала завершите или безопасно приостановите квартиру ${number}`,
+    message: `Сначала завершите или приостановите квартиру ${number}`,
     resolver: resolver(`наладчик: приостановите или завершите квартиру ${number}`, ['tech'], {
       kind: 'openApartment',
       rowId,
       number,
     }),
   }),
+  /** У доработки или работы по изменению нет основания: что менять и почему. */
+  reasonRequired: (): SessionBlocker => ({
+    code: 'WORK_REASON_REQUIRED',
+    message: 'Не указано основание работ: что и почему менять',
+    resolver: resolver('администратор или РП', ['admin', 'rp']),
+  }),
 };
+
+/** Основание доработки или работы по изменению задано непустым текстом. */
+export const hasWorkReason = (value: unknown) =>
+  typeof value === 'string' && value.trim().length > 0;
 
 /** Текст плашки карточки: «Продолжить нельзя: <причина>. Снимает: <кто>». */
 export function resumeBlockerText(blocker: Pick<SessionBlocker, 'message' | 'resolver'>) {

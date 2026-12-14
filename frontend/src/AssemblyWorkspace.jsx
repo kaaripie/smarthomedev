@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Badge, Card, Checkbox } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Card, Checkbox } from '@salutejs/sdds-serv';
 import { PhotoThumb } from './assembly_finish/PackingPanel.jsx';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
 import { CabinetSegments } from './CabinetSegments.jsx';
@@ -17,9 +17,22 @@ import './installer-captions.css';
 
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 const remembered = new Map();
-const policyPresent = (p) =>
-  p && (p.allowedActions.length > 0 || Object.keys(p.blockers).length > 0);
 const statusText = { passed: 'Пройдено', failed: 'Не пройдено', pending: 'Не подтверждено' };
+
+// Причина, по которой этап открыт только для чтения: блокировка этапа, продолжения или доступа.
+function readOnlyReason(w, policy, selected, complete) {
+  const blocker = Object.values(policy?.blockers || {}).find(Boolean);
+  const text =
+    blocker ||
+    w.resumeBlocker?.message ||
+    w.accessNote ||
+    (selected !== w.current
+      ? complete
+        ? 'этап пройден'
+        : 'этап ещё не открыт'
+      : 'изменения доступны назначенному наладчику в активной работе');
+  return text.replace(/\.$/, '');
+}
 
 function History({ title, events }) {
   if (!events.length) return null;
@@ -74,7 +87,8 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
   const activeChannel = channels.find((n) => n.channel === channel) || channels[0];
   const policy = positionStep ? chosen : stages[selected];
   const allowed = policy?.allowedActions || [];
-  const editing = !frozen && policyPresent(policy);
+  // Живая карточка всегда показывает этапы целиком; без права записи – только для чтения.
+  const editing = !frozen;
   const write = allowed.length > 0 || (positionStep && stages[selected].allowedActions.length > 0);
   const locked = {
     ...model,
@@ -141,6 +155,15 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
           </div>
           <p>{stage.description}</p>
         </header>
+        {/* Будущий этап объясняет бейдж «Этап еще недоступен»; заметка – для пройденного и текущего. */}
+        {!frozen &&
+          !write &&
+          selected !== 'preparation' &&
+          (confirmed[index] || selected === current) && (
+            <BodyS role="note" aria-label="Только просмотр" className="installer-readonly">
+              Только просмотр: {readOnlyReason(w, policy, selected, confirmed[index])}
+            </BodyS>
+          )}
         {selected === 'preparation' && <AssemblyPreparation {...shared} model={model} />}
         {positionStep && (
           <div className="installer-columns">

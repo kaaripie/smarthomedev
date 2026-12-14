@@ -1,3 +1,4 @@
+import type { SessionBlocker } from '../api/session-blockers.ts';
 type Rec = Record<string, unknown>;
 const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
 const shape = (v: unknown, keys: string[]): v is Rec =>
@@ -25,7 +26,18 @@ export interface ReturnActiveWork {
   canPause: boolean;
   workList: string;
   workTypes: Array<'По шаблону' | 'Сервисные'>;
+  /** Почему назначенный наладчик не может начать или продолжить доработку (или null). */
+  blocker: SessionBlocker | null;
 }
+
+const blockerMatches = (b: unknown) =>
+  b === null ||
+  (shape(b, ['code', 'message', 'resolver']) &&
+    text(b.code) &&
+    text(b.message) &&
+    shape(b.resolver, ['roles', 'label', 'action']) &&
+    Array.isArray((b.resolver as Rec).roles) &&
+    text((b.resolver as Rec).label));
 
 export function returnViewMatches(
   v: unknown,
@@ -63,8 +75,13 @@ export function returnViewMatches(
       'canPause',
       'workList',
       'workTypes',
+      'blocker',
     ]) &&
-      [a.id, a.basis, a.author, a.at].every(text) &&
+      blockerMatches(a.blocker) &&
+      [a.id, a.author, a.at].every(text) &&
+      // Без основания доработку выполнять нельзя: это блокировка, а не пустая строка в шапке.
+      (text(a.basis) ||
+        (a.basis === '' && (a.blocker as Rec | null)?.code === 'WORK_REASON_REQUIRED')) &&
       Number.isFinite(Date.parse(a.at as string)) &&
       ['Назначена', 'В работе', 'Пауза'].includes(a.state as string) &&
       [a.canCancel, a.canPerform, a.canPause].every((value) => typeof value === 'boolean') &&

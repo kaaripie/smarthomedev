@@ -117,7 +117,8 @@ export const seed = (
     },
     {
       id: 'a10',
-      kitStatus: 'K6',
+      // Собран и опломбирован; демо-сид открывает по нему доработку (seedManualRework).
+      kitStatus: 'K5',
       number: '502',
       worker: 'w2',
       floor: 5,

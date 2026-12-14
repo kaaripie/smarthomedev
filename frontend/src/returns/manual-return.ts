@@ -7,6 +7,9 @@ import { activeApartment } from '../api/work-session.ts';
 import { pendingVersionDecision } from '../template-versions.ts';
 import { cancelWork } from '../change_work/engine.ts';
 import { beginPhysicalRework, pauseReasons, reportReady, workTypes } from './episode.ts';
+import { hasWorkReason, sessionBlockers } from '../api/session-blockers.ts';
+import type { SessionBlocker } from '../api/session-blockers.ts';
+import { roles as roleLabels } from '../domain.ts';
 
 const active = (r: ReturnToWork | null | undefined): r is ReturnToWork =>
   r?.kind === 'manual' && r.status === 'Активен';
@@ -15,6 +18,46 @@ const manager = (p: Person) =>
 const cancelAllowed = (state: CabinetState, r: ReturnToWork, p: Person) =>
   r.by === p.id || (manager(p) && state.people?.some((u) => u.id === r.by && !u.active));
 export type PackingProven = (state: CabinetState, row: Row) => boolean;
+
+/** Кто назначил доработку: имя из записи, справочник сотрудников или роль (не пусто). */
+export function reworkAuthor(state: CabinetState, r: ReturnToWork) {
+  return (
+    r.byName?.trim() ||
+    state.people?.find((p) => p.id === r.by)?.name ||
+    (r.byRole && roleLabels[r.byRole as keyof typeof roleLabels]) ||
+    'Сотрудник интегратора'
+  );
+}
+
+/**
+ * Почему назначенный наладчик сейчас не может начать или продолжить доработку
+ * (структурная блокировка карточки; одна и та же для любого зрителя).
+ */
+export function reworkBlocker(
+  state: CabinetState,
+  row: Row,
+  r: ReturnToWork,
+): SessionBlocker | null {
+  if (!hasWorkReason(r.basis)) return sessionBlockers.reasonRequired();
+  const begin = !r.startedAt;
+  if (!begin && !row.paused) return null;
+  if (row.needsReassignment) return sessionBlockers.reassignment();
+  if (!row.worker) return sessionBlockers.notAssignee('Наладчик не назначен');
+  const pending = begin ? pendingVersionDecision(row, state.templates) : null;
+  if (pending) return sessionBlockers.pendingDecision(pending.version);
+  const other = activeApartment(state, row.worker, row.id);
+  if (other) return sessionBlockers.otherApartment(other.id, String(other.number));
+  const safe = safePointReason(state, row);
+  if (safe) return sessionBlockers.safePoint(safe);
+  if (
+    begin &&
+    row.changeWork?.id &&
+    row.changeWork.id === r.workId &&
+    row.changeWork.status === 'Назначена'
+  )
+    return { ...sessionBlockers.changeContext(), message: 'Начните работу по изменению шаблона' };
+  return null;
+}
 
 export function returnEligible(
   state: CabinetState,
@@ -94,8 +137,8 @@ export function createManualReturns({
         active: active(r)
           ? {
               id: r.id,
-              basis: r.basis,
-              author: r.byName,
+              basis: r.basis?.trim() || '',
+              author: reworkAuthor(state, r),
               at: r.at,
               state: !r.startedAt ? 'Назначена' : row.paused ? 'Пауза' : 'В работе',
               canCancel: !r.startedAt && cancelAllowed(state, r, person),
@@ -108,6 +151,7 @@ export function createManualReturns({
                   person.roles.some((role) => ['rp', 'engineer'].includes(role))),
               workList: r.workList || '',
               workTypes: r.workTypes || [],
+              blocker: reworkBlocker(state, row, r),
             }
           : null,
       };
@@ -206,17 +250,9 @@ export function createManualReturns({
         if (!own) throw new ApiError('FORBIDDEN', 'Доступно назначенному наладчику');
         if (input.action === 'begin' ? r.startedAt : !r.startedAt || !row.paused)
           throw new ApiError('BLOCKED', 'Действие недоступно');
-        if (!r.startedAt && pendingVersionDecision(row, state.templates))
-          throw new ApiError('BLOCKED', 'Сначала инженер должен принять решение по версии');
-        if (activeApartment(state, person.id, row.id) || safePointReason(state, row))
-          throw new ApiError('BLOCKED', 'У исполнителя уже есть активная квартира или операция');
-        if (
-          !r.startedAt &&
-          row.changeWork?.id &&
-          row.changeWork.id === r.workId &&
-          row.changeWork.status === 'Назначена'
-        )
-          throw new ApiError('BLOCKED', 'Начните работу по изменению шаблона');
+        // Та же структурная блокировка, что видна в плашке карточки (reworkBlocker).
+        const blocker = reworkBlocker(state, row, r);
+        if (blocker) throw new ApiError('BLOCKED', blocker.message);
         beginPhysicalRework(row, { actorId: person.id, at, revision: state.revision + 1 });
         row.paused = false;
         if (r.pauses?.at(-1) && !r.pauses.at(-1)!.until) r.pauses.at(-1)!.until = at;
@@ -232,6 +268,8 @@ export function createManualReturns({
       } else if (input.action === 'report') {
         if (!own) throw new ApiError('FORBIDDEN', 'Доступно назначенному наладчику');
         if (!r.startedAt || row.paused) throw new ApiError('BLOCKED', 'Доработка не в работе');
+        if (!hasWorkReason(r.basis))
+          throw new ApiError('BLOCKED', sessionBlockers.reasonRequired().message);
         const list = typeof input.workList === 'string' && input.workList.trim();
         if (
           !list ||
@@ -257,6 +295,7 @@ export function createManualReturns({
 export function finalizeManualReturn(row: Row, actorId: string, at: string, revision: number) {
   const r = row.returnToWork;
   if (!active(r)) return false;
+  if (!hasWorkReason(r.basis)) throw new Error(sessionBlockers.reasonRequired().message);
   if (!r.startedAt || !reportReady(r))
     throw new Error('Заполните список выполненных работ и вид работ');
   if (!row.sealed || !r.newBox || !row.packing?.done || row.worker !== actorId)

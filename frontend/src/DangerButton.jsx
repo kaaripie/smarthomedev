@@ -17,3 +17,12 @@ export function DangerButton({ className = '', ...props }) {
 export function ConfirmButton({ danger, ...props }) {
   return danger ? <DangerButton {...props} /> : <Button {...props} view="accent" />;
 }
+
+/**
+ * Пауза и продолжение работы во всех контекстах (сборка, головные устройства, доработка,
+ * сервис): «Приостановить…» — опасное действие (DangerButton), «Продолжить…»/«Возобновить» —
+ * основное (view="accent").
+ */
+export function SessionButton({ paused, ...props }) {
+  return paused ? <Button {...props} view="accent" /> : <DangerButton {...props} />;
+}

@@ -65,7 +65,7 @@ test('add apartment validates like v8.12 and creates a «Не готов к сб
   await button(dialog, 'Добавить квартиру').click();
   await expect(dialog).toHaveCount(0);
   await expect(toast(page)).toHaveText(`Квартира 0601 добавлена · внешний ID ${id}`);
-  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
+  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 12')).toBeVisible();
   await expect(page.getByRole('tab', { name: /^В работе \(/ })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -77,7 +77,7 @@ test('add apartment validates like v8.12 and creates a «Не готов к сб
     created.getByText('Этаж 6, секция 1, Подъезд со двора', { exact: true }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
+  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 12')).toBeVisible();
   await button(page, 'Добавить квартиру').click();
   await expect(dialog.getByRole('textbox', { name: 'Внешний ID' })).toHaveValue(/^[A-Z2-9]{8}$/);
   await dialog.getByRole('textbox', { name: 'Квартира' }).fill('0602');
@@ -171,7 +171,7 @@ test('import previews rows on the server and creates only selected new apartment
   await button(dialog, 'Импортировать выбранные').click();
   await expect(dialog).toHaveCount(0);
   await expect(toast(page)).toHaveText('Импортировано квартир: 1');
-  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
+  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 12')).toBeVisible();
   await expect(
     registry(page)
       .getByRole('row')

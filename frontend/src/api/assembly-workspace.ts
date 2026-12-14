@@ -5,7 +5,7 @@ import type {
   WorkspaceStage,
   WorkspaceStageKey,
 } from './types/assembly-workspace.ts';
-import { configuration } from '../template-versions.ts';
+import { configuration, activeChange } from '../template-versions.ts';
 import { assemblyStages, assemblyStage } from '../assembly-route.ts';
 import { workspacePositions } from '../archive/ready-record.ts';
 import { archiveProjection } from '../archive/projection.ts';
@@ -19,6 +19,7 @@ import {
   activeApartment,
   headIdentityState,
   resumeBlocker,
+  serviceResumeBlocker,
   workSessionReason,
 } from './work-session.ts';
 import { headMarkingState } from './head-marking.ts';
@@ -37,7 +38,10 @@ import { headControls, finishControls, deviceControls } from './workspace-contro
 import { serviceAssemblyContext } from './service-assembly.ts';
 import { canEditApartmentParams } from '../registry/apartment-params.ts';
 import { workerAssignCapable } from '../users_object/rules.ts';
-import { returnEligible } from '../returns/manual-return.ts';
+import { returnEligible, reworkAuthor, reworkBlocker } from '../returns/manual-return.ts';
+import { startBlocker } from '../change_work/rules.ts';
+import { hasWorkReason, sessionBlockers } from './session-blockers.ts';
+import type { SessionBlocker } from './session-blockers.ts';
 import { packingProof } from '../returns/packing-proof.ts';
 
 /** Признаки обеих веток deviceCheckView, которые читает карточка. */
@@ -81,6 +85,100 @@ function groupNames(t: { groups?: Array<{ name: string; members: string[] }> } |
 }
 
 export function assemblyWorkspace(
+  state: CabinetState,
+  row: Row,
+  session: Pick<Session, 'actorId' | 'role'>,
+  options: { previous?: boolean } = {},
+): ApartmentWorkspace {
+  const dto = buildWorkspace(state, row, session, options);
+  // Карточка всегда целиком: если команд у зрителя нет (не исполнитель, пауза, доработка,
+  // сервис, этап ещё не открыт), этапы всё равно показывают своё состояние только для чтения.
+  if (
+    dto.source === 'live' &&
+    !['dev', 'manager'].includes(session.role) &&
+    !dto.finishControls &&
+    !dto.headControls.length &&
+    !dto.deviceControls.length &&
+    dto.positions.length
+  )
+    readOnlyControls(state, row, dto, row.worker || session.actorId);
+  return dto;
+}
+
+/** Состояние этапов глазами назначенного наладчика: только признаки, без разрешений. */
+function readOnlyControls(state: CabinetState, row: Row, dto: ApartmentWorkspace, viewer: string) {
+  const heads = headStageState(state, row, viewer);
+  const specs = devicePositions(row, state.templates);
+  dto.finishControls = finishControls(row, finishGate(state, row, viewer, flow));
+  for (const p of dto.positions) {
+    if (p.head) {
+      const id = headIdentityState(state, row, viewer, p.code),
+        mark = headMarkingState(state, row, viewer, p.code);
+      dto.headControls.push(headControls(p, id, mark, heads.checks));
+      continue;
+    }
+    const spec = specs.find((entry) => entry.code === p.code);
+    if (spec)
+      dto.deviceControls.push(
+        deviceControls(deviceCheckView(state, row, viewer, spec, { client: false })),
+      );
+  }
+}
+
+/**
+ * Плашка карточки «Продолжить нельзя»: одна блокировка на контекст — доработка (начать или
+ * продолжить), работа по изменению (начать), сервис (продолжить) или обычная сборка.
+ */
+function cardBlocker(
+  state: CabinetState,
+  row: Row,
+  session: Pick<Session, 'actorId' | 'role'>,
+  { previous, frozen, service }: { previous: boolean; frozen: boolean; service: boolean },
+): SessionBlocker | null {
+  if (previous || row.resident || ['dev', 'manager'].includes(session.role)) return null;
+  const r = row.returnToWork;
+  if (r?.kind === 'manual' && r.status === 'Активен') return reworkBlocker(state, row, r);
+  if (activeChange(row)) {
+    if (!hasWorkReason(row.changeWork.reason)) return sessionBlockers.reasonRequired();
+    if (row.changeWork.status === 'Назначена')
+      return row.worker
+        ? startBlocker(state, row, 'tech', row.worker)
+        : sessionBlockers.notAssignee('Наладчик не назначен');
+  }
+  if (frozen) return null;
+  return service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session);
+}
+
+/** Основание доработки и работы по изменению для шапки карточки (кто, когда, что менять). */
+function workBasis(state: CabinetState, row: Row): ApartmentWorkspace['workBasis'] {
+  const out: ApartmentWorkspace['workBasis'] = [];
+  const r = row.returnToWork;
+  if (r?.kind === 'manual' && r.status === 'Активен')
+    out.push({
+      kind: 'rework',
+      id: r.id || '',
+      title: 'Доработка',
+      reason: r.basis?.trim() || '',
+      author: reworkAuthor(state, r),
+      at: r.at || '',
+    });
+  const work = activeChange(row) ? row.changeWork : null;
+  if (work)
+    out.push({
+      kind: 'change',
+      id: work.id,
+      title: work.kind === 'replace' ? 'Замена шаблона' : 'Обновление версии шаблона',
+      reason: work.reason?.trim() || '',
+      author:
+        state.people.find((p) => p.id === work.by)?.name ||
+        (typeof work.actorName === 'string' && work.actorName) ||
+        'Инженер',
+      at: work.createdAt || '',
+    });
+  return out;
+}
+
+function buildWorkspace(
   state: CabinetState,
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
@@ -131,7 +229,9 @@ export function assemblyWorkspace(
         // Как в исходном коде: без сотрудника в справочнике returnEligible бросает.
         returnEligible(state, row, person as Person, (s, r) => packingProof(s, r, flow))),
     pauseOther: null,
-    resumeBlocker: previous || frozen || service ? null : resumeBlocker(state, row, session),
+    resumeBlocker: cardBlocker(state, row, session, { previous, frozen: Boolean(frozen), service }),
+    workBasis:
+      previous || row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
     photos: [],
     accessNote: '',
     nodes: [],

@@ -1,9 +1,22 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
-import { Button, Checkbox, Tabs, TabItem, TextArea } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, Tabs, TabItem, TextArea } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { pauseReasons, workTypes } from './episode.ts';
+import { SessionButton } from '../DangerButton.jsx';
+import './return-panel.css';
 const options = (names) => names.map((value) => ({ value, label: value }));
+const formatAt = (at) =>
+  Number.isFinite(Date.parse(at))
+    ? new Date(at).toLocaleString('ru-RU', {
+        timeZone: 'Europe/Moscow',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
 
 export function ReturnPanel({ apartment, model }) {
   const [view, setView] = useState(null),
@@ -23,23 +36,25 @@ export function ReturnPanel({ apartment, model }) {
       api.updateManualReturn({ rowId: id, expectedRevision: revision, action, ...fields }),
     );
   const read = model.readManualReturn;
+  // Прежний ответ остаётся на экране, пока читается новый: секция не исчезает и не
+  // появляется заново на каждой ревизии (иначе она мигала дважды после «Начать доработку»).
   useEffect(() => {
     let live = true;
-    setView(null);
-    setOpen(false);
-    setBasis('');
-    setError('');
     if (read)
       read({ rowId: id })
         .then((result) => {
           if (!live) return;
-          if (result.rowId !== id || result.objectId !== objectId || result.revision !== revision)
-            return setError('Состояние комплекта изменилось. Обновите карточку.');
+          if (result.rowId !== id || result.objectId !== objectId) {
+            setError('Состояние комплекта изменилось. Обновите карточку.');
+            return;
+          }
+          // Ответ другой ревизии: дождёмся чтения для текущей (эффект перезапустится).
+          if (result.revision !== revision) return;
+          setError('');
           setView(result);
-          setWorker(apartment.worker || '');
+          setWorker((current) => current || apartment.worker || '');
           setWorkList(result.active?.workList || '');
           setTypes(result.active?.workTypes || []);
-          setPauseReason('');
         })
         .catch((failure) => {
           if (live) setError(failure.message);
@@ -50,65 +65,71 @@ export function ReturnPanel({ apartment, model }) {
   }, [read, revision, objectId, id, apartment.worker]);
   if (error) return <NegativeNotice text={error} />;
   if (!view) return null;
-  if (view.active)
+  if (view.active) {
+    const { blocker } = view.active;
     return (
-      <section aria-label="Доработка">
+      <section aria-label="Доработка" className="return-panel">
         <h3>Доработка · {view.active.state}</h3>
-        <p>
-          {view.active.id} · Передал: {view.active.author}. Основание: {view.active.basis}
-        </p>
-        <p>
+        <BodyS>
+          {view.active.id} · Передал: {view.active.author}
+          {view.active.at && <> · {formatAt(view.active.at)}</>}
+        </BodyS>
+        <BodyS>
           Верните комплект на стенд. Результаты проверок сохранены. Для отгрузки нужны новая
           коробка, повторная упаковка и новая пломба.
-        </p>
-        {view.active.canCancel && (
-          <Button
-            size="s"
-            view="secondary"
-            text="Отменить доработку"
-            disabled={model.busy}
-            onClick={() => update('cancel')}
-          />
-        )}
-        {view.active.state === 'Назначена' &&
-          view.active.canPerform &&
-          apartment.changeWork?.status !== 'Назначена' && (
+        </BodyS>
+        <div className="return-actions">
+          {view.active.canCancel && (
             <Button
               size="s"
               view="secondary"
-              text="Начать доработку"
-              disabled={model.busy || apartment.templateState?.key === 'decision'}
-              onClick={() => update('begin')}
+              text="Отменить доработку"
+              disabled={model.busy}
+              onClick={() => update('cancel')}
             />
           )}
-        {view.active.state === 'Назначена' && apartment.templateState?.key === 'decision' && (
-          <p>Сначала инженер должен принять решение по версии</p>
-        )}
-        {view.active.state === 'Пауза' && view.active.canPerform && (
-          <Button
-            size="s"
-            view="secondary"
-            text="Продолжить доработку"
-            disabled={model.busy}
-            onClick={() => update('resume')}
-          />
-        )}
-        {view.active.canPause && (
-          <>
-            <RegistrySelect
-              label="Причина паузы"
-              value={pauseReason}
-              options={options(pauseReasons)}
-              onChange={setPauseReason}
-            />
-            <Button
+          {view.active.state === 'Назначена' &&
+            view.active.canPerform &&
+            apartment.changeWork?.status !== 'Назначена' && (
+              <Button
+                size="s"
+                view="accent"
+                text="Начать доработку"
+                disabled={model.busy || Boolean(blocker)}
+                onClick={() => update('begin')}
+              />
+            )}
+          {view.active.state === 'Пауза' && view.active.canPerform && (
+            <SessionButton
+              paused
               size="s"
-              view="secondary"
+              text="Продолжить доработку"
+              disabled={model.busy || Boolean(blocker)}
+              onClick={() => update('resume')}
+            />
+          )}
+        </div>
+        {view.active.canPause && (
+          <div className="return-pause" role="group" aria-label="Пауза доработки">
+            <div className="return-pause-select">
+              <RegistrySelect
+                label="Причина паузы"
+                value={pauseReason}
+                options={options(pauseReasons)}
+                onChange={setPauseReason}
+              />
+            </div>
+            <SessionButton
+              paused={false}
+              size="s"
               text="Приостановить доработку"
               disabled={!pauseReason || model.busy}
-              onClick={() => update('pause', { reason: pauseReason })}
+              onClick={async () => {
+                if ((await update('pause', { reason: pauseReason })) !== undefined)
+                  setPauseReason('');
+              }}
             />
-          </>
+          </div>
         )}
         {view.active.state !== 'Назначена' && (
           <>
@@ -180,6 +201,7 @@ export function ReturnPanel({ apartment, model }) {
         )}
       </section>
     );
+  }
   if (!view.canReturn) return null;
   return open ? (
     <form
