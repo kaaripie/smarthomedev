@@ -319,7 +319,10 @@ for (const [worker, other] of [
     await actor(page, worker);
     panel = await open(page, '202');
     if (worker === 'Наладчик') {
-      await expect(panel).toContainText('назначена другому наладчику');
+      // Чужая приостановленная: причину даёт одна плашка NOT_ASSIGNEE, строка доступа её не дублирует.
+      const note = panel.getByRole('note', { name: 'Продолжить нельзя' });
+      await expect(note).toHaveAttribute('data-code', 'NOT_ASSIGNEE');
+      await expect(panel).not.toContainText('назначена другому наладчику');
       await expect(button(panel, 'Продолжить работу')).toHaveCount(0);
     } else {
       await button(panel, 'Продолжить работу').click();

@@ -13,6 +13,13 @@ export const manualRework = (row: Row) =>
 // Один признак для команды и проекции: назначенная и приостановленная доработки не подходят.
 export const reworkInProgress = (row: Row) =>
   row?.kitStatus === 'K7' && row.started === true && !row.paused && !row.shipped && !row.sealed;
+/** Причина возврата этапа при замене устройства: доработка, сервис или обычная сборка. */
+export const replaceReason = (row: Row) =>
+  reworkInProgress(row)
+    ? 'rework-replace'
+    : row?.workCase?.kind === 'service'
+      ? 'service-reset'
+      : 'assembly-replace';
 export const reportReady = (r: { workList?: string; workTypes?: string[] } | null | undefined) =>
   Boolean(r?.workList?.trim() && r.workTypes?.some((type) => workTypes.includes(type)));
 

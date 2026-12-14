@@ -43,6 +43,7 @@ import { startBlocker } from '../change_work/rules.ts';
 import { hasWorkReason, sessionBlockers } from './session-blockers.ts';
 import type { SessionBlocker } from './session-blockers.ts';
 import { packingProof } from '../returns/packing-proof.ts';
+import { replaceBlocker, replaceDependents } from './device-replace.ts';
 
 /** Признаки обеих веток deviceCheckView, которые читает карточка. */
 interface DeviceCheckFlags {
@@ -88,9 +89,11 @@ export function assemblyWorkspace(
   state: CabinetState,
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
-  options: { previous?: boolean } = {},
 ): ApartmentWorkspace {
-  const dto = buildWorkspace(state, row, session, options);
+  const dto = buildWorkspace(state, row, session);
+  // Плашка блокировки уже называет причину и того, кто её снимает: заметка о доступе
+  // («назначена другому наладчику», «приостановлена») её не дублирует.
+  if (dto.resumeBlocker) dto.accessNote = '';
   // Карточка всегда целиком: если команд у зрителя нет (не исполнитель, пауза, доработка,
   // сервис, этап ещё не открыт), этапы всё равно показывают своё состояние только для чтения.
   if (
@@ -126,27 +129,41 @@ function readOnlyControls(state: CabinetState, row: Row, dto: ApartmentWorkspace
 }
 
 /**
- * Плашка карточки «Продолжить нельзя»: одна блокировка на контекст — доработка (начать или
- * продолжить), работа по изменению (начать), сервис (продолжить) или обычная сборка.
+ * Плашка карточки: одна блокировка на контекст — доработка (начать или продолжить), работа по
+ * изменению (начать), сервис (продолжить) или обычная сборка. action: «start» — доработка или
+ * работа по изменению ещё не начаты («Начать нельзя»), «resume» — возобновление паузы
+ * («Продолжить нельзя»).
  */
 function cardBlocker(
   state: CabinetState,
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
-  { previous, frozen, service }: { previous: boolean; frozen: boolean; service: boolean },
-): SessionBlocker | null {
-  if (previous || row.resident || ['dev', 'manager'].includes(session.role)) return null;
+  { frozen, service }: { frozen: boolean; service: boolean },
+): { blocker: SessionBlocker | null; action: 'start' | 'resume' | null } {
+  const none = { blocker: null, action: null };
+  const out = (blocker: SessionBlocker | null, action: 'start' | 'resume') =>
+    blocker ? { blocker, action } : none;
+  if (row.resident || ['dev', 'manager'].includes(session.role)) return none;
   const r = row.returnToWork;
-  if (r?.kind === 'manual' && r.status === 'Активен') return reworkBlocker(state, row, r);
+  if (r?.kind === 'manual' && r.status === 'Активен')
+    return out(reworkBlocker(state, row, r), r.startedAt ? 'resume' : 'start');
   if (activeChange(row)) {
-    if (!hasWorkReason(row.changeWork.reason)) return sessionBlockers.reasonRequired();
-    if (row.changeWork.status === 'Назначена')
-      return row.worker
-        ? startBlocker(state, row, 'tech', row.worker)
-        : sessionBlockers.notAssignee('Наладчик не назначен');
+    const start = row.changeWork.status === 'Назначена';
+    if (!hasWorkReason(row.changeWork.reason))
+      return out(sessionBlockers.reasonRequired(), start ? 'start' : 'resume');
+    if (start)
+      return out(
+        row.worker
+          ? startBlocker(state, row, 'tech', row.worker)
+          : sessionBlockers.notAssignee('Наладчик не назначен'),
+        'start',
+      );
   }
-  if (frozen) return null;
-  return service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session);
+  if (frozen) return none;
+  return out(
+    service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session),
+    'resume',
+  );
 }
 
 /** Основание доработки и работы по изменению для шапки карточки (кто, когда, что менять). */
@@ -182,13 +199,12 @@ function buildWorkspace(
   state: CabinetState,
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
-  { previous = false } = {},
 ): ApartmentWorkspace {
   const { actorId, role } = session;
   const person = state.people.find((p) => p.id === actorId);
   const archive = archiveProjection(state, row, session);
   const service = Boolean(serviceAssemblyContext(state, row, row.worker));
-  const frozen = previous || row.resident || (!service && (row.sealed || row.shipped));
+  const frozen = row.resident || (!service && (row.sealed || row.shipped));
   const saved = archive.ready;
   const template = configuration(row, state.templates);
   const byStage = stages();
@@ -221,7 +237,6 @@ function buildWorkspace(
     history: frozen ? saved?.productionHistory || [] : [],
     responsible: frozen ? archive.responsible || '' : '',
     returnPanel:
-      !previous &&
       !row.resident &&
       !row.shipped &&
       !['dev', 'manager'].includes(role) &&
@@ -229,9 +244,11 @@ function buildWorkspace(
         // Как в исходном коде: без сотрудника в справочнике returnEligible бросает.
         returnEligible(state, row, person as Person, (s, r) => packingProof(s, r, flow))),
     pauseOther: null,
-    resumeBlocker: cardBlocker(state, row, session, { previous, frozen: Boolean(frozen), service }),
-    workBasis:
-      previous || row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
+    ...(() => {
+      const card = cardBlocker(state, row, session, { frozen: Boolean(frozen), service });
+      return { resumeBlocker: card.blocker, resumeBlockerAction: card.action };
+    })(),
+    workBasis: row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
     photos: [],
     accessNote: '',
     nodes: [],
@@ -240,7 +257,6 @@ function buildWorkspace(
     finishControls: null,
   };
   if (
-    !previous &&
     canEditApartmentParams(row, {
       roles: person?.roles || [],
       objectId: row.obj,
@@ -261,6 +277,7 @@ function buildWorkspace(
         sn: /^[-–—]$/.test(serial.trim()) ? '' : serial,
         mac: p.mac || '',
         ...policy(),
+        replace: null,
       };
     });
     // saved (archive.ready) получен из row.readySnapshot.
@@ -295,7 +312,6 @@ function buildWorkspace(
     if (saved.document) permit(byStage.packing, 'downloadKit');
     if (saved.seal) permit(byStage.packing, 'downloadSeal');
     if (
-      !previous &&
       !row.resident &&
       row.sealed &&
       row.packing?.done?.at === saved.at &&
@@ -315,7 +331,18 @@ function buildWorkspace(
   const facts = workspaceFacts(state, row);
   dto.checks = facts.checks;
   dto.packing = facts.packing;
-  dto.positions = workspacePositions(row, definition).map((p) => ({ ...p, ...policy() }));
+  // «Заменить устройство»: у каждой привязанной позиции — зависимые коды и причина недоступности
+  // для этого зрителя (любая роль видит, почему кнопка неактивна).
+  dto.positions = workspacePositions(row, definition).map((p) => ({
+    ...p,
+    ...policy(),
+    replace: row.bound?.[p.code]
+      ? {
+          dependents: p.head ? replaceDependents(state, row, p.code) : [],
+          blocker: replaceBlocker(state, row, session, { head: p.head }),
+        }
+      : null,
+  }));
   const positionByCode = new Map((definition.positions || []).map((p) => [p.code, p]));
   dto.nodes = deviceStageView(state, row).logical.map((n) => ({
     code: n.code,
@@ -398,7 +425,7 @@ function buildWorkspace(
       dto.headControls.push(headControls(p, id, mark, heads.checks));
       if (!bind.binding) permit(p, 'bindHead', bind.reason);
       else {
-        permit(p, 'returnHeadDevice', bind.returnReason);
+        permit(p, 'returnHeadDevice', p.replace?.blocker?.message || bind.returnReason);
         if (!id.verified) permit(p, 'confirmHeadIdentity', id.reason);
         permit(p, 'printHeadLabels', mark.reason);
         if (!mark.marked) permit(p, 'confirmHeadMarking', mark.reason);
@@ -420,7 +447,11 @@ function buildWorkspace(
                 : ''),
         );
       else
-        permit(p, 'rejectPairedDevice', devicePairingReason(state, row, actorId, { reset: true }));
+        permit(
+          p,
+          'rejectPairedDevice',
+          p.replace?.blocker?.message || devicePairingReason(state, row, actorId, { reset: true }),
+        );
       if (!spec) continue;
       // Одноканальная и многоканальная ветки различаются набором признаков; отсутствующие —
       // undefined, как в исходном коде.

@@ -132,7 +132,8 @@ function ReplacementForm({ apartment, model, run, base, onDone }) {
   );
 }
 
-export function ChangeWorkPanel({ apartment, model, role }) {
+// showReason=false: основание уже в шапке карточки («Основание работ»), здесь не повторяется.
+export function ChangeWorkPanel({ apartment, model, role, showReason = true }) {
   const [open, setOpen] = useState(false);
   const registry = model.registry;
   const actorId = registry.session?.actorId;
@@ -190,7 +191,7 @@ export function ChangeWorkPanel({ apartment, model, role }) {
             {work.title} · {work.id}
           </H5>
           <BodyS>{work.summary}</BodyS>
-          {work.reason && <BodyS>Обоснование: {work.reason}</BodyS>}
+          {showReason && work.reason && <BodyS>Обоснование: {work.reason}</BodyS>}
           {work.wasSealed && <NegativeNotice text={TEXT.sealedWarn} />}
           <CabinetDisclosure className="cw-diff" title={<>Что изменилось и что выполнить</>}>
             {work.kind === 'update' && <BodyS>{TEXT.updateNote}</BodyS>}

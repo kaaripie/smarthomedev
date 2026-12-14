@@ -847,6 +847,11 @@ export interface Row {
   versionDecisions?: VersionDecision[];
   kitKey?: string;
   kitLabel?: string;
+  /**
+   * DTO реестра: состояние доработки до отгрузки (ручной возврат или работа по изменению на
+   * собранном комплекте): assigned — назначена, не начата; active — в работе; paused — пауза.
+   */
+  reworkState?: 'assigned' | 'active' | 'paused';
   /** DTO реестра: срок длительной паузы K4 (longPauseDeadline), ISO или null. */
   longPauseAt?: string | null;
   kitFilter?: string;

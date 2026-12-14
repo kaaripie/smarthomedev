@@ -13,7 +13,7 @@ import { trackStepResets } from '../assembly_finish/step-journal.ts';
 // Правила перенесены из прототипа v8.12: startHeadPairing / stopHeadPairing /
 // emulatePeripheral / pairingTick / flowWrongPeripheral / flowAddExtra / flowRemoveExtra.
 import { configuration } from '../template-versions.ts';
-import { reworkInProgress } from '../returns/episode.ts';
+import { replaceReason } from '../returns/episode.ts';
 import { activeApartment, serviceSessionReason, workSessionReason } from './work-session.ts';
 import {
   clientServiceAssemblyContext,
@@ -56,8 +56,6 @@ export class DevicePairingError extends Error {
 // Дословные тексты прототипа (pairingPanel, flowRecord, apartmentFlowV81).
 export const PAIRING_TEXT = Object.freeze({
   paused: 'Работа приостановлена. Нажмите «Продолжить» в верхнем блоке.',
-  serviceWrongDevice:
-    'Сервисная замена: устройство будет отключено, его настройки и проверки позиции сброшены. Этап «Устройства» и «Проверку комплекта» нужно пройти заново; упаковка и пломба повторно не требуются.',
   serviceReplace:
     'Сервис: для замены откройте позицию и нажмите «Заменить устройство». После привязки повторите проверки.',
   statusHere: 'Поиск запущен · до нахождения одного устройства',
@@ -66,8 +64,7 @@ export const PAIRING_TEXT = Object.freeze({
     'Переведите один прибор в режим подключения. После его нахождения поиск на головном устройстве остановится автоматически.',
   hintIdle:
     'Запустите поиск на нужном головном устройстве, затем переведите прибор в режим подключения. Для каждого следующего прибора поиск запускается заново.',
-  wrongDevice:
-    'Устройство будет отключено от головного устройства. Проверки и маркировка этой позиции будут сброшены. Если поиск на голове запущен, он продолжится.',
+  wrongDevice: 'Если поиск на головном устройстве запущен, он продолжится.',
   removeExtra:
     'Уберите этот прибор со стенда и убедитесь, что он не входит в состав квартиры. Назначенные позиции при этом не меняются.',
   started: 'Поиск на головном устройстве запущен до нахождения одного прибора',
@@ -184,7 +181,8 @@ export function devicePairingReason(
     : workSessionReason(state, row, actorId, 'work');
   if (session) return row.paused === true && row.started === true ? PAIRING_TEXT.paused : session;
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
-  if (row.phase !== 'devices' && !(reset && (serviceContext || reworkInProgress(row)))) {
+  // Замена устройства доступна на любом этапе работы (сборка, доработка, сервис).
+  if (row.phase !== 'devices' && !reset) {
     return serviceContext
       ? PAIRING_TEXT.serviceReplace
       : 'Подключение устройств доступно на этапе «Устройства»';
@@ -302,7 +300,7 @@ function returnToDevices(state: CabinetState, row: Row, actorId: string, code: s
     {
       from: row.phase || 'service',
       to: 'devices',
-      reason: reworkInProgress(row) ? 'rework-replace' : 'service-reset',
+      reason: replaceReason(row),
       code,
       actorId,
       at: new Date().toISOString(),
@@ -641,7 +639,9 @@ export function createDevicePairingMethods({
       delete bindings[p.code];
       row.deviceBindings = bindings;
       resetDeviceResults(row, p.code);
-      if (row.phase !== 'devices') returnToDevices(state, row, actorId, p.code);
+      // После «Устройств» мастер возвращается на «Устройства»; на «Головных» остаётся там.
+      if (row.phase !== 'devices' && row.phase !== 'heads')
+        returnToDevices(state, row, actorId, p.code);
       invalidateFinish(row);
       resets(
         { actorId, at: new Date().toISOString(), revision: state.revision },

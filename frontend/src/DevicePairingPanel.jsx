@@ -10,6 +10,7 @@ import { DeviceCheckSteps } from './DeviceCheckSteps.jsx';
 import { CHECK_TEXT } from './api/device-checks.ts';
 import { useDeviceOperationPoll } from './useDeviceOperation.ts';
 import { DangerButton } from './DangerButton.jsx';
+import { ReplaceDeviceButton, ReplaceDeviceDialog } from './ReplaceDevice.jsx';
 
 const tone = { Готово: 'positive', Назначен: 'accent', 'Не назначен': 'default' };
 
@@ -86,11 +87,9 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                       S/N: <code>{position.binding.sn}</code>
                     </p>
                   )}
-                  <Button
-                    text="Заменить устройство"
-                    view="clear"
-                    size="xs"
-                    disabled={!resetEnabled}
+                  <ReplaceDeviceButton
+                    replace={replaceOf(model.workspace, position.code)}
+                    busy={!resetEnabled}
                     onClick={() => {
                       model.invalidate();
                       setConfirm({ kind: 'reject', code: position.code, revision });
@@ -178,22 +177,22 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
           </DeviceCheckSteps>
         </section>
       )}
-      {current?.kind === 'reject' && (
-        <section className="confirmation" aria-label="Заменить устройство">
-          <h5>Заменить устройство</h5>
-          <BodyS>{view.service ? PAIRING_TEXT.serviceWrongDevice : PAIRING_TEXT.wrongDevice}</BodyS>
-          <DangerButton
-            size="xs"
-            text="Отключить устройство"
-            disabled={!resetEnabled}
-            onClick={() =>
-              run((api) =>
-                api.rejectPairedDevice({ ...base, code: current.code, expectedRevision: revision }),
-              )
-            }
-          />
-          <Button size="xs" text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
-        </section>
+      {confirm?.kind === 'reject' && (
+        <ReplaceDeviceDialog
+          id="device-replace"
+          code={confirm.code}
+          service={view.service}
+          note={view.service ? '' : PAIRING_TEXT.wrongDevice}
+          confirmText="Отключить устройство"
+          stale={confirm.revision !== revision}
+          busy={!resetEnabled}
+          onClose={() => setConfirm(null)}
+          onConfirm={() =>
+            run((api) =>
+              api.rejectPairedDevice({ ...base, code: confirm.code, expectedRevision: revision }),
+            )
+          }
+        />
       )}
       {view.extras.length > 0 && (
         <section aria-label="Лишние физические приборы" className="extras">
@@ -314,6 +313,10 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
       </CabinetDisclosure>
     </section>
   );
+}
+
+function replaceOf(workspace, code) {
+  return workspace?.positions?.find((p) => p.code === code)?.replace ?? null;
 }
 
 function headName(snapshot, code) {

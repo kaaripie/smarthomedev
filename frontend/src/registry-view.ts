@@ -66,6 +66,26 @@ export function templateCell(row: Row) {
       .join(' · '),
   };
 }
+/**
+ * Бейджи статуса комплекта — одни и те же в реестре и в карточке квартиры.
+ * Сервис: «<статус> + Сервис». Доработка: назначена — «Собран + Нужна доработка»,
+ * в работе — «Доработка», на паузе — «Доработка · пауза».
+ */
+export function kitBadges(row: Row): Array<{ text: string; view: string; key: string }> {
+  const kit = {
+    key: 'kit',
+    text: row.kitLabel || '',
+    view: kitViews[row.kitKey as keyof typeof kitViews] || 'default',
+  };
+  const { type } = registryService(row);
+  if (type === 'Сервис') return [kit, { key: 'type', text: 'Сервис', view: 'negative' }];
+  if (type !== 'Доработка') return [kit];
+  if (row.reworkState === 'active') return [{ key: 'kit', text: 'Доработка', view: 'accent' }];
+  if (row.reworkState === 'paused')
+    return [{ key: 'kit', text: 'Доработка · пауза', view: 'warning' }];
+  return [kit, { key: 'type', text: 'Нужна доработка', view: 'negative' }];
+}
+
 export function registryService(row: Row, workers: Array<{ id: string; name: string }> = []) {
   const service = row.service || row.workCase?.kind === 'service';
   const rework =
@@ -181,7 +201,7 @@ export function filterRegistryRows(
         row.version && `v${row.version}`,
         state.label,
         row.workerLabel,
-        row.kitLabel,
+        ...kitBadges(row).map((badge) => badge.text),
         row.deliveryLabel,
         row.service ? 'Сервис' : '',
         serviceTab ? registryService(row).label : '',

@@ -14,17 +14,17 @@ import { ScenarioRecipe } from './assembly_finish/ScenarioRecipe.jsx';
 import './assembly-workspace.css';
 import './compact-tables.css';
 import './installer-captions.css';
+import { registryService } from './registry-view.ts';
 
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 const remembered = new Map();
 const statusText = { passed: 'Пройдено', failed: 'Не пройдено', pending: 'Не подтверждено' };
 
-// Причина, по которой этап открыт только для чтения: блокировка этапа, продолжения или доступа.
+// Причина, по которой этап открыт только для чтения: блокировка этапа или доступа.
 function readOnlyReason(w, policy, selected, complete) {
   const blocker = Object.values(policy?.blockers || {}).find(Boolean);
   const text =
     blocker ||
-    w.resumeBlocker?.message ||
     w.accessNote ||
     (selected !== w.current
       ? complete
@@ -90,14 +90,20 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
   // Живая карточка всегда показывает этапы целиком; без права записи – только для чтения.
   const editing = !frozen;
   const write = allowed.length > 0 || (positionStep && stages[selected].allowedActions.length > 0);
+  // Замена устройства доступна на любом этапе работы, но не открывает будущий этап:
+  // бейдж «Этап еще недоступен» смотрит только на действия самого этапа.
+  const REPLACE_ACTIONS = ['returnHeadDevice', 'rejectPairedDevice'];
+  const editingActions = (list) => list.filter((a) => !REPLACE_ACTIONS.includes(a));
+  const stageOpen =
+    editingActions(allowed).length > 0 ||
+    (positionStep && editingActions(stages[selected].allowedActions).length > 0);
   const locked = {
     ...model,
     workspace: w,
     stage: selected,
     positionPolicy: chosen,
     busy: model.busy || !write,
-    replaceBusy:
-      model.busy || !allowed.some((a) => ['returnHeadDevice', 'rejectPairedDevice'].includes(a)),
+    replaceBusy: model.busy || !allowed.some((a) => REPLACE_ACTIONS.includes(a)),
     browsingStep: selected !== current,
   };
   const shared = { apartment, model: locked, actorId, role, workspace: w };
@@ -116,19 +122,22 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
   }
   return (
     <section className="installer-workspace" aria-label="Карточка наладки">
-      {frozen && (
-        <header>
-          <h3>{apartment.resident ? 'Архив передачи' : 'Последнее готовое состояние'}</h3>
-          <p>
-            {w.source === 'missing'
-              ? 'Нет снимка. Состав и документы на момент готовности не сохранены.'
-              : apartment.resident
-                ? 'Комплект принят жителем. Изменения в кабинете запрещены.'
-                : 'Сохранённый результат наладки доступен только для чтения.'}
-          </p>
-          {w.responsible && <p>Ответственный при передаче: {w.responsible}</p>}
-        </header>
-      )}
+      {/* В сервисе и доработке шаги до начала работ — текущая карточка, а не отдельный
+          просмотр «Последнего готового состояния»: заголовок снимка не выводится. */}
+      {frozen &&
+        (apartment.resident || w.source === 'missing' || !registryService(apartment).type) && (
+          <header>
+            <h3>{apartment.resident ? 'Архив передачи' : 'Последнее готовое состояние'}</h3>
+            <p>
+              {w.source === 'missing'
+                ? 'Нет снимка. Состав и документы на момент готовности не сохранены.'
+                : apartment.resident
+                  ? 'Комплект принят жителем. Изменения в кабинете запрещены.'
+                  : 'Сохранённый результат наладки доступен только для чтения.'}
+            </p>
+            {w.responsible && <p>Ответственный при передаче: {w.responsible}</p>}
+          </header>
+        )}
       <div className="installer-step-head">
         <h2>Настройка квартиры по шагам</h2>
         <span>Подтверждено {confirmed.filter(Boolean).length} из 5</span>
@@ -149,15 +158,17 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
         <header className="installer-stage-title">
           <div className="installer-stage-caption">
             <h2>{stage.title}</h2>
-            {!frozen && !confirmed[index] && selected !== current && !write && (
+            {!frozen && !confirmed[index] && selected !== current && !stageOpen && (
               <Badge size="s" appearance="transparent" text="Этап еще недоступен" />
             )}
           </div>
           <p>{stage.description}</p>
         </header>
-        {/* Будущий этап объясняет бейдж «Этап еще недоступен»; заметка – для пройденного и текущего. */}
+        {/* Будущий этап объясняет бейдж «Этап еще недоступен»; заметка – для пройденного и
+            текущего. Если плашка блокировки карточки уже называет причину, строки нет. */}
         {!frozen &&
           !write &&
+          !w.resumeBlocker &&
           selected !== 'preparation' &&
           (confirmed[index] || selected === current) && (
             <BodyS role="note" aria-label="Только просмотр" className="installer-readonly">

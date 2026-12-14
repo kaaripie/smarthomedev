@@ -151,6 +151,7 @@ export function createManualReturns({
                   person.roles.some((role) => ['rp', 'engineer'].includes(role))),
               workList: r.workList || '',
               workTypes: r.workTypes || [],
+              pauseReason: r.startedAt && row.paused ? r.pauses?.at(-1)?.reason || '' : '',
               blocker: reworkBlocker(state, row, r),
             }
           : null,

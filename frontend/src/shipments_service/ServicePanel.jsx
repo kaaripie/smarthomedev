@@ -85,8 +85,8 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
   return (
     <section className="service-banner" role="status" aria-label="Сервис">
       <div className="service-banner-head">
-        <Badge text="Сервис" view="negative" size="s" />
-        <b>{request.id}</b>
+        {/* Бейдж «Сервис» — в шапке карточки (как в реестре); здесь номер и статус заявки. */}
+        <b>Сервис {request.id}</b>
         <span className={`service-status service-status-${statusTone(request)}`}>
           {request.statusLabel}
         </span>
@@ -232,7 +232,6 @@ export function ServicePanel({
   objectId,
   apartmentId,
   showRequestButton = true,
-  secondaryAction = null,
   renderAssignWorker,
   onChanged,
   revision,
@@ -299,12 +298,11 @@ export function ServicePanel({
   if (error) {
     return (
       <section className="service-panel" aria-label="Сервис">
-        {secondaryAction}
         <NegativeNotice text={error} />
       </section>
     );
   }
-  if (!view) return secondaryAction;
+  if (!view) return null;
   const open = view.open;
   const request = view.actions.requestService;
 
@@ -382,12 +380,9 @@ export function ServicePanel({
           <div className="service-banner-line shipments-muted">{serviceTexts.legacyOpen}</div>
         </section>
       )}
-      {(secondaryAction || (showRequestButton && request.allowed)) && (
+      {showRequestButton && request.allowed && (
         <div className="service-request-action" role="group" aria-label="Действия с комплектом">
-          {secondaryAction}
-          {showRequestButton && request.allowed && (
-            <Button size="s" view="accent" text="Передать в сервис" onClick={openCreate} />
-          )}
+          <Button size="s" view="accent" text="Передать в сервис" onClick={openCreate} />
         </div>
       )}
       <ServiceHistory history={view.history} />

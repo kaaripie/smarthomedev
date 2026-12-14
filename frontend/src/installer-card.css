@@ -58,7 +58,8 @@ main .apartment-panel {
   gap: 4px;
   text-align: right;
 }
-.installer-status > div {
+.installer-status > div,
+.installer-kit-badges {
   display: flex;
   gap: 5px;
   flex-wrap: wrap;

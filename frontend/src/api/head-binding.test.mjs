@@ -525,9 +525,13 @@ test('standard start freezes the v8.12 head plan; bind → identity → marking 
   assert.equal(a2(f).headStageHistory.at(-1).to, 'devices');
   stage = headStageState(f.get(), a2(f), 'w2');
   assert.notEqual(stage.reason, '');
-  await assert.rejects(
-    f.api.returnHeadDevice(r2(f, { code: 'H1' })),
-    /только на этапе головных устройств/,
+  // «Заменить устройство» доступна и после этапа головных: мастер возвращается на «Головные».
+  await f.api.returnHeadDevice(r2(f, { code: 'H1' }));
+  assert.equal(a2(f).phase, 'heads');
+  assert.equal(a2(f).bound.H1, undefined);
+  assert.deepEqual(
+    { to: a2(f).headStageHistory.at(-1).to, reason: a2(f).headStageHistory.at(-1).reason },
+    { to: 'heads', reason: 'assembly-replace' },
   );
 });
 

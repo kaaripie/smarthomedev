@@ -132,6 +132,15 @@ export interface WorkspacePosition extends WorkspaceAccess<WorkspacePositionActi
   sn: string;
   mac: string;
   channels: Array<{ index: string; name: string; room: string }>;
+  /** «Заменить устройство» привязанной позиции; null — позиция не привязана или карточка-снимок. */
+  replace: WorkspaceReplace | null;
+}
+
+export interface WorkspaceReplace {
+  /** Головное: исполнительные устройства, которые отвяжутся вместе с ним (коды). */
+  dependents: string[];
+  /** Почему заменить нельзя и кто это снимает; null — замена доступна. */
+  blocker: SessionBlocker | null;
 }
 
 export type WorkspaceStage<K extends WorkspaceStageKey = WorkspaceStageKey> = {
@@ -192,6 +201,8 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   pauseOther: { rowId: string; number: string } | null;
   /** Почему приостановленный комплект нельзя продолжить и кто это снимает; null — можно. */
   resumeBlocker: SessionBlocker | null;
+  /** Что блокирует плашка: start — начало доработки или работы по изменению, resume — продолжение. */
+  resumeBlockerAction: 'start' | 'resume' | null;
   /** Основание открытой доработки или работы по изменению: кто назначил, когда, что менять. */
   workBasis: WorkspaceWorkBasis[];
   nodes: WorkspaceNode[];
@@ -212,6 +223,4 @@ export interface WorkspaceWorkBasis {
 export interface ApartmentWorkspaceRequest {
   objectId: string;
   rowId: string;
-  /** Просмотр предыдущего (архивного) состояния: ответ не может быть live. */
-  previous?: boolean;
 }

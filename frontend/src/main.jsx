@@ -36,7 +36,7 @@ import {
   registryOrder,
   registryService,
   templateCell,
-  kitViews,
+  kitBadges,
   templateViews,
   projectionLag,
   templateStates,
@@ -338,23 +338,24 @@ function RegistryScreen({
     {
       id: 'kitLabel',
       label: 'Статус комплекта',
-      renderCell: (_, a) => {
-        const { type } = registryService(a);
-        return (
-          <div
-            className="registry-badges"
-            title={(a.attentionReasons || attentionReasons(a)).join('\n') || undefined}
-          >
+      renderCell: (_, a) => (
+        <div
+          className="registry-badges"
+          role="group"
+          aria-label="Статус комплекта"
+          title={(a.attentionReasons || attentionReasons(a)).join('\n') || undefined}
+        >
+          {kitBadges(a).map((badge) => (
             <Badge
-              size="m"
-              view={kitViews[a.kitKey] || 'default'}
+              key={badge.key}
+              size={badge.key === 'kit' ? 'm' : 's'}
+              view={badge.view}
               appearance="transparent"
-              text={a.kitLabel}
+              text={badge.text}
             />
-            {type && <Badge size="s" view="negative" appearance="transparent" text={type} />}
-          </div>
-        );
-      },
+          ))}
+        </div>
+      ),
     },
     {
       id: 'deliveryLabel',

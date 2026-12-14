@@ -56,6 +56,10 @@ const blockerCodes = [
   'TEMPLATE_DECISION_REQUIRED',
   'OTHER_ACTIVE_APARTMENT',
   'WORK_REASON_REQUIRED',
+  'WORK_PAUSED',
+  'SHIPPED_NO_SERVICE',
+  'RESIDENT',
+  'REPLACE_UNAVAILABLE',
 ];
 const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
 const resolverAction: Test = (v) =>
@@ -184,6 +188,12 @@ const envelope = shape({
       sn: string,
       mac: string,
       channels: array(shape({ index: string, name: string, room: string })),
+      replace: (v) =>
+        v === null ||
+        shape({
+          dependents: (d) => Array.isArray(d) && d.every((c) => string(c) && !!c),
+          blocker: (b) => b === null || blocker(b),
+        })(v),
       ...access(positionAccess),
     }),
   ),
@@ -204,6 +214,7 @@ const envelope = shape({
   returnPanel: bool,
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
   resumeBlocker: (v) => v === null || blocker(v),
+  resumeBlockerAction: (v) => v === null || v === 'start' || v === 'resume',
   workBasis: array(
     shape({
       kind: (v) => ['rework', 'change'].includes(v as string),
@@ -243,13 +254,9 @@ export function workspaceMatches(
     dto.role !== session.role
   )
     return false;
-  if (request.previous && dto.source === 'live') return false;
   if (dto.source !== 'missing' && dto.hasComposition !== Boolean(dto.positions.length))
     return false;
-  if (
-    (request.previous || dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) &&
-    dto.photos.length
-  )
+  if ((dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) && dto.photos.length)
     return false;
   const readonly = dto.source !== 'live' || ['dev', 'manager'].includes(session.role);
   if (
@@ -274,7 +281,6 @@ export function workspaceMatches(
       dto.allowedActions.some((a) => a !== 'editParameters'))
   )
     return false;
-  if ((request.previous || ['dev', 'manager'].includes(session.role)) && dto.allowedActions.length)
-    return false;
+  if (['dev', 'manager'].includes(session.role) && dto.allowedActions.length) return false;
   return true;
 }

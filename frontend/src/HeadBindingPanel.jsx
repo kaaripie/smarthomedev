@@ -9,12 +9,10 @@ import { BodyS, Button, Spinner, TextField } from '@salutejs/sdds-serv';
 import {
   HEAD_BINDING_TEXT as T,
   accountMissing,
-  dependentsReset,
   hubHomeStep,
   hubsFound,
 } from './api/head-binding.ts';
-import { RegistryModal } from './registry/RegistryModal.jsx';
-import { DangerButton } from './DangerButton.jsx';
+import { ReplaceDeviceButton, ReplaceDeviceDialog } from './ReplaceDevice.jsx';
 import './head-binding.css';
 
 const DELAY = 650; // как setTimeout(…, 650) в v8.12
@@ -83,6 +81,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;
 
   const base = { role, actorId, rowId, code };
+  const replace = model.workspace?.positions?.find((p) => p.code === code)?.replace ?? null;
   const enabled =
     model.positionPolicy.allowedActions.includes('bindHead') && !view.reason && !model.busy;
   const run = (method, extra = {}) =>
@@ -119,11 +118,9 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
             S/N: <span className="code">{view.binding.sn}</span> · Device ID:{' '}
             <span className="code">{view.binding.deviceId}</span>
           </div>
-          <Button
-            text={T.wrongDevice}
-            view="clear"
-            size="xs"
-            disabled={(model.replaceBusy ?? model.busy) || Boolean(view.returnReason)}
+          <ReplaceDeviceButton
+            replace={replace}
+            busy={model.replaceBusy ?? model.busy}
             onClick={() => setWrong({ expectedRevision: revision })}
           />
         </div>
@@ -185,34 +182,22 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
         </BodyS>
       )}
       {wrong && (
-        <RegistryModal
+        <ReplaceDeviceDialog
           id="head-wrong-device"
-          title={T.wrongTitle}
+          code={code}
+          service={apartment.workCase?.kind === 'service'}
+          dependents={replace?.dependents ?? view.dependents}
+          note={view.kind === 'hub' ? T.wrongHub : T.wrongSpeaker}
+          confirmText={T.wrongConfirm}
+          stale={wrong.expectedRevision !== revision}
+          busy={model.replaceBusy ?? model.busy}
           onClose={() => setWrong(null)}
-          footer={
-            <>
-              <Button size="s" text="Закрыть" view="secondary" onClick={() => setWrong(null)} />
-              <DangerButton
-                size="s"
-                text={T.wrongConfirm}
-                disabled={(model.replaceBusy ?? model.busy) || wrong.expectedRevision !== revision}
-                onClick={() => {
-                  const expectedRevision = wrong.expectedRevision;
-                  setWrong(null);
-                  model.runApi((api) => api.returnHeadDevice({ ...base, expectedRevision }));
-                }}
-              />
-            </>
-          }
-        >
-          <p>{view.kind === 'hub' ? T.wrongHub : T.wrongSpeaker}</p>
-          {view.dependents.length > 0 && (
-            <div className="notice warn">{dependentsReset(view.dependents)}</div>
-          )}
-          {wrong.expectedRevision !== revision && (
-            <NegativeNotice text="Данные изменились. Закройте форму и откройте её снова." />
-          )}
-        </RegistryModal>
+          onConfirm={() => {
+            const expectedRevision = wrong.expectedRevision;
+            setWrong(null);
+            model.runApi((api) => api.returnHeadDevice({ ...base, expectedRevision }));
+          }}
+        />
       )}
     </section>
   );

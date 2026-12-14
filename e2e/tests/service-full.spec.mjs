@@ -508,13 +508,13 @@ test('квартира из главной: параметры сохраняю�
   await stageTab(tech, 'Головные устройства').click();
   const head = tech.getByRole('region', { name: 'Головная позиция H1', exact: true });
   await button(head, 'Заменить устройство').click();
-  const confirmHead = page.getByRole('dialog', { name: 'Заменить устройство', exact: true });
+  const confirmHead = page.getByRole('dialog', { name: 'Заменить устройство H1?', exact: true });
   await expect(button(confirmHead, 'Вернуть и начать заново')).toBeEnabled();
-  await button(confirmHead, 'Закрыть').click();
+  await button(confirmHead, 'Отмена').click();
   await stageTab(tech, 'Устройства').click();
   const sensor = await select(tech, 'Ws1');
   await button(sensor, 'Заменить устройство').click();
-  const confirmDevice = tech.getByRole('region', { name: 'Заменить устройство', exact: true });
+  const confirmDevice = page.getByRole('dialog', { name: 'Заменить устройство Ws1?', exact: true });
   await expect(button(confirmDevice, 'Отключить устройство')).toBeEnabled();
   await button(confirmDevice, 'Отмена').click();
   expect((await apartment(page)).bound).toEqual(sealed.bound);
@@ -617,7 +617,7 @@ async function replaceLeakSensor(page, drawer, sealed, finish) {
   const card = await select(drawer, code);
   await button(card, 'Заменить устройство').click();
   await button(
-    drawer.getByRole('region', { name: 'Заменить устройство', exact: true }),
+    page.getByRole('dialog', { name: `Заменить устройство ${code}?`, exact: true }),
     'Отключить устройство',
   ).click();
   await expect(finish).toBeDisabled();

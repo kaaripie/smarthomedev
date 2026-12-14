@@ -18,24 +18,20 @@ type WorkspaceEntry = {
   error?: string;
 };
 
-export function useApartmentWorkspace(
-  model: ApartmentWorkspaceModel,
-  rowId: string,
-  previous?: boolean,
-) {
+export function useApartmentWorkspace(model: ApartmentWorkspaceModel, rowId: string) {
   const {
     objectId,
     revision,
     session: { actorId, role },
   } = model.registry;
   const read = model.readWorkspace;
-  const card = JSON.stringify([objectId, rowId, actorId, role, previous]);
-  const scope = JSON.stringify([objectId, rowId, actorId, role, revision, previous]);
+  const card = JSON.stringify([objectId, rowId, actorId, role]);
+  const scope = JSON.stringify([objectId, rowId, actorId, role, revision]);
   const [last, setLast] = useState<WorkspaceEntry | null>(null);
   useEffect(() => {
     let active = true;
     // objectId снимка реестра открытого объекта задан всегда; workspaceMatches сверит его с ответом.
-    const request = { objectId: objectId as string, rowId, previous };
+    const request = { objectId: objectId as string, rowId };
     read(request)
       .then((data) => {
         if (!active) return;
@@ -52,7 +48,7 @@ export function useApartmentWorkspace(
     return () => {
       active = false;
     };
-  }, [read, objectId, rowId, actorId, role, revision, previous, scope, card]);
+  }, [read, objectId, rowId, actorId, role, revision, scope, card]);
   // При обновлении той же карточки не размонтируем сервисные диалоги и уведомления.
   // Между ревизиями сохраняется только признак разметки, не данные и не разрешения.
   return {

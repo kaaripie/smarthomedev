@@ -22,7 +22,11 @@ export type SessionBlockerCode =
   | 'NO_PUBLISHED_TEMPLATE'
   | 'TEMPLATE_DECISION_REQUIRED'
   | 'OTHER_ACTIVE_APARTMENT'
-  | 'WORK_REASON_REQUIRED';
+  | 'WORK_REASON_REQUIRED'
+  | 'WORK_PAUSED'
+  | 'SHIPPED_NO_SERVICE'
+  | 'RESIDENT'
+  | 'REPLACE_UNAVAILABLE';
 
 /** Действие кабинета, которое снимает блокировку (кнопка или ссылка в плашке карточки). */
 export type SessionResolverAction =
@@ -104,10 +108,13 @@ export const sessionBlockers = {
     message: 'Работы по изменению и сервису выполняются в отдельном контексте',
     resolver: resolver('исполнитель работы по изменению на панели «Назначенные работы»', ['tech']),
   }),
-  notStarted: (): SessionBlocker => ({
+  notStarted: (
+    message = 'Сборка ещё не начата',
+    by: SessionResolver = PROCESS,
+  ): SessionBlocker => ({
     code: 'NOT_STARTED',
-    message: 'Сборка ещё не начата',
-    resolver: PROCESS,
+    message,
+    resolver: by,
   }),
   invalidState: (): SessionBlocker => ({
     code: 'INVALID_STATE',
@@ -155,6 +162,35 @@ export const sessionBlockers = {
       number,
     }),
   }),
+  /** Работа на паузе: рабочие действия (в т.ч. замена устройства) — после «Продолжить». */
+  workPaused: (): SessionBlocker => ({
+    code: 'WORK_PAUSED',
+    message: 'Работа приостановлена',
+    resolver: resolver('назначенный наладчик кнопкой «Продолжить работу»', ['tech']),
+  }),
+  /** Опломбированный комплект: менять устройства можно только после возврата в доработку. */
+  sealedKit: (): SessionBlocker => ({
+    code: 'KIT_FINISHED',
+    message: 'Сборка завершена: комплект опломбирован',
+    resolver: resolver('РП или администратор: вернуть комплект в доработку', ['rp', 'admin']),
+  }),
+  /** Отгруженный комплект без начатого сервиса. */
+  shippedNoService: (): SessionBlocker => ({
+    code: 'SHIPPED_NO_SERVICE',
+    message: 'Квартира отгружена: замена доступна только в начатом сервисе',
+    resolver: resolver('РП: подтвердить сервисную заявку и назначить наладчика', ['rp', 'admin']),
+  }),
+  resident: (): SessionBlocker => ({
+    code: 'RESIDENT',
+    message: 'Комплект у жителя: изменения в кабинете запрещены',
+    resolver: resolver('не снимается: комплект передан жителю'),
+  }),
+  /** Прочая причина недоступности замены (контекст работ, операция стенда). */
+  replaceUnavailable: (message: string): SessionBlocker => ({
+    code: 'REPLACE_UNAVAILABLE',
+    message,
+    resolver: PROCESS,
+  }),
   /** У доработки или работы по изменению нет основания: что менять и почему. */
   reasonRequired: (): SessionBlocker => ({
     code: 'WORK_REASON_REQUIRED',
@@ -167,11 +203,23 @@ export const sessionBlockers = {
 export const hasWorkReason = (value: unknown) =>
   typeof value === 'string' && value.trim().length > 0;
 
-/** Текст плашки карточки: «Продолжить нельзя: <причина>. Снимает: <кто>». */
-export function resumeBlockerText(blocker: Pick<SessionBlocker, 'message' | 'resolver'>) {
+/** Подсказка недоступной кнопки: «<Действие> нельзя: <причина>. Снимает: <кто>». */
+export function blockerHint(action: string, blocker: Pick<SessionBlocker, 'message' | 'resolver'>) {
+  return resumeBlockerText(blocker).replace(/^Продолжить нельзя/, action + ' нельзя');
+}
+
+/**
+ * Текст плашки карточки: «Продолжить нельзя: <причина>. Снимает: <кто>»; для ещё не начатых
+ * доработки и работы по изменению (action 'start') — «Начать нельзя: …».
+ */
+export function resumeBlockerText(
+  blocker: Pick<SessionBlocker, 'message' | 'resolver'>,
+  action: 'start' | 'resume' | null = 'resume',
+) {
   const message = blocker.message.replace(/[.\s]+$/, '');
   const reason = /^\p{Lu}\p{Ll}/u.test(message)
     ? message[0].toLocaleLowerCase('ru-RU') + message.slice(1)
     : message;
-  return `Продолжить нельзя: ${reason}. Снимает: ${blocker.resolver.label}.`;
+  const verb = action === 'start' ? 'Начать' : 'Продолжить';
+  return `${verb} нельзя: ${reason}. Снимает: ${blocker.resolver.label}.`;
 }

@@ -73,15 +73,17 @@ test('доработка 502: основание в шапке, плашка OTH
   test.setTimeout(90000);
   await resume402(page);
   const dialog = await openApartment(page, 'w2', '502', { reload: false });
-  const basis = dialog.getByRole('region', { name: 'Основание работ' });
-  await expect(basis).toContainText(BASIS);
-  await expect(basis).toContainText('Назначил: РП Демо · 18.11.2026, 13:30');
+  // Основание доработки – внутри единого блока «Доработка», отдельного «Основания работ» нет.
+  await expect(dialog.getByRole('region', { name: 'Основание работ' })).toHaveCount(0);
   const rework = dialog.getByRole('region', { name: 'Доработка' });
+  await expect(rework).toContainText(BASIS);
   await expect(rework).toContainText('Передал: РП Демо · 18.11.2026, 13:30');
   await expect(rework).not.toContainText('Передал: .');
-  const note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
+  // Доработка ещё не начата: плашка говорит «Начать нельзя», строки «Только просмотр» нет.
+  const note = dialog.getByRole('note', { name: 'Начать нельзя' });
   await expect(note).toHaveAttribute('data-code', 'OTHER_ACTIVE_APARTMENT');
-  await expect(note).toContainText('Продолжить нельзя: сначала завершите или приостановите квартиру 402.');
+  await expect(note).toContainText('Начать нельзя: сначала завершите или приостановите квартиру 402.');
+  await expect(dialog.getByRole('note', { name: 'Только просмотр' })).toHaveCount(0);
   await expect(note).toContainText('Снимает: наладчик');
   await expect(button(rework, 'Начать доработку')).toBeDisabled();
   // В доработке общая пауза шапки не дублирует блок «Доработка».
@@ -95,7 +97,7 @@ test('доработка 502: основание в шапке, плашка OTH
 test('доработка 502: секция одна, карточка целиком, «Приостановить доработку» – DangerButton', async ({ page }) => {
   test.setTimeout(90000);
   const dialog = await openApartment(page, 'w2', '502');
-  await expect(dialog.getByRole('note', { name: 'Продолжить нельзя' })).toHaveCount(0);
+  await expect(dialog.getByRole('note', { name: 'Начать нельзя' })).toHaveCount(0);
   await button(dialog, 'Начать доработку').click();
   const rework = dialog.getByRole('region', { name: 'Доработка' });
   await expect(rework).toHaveCount(1);
@@ -105,7 +107,7 @@ test('доработка 502: секция одна, карточка целик
   const select = rework.locator('.return-pause-select');
   const width = await select.evaluate((el) => el.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(320);
-  await expect(dialog.getByRole('region', { name: 'Основание работ' })).toContainText(BASIS);
+  await expect(rework).toContainText(BASIS);
   await expectFullCard(dialog);
   await dialog.getByRole('tab', { name: /Головные устройства/ }).click();
   await shot(page, 'rework-502-card.png');
@@ -152,10 +154,82 @@ test('без основания доработку выполнять нельз
     { key: KEY, value: state },
   );
   const dialog = await openApartment(page, 'w2', '502');
-  const note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
+  const note = dialog.getByRole('note', { name: 'Начать нельзя' });
   await expect(note).toHaveAttribute('data-code', 'WORK_REASON_REQUIRED');
   await expect(note).toContainText('не указано основание работ');
   await expect(note).toContainText('Снимает: администратор или РП.');
-  await expect(dialog.getByRole('region', { name: 'Основание работ' })).toContainText('Основание не указано');
+  await expect(dialog.getByRole('region', { name: 'Доработка' })).toContainText('Основание не указано');
   await expect(button(dialog, 'Начать доработку')).toBeDisabled();
+});
+
+const count = (text, part) => text.split(part).length - 1;
+const kitText = (scope) => scope.getByRole('group', { name: 'Статус комплекта' }).first().innerText();
+const norm = (text) => text.replace(/\s+/g, ' ').trim();
+
+/** Бейджи комплекта в строке реестра и в шапке карточки совпадают. */
+async function expectBadges(page, number, expected) {
+  const dialog = await openApartment(page, 'w2', number, { reload: false });
+  expect(norm(await kitText(dialog))).toBe(expected);
+  await button(dialog, 'Вернуться в реестр').click();
+  await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
+  expect(norm(await kitText(page.getByRole('main')))).toBe(expected);
+}
+
+test('бейджи доработки 502: назначена – «Собран» + «Нужна доработка», в работе и на паузе – один бейдж; реестр = карточка', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/');
+  await expectBadges(page, '502', 'Собран Нужна доработка');
+  let dialog = await openApartment(page, 'w2', '502', { reload: false });
+  await button(dialog, 'Начать доработку').click();
+  await expect(dialog.getByRole('heading', { name: 'Доработка · В работе' })).toBeVisible();
+  await button(dialog, 'Вернуться в реестр').click();
+  await expectBadges(page, '502', 'Доработка');
+  dialog = await openApartment(page, 'w2', '502', { reload: false });
+  const rework = dialog.getByRole('region', { name: 'Доработка' });
+  await pickSelect(rework, 'Причина паузы', 'Нет оборудования');
+  await button(rework, 'Приостановить доработку').click();
+  await expect(rework.getByRole('heading', { name: 'Доработка · Пауза' })).toBeVisible();
+  await expect(rework).toContainText('Причина паузы: Нет оборудования');
+  await button(dialog, 'Вернуться в реестр').click();
+  await expectBadges(page, '502', 'Доработка · пауза');
+  // Сервис не меняется: «Собран» + «Сервис».
+  await expectBadges(page, '501', 'Собран Сервис');
+});
+
+test('карточка без дублей: основание и «Передал» – ровно один раз (доработка 502, сервис 501)', async ({ page }) => {
+  test.setTimeout(90000);
+  let dialog = await openApartment(page, 'w2', '502');
+  for (const started of [false, true]) {
+    if (started) await button(dialog, 'Начать доработку').click();
+    await expect(dialog.getByRole('region', { name: 'Доработка' })).toHaveCount(1);
+    const text = await dialog.innerText();
+    expect(count(text, BASIS)).toBe(1);
+    expect(count(text, 'Передал')).toBe(1);
+    expect(count(text, 'Наладчик 2')).toBe(1);
+    expect(count(text, 'RET-502-1')).toBe(1);
+    expect(count(text, 'Назначил')).toBe(0);
+    expect(count(text, 'Обоснование:')).toBe(0);
+  }
+  await dialog.getByRole('tab', { name: /Головные устройства/ }).click();
+  await shot(page, 'rework-502-block.png');
+  if (process.env.REPLACE_SHOTS_DIR)
+    await page.screenshot({ path: `${process.env.REPLACE_SHOTS_DIR}/rework-502-block.png`, fullPage: true });
+  dialog = await openApartment(page, 'w1', '501');
+  await button(dialog, 'Начать работу по сервису').click();
+  await expect(button(dialog, 'Приостановить работу')).toBeVisible();
+  // Один блок заявки: статус, основание, кто передал, наладчик и кнопки.
+  const request = dialog.getByRole('status', { name: 'Сервис', exact: true });
+  const own = await request.innerText();
+  expect(count(own, 'Не срабатывает датчик протечки в ванной.')).toBe(1);
+  expect(count(own, 'Передал:')).toBe(1);
+  expect(own).toContain('Исполняется');
+  await expect(button(request, 'Приостановить работу')).toBeVisible();
+  const text = await dialog.innerText();
+  expect(count(text, 'Не срабатывает датчик протечки в ванной.')).toBe(1);
+  expect(count(text, 'Передал: Застройщик Демо · Застройщик · 25.11.2026')).toBe(1);
+  // Наладчик заявки – одна строка; атрибуция выполненных шагов («Наладчик 1 · дата») – не дубль.
+  expect(count(text, 'Наладчик: Наладчик 1')).toBe(1);
+  expect(count(text, 'SRV-103')).toBe(1);
+  if (process.env.REPLACE_SHOTS_DIR)
+    await page.screenshot({ path: `${process.env.REPLACE_SHOTS_DIR}/service-501-block.png`, fullPage: true });
 });

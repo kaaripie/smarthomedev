@@ -62,6 +62,19 @@ function templateOptions(state: CabinetState) {
   );
 }
 
+/**
+ * Состояние доработки собранного комплекта для бейджей реестра и карточки. Сервис (отгруженная
+ * квартира) сюда не входит: у него свои бейджи «<статус> + Сервис».
+ */
+export function reworkState(row: Row): Row['reworkState'] {
+  if (row.shipped || row.resident) return undefined;
+  const r = row.returnToWork;
+  if (r?.status === 'Активен') return !r.startedAt ? 'assigned' : row.paused ? 'paused' : 'active';
+  if (!row.rework && row.workCase?.kind !== 'rework') return undefined;
+  const started = row.workCase?.status === 'В работе' || row.changeWork?.physicalStarted === true;
+  return !started ? 'assigned' : row.paused ? 'paused' : 'active';
+}
+
 function kitKey(row: Row, catalog: Template[]) {
   if (row.kitStatus === 'K4d') return 'longPause';
   if (!configuration(row, catalog)) return 'design';
@@ -232,6 +245,7 @@ export function createDemoApi(storage: KeyValueStorage) {
           ...(stored.kitStatus === 'K4' ? { longPauseAt: longPauseDeadline(stored) } : {}),
           kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),
           kitLabel: stages[kit],
+          ...(reworkState(stored) ? { reworkState: reworkState(stored) } : {}),
           deliveryLabel: delivery(row),
           workerLabel:
             kit === 'packed'

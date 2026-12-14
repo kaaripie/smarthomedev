@@ -51,7 +51,6 @@ test('UC20 appends receipt in same store; before and after read exactly the same
   const external = await secondLogin.getRegistry({ objectId: request.objectId });
   const listRow = external.rows.find((row) => row.id === request.rowId);
   assert.equal(listRow.resident, true);
-  assert.equal(listRow.hasReadySnapshot, true);
   assert.equal(listRow.physicalCount, before.ready.positions.length);
   for (const key of [
     'readySnapshot',

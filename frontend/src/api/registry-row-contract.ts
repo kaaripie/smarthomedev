@@ -155,7 +155,6 @@ const IDENTITY: Record<string, FieldShape> = {
   layoutNotices,
   physicalCount: count,
   logicalCount: count,
-  hasReadySnapshot: flag,
 };
 
 // Атрибуты, которые v8.12 показывает обеим сторонам в «Сохранить отчёт» (saveApartmentReport
@@ -248,7 +247,7 @@ function counts(row: Row, templates: Template[]) {
 
 /**
  * Проекция строки реестра по стороне: external — dev/manager. Серверные производные
- * (подписи, счётчики, hasReadySnapshot) сохраняются, если уже посчитаны (например, из
+ * (подписи, счётчики) сохраняются, если уже посчитаны (например, из
  * замороженного снимка архива), иначе счётчики берутся из состава конфигурации строки.
  */
 export function projectRegistryRow(

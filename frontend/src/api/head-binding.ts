@@ -54,7 +54,7 @@ import { trackStepResets } from '../assembly_finish/step-journal.ts';
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration } from '../template-versions.ts';
-import { reworkInProgress } from '../returns/episode.ts';
+import { replaceReason, reworkInProgress } from '../returns/episode.ts';
 import { activeApartment, assemblySessionReason } from './work-session.ts';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.ts';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
@@ -200,13 +200,14 @@ export function headBindingReason(
   if (!row) return 'Квартира не найдена';
   const reason = assemblySessionReason(state, row, actorId);
   if (reason) return reason;
-  const episodeReset = reset && (row.workCase?.kind === 'service' || reworkInProgress(row));
-  if (episodeReset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
+  // Замена доступна на любом этапе работы (сборка, доработка, сервис), но не во время операции
+  // на устройстве и не при активном поиске этой квартиры.
+  if (reset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const search = searchView(state.pairingSearches?.[row.obj]);
-  if (episodeReset && search?.active === true && search.rowId === row.id) {
+  if (reset && search?.active === true && search.rowId === row.id) {
     return 'Сначала остановите поиск устройств';
   }
-  if (!episodeReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
+  if (!reset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
   }
   if (templateBlocksAssembly(row, state.templates)) {
@@ -399,7 +400,7 @@ function returnToHeads(state: CabinetState, row: Row, actorId: string, code: str
   const entry = {
     from: row.phase || 'service',
     to: 'heads',
-    reason: reworkInProgress(row) ? 'rework-replace' : 'service-reset',
+    reason: replaceReason(row),
     code,
     actorId,
     at: new Date().toISOString(),
@@ -658,8 +659,10 @@ export function createHeadBindingMethods({
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
       const episode = row.workCase?.kind === 'service' || reworkInProgress(row);
+      // Сборка после этапа «Головные»: замена возвращает мастер на «Головные» так же, как сервис.
+      const back = episode || Boolean(row.phase && row.phase !== 'heads');
       if (
-        episode &&
+        back &&
         ((row.headStageHistory !== undefined && !Array.isArray(row.headStageHistory)) ||
           (row.deviceStageHistory !== undefined && !Array.isArray(row.deviceStageHistory)))
       ) {
@@ -678,7 +681,7 @@ export function createHeadBindingMethods({
       // Сервис: flowInvalidate(a, 1) — сняты «Головные», «Устройства», «Проверка комплекта»;
       // «Упаковка» и её доказательства сохраняются (invalidateFinish). Переходы дописываются в
       // историю этапов (прежние записи не переписываются), мастер ведёт на «Головные».
-      if (episode) returnToHeads(state, row, actorId, code);
+      if (back) returnToHeads(state, row, actorId, code);
       resets(
         { actorId, at: new Date().toISOString(), revision: state.revision },
         'замена ' + code,

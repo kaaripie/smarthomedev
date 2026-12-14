@@ -19,6 +19,7 @@ import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
 import { WorkBasis } from './WorkBasis.jsx';
+import { kitBadges } from './registry-view.ts';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -40,14 +41,13 @@ export function ApartmentPanel({
   toast,
 }) {
   const heading = useRef(null);
-  const [previous, setPrevious] = useState(false);
   const [params, setParams] = useState(false);
   const {
     data: workspace,
     error,
     scope,
     hasComposition,
-  } = useApartmentWorkspace(model, apartment.id, previous);
+  } = useApartmentWorkspace(model, apartment.id);
   const actorId = model.registry.session.actorId;
   const editable = workspace?.allowedActions.includes('editParameters');
   const sessionAction = apartment.paused ? 'resume' : 'pause';
@@ -75,18 +75,16 @@ export function ApartmentPanel({
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
   const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
-  const snapshotAction =
+  // Основание доработки показывает объединённый блок «Доработка» (ReturnPanel): статус,
+  // основание, кнопки и правило коробки. Отдельно остаётся только основание изменения.
+  const serviceBlock =
+    Boolean(service) &&
+    apartment.shipped &&
     !apartment.resident &&
-    apartment.hasReadySnapshot &&
-    (previous || workspace?.source === 'live') ? (
-      <Button
-        view="secondary"
-        size="s"
-        text={previous ? 'К текущей карточке' : 'Последнее готовое состояние'}
-        onClick={() => setPrevious(!previous)}
-      />
-    ) : null;
-  const sharesServiceBar = service && apartment.shipped && !apartment.resident && !previous;
+    kitBadges(apartment).some((badge) => badge.text === 'Сервис');
+  const basis = (workspace?.workBasis || []).filter(
+    (item) => !(item.kind === 'rework' && workspace.returnPanel),
+  );
   return (
     <section aria-labelledby="apartment-heading" className="installer-dialog">
       <div
@@ -130,7 +128,17 @@ export function ApartmentPanel({
             <WorkArchiveLink model={model} role={role} row={apartment} />
             <div className="installer-status">
               <div>
-                <Badge text={apartment.kitLabel} appearance="transparent" size="s" />
+                <span className="installer-kit-badges" role="group" aria-label="Статус комплекта">
+                  {kitBadges(apartment).map((badge) => (
+                    <Badge
+                      key={badge.key}
+                      text={badge.text}
+                      view={badge.view}
+                      appearance="transparent"
+                      size="s"
+                    />
+                  ))}
+                </span>
                 <Badge
                   text={apartment.deliveryLabel}
                   appearance="transparent"
@@ -138,7 +146,8 @@ export function ApartmentPanel({
                   className="installer-delivery-badge"
                 />
               </div>
-              <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>
+              {/* В сервисе наладчика заявки называет и назначает блок «Сервис». */}
+              {!serviceBlock && <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>}
             </div>
             {canPause && !manualRework && (
               <StageSessionControls
@@ -165,10 +174,11 @@ export function ApartmentPanel({
         </div>
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
-        {workspace?.workBasis?.length > 0 && !previous && <WorkBasis items={workspace.workBasis} />}
-        {workspace?.resumeBlocker && !previous && (
+        {basis.length > 0 && <WorkBasis items={basis} />}
+        {workspace?.resumeBlocker && (
           <ResumeBlockerNotice
             blocker={workspace.resumeBlocker}
+            action={workspace.resumeBlockerAction}
             role={role}
             decisionAvailable={
               apartment.templateState?.key === 'decision' &&
@@ -186,12 +196,11 @@ export function ApartmentPanel({
         {hasComposition && (
           <>
             {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
-            {!apartment.resident && !previous && responsibleStrip}
+            {!apartment.resident && responsibleStrip}
             {workspace?.returnPanel && (
               <ReturnPanel key={apartment.id + ':' + actorId} apartment={apartment} model={model} />
             )}
-            {!sharesServiceBar && snapshotAction}
-            {!apartment.resident && !previous && (
+            {!apartment.resident && (
               <>
                 <LayoutNotices
                   notices={apartment.layoutNotices}
@@ -201,7 +210,6 @@ export function ApartmentPanel({
                 {service && apartment.shipped && (
                   <ServicePanel
                     key={`${service.actorId}:${apartment.id}`}
-                    secondaryAction={snapshotAction}
                     api={service.api}
                     role={role}
                     actorId={service.actorId}
@@ -248,7 +256,12 @@ export function ApartmentPanel({
                       apartment={apartment}
                       role={role}
                     />
-                    <ChangeWorkPanel model={model} apartment={apartment} role={role} />
+                    <ChangeWorkPanel
+                      model={model}
+                      apartment={apartment}
+                      role={role}
+                      showReason={!basis.some((item) => item.kind === 'change')}
+                    />
                   </section>
                 )}
               </>

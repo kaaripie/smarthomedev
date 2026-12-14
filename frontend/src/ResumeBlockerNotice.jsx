@@ -19,6 +19,7 @@ function focusDecision() {
 // которая указана в resolver.roles, и только если действие доступно в этой карточке.
 export function ResumeBlockerNotice({
   blocker,
+  action: verb = 'resume',
   role,
   decisionAvailable,
   onAssign,
@@ -52,7 +53,7 @@ export function ResumeBlockerNotice({
     <Notification
       className="resume-blocker"
       role="note"
-      aria-label="Продолжить нельзя"
+      aria-label={verb === 'start' ? 'Начать нельзя' : 'Продолжить нельзя'}
       data-code={blocker.code}
       view="default"
       size="xs"
@@ -69,7 +70,7 @@ export function ResumeBlockerNotice({
       }}
       actions={button}
     >
-      {resumeBlockerText(blocker)}
+      {resumeBlockerText(blocker, verb)}
     </Notification>
   );
 }

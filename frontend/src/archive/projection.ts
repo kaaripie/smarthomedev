@@ -55,9 +55,10 @@ export function archiveProjection(
 // separate object-scoped read. The received row must not expose any live-home credentials.
 export function archiveRegistryRow(row: Row) {
   if (!row.resident) {
-    const { readySnapshot, ...rest } = row;
+    const rest = { ...row };
+    delete rest.readySnapshot;
     delete rest.handoffReceipt;
-    return { ...rest, hasReadySnapshot: Boolean(readySnapshot) };
+    return rest;
   }
   const keys = [
     'id',
@@ -102,6 +103,5 @@ export function archiveRegistryRow(row: Row) {
           logicalCount: positions.reduce((sum, p) => sum + Math.max(1, p.channels.length), 0),
         }
       : {}),
-    hasReadySnapshot: Boolean(row.readySnapshot),
   };
 }

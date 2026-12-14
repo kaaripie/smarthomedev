@@ -157,7 +157,6 @@ interface DemoInput {
   assigneeId?: unknown;
   kind?: unknown;
   targetId?: unknown;
-  previous?: unknown;
   [field: string]: unknown;
 }
 
@@ -290,7 +289,7 @@ export function createDemoApplicationApi(
       const row = state.rows.find((item) => item.obj === objectId && item.id === input.rowId);
       if (!row || (person.roles.some((r) => r === 'dev' || r === 'manager') && !row.shipped))
         throw missing();
-      return assemblyWorkspace(state, row, session, { previous: input.previous === true });
+      return assemblyWorkspace(state, row, session);
     },
     listDemoAccounts: users.listDemoAccounts,
     async switchDemoAccount({ actorId: next }: { actorId: string }) {

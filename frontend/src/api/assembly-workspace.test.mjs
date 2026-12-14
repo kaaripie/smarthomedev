@@ -56,7 +56,7 @@ test('Карточка: прежняя готовность не читает ж
   const { api, store } = setup(),
     rowId = 'a7',
     objectId = 'o1';
-  const req = { rowId, objectId, previous: true };
+  const req = { rowId, objectId };
   const snapshot = await api.getApartmentWorkspace(req);
   const { session } = await api.getRegistry();
   const state = store.read(),

@@ -1,10 +1,13 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState } from 'react';
-import { BodyS, Button, Checkbox, Tabs, TabItem, TextArea } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, TextArea } from '@salutejs/sdds-serv';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { pauseReasons, workTypes } from './episode.ts';
 import { SessionButton } from '../DangerButton.jsx';
 import './return-panel.css';
+/** Правило коробки и пломбы доработки — одна строка в блоке. */
+export const REWORK_BOX_RULE =
+  'Коробка и пломба: результаты проверок сохранены, для отгрузки нужны новая коробка, повторная упаковка и новая пломба.';
 const options = (names) => names.map((value) => ({ value, label: value }));
 const formatAt = (at) =>
   Number.isFinite(Date.parse(at))
@@ -30,7 +33,6 @@ export function ReturnPanel({ apartment, model }) {
   const [pauseReason, setPauseReason] = useState('');
   const [workList, setWorkList] = useState('');
   const [types, setTypes] = useState([]);
-  const [tab, setTab] = useState(1);
   const update = (action, fields = {}) =>
     model.runApi((api) =>
       api.updateManualReturn({ rowId: id, expectedRevision: revision, action, ...fields }),
@@ -67,17 +69,25 @@ export function ReturnPanel({ apartment, model }) {
   if (!view) return null;
   if (view.active) {
     const { blocker } = view.active;
+    const paused = view.active.state === 'Пауза';
+    // Один блок доработки: основание (что делать, кто передал, когда), статус, кнопки с
+    // причиной паузы и одна строка о коробке и пломбе. Отдельного «Основания работ» нет.
     return (
       <section aria-label="Доработка" className="return-panel">
-        <h3>Доработка · {view.active.state}</h3>
-        <BodyS>
-          {view.active.id} · Передал: {view.active.author}
-          {view.active.at && <> · {formatAt(view.active.at)}</>}
+        <div className="return-head">
+          <h3>Доработка · {view.active.state}</h3>
+          <BodyS className="muted">
+            {view.active.id} · Передал: {view.active.author}
+            {view.active.at && <> · {formatAt(view.active.at)}</>}
+          </BodyS>
+        </div>
+        <BodyS className="return-basis" aria-label="Основание доработки">
+          {view.active.basis || 'Основание не указано. Выполнять работы нельзя.'}
         </BodyS>
-        <BodyS>
-          Верните комплект на стенд. Результаты проверок сохранены. Для отгрузки нужны новая
-          коробка, повторная упаковка и новая пломба.
-        </BodyS>
+        {paused && view.active.pauseReason && (
+          <BodyS>Причина паузы: {view.active.pauseReason}</BodyS>
+        )}
+        <BodyS className="muted">{REWORK_BOX_RULE}</BodyS>
         <div className="return-actions">
           {view.active.canCancel && (
             <Button
@@ -99,7 +109,7 @@ export function ReturnPanel({ apartment, model }) {
                 onClick={() => update('begin')}
               />
             )}
-          {view.active.state === 'Пауза' && view.active.canPerform && (
+          {paused && view.active.canPerform && (
             <SessionButton
               paused
               size="s"
@@ -132,72 +142,43 @@ export function ReturnPanel({ apartment, model }) {
           </div>
         )}
         {view.active.state !== 'Назначена' && (
-          <>
-            <Tabs view="divider" size="s" index={tab} aria-label="Сведения о доработке">
-              {['Основание', 'Доработка'].map((title, i) => (
-                <TabItem
-                  key={title}
-                  size="s"
-                  view="divider"
-                  itemIndex={i}
-                  selected={tab === i}
-                  aria-selected={tab === i}
-                  onIndexChange={setTab}
-                  onClick={() => setTab(i)}
-                >
-                  {title}
-                </TabItem>
-              ))}
-            </Tabs>
-            {tab === 0 ? (
-              <p>{view.active.basis}</p>
-            ) : (
-              <div role="tabpanel" aria-label="Доработка">
-                <TextArea
-                  label="Список выполненных работ"
-                  aria-label="Список выполненных работ"
-                  labelPlacement="outer"
-                  value={workList}
-                  disabled={!view.active.canPerform || view.active.state === 'Пауза'}
-                  onChange={(e) => setWorkList(e.target.value)}
-                />
-                {workTypes.map((type) => (
-                  <Checkbox
-                    key={type}
-                    label={type}
-                    aria-label={type}
-                    checked={types.includes(type)}
-                    disabled={
-                      !view.active.canPerform ||
-                      view.active.state === 'Пауза' ||
-                      (type === 'По шаблону' &&
-                        view.active.workTypes.includes(type) &&
-                        apartment.changeWork?.kind === 'update')
-                    }
-                    onChange={(e) =>
-                      setTypes(
-                        e.target.checked ? [...types, type] : types.filter((t) => t !== type),
-                      )
-                    }
-                  />
-                ))}
-                {view.active.canPerform && (
-                  <Button
-                    size="s"
-                    view="secondary"
-                    text="Сохранить объём работ"
-                    disabled={
-                      model.busy ||
-                      view.active.state === 'Пауза' ||
-                      !workList.trim() ||
-                      !types.length
-                    }
-                    onClick={() => update('report', { workList, workTypes: types })}
-                  />
-                )}
-              </div>
+          <div className="return-report" role="group" aria-label="Объём работ">
+            <TextArea
+              label="Список выполненных работ"
+              aria-label="Список выполненных работ"
+              labelPlacement="outer"
+              value={workList}
+              disabled={!view.active.canPerform || paused}
+              onChange={(e) => setWorkList(e.target.value)}
+            />
+            {workTypes.map((type) => (
+              <Checkbox
+                key={type}
+                label={type}
+                aria-label={type}
+                checked={types.includes(type)}
+                disabled={
+                  !view.active.canPerform ||
+                  paused ||
+                  (type === 'По шаблону' &&
+                    view.active.workTypes.includes(type) &&
+                    apartment.changeWork?.kind === 'update')
+                }
+                onChange={(e) =>
+                  setTypes(e.target.checked ? [...types, type] : types.filter((t) => t !== type))
+                }
+              />
+            ))}
+            {view.active.canPerform && (
+              <Button
+                size="s"
+                view="secondary"
+                text="Сохранить объём работ"
+                disabled={model.busy || paused || !workList.trim() || !types.length}
+                onClick={() => update('report', { workList, workTypes: types })}
+              />
             )}
-          </>
+          </div>
         )}
       </section>
     );
