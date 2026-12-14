@@ -133,7 +133,6 @@ test('roles, actors, unsafe state and separate contexts cannot mark a head', asy
     { checkInProgress: 'test-check' },
     { started: false },
     { phase: 'devices' },
-    { problem: 'error' },
     { sealed: true },
     { shipped: true },
     { resident: true },

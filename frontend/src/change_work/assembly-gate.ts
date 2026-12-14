@@ -29,7 +29,8 @@ export function changeContextBlocksAssembly(row: Row) {
 
 /**
  * До применения согласованной доработки/замены мастер не работает с новой конфигурацией.
- * Само ожидание решения по версии блокирует только упаковку.
+ * Само ожидание решения по версии блокирует идущую сборку только на упаковке; продолжение
+ * приостановленной сборки ждёт решения (workSessionBlocker: TEMPLATE_DECISION_REQUIRED).
  */
 export function templateBlocksAssembly(row: Row, templates: Template[]) {
   const state = projectTemplateState(row, templates);

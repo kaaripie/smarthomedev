@@ -361,7 +361,7 @@ test('revokeObjectAccess: права, ревизия, отзыв и ожидан
   });
   assert.equal(result.revision, revision + 1);
   assert.deepEqual(result.changedIds, ['w1']);
-  assert.deepEqual(result.pendingApartmentIds, ['a3', 'a8', 'a9'], 'сборка и открытый сервис');
+  assert.deepEqual(result.pendingApartmentIds, ['a3', 'a9', 'a11'], 'сборка и открытый сервис');
   const state = h.state();
   assert.deepEqual(state.people.find((p) => p.id === 'w1').objects, []);
   const a3 = state.rows.find((r) => r.id === 'a3');

@@ -17,6 +17,7 @@ import { apartmentMeta } from './registry/apartment-params.ts';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
+import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -33,6 +34,8 @@ export function ApartmentPanel({
   responsibleStrip = null,
   onServiceChanged,
   onClose,
+  onAssign,
+  onOpenApartment,
   toast,
 }) {
   const heading = useRef(null);
@@ -141,6 +144,7 @@ export function ApartmentPanel({
                 model={model}
                 role={role}
                 reason={workspace.blockers[sessionAction] || ''}
+                showReason={!workspace.resumeBlocker}
                 actorId={actorId}
               />
             )}
@@ -158,6 +162,22 @@ export function ApartmentPanel({
         </div>
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
+        {workspace?.resumeBlocker && !previous && (
+          <ResumeBlockerNotice
+            blocker={workspace.resumeBlocker}
+            role={role}
+            decisionAvailable={
+              apartment.templateState?.key === 'decision' &&
+              model.registry.capabilities?.[role]?.versionDecision === true
+            }
+            onAssign={
+              model.registry.capabilities?.[role]?.worker && onAssign
+                ? () => onAssign(apartment.id)
+                : null
+            }
+            onOpenApartment={onOpenApartment}
+          />
+        )}
         {workspace && !hasComposition && <BodyS>{emptyCompositionText}</BodyS>}
         {hasComposition && (
           <>
@@ -203,7 +223,12 @@ export function ApartmentPanel({
                 {(changeCase(apartment) ||
                   apartment.changeWork ||
                   apartment.templateState?.key === 'decision') && (
-                  <section className="planned-work" aria-label="Состояние изменений">
+                  <section
+                    className="planned-work"
+                    aria-label="Состояние изменений"
+                    id={VERSION_DECISION_ANCHOR}
+                    tabIndex={-1}
+                  >
                     <H5 role="heading" aria-level={3}>
                       {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
                     </H5>

@@ -79,6 +79,7 @@ test('registry report downloads all accessible apartments regardless of filters'
     '402',
     '501',
     '502',
+    '503',
   ]);
   expect(new Set(rows.map((row) => row[2]))).toEqual(
     new Set(['Объект 1 · Демонстрационный объект']),
@@ -146,7 +147,7 @@ test('tech can export its registry snapshot without assignment privileges or a p
   const about = Object.fromEntries(cells(files.get('xl/worksheets/sheet2.xml')));
   // Attribution now records the actual demo session, not a generic role label.
   expect(about['Пользователь']).toBe('Наладчик 1');
-  expect(about['Квартир в отчёте']).toBe('10');
+  expect(about['Квартир в отчёте']).toBe('11');
   expect(await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'))).toBe(
     before,
   );

@@ -37,6 +37,40 @@ const access = (names: string[]): Fields => ({
     Object.entries(v).every(([k, text]) => names.includes(k) && string(text) && !!text),
 });
 const rowAccess = ['editParameters', 'pause', 'resume'];
+const blockerCodes = [
+  'UNKNOWN_ACTOR',
+  'NOT_FOUND',
+  'REASSIGNMENT_REQUIRED',
+  'NOT_ASSIGNEE',
+  'MANUAL_RETURN_ACTIVE',
+  'UNKNOWN_ACTION',
+  'SERVICE_CONTEXT',
+  'KIT_FINISHED',
+  'CHANGE_CONTEXT',
+  'NOT_STARTED',
+  'INVALID_STATE',
+  'SAFE_POINT',
+  'ALREADY_PAUSED',
+  'NOT_PAUSED',
+  'NO_PUBLISHED_TEMPLATE',
+  'TEMPLATE_DECISION_REQUIRED',
+  'OTHER_ACTIVE_APARTMENT',
+];
+const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
+const resolverAction: Test = (v) =>
+  v === null ||
+  shape({ kind: (k) => k === 'assignWorker' })(v) ||
+  shape({ kind: (k) => k === 'templateDecision', version: Number.isSafeInteger })(v) ||
+  shape({ kind: (k) => k === 'openApartment', rowId: string, number: string })(v);
+const blocker = shape({
+  code: (v) => blockerCodes.includes(v as string),
+  message: (v) => string(v) && !!v,
+  resolver: shape({
+    roles: (v) => Array.isArray(v) && v.every((r) => roleNames.includes(r)),
+    label: (v) => string(v) && !!v,
+    action: resolverAction,
+  }),
+});
 const positionAccess = [
   'bindHead',
   'returnHeadDevice',
@@ -168,6 +202,7 @@ const envelope = shape({
   responsible: string,
   returnPanel: bool,
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
+  resumeBlocker: (v) => v === null || blocker(v),
   nodes: array(
     shape({
       code: string,

@@ -250,7 +250,6 @@ test('assigned technician, role, revision, pause, handover and other active flat
     { paused: true },
     { sealed: true },
     { shipped: true },
-    { problem: 'x' },
     { phase: 'devices' },
     { started: false },
   ]) {

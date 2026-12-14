@@ -41,7 +41,6 @@ export function headStageState(
   if ((row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return blocked('Проверки доступны только на этапе головных устройств');
   }
-  if (row.problem) return blocked('Сначала устраните блокирующую проблему');
   if (templateBlocksAssembly(row, state.templates)) {
     return blocked('Сначала решение инженера по версии');
   }

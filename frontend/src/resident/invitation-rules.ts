@@ -85,7 +85,7 @@ export function inviteBlocker(row: Row, { role, actorId, catalog, directory }: I
   if (row.resident) return block('ALREADY_RECEIVED');
   if (!row.shipped) return block('NOT_SHIPPED');
   if (row.service) return block('SERVICE_OPEN');
-  if (!row.sealed || safePointReason(null, row) || row.problem || (row.started && !row.paused)) {
+  if (!row.sealed || safePointReason(null, row) || (row.started && !row.paused)) {
     return block('KIT_NOT_READY');
   }
   return null;
@@ -155,7 +155,7 @@ export const worksInProgress = (row: Row, catalog: Template[] | undefined) =>
   Boolean(row.service || changeActive(row) || row.rework || decisionPending(row, catalog));
 
 const kitNotReady = (row: Row) =>
-  Boolean(!row.sealed || safePointReason(null, row) || row.problem || (row.started && !row.paused));
+  Boolean(!row.sealed || safePointReason(null, row) || (row.started && !row.paused));
 
 // navState прототипа: состояние публичной страницы по найденному приглашению.
 export function navigationState(

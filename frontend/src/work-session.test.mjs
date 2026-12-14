@@ -248,7 +248,7 @@ test('storage failure does not persist a pause', async () => {
   assert.equal(store.value, before);
 });
 
-test('pending version allows pause and resume without changing the assigned snapshot', async () => {
+test('pending version allows pause, but resume waits for the engineer and keeps the snapshot', async () => {
   const { api, store, request } = setup();
   const state = unpackStoredKitState(JSON.parse(store.value));
   const current = state.templates.find((item) => item.id === 't1');
@@ -256,10 +256,27 @@ test('pending version allows pause and resume without changing the assigned snap
   store.value = JSON.stringify(state);
   await api.changeWorkSession(request);
   const command = { ...request, action: 'resume', expectedRevision: 1 };
+  // Пауза — безопасная точка: продолжение по старому снимку ждёт решения инженера по v3.
+  await assert.rejects(api.changeWorkSession(command), {
+    code: 'BLOCKED',
+    message: 'Ждём решения инженера по версии шаблона v3',
+  });
+  const paused = unpackStoredKitState(JSON.parse(store.value));
+  const row = paused.rows.find((r) => r.id === request.rowId);
+  assert.equal(row.paused, true);
+  row.versionDecisions = [
+    {
+      family: current.family,
+      version: 3,
+      choice: 'keep',
+      reason: 'Изменения v3 не касаются квартиры',
+    },
+  ];
+  store.value = JSON.stringify(paused);
   await api.changeWorkSession(command);
-  const row = unpackStoredKitState(JSON.parse(store.value)).rows.find(
+  const resumed = unpackStoredKitState(JSON.parse(store.value)).rows.find(
     (r) => r.id === request.rowId,
   );
-  assert.equal(row.paused, false);
-  assert.equal(row.version, current.version);
+  assert.equal(resumed.paused, false);
+  assert.equal(resumed.version, current.version);
 });

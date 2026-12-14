@@ -12,13 +12,14 @@ export function StageSessionControls({
   role,
   pauseLabel = 'Приостановить',
   reason = '',
+  showReason = true,
 }) {
   const [request, setRequest] = useState(null);
   const action = apartment.paused ? 'resume' : 'pause';
   const label = apartment.paused ? 'Продолжить работу' : pauseLabel;
   return (
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
-      {reason && <BodyS>{reason}</BodyS>}
+      {reason && showReason && <BodyS>{reason}</BodyS>}
       <Button
         size="s"
         view="secondary"

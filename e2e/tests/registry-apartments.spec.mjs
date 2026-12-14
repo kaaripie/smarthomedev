@@ -270,7 +270,7 @@ test('second object: apartment is created only in object 2 and survives reload',
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 10')).toBeVisible();
+  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
   await chooseObject(page, 'Объект 2');
   await expect(page.getByText('Объект 2 · Квартир: 0')).toBeVisible();
   await button(page, 'Добавить квартиру').click();
@@ -286,5 +286,5 @@ test('second object: apartment is created only in object 2 and survives reload',
   await chooseObject(page, 'Объект 2');
   await expect(page.getByText('Объект 2 · Квартир: 1')).toBeVisible();
   await chooseObject(page, 'Объект 1');
-  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 10')).toBeVisible();
+  await expect(page.getByText('Объект 1 · Демонстрационный объект · Квартир: 11')).toBeVisible();
 });

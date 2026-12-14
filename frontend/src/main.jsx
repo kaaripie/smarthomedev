@@ -40,6 +40,7 @@ import {
   templateViews,
   projectionLag,
   templateStates,
+  attentionReasons,
 } from './registry-view.ts';
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
 import './styles.css';
@@ -340,7 +341,10 @@ function RegistryScreen({
       renderCell: (_, a) => {
         const { type } = registryService(a);
         return (
-          <div className="registry-badges" title={a.problem || undefined}>
+          <div
+            className="registry-badges"
+            title={(a.attentionReasons || attentionReasons(a)).join('\n') || undefined}
+          >
             <Badge
               size="m"
               view={kitViews[a.kitKey] || 'default'}
@@ -825,6 +829,17 @@ function RegistryScreen({
           onServiceChanged={resident?.reload}
           toast={notify}
           onClose={closeDetails}
+          onOpenApartment={onOpenApartment}
+          onAssign={(id) => {
+            // Снятие блокировки «Требует переназначения»: реестр с выбранной квартирой и
+            // открытым предпросмотром смены наладчика.
+            closeDetails();
+            setTab('work');
+            setSelected([id]);
+            setTransfer(null);
+            setTarget('');
+            model.prepare({ role, kind: 'worker', ids: [id] });
+          }}
         />
       )}
       {dialog?.context === dialogContext && apartmentsAllowed && (

@@ -1,2 +1,3 @@
 // Версия содержимого демо, не версия схемы хранения комплектов.
-export const demoSeedVersion = 1;
+// 2: 402 без блокирующего problem (провал канала S1), 503 ждёт решения инженера по v2.
+export const demoSeedVersion = 2;

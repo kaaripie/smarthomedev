@@ -118,7 +118,6 @@ export function normalizeSearch(value: unknown) {
 export function attentionReasons(row: Row) {
   const reasons: string[] = [];
   if (row.needsReassignment) reasons.push('Требует переназначения');
-  if (row.problem) reasons.push(row.problem as string);
   const state = templateStateOf(row);
   if (['decision', 'rework', 'replacement'].includes(state.key)) {
     reasons.push(state.label);
@@ -126,8 +125,22 @@ export function attentionReasons(row: Row) {
   for (const [key, failure] of Object.entries(row.workflow?.failures || {})) {
     reasons.push(`Не пройдена проверка ${key}: ${failure?.detail || 'Нет описания'}`);
   }
+  // Настоящие провалы этапов: канал прибора на «Устройствах» и строка «Проверки комплекта».
+  // Это причины внимания, а не блокировка: наладчик продолжает работу, чтобы их устранить.
+  for (const [key, failure] of Object.entries(row.deviceFailures || {})) {
+    const [code, channel] = key.split('~');
+    const where = channel ? `${code} · канал ${channel}` : code;
+    reasons.push(`Не пройдена проверка ${where}: ${failure?.observed || 'Нет описания'}`);
+  }
+  for (const [key, failure] of Object.entries(row.finalChecks?.results?.failures || {})) {
+    reasons.push(`Не пройдена проверка комплекта ${key}: ${failure?.detail || 'Нет описания'}`);
+  }
   return reasons;
 }
+
+/** Готовые причины из DTO реестра (сервер видит сырые провалы) или расчёт по строке. */
+const rowAttention = (row: Row) =>
+  Array.isArray(row.attentionReasons) ? row.attentionReasons : attentionReasons(row);
 
 export function filterRegistryRows(
   rows: Row[],
@@ -174,7 +187,7 @@ export function filterRegistryRows(
         serviceTab ? registryService(row).label : '',
         serviceTab ? registryService(row).workerLabel : '',
         row.rework || row.manualReturnActive ? 'Доработка' : '',
-        ...attentionReasons(row),
+        ...rowAttention(row),
         searchExtra(row),
       ].join(' '),
     );
@@ -186,7 +199,7 @@ export function filterRegistryRows(
         : status === row.kitKey ||
           (status === 'service' && Boolean(row.service || row.rework || row.manualReturnActive)) ||
           (status === 'reassign' && row.needsReassignment) ||
-          (status === 'attention' && attentionReasons(row).length > 0));
+          (status === 'attention' && rowAttention(row).length > 0));
     const assignedWorker =
       row.service && typeof row.service === 'object'
         ? row.service.worker

@@ -132,7 +132,6 @@ test('причины недоступности в порядке прототи
     obj: 'o2',
     resident: true,
     shipped: true,
-    problem: 'Ошибка',
   });
   assert.equal(shipmentBlockerCode(all, c), 'KIT_IN_REWORK');
   assert.equal(shipmentBlockerCode({ ...all, rework: false }, c), 'SERVICE_OR_CHANGE_OPEN');
@@ -145,7 +144,7 @@ test('причины недоступности в порядке прототи
     [{ shipped: true }, 'ALREADY_SHIPPED'],
     [{ sealed: false }, 'NOT_SEALED'],
     [{ checkInProgress: 'test-check' }, 'PROBLEM_OR_OPERATION'],
-    [{ problem: 'Сбой' }, 'PROBLEM_OR_OPERATION'],
+    [{ problem: 'Сбой' }, ''],
     [{ started: true }, 'PROBLEM_OR_OPERATION'],
     [{ started: true, paused: true }, ''],
     [{ tpl: undefined, version: undefined, snapshot: undefined }, 'NO_PUBLISHED_CONFIG'],
@@ -167,7 +166,7 @@ test('причины недоступности в порядке прототи
 
 test('кандидаты: собранные неотгруженные без доработки, по номеру, с причиной', async () => {
   const { api } = fixture([
-    packedRow('a05', '5', { problem: 'Сбой' }),
+    packedRow('a05', '5', { checkInProgress: 'test-check' }),
     packedRow('a07', '007', { rework: true }),
     packedRow('a11', '011', { obj: 'o2' }),
   ]);

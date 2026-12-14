@@ -189,7 +189,6 @@ export function devicePairingReason(
       ? PAIRING_TEXT.serviceReplace
       : 'Подключение устройств доступно на этапе «Устройства»';
   }
-  if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }

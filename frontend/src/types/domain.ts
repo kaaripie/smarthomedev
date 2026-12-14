@@ -783,7 +783,6 @@ export interface Row {
   /** Зеркало сервисного обращения в строке (сид или проекция реестра). */
   service?: boolean | ServiceMirror;
   resident?: boolean;
-  problem?: string;
   shipdate?: string;
   basis?: string;
   changeWork?: ChangeWork | null;

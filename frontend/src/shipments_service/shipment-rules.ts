@@ -103,7 +103,7 @@ export function shipmentBlockerCode(
   if (row.resident) return 'RESIDENT_ACCEPTED';
   if (row.shipped) return 'ALREADY_SHIPPED';
   if (!row.sealed) return 'NOT_SEALED';
-  if (safePointReason({ pairingSearches }, row) || row.problem || (row.started && !row.paused))
+  if (safePointReason({ pairingSearches }, row) || (row.started && !row.paused))
     return 'PROBLEM_OR_OPERATION';
   if (!configuration(row, templates)) return 'NO_PUBLISHED_CONFIG';
   return '';

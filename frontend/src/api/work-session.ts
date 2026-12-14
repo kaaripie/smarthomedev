@@ -14,7 +14,8 @@ export interface WorkSessionRequest {
 }
 import { objectTechnicians } from './object-technicians.ts';
 import { pauseReasons } from '../returns/episode.ts';
-import { configuration } from '../template-versions.ts';
+import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
+import { sessionBlockers, type SessionBlocker } from './session-blockers.ts';
 import { safePointReason } from './pairing-pause.ts';
 import {
   changeContextBlocksAssembly,
@@ -49,45 +50,81 @@ export function activeApartment(state: CabinetState, actorId: string, exceptId?:
   });
 }
 
+/**
+ * Структурная блокировка паузы, продолжения и рабочих команд (action 'work') мастера.
+ * null — действие разрешено. message совпадает с прежней строковой причиной.
+ */
+export function workSessionBlocker(
+  state: CabinetState,
+  row: Row,
+  actorId: string,
+  action: string | undefined,
+): SessionBlocker | null {
+  if (!knownWorker(state, row, actorId)) return sessionBlockers.unknownActor();
+  if (!row) return sessionBlockers.notFound();
+  if (row.needsReassignment) return sessionBlockers.reassignment();
+  if (row.worker !== actorId) return sessionBlockers.notAssignee();
+  if (
+    action !== 'work' &&
+    (row.manualReturnActive ||
+      (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'))
+  )
+    return sessionBlockers.manualReturn();
+  if (!['pause', 'resume', 'work'].includes(action as string))
+    return sessionBlockers.unknownAction();
+  // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
+  if (activeServiceContext(state, row, actorId))
+    return serviceSessionBlocker(state, row, actorId, action);
+  if (row.resident || row.shipped || row.sealed) return sessionBlockers.kitFinished();
+  if (changeContextBlocksAssembly(row)) {
+    const change =
+      activeChange(row) || row.rework || (row.workCase && row.workCase.kind !== 'service');
+    return change ? sessionBlockers.changeContext() : sessionBlockers.serviceContext();
+  }
+  if (row.started !== true) return sessionBlockers.notStarted();
+  if (row.paused != null && typeof row.paused !== 'boolean') return sessionBlockers.invalidState();
+  const safe = safePointReason(state, row);
+  if (action !== 'work' && safe) return sessionBlockers.safePoint(safe);
+  if (action === 'work' && row.checkInProgress) return sessionBlockers.safePoint(safe);
+  if (action !== 'resume') return row.paused ? sessionBlockers.alreadyPaused() : null;
+  if (!row.paused) return sessionBlockers.notPaused();
+  if (!configuration(row, state.templates)) return sessionBlockers.noTemplate();
+  // Пауза — безопасная точка: продолжение по старому снимку ждёт решения инженера по новой
+  // версии. Идущая (не приостановленная) сборка по-прежнему блокируется только на упаковке.
+  const pending = pendingVersionDecision(row, state.templates);
+  if (pending) return sessionBlockers.pendingDecision(pending.version);
+  if (templateBlocksAssembly(row, state.templates)) {
+    return sessionBlockers.unappliedDecision(
+      Number(row.changeWork?.target?.version ?? row.version ?? 0),
+    );
+  }
+  const occupied = activeApartment(state, actorId, row.id);
+  return occupied ? sessionBlockers.otherApartment(occupied.id, String(occupied.number)) : null;
+}
+
+/** Строковая причина (прежний контракт экранов и тестов): message структурной блокировки. */
 export function workSessionReason(
   state: CabinetState,
   row: Row,
   actorId: string,
   action: string | undefined,
 ) {
-  if (!knownWorker(state, row, actorId)) return 'Неизвестный демоаккаунт наладчика';
-  if (!row) return 'Квартира не найдена';
-  if (row.needsReassignment) return 'Требует переназначения';
-  if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
-  if (
-    action !== 'work' &&
-    (row.manualReturnActive ||
-      (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'))
-  )
-    return 'Управляйте доработкой на вкладке «Доработка»';
-  if (!['pause', 'resume', 'work'].includes(action as string)) return 'Неизвестное действие';
-  // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
-  if (activeServiceContext(state, row, actorId))
-    return serviceSessionReason(state, row, actorId, action);
-  if (row.resident || row.shipped || row.sealed) return 'Обычная сборка уже завершена';
-  if (changeContextBlocksAssembly(row)) {
-    return 'Работы по изменению и сервису выполняются в отдельном контексте';
-  }
-  if (row.started !== true) return 'Сборка ещё не начата';
-  if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
-  if (action !== 'work' && safePointReason(state, row)) return safePointReason(state, row);
-  if (action === 'work' && row.checkInProgress) return safePointReason(state, row);
-  if (action !== 'resume') return row.paused ? 'Работа уже приостановлена' : '';
-  if (!row.paused) return 'Работа не приостановлена';
-  if (row.problem) return 'Сначала устраните блокирующую проблему';
-  if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
-  if (templateBlocksAssembly(row, state.templates)) {
-    return 'Сначала решение инженера по версии шаблона';
-  }
-  const occupied = activeApartment(state, actorId, row.id);
-  return occupied
-    ? `Сначала завершите или безопасно приостановите квартиру ${occupied.number}`
-    : '';
+  return workSessionBlocker(state, row, actorId, action)?.message ?? '';
+}
+
+export function serviceSessionBlocker(
+  state: CabinetState,
+  row: Row,
+  actorId: string,
+  action: string | undefined,
+): SessionBlocker | null {
+  const safe = safePointReason(state, row);
+  if (action === 'work' && row.checkInProgress) return sessionBlockers.safePoint(safe);
+  if (row.paused != null && typeof row.paused !== 'boolean') return sessionBlockers.invalidState();
+  if (action !== 'work' && safe) return sessionBlockers.safePoint(safe);
+  if (action !== 'resume') return row.paused ? sessionBlockers.alreadyPaused() : null;
+  if (!row.paused) return sessionBlockers.notPaused();
+  return null;
 }
 
 export function serviceSessionReason(
@@ -96,12 +133,24 @@ export function serviceSessionReason(
   actorId: string,
   action: string | undefined,
 ) {
-  if (action === 'work' && row.checkInProgress) return safePointReason(state, row);
-  if (row.paused != null && typeof row.paused !== 'boolean') return 'Некорректное состояние паузы';
-  if (action !== 'work' && safePointReason(state, row)) return safePointReason(state, row);
-  if (action !== 'resume') return row.paused ? 'Работа уже приостановлена' : '';
-  if (!row.paused) return 'Работа не приостановлена';
-  return '';
+  return serviceSessionBlocker(state, row, actorId, action)?.message ?? '';
+}
+
+/**
+ * Блокировка продолжения приостановленного комплекта для карточки любой роли: оценивается
+ * от имени назначенного наладчика (наладчик-зритель видит свою). null — продолжать можно или
+ * комплект не на паузе обычной сборки.
+ */
+export function resumeBlocker(
+  state: CabinetState,
+  row: Row,
+  viewer: { actorId: string; role: string },
+): SessionBlocker | null {
+  if (!row?.paused || !row.started || row.sealed || row.shipped || row.resident) return null;
+  if (row.needsReassignment) return sessionBlockers.reassignment();
+  if (!row.worker) return sessionBlockers.notAssignee('Наладчик не назначен');
+  if (viewer.role === 'tech' && viewer.actorId !== row.worker) return sessionBlockers.notAssignee();
+  return workSessionBlocker(state, row, row.worker, 'resume');
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -164,7 +213,6 @@ export function headIdentityState(
     reason = 'Сверка доступна только на этапе головных устройств';
   }
   if (!reason && binding.model !== position.model) reason = 'Модель не соответствует позиции';
-  if (!reason && row.problem) reason = 'Сначала устраните блокирующую проблему';
   if (!reason && templateBlocksAssembly(row, state.templates)) {
     reason = 'Сначала решение инженера по версии шаблона';
   }
@@ -212,11 +260,11 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
       );
       if (role !== 'tech' && !service)
         throw new ApiError('FORBIDDEN', 'Нет права приостановить эту квартиру');
-      const reason =
+      const blocker =
         service && role !== 'tech'
-          ? serviceSessionReason(state, row, actorId, action)
-          : workSessionReason(state, row, actorId, action);
-      if (reason) throw new ApiError('BLOCKED', reason);
+          ? serviceSessionBlocker(state, row, actorId, action)
+          : workSessionBlocker(state, row, actorId, action);
+      if (blocker) throw new ApiError('BLOCKED', blocker.message);
       if (service && action === 'pause' && !pauseReasons.includes(pauseReason as string))
         throw new ApiError('VALIDATION', 'Выберите причину паузы');
       if (!service && action === 'pause' && !text(pauseReason))

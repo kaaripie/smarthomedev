@@ -15,7 +15,12 @@ import { finishGate, finishFlowAdapterFrom } from '../assembly_finish/projection
 import { objectTechnicians } from './object-technicians.ts';
 import { selfAssignmentReason } from './self-assignment.ts';
 import { assemblyStartReason } from './assembly-start.ts';
-import { activeApartment, workSessionReason, headIdentityState } from './work-session.ts';
+import {
+  activeApartment,
+  headIdentityState,
+  resumeBlocker,
+  workSessionReason,
+} from './work-session.ts';
 import { headMarkingState } from './head-marking.ts';
 import { headBindingView } from './head-binding.ts';
 import { headStageState } from './head-stage.ts';
@@ -126,6 +131,7 @@ export function assemblyWorkspace(
         // Как в исходном коде: без сотрудника в справочнике returnEligible бросает.
         returnEligible(state, row, person as Person, (s, r) => packingProof(s, r, flow))),
     pauseOther: null,
+    resumeBlocker: previous || frozen || service ? null : resumeBlocker(state, row, session),
     photos: [],
     accessNote: '',
     nodes: [],

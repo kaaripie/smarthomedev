@@ -168,7 +168,7 @@ test('registry DTO integrator: resident row is an archive projection, live rows 
     // Реквизиты передачи и состав для отчёта v8.12 сохранены.
     assert.equal(r.shipdate, resident.shipdate);
     assert.equal(r.basis, resident.basis);
-    assert.equal(r.problem, resident.problem);
+    assert.equal('problem' in r, false);
     assert.equal(r.resident, true);
     assert.deepEqual(r.workCase, {
       id: `wc-tw-resident`,
@@ -308,9 +308,10 @@ test('HTTP registry guard: hidden row data fails closed for external side and re
 // интегратора по той же квартире во всех 25 колонках (пустые ячейки из-за проекции — не parity).
 test('XLSX parity: developer/manager report rows equal integrator rows for shipped apartments', async () => {
   const state = initialRegistryState();
-  // Причины внимания у отгруженных строк (в seed их нет): текст проблемы и проваленная проверка.
-  const a9 = state.rows.find((row) => row.id === 'a9');
-  a9.problem = 'Не реагирует выключатель S1 после установки.';
+  // Причины внимания у отгруженных строк (в seed их нет): провал канала и проваленная проверка.
+  state.rows.find((row) => row.id === 'a9').deviceFailures = {
+    'S1~1': { observed: 'Не реагирует выключатель S1 после установки.' },
+  };
   state.rows.find((row) => row.id === 'a6').workflow = {
     failures: { S1: { detail: 'нет ответа', deviceId: 'SENTINEL-LEAK-wf' } },
   };
@@ -351,7 +352,10 @@ test('XLSX parity: developer/manager report rows equal integrator rows for shipp
     assert.equal(at(id)[20], source.basis, `${id}: основание`);
   }
   assert.deepEqual(at('a9').slice(9, 11), ['Сервис', 'У застройщика']);
-  assert.deepEqual(at('a9').slice(21, 23), ['Да', a9.problem]);
+  assert.deepEqual(at('a9').slice(21, 23), [
+    'Да',
+    'Не пройдена проверка S1 · канал 1: Не реагирует выключатель S1 после установки.',
+  ]);
   assert.deepEqual(at('a6').slice(21, 23), ['Да', 'Не пройдена проверка S1: нет ответа']);
   assert.equal(at('a7')[10], 'У жителя');
   assert.equal(JSON.stringify([...dev.values()]).includes('SENTINEL'), false);

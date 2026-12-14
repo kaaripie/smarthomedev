@@ -209,7 +209,6 @@ export function headBindingReason(
   if (!episodeReset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
   }
-  if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';
   }

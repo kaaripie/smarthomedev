@@ -165,7 +165,6 @@ const IDENTITY: Record<string, FieldShape> = {
 const REPORT: Record<string, FieldShape> = {
   shipdate: label,
   basis: label,
-  problem: label,
   workflow,
   attentionReasons: strings,
   workCase: subset(['id', ...WORK_CASE_FIELDS, 'worker']),

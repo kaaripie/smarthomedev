@@ -201,7 +201,7 @@ test('all preparation confirmations must be literal true', async () => {
   }
 });
 
-test('stage, problem, unsafe operation and missing manifest block assembly', async () => {
+test('stage, unsafe operation and missing manifest block assembly', async () => {
   for (let patch of [
     { shipped: true },
     { resident: true },
@@ -209,7 +209,6 @@ test('stage, problem, unsafe operation and missing manifest block assembly', asy
     { started: true },
     { paused: true },
     { checkInProgress: 'test-check' },
-    { problem: 'Не пройден тест' },
     { service: true },
     { rework: true },
     { workCase: { id: 'legacy' } },

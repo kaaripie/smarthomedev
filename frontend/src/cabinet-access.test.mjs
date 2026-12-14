@@ -32,7 +32,7 @@ test('all six roles get their own session, section navigation and registry proje
     );
     assert.equal(registry.session.role, workspace.role);
     assert.equal(registry.session.actorId, actorId);
-    assert.equal(registry.rows.length, ['dev', 'manager'].includes(actorId) ? 3 : 10);
+    assert.equal(registry.rows.length, ['dev', 'manager'].includes(actorId) ? 3 : 11);
     if (['dev', 'manager'].includes(actorId)) assert.ok(registry.rows.every((row) => row.shipped));
     assert.deepEqual(Object.keys(registry.capabilities), [workspace.role]);
   }
@@ -90,7 +90,7 @@ test('membership revoked in a different session invalidates existing readers imm
     worker = await setup(storage);
   await login(owner, 'rp');
   await login(worker, 'w1');
-  assert.equal((await worker.getRegistry(home)).rows.length, 10);
+  assert.equal((await worker.getRegistry(home)).rows.length, 11);
   const result = await owner.revokeObjectAccess({ ...home, personId: 'w1', expectedRevision: 0 });
   assert.ok(result.pendingApartmentIds.includes('a3'));
   const paused = (await owner.getRegistry(home)).rows.find((row) => row.id === 'a3');

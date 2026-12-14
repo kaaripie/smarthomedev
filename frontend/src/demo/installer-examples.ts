@@ -1,4 +1,4 @@
-import type { CabinetState, HeadIdentityRecord } from '../types/domain.ts';
+import type { CabinetState, HeadIdentityRecord, Row } from '../types/domain.ts';
 import { assemblyManifest, headSystemPlan, preparationChecks } from '../api/assembly-start.ts';
 import { headIdentityState } from '../api/work-session.ts';
 import {
@@ -139,5 +139,182 @@ export function seedInstallerExamples(state: CabinetState) {
       });
     }
   }
+  seedFailedChannelCheck(state);
+  seedPendingVersionDecision(state);
   return state;
+}
+
+const clone = <T>(value: T): T => structuredClone(value);
+
+/** Начало работ, как его записывает startAssembly: манифест, подтверждения, план головных. */
+function startedBy(state: CabinetState, row: Row, at: string) {
+  const manifest = assemblyManifest(row, state.templates);
+  row.assemblyStart = {
+    actorId: row.worker as string,
+    at,
+    revision: 0,
+    templateId: row.tpl,
+    templateVersion: row.version,
+    token: manifest.token,
+    items: manifest.items,
+    total: manifest.total,
+    confirmations: Object.fromEntries(preparationChecks.map((c) => [c.key, true])),
+    headPlan: headSystemPlan(row.snapshot),
+  };
+}
+
+/** Головные позиции привязаны, сверены и промаркированы (этап «Головные» пройден). */
+function headsDone(state: CabinetState, row: Row, at: string, sn: (i: number) => string) {
+  const worker = row.worker as string;
+  row.bound = {};
+  row.headBindings = {};
+  for (const [i, p] of row.snapshot!.positions.entries()) {
+    if (!p.type.startsWith('head-')) continue;
+    const deviceId = `unit-${row.number}-${p.code}`;
+    row.bound[p.code] = deviceId;
+    row.headBindings[p.code] = { deviceId, model: p.model, sn: sn(i), status: 'confirmed' };
+    const { token } = headIdentityState(state, row, worker, p.code);
+    if (!token) continue;
+    row.headIdentityChecks = {
+      ...row.headIdentityChecks,
+      [p.code]: { token, actorId: worker, at } as HeadIdentityRecord,
+    };
+    row.headMarkings = {
+      ...row.headMarkings,
+      [p.code]: {
+        token,
+        actorId: worker,
+        at,
+        printed: true,
+        deviceLabel: true,
+        slotLabel: true,
+      } as HeadIdentityRecord,
+    };
+  }
+}
+
+const pausedBy = (row: Row, at: string, reason: string) => {
+  row.pauseStartedAt = at;
+  row.workSessionHistory = [
+    {
+      action: 'pause',
+      actorId: row.worker as string,
+      revision: 0,
+      at,
+      reason,
+      templateId: row.tpl,
+      templateVersion: row.version,
+    },
+  ];
+};
+
+/**
+ * Квартира 402 (Наладчик 2): этап «Устройства», правая клавиша S1 (торшер) не прошла
+ * проверку и записана в deviceFailures. Провал не блокирует продолжение: после паузы
+ * наладчик продолжает работу и проверяет канал заново.
+ */
+function seedFailedChannelCheck(state: CabinetState) {
+  const row = state.rows.find((item) => item.number === '402');
+  if (!row?.snapshot?.positions?.length || !row.started || !row.paused) return;
+  const worker = row.worker as string;
+  const at = '2026-12-10T10:20:00.000Z';
+  startedBy(state, row, '2026-12-10T08:30:00.000Z');
+  headsDone(
+    state,
+    row,
+    '2026-12-10T09:05:00.000Z',
+    (i) => `SBX-402-${String(i + 1).padStart(4, '0')}`,
+  );
+  row.headStageHistory = [
+    { from: 'heads', to: 'devices', actorId: worker, at: '2026-12-10T09:10:00.000Z' },
+  ];
+  row.phase = 'devices';
+  row.deviceBindings = {};
+  const mark = (deviceId: string) => ({ deviceId, actorId: worker, at, revision: 0 });
+  for (const [i, p] of row.snapshot.positions.entries()) {
+    if (p.type.startsWith('head-')) continue;
+    const deviceId = `unit-402-${p.code}`;
+    row.bound![p.code] = deviceId;
+    row.deviceBindings[p.code] = {
+      deviceId,
+      model: p.model,
+      sn: `SBX-402-${String(i + 1).padStart(4, '0')}`,
+      head: p.parent as string,
+      sessionId: 'pairing-402-' + p.parent,
+      actorId: worker,
+      at: '2026-12-10T09:40:00.000Z',
+      revision: 0,
+    };
+    if (hasDeviceSettings(p))
+      row.deviceSettingsApplied = {
+        ...row.deviceSettingsApplied,
+        [p.code]: { ...mark(deviceId), hash: settingsHash(p) },
+      };
+    const facts = (kinds: string[]) =>
+      Object.fromEntries(kinds.map((kind) => [kind, { ...mark(deviceId) }]));
+    if (physicalChannels(p) > 1) {
+      // Левая клавиша (люстра) проверена; правая (торшер) — провал, отметки сняты.
+      const [first, second] = positionChannels(p);
+      row.deviceChecks = {
+        ...row.deviceChecks,
+        [p.code + '~' + first.index]: facts(['commands', 'event', 'functional']),
+      };
+      row.deviceFailures = {
+        [p.code + '~' + second.index]: {
+          observed:
+            'По команде «Выключить» торшер остаётся включённым, событие от канала не пришло',
+          deviceId,
+          actorId: worker,
+          at,
+          revision: 0,
+        },
+      };
+    } else {
+      row.deviceChecks = {
+        ...row.deviceChecks,
+        [p.code]: facts(['functional', 'print', 'printok', 'device', 'slot', 'done']),
+      };
+    }
+  }
+  row.pairingHistory = [
+    {
+      text: 'Канал не прошёл проверку',
+      detail: 'По команде «Выключить» торшер остаётся включённым, событие от канала не пришло',
+      actorId: worker,
+      at,
+      revision: 0,
+    },
+  ];
+  pausedBy(row, '2026-12-10T10:25:00.000Z', 'Электрик проверяет подключение торшера к S1');
+}
+
+/**
+ * Квартира 503 (Наладчик 1): начата и приостановлена на «Однокомнатная» v1; пока она стояла,
+ * инженер опубликовал v2 с датчиком движения в холле. Продолжение ждёт решения по v2.
+ */
+function seedPendingVersionDecision(state: CabinetState) {
+  const row = state.rows.find((item) => item.number === '503');
+  const latest = state.templates.find((t) => t.id === row?.tpl && t.version === row?.version);
+  if (!row || !latest?.positions?.length || !row.started || !row.paused) return;
+  const added = 'Ms1';
+  const previous = clone(latest);
+  previous.version = latest.version - 1;
+  previous.positions = previous.positions.filter((p) => p.code !== added);
+  previous.scenarios = (previous.scenarios || []).filter(
+    (scenario: unknown) => !JSON.stringify(scenario).includes(`"${added}"`),
+  );
+  if (Array.isArray(previous.pins))
+    previous.pins = previous.pins.filter((pin) => !JSON.stringify(pin).includes(`"${added}"`));
+  previous.publishedAt = '2026-11-02T09:00:00.000Z';
+  row.version = previous.version;
+  row.snapshot = previous;
+  startedBy(state, row, '2026-12-09T08:40:00.000Z');
+  headsDone(
+    state,
+    row,
+    '2026-12-09T09:00:00.000Z',
+    (i) => `SBX-503-${String(i + 1).padStart(4, '0')}`,
+  );
+  row.phase = 'heads';
+  pausedBy(row, '2026-12-09T09:30:00.000Z', 'Вышла новая версия шаблона, ждём решения инженера');
 }

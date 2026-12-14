@@ -21,7 +21,6 @@ export function selfAssignmentReason(
   }
   if (safePointReason(null, row)) return safePointReason(null, row);
   if (row.started || row.paused) return 'Начатую квартиру передаёт уполномоченный сотрудник';
-  if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';
   return '';
 }

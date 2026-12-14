@@ -300,8 +300,7 @@ export function finishGate(
   const packingVersionWait =
     row && !row.sealed && pendingVersionDecision(row, state.templates) ? PACKING_VERSION_WAIT : '';
   const sealed = Boolean(row?.sealed);
-  const base =
-    !session && !sealed && !row.problem && !block && !activeApartment(state, actorId, row.id);
+  const base = !session && !sealed && !block && !activeApartment(state, actorId, row.id);
   const positions = kit?.positions || [];
   const results = currentResults(row || ({} as Row), kit);
   const ready = kit ? finalReady(kit, results) : false;

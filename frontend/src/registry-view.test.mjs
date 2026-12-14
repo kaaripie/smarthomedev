@@ -33,7 +33,7 @@ const rows = [
     templateLabel: 'Однокомнатная',
     kitKey: 'packed',
     rework: true,
-    problem: 'Не пройдена проверка',
+    finalChecks: { results: { failures: { wifi: { detail: 'Колонка не видит сеть' } } } },
   },
   {
     id: 'd',
@@ -71,6 +71,25 @@ test('registry attention: safe pause and failed checks without problem text', ()
   assert.equal(
     attentionReasons({ workflow: { failures: { wifi: { detail: 'Нет сети' } } } }).length,
     1,
+  );
+  // Причины — только настоящие провалы этапов; устаревшее текстовое поле problem не учитывается.
+  assert.deepEqual(attentionReasons({ problem: 'Старый текст' }), []);
+  assert.deepEqual(
+    attentionReasons({
+      deviceFailures: { 'S1~2': { observed: 'Торшер не выключается' }, M1: { observed: '' } },
+      finalChecks: { results: { failures: { wifi: { detail: 'Колонка не видит сеть' } } } },
+    }),
+    [
+      'Не пройдена проверка S1 · канал 2: Торшер не выключается',
+      'Не пройдена проверка M1: Нет описания',
+      'Не пройдена проверка комплекта wifi: Колонка не видит сеть',
+    ],
+  );
+  // Готовые серверные причины DTO имеют приоритет над расчётом по проекции строки.
+  const dto = { id: 'x', number: '9', attentionReasons: ['Не пройдена проверка S1: нет ответа'] };
+  assert.deepEqual(
+    filterRegistryRows([dto], { status: 'attention' }).map((row) => row.id),
+    ['x'],
   );
 });
 

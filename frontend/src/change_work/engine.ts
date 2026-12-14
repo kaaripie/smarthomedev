@@ -178,7 +178,6 @@ export const ASSEMBLY_RESULTS: ReadonlyArray<keyof Row> = Object.freeze([
   'physicalIdentities',
   'workflow',
   'deviceOperation',
-  'problem',
 ]);
 
 /** proto startAutoReturn: доработка собранного неотгруженного комплекта. */
@@ -216,7 +215,6 @@ function startAutoReturn(
   row.started = true;
   row.paused = true;
   delete row.pending;
-  row.problem = '';
   dropFinish(row, false);
   resets({ actorId, at, revision }, 'возврат на доработку');
 }

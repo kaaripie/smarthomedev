@@ -1,3 +1,4 @@
+import type { SessionBlocker } from '../session-blockers.ts';
 // DTO рабочего пространства квартиры: ответ getApartmentWorkspace
 // (POST /api/cabinet/v1/apartments/workspace). Поля и допустимые значения выведены из
 // проверки ответа клиентом (api/assembly-workspace-contract.ts): лишние или отсутствующие поля
@@ -189,6 +190,8 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   responsible: string;
   returnPanel: boolean;
   pauseOther: { rowId: string; number: string } | null;
+  /** Почему приостановленный комплект нельзя продолжить и кто это снимает; null — можно. */
+  resumeBlocker: SessionBlocker | null;
   nodes: WorkspaceNode[];
 }
 

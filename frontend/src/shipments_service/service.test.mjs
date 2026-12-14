@@ -87,8 +87,17 @@ test('правила: блокеры создания по порядку', () =
   assert.equal(createServiceBlocker(row('a049'), 'rp', ctx), 'NOT_SHIPPED');
   assert.equal(createServiceBlocker(row('a017'), 'rp', ctx), 'RESIDENT_ACCEPTED');
   assert.equal(createServiceBlocker(row('a033'), 'dev', ctx), 'SERVICE_ALREADY_OPEN');
-  assert.equal(createServiceBlocker({ ...row('a030'), problem: 'x' }, 'dev', ctx), 'KIT_NOT_READY');
+  assert.equal(
+    createServiceBlocker(
+      { ...row('a030'), workflow: { failures: { S1: { detail: 'нет ответа' } } } },
+      'dev',
+      ctx,
+    ),
+    'KIT_NOT_READY',
+  );
   assert.equal(createServiceBlocker(row('a030'), 'dev', ctx), '');
+  // Устаревшее текстовое поле problem больше не блокирует.
+  assert.equal(createServiceBlocker({ ...row('a030'), problem: 'x' }, 'dev', ctx), '');
   assert.equal(createServiceBlocker(row('a032'), 'admin', ctx), '');
 });
 

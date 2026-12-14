@@ -192,7 +192,6 @@ export function kitFullyReady(
       !serviceOpenFor(row, services) &&
       !activeChange(row) &&
       !safePending(row, templates) &&
-      !row.problem &&
       !safePointReason(null, row) &&
       !(row.started && !row.paused) &&
       !failures(row),

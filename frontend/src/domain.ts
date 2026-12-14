@@ -99,12 +99,11 @@ export const seed = (
       id: 'a8',
       kitStatus: 'K4',
       number: '402',
-      worker: 'w1',
+      worker: 'w2',
       floor: 4,
       section: 1,
       tpl: 't2',
       version: 1,
-      problem: 'Не пройдена проверка устройства',
     },
     {
       id: 'a9',
@@ -125,6 +124,16 @@ export const seed = (
       section: 1,
       tpl: 't2',
       version: 1,
+    },
+    {
+      id: 'a11',
+      kitStatus: 'K4',
+      number: '503',
+      worker: 'w1',
+      floor: 5,
+      section: 1,
+      tpl: 't1',
+      version: 2,
     },
   ] satisfies SeedRow[] as SeedRow[]
 ).map(projectKitFlags);

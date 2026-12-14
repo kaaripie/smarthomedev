@@ -108,7 +108,6 @@ export function assemblyStartReason(state: CabinetState, row: Row, actorId: stri
   if (row.paused) return 'Для приостановленной квартиры требуется отдельное продолжение работ';
   if (row.started) return 'Работа уже начата';
   if (row.assemblyStart) return 'Контекст начала работ уже существует';
-  if (row.problem) return 'Сначала устраните блокирующую проблему';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
   if (templateBlocksAssembly(row, state.templates)) {
     return 'Сначала решение инженера по версии шаблона';

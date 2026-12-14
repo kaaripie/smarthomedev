@@ -68,7 +68,6 @@ const RESIDENT_REPORT_KEYS = [
   'templateLayoutRevision',
   'shipdate',
   'basis',
-  'problem',
   'workflow',
   'workCase',
   'attentionReasons',

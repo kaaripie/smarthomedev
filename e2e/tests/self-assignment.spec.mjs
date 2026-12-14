@@ -89,7 +89,6 @@ test('unsafe, assigned and unready apartments cannot be claimed; a pending versi
     { started: true },
     { paused: true },
     { checkInProgress: 'test-check' },
-    { problem: 'Не пройден тест' },
     { sealed: true },
     { shipped: true },
     { resident: true },
