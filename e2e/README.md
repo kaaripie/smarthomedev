@@ -1,5 +1,7 @@
 # Isolated Chromium verification
 
+> Устарел частично. Действующие продуктовые правила – [docs/product](../docs/product/README.md). Удаление – после согласования заказчика.
+
 The reviewed npm lock is committed here. Existing frontend and tooling locks
 are unchanged. The one-time lock preparation workflow is retired.
 

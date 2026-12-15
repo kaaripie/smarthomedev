@@ -1,5 +1,7 @@
 # Модель версий и решения инженера
 
+> Устарел. Действующие продуктовые правила – [docs/product](product/README.md). Удаление – после согласования заказчика.
+
 Основание: v8.12, группы статусов, UC-01 и правила автоматического сервиса/доработки. Это адаптированный контракт нового прототипа, не побайтовый перенос HTML.
 
 Состояние: templates, rows, workSequence, revision. Версия: id, obj, family, version, published. Квартира: obj, tpl, version, snapshot; история versionDecisions: family, version, choice, reason. changeWork: id, kind, status, source, target, необязательный nextTarget.template.

@@ -1,5 +1,7 @@
 # Предпросмотр решения инженера
 
+> Устарел. Действующие продуктовые правила – [docs/product](product/README.md). Удаление – после согласования заказчика.
+
 Дополнение к template-version-model.md. Метод previewTemplateVersionDecision принимает тот же запрос, что decideTemplateVersion: role, rowId, targetId, choice, reason, expectedRevision. Оба метода используют общий внутренний plan, а не разные наборы проверок.
 
 Предпросмотр возвращает текущую revision, rowId, choice, независимые снимки source и target, changesConfiguration=false, preservesExistingWork и work. При keep work=null; обоснование обязательно. preservesExistingWork означает наличие активного changeWork, а не поиск старого сервиса, представленного только флагом.

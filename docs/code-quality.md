@@ -1,5 +1,7 @@
 # Проверки качества перед дальнейшим переносом
 
+> Устарел частично. Действующие продуктовые правила – [docs/product](product/README.md). Удаление – после согласования заказчика.
+
 ## JavaScript
 
 ESLint проверяет ошибки JavaScript/JSX и React Hooks, Prettier отвечает за форматирование отдельно от линтера. Flat config находится в eslint.config.mjs и tooling/eslint.config.mjs. Не отключать правила массово ради зелёного CI.
