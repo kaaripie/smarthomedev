@@ -483,15 +483,6 @@ export function useResidentRegistry({ api, workspace }) {
       setResp(ALL);
       setInviteFilter(ALL);
     },
-    mineToggle:
-      role === 'manager'
-        ? {
-            id: 'mine',
-            text: 'Только мои',
-            pressed: resp === MINE,
-            onClick: () => setResp(resp === MINE ? ALL : MINE),
-          }
-        : null,
     filterSelects,
     elements,
     reload: load,

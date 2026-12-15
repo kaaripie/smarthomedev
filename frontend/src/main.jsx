@@ -557,7 +557,6 @@ function RegistryScreen({
                 : resident?.filterSelects || []),
             ]}
             toggles={[
-              ...(resident?.mineToggle ? [resident.mineToggle] : []),
               ...(model.registry.technician?.work
                 ? [
                     {
