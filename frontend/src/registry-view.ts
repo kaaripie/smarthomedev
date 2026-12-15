@@ -6,7 +6,8 @@ export { templateStates };
 /**
  * Цвет бейджа статуса комплекта — одна таблица для реестра, карточки, отгрузок, «Работ» и
  * диалогов. Группы: зелёный (positive) — только итог («Собран», «У жителя»); серый (default) —
- * не начат; синий (info) — в работе; оранжевый (warning) — пауза, доработка и сервис.
+ * не начат; синий (info) — в работе; оранжевый (warning) — пауза, доработка (любая: назначена,
+ * в работе, пауза) и сервис (Р-112).
  * Ключи этапов — row.kitKey; rework* и service — дополнительные бейджи kitBadges.
  */
 export const kitViews = {
@@ -16,7 +17,7 @@ export const kitViews = {
   pause: 'warning',
   longPause: 'warning',
   packed: 'positive',
-  rework: 'info',
+  rework: 'warning',
   reworkPaused: 'warning',
   reworkNeeded: 'warning',
   service: 'warning',

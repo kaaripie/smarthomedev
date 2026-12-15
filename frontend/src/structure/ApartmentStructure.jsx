@@ -166,7 +166,14 @@ export function StructureRow({ entry, selection = 'current', disabled = false, o
         }}
       >
         <span className="structure-line">
-          <Badge size="s" view={entry.head ? 'accent' : 'default'} text={entry.code} />
+          {/* Ярлык кода: transparent, без чёрной заливки; головное устройство — акцентный. */}
+          <Badge
+            size="s"
+            appearance="transparent"
+            view={entry.head ? 'accent' : 'default'}
+            text={entry.code}
+            className="structure-code"
+          />
           <span className="structure-text">
             <BodyS as="span">{entry.title}</BodyS>
             {entry.lines.map((line, i) => (

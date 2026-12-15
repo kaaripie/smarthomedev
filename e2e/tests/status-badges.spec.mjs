@@ -57,7 +57,7 @@ const GROUPS = {
   'Приостановлен – долго': 'warning',
   Собран: 'positive',
   'Нужна доработка': 'warning',
-  Доработка: 'info',
+  Доработка: 'warning',
   'Доработка · пауза': 'warning',
   Сервис: 'warning',
   'Не отгружен': 'default',
@@ -142,7 +142,7 @@ test('Реестр: все бейджи статусов в строке одн�
   expect(await heights()).toEqual([24, 24, 24]);
   await shot(page, 'card-rework-assigned.png');
 
-  // Наладчик начинает доработку: один бейдж «Доработка» (в работе — синий).
+  // Наладчик начинает доработку: один бейдж «Доработка» (оранжевый, Р-112).
   await button(dialog, 'Начать доработку').click();
   const rework = dialog.getByRole('region', { name: 'Доработка' });
   await expect(rework.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
@@ -214,4 +214,23 @@ test('Наладчик: маркер устройства — не назнач�
   expect(await paint('S2')).toEqual({ ring: true, fill: false, grey: false, size: 10 });
   expect(await paint('H1')).toEqual({ ring: true, fill: true, grey: false, size: 10 });
   await shot(page, 'installer-tree-markers.png');
+
+  // Кодовые ярлыки (S1, S2, Ws1): transparent, без чёрной сплошной заливки.
+  const label = (code) =>
+    tree
+      .getByRole('button', { name: new RegExp(`^${code} · `) })
+      .first()
+      .locator('.structure-code')
+      .evaluate((node) => {
+        const alpha = (color) => {
+          const parts = color.match(/[\d.]+/g).map(Number);
+          return parts.length === 4 ? parts[3] : 1;
+        };
+        const style = getComputedStyle(node);
+        return { text: node.textContent, translucent: alpha(style.backgroundColor) < 0.5 };
+      });
+  for (const code of ['H1', 'S1', 'S2', 'Ws1']) {
+    expect(await label(code)).toEqual({ text: code, translucent: true });
+  }
+  await shot(page, 'code-labels-installer.png');
 });

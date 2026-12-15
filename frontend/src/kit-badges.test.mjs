@@ -23,7 +23,7 @@ test('Бейджи статуса комплекта: зелёные тольк�
     ['Нужна доработка', 'warning'],
   ]);
   assert.deepEqual(views(stage('packed', { rework: true, reworkState: 'active' })), [
-    ['Доработка', 'info'],
+    ['Доработка', 'warning'],
   ]);
   assert.deepEqual(views(stage('packed', { rework: true, reworkState: 'paused' })), [
     ['Доработка · пауза', 'warning'],
