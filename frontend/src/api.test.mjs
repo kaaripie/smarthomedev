@@ -48,6 +48,11 @@ test('demo API: copies, preview, partial result and persistence', async () => {
   const preview = await api.previewAssignment(request);
   assert.equal(preview.items.length, 4);
   assert.equal(preview.items.filter((x) => x.eligible).length, 2);
+  // К3: шаблон не меняется (Р-122)
+  assert.equal(
+    preview.items.find((x) => x.id === 'a3').reason,
+    'Сборка уже начата: шаблон не меняется',
+  );
   const result = await api.assign({
     ...request,
     targetId: 't2',

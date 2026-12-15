@@ -165,8 +165,8 @@ export function reason(a: Row, kind: string) {
   }
   if (kind === 'template') {
     if (a.shipped) return 'Отгружен: только через сервис';
-    if (a.started || a.sealed || a.rework)
-      return 'Работа начата или комплект упакован: нужна доработка';
+    if (a.sealed || a.rework) return 'Работа начата или комплект упакован: нужна доработка';
+    if (a.started) return 'Сборка уже начата: шаблон не меняется';
     return '';
   }
   if (a.service || a.changeWork) return 'Назначение в сервисе/изменении пока не перенесено';

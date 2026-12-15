@@ -458,7 +458,7 @@ test('демо-адаптер: роль из вызова, область – и
   );
 });
 
-test('связанная с обновлением заявка: создаёт scenarios, решает застройщик, старт/автозавершение', async () => {
+test('связанная с обновлением заявка: создаёт scenarios, решает застройщик, старт', async () => {
   const linked = await import('./service-linked.ts');
   let state = serviceHarnessState();
   const request = linked.openLinkedServiceRequest(state, {
@@ -508,37 +508,13 @@ test('связанная с обновлением заявка: создаёт 
     at: '2026-12-08T10:00:00.000Z',
   });
   assert.equal(linked.linkedServiceFor(state, 'W1').status, 'Работы начаты');
-  linked.completeLinkedService(state, {
-    workId: 'W1',
-    version: 3,
-    at: '2026-12-08T11:00:00.000Z',
-    workerId: 'tech2',
-  });
-  const done = linked.linkedServiceFor(state, 'W1');
-  assert.equal(done.completion, 'Работы по обновлению шаблона выполнены автоматически (v3)');
-  assert.equal(state.rows.find((row) => row.id === 'a030').service, undefined);
-  assert.equal(
-    state.audit[0].text,
-    'Сервис SRV-106 завершён автоматически после работ по обновлению шаблона',
-  );
 });
 
-test('связанная заявка: отмена работы до начала → «Отозвана»; отклонение отменяет «Назначена»', async () => {
+test('связанная заявка: отклонение отменяет «Назначена»', async () => {
   const linked = await import('./service-linked.ts');
-  const state = serviceHarnessState();
-  linked.openLinkedServiceRequest(state, {
-    rowId: 'a030',
-    workId: 'W2',
-    problem: 'p',
-    actorId: 'e',
-    at: 't',
-  });
-  linked.withdrawLinkedService(state, { workId: 'W2', at: 't2', comment: 'работа отменена' });
-  assert.equal(linked.linkedServiceFor(state, 'W2').status, 'Отозвана');
-  assert.equal(state.rows.find((row) => row.id === 'a030').service, undefined);
-  let saved = state;
+  let saved = serviceHarnessState();
   saved.rows.find((row) => row.id === 'a030').changeWork = { id: 'W3', status: 'Назначена' };
-  linked.openLinkedServiceRequest(saved, {
+  const opened = linked.openLinkedServiceRequest(saved, {
     rowId: 'a030',
     workId: 'W3',
     problem: 'p',
@@ -554,7 +530,7 @@ test('связанная заявка: отмена работы до начал
   });
   await service.rejectServiceRequest(dev, {
     objectId: 'o1',
-    requestId: 'SRV-107',
+    requestId: opened.id,
     comment: 'Не нужно',
   });
   assert.equal(saved.rows.find((row) => row.id === 'a030').changeWork.status, 'Отменена');
@@ -584,12 +560,6 @@ test('архив жителя: все мутации по заявке fail clos
     () => linked.startLinkedService(state, { workId: 'W9', actorId: 'tech', at: 't' }),
     { reason: 'RESIDENT_ACCEPTED' },
   );
-  assert.throws(() => linked.withdrawLinkedService(state, { workId: 'W9', at: 't' }), {
-    reason: 'RESIDENT_ACCEPTED',
-  });
-  assert.throws(() => linked.completeLinkedService(state, { workId: 'W9', version: 2, at: 't' }), {
-    reason: 'RESIDENT_ACCEPTED',
-  });
 });
 
 test('завершение fail closed: без подключённых проверок мастера закрыть сервис нельзя', async () => {

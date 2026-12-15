@@ -1,21 +1,14 @@
 // Связанная с работой по обновлению шаблона сервисная заявка (эталон v8.12: commitChange,
-// startChangeWork, cancelLinkedWork, finalizeVersionWorks). Чистые функции над черновиком
+// startChangeWork; отзыв и автозавершение удалены вместе с разукомплектованием). Чистые функции над черновиком
 // состояния внутри команды вызывающего модуля (scenarios/version-decisions): сами не сохраняют
 // и не увеличивают revision. Единственный источник статуса сервиса – запись в state.services;
 // row.workCase.status – только зеркало для отображения.
 import type { CabinetState, ServiceRequest } from '../types/domain.ts';
-import {
-  isOpenServiceRequest,
-  serviceOpenFor,
-  serviceStatuses,
-  syncServiceMirror,
-} from './service-rules.ts';
+import { serviceOpenFor, serviceStatuses, syncServiceMirror } from './service-rules.ts';
 
 export const linkedServiceTexts = Object.freeze({
   notApproved: 'Сервис ещё не подтверждён второй стороной: начать работу нельзя',
   notApprovedTitle: 'Сначала сервис должна подтвердить вторая сторона',
-  autoCompletion: (version: number | string) =>
-    `Работы по обновлению шаблона выполнены автоматически (v${version})`,
 });
 
 export class LinkedServiceError extends Error {
@@ -115,52 +108,5 @@ export function startLinkedService(
   request.startedBy = actorId;
   request.worker = actorId;
   mirrorLinkedService(state, request);
-  return request;
-}
-
-// Отмена работы до начала: открытая связанная заявка → «Отозвана».
-export function withdrawLinkedService(
-  state: CabinetState,
-  { workId, at, comment }: { workId: string; at: string; comment?: string },
-) {
-  residentGuard(state, workId);
-  const request = linkedServiceFor(state, workId);
-  if (!request || !isOpenServiceRequest(request)) return request;
-  if (request.status === serviceStatuses.started) {
-    throw new LinkedServiceError('SERVICE_IN_WORK', 'Сервис уже в работе');
-  }
-  request.status = serviceStatuses.withdrawn;
-  request.withdrawnAt = at;
-  if (comment) request.revokeComment = comment;
-  mirrorLinkedService(state, request);
-  return request;
-}
-
-// finalizeVersionWorks: автозавершение после всех работ по обновлению.
-export function completeLinkedService(
-  state: CabinetState,
-  {
-    workId,
-    version,
-    at,
-    workerId,
-  }: { workId: string; version: number | string; at: string; workerId?: string | null },
-) {
-  residentGuard(state, workId);
-  const request = linkedServiceFor(state, workId);
-  if (!request || !isOpenServiceRequest(request)) return request;
-  request.status = serviceStatuses.done;
-  request.completion = linkedServiceTexts.autoCompletion(version);
-  request.completedAt = at;
-  request.completedBy = workerId || null;
-  mirrorLinkedService(state, request);
-  state.audit = [
-    {
-      who: 'system',
-      at,
-      text: `Сервис ${request.id} завершён автоматически после работ по обновлению шаблона`,
-    },
-    ...(state.audit || []),
-  ];
   return request;
 }

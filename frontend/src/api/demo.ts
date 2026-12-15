@@ -106,7 +106,8 @@ function assignmentReason(row: Row, kind: string, state: CabinetState) {
   if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
   if (kind === 'template') {
     if (row.shipped) return 'Отгружен: только через сервис';
-    if (row.started || row.sealed) return 'Работа начата или комплект упакован: нужна доработка';
+    if (row.sealed) return 'Работа начата или комплект упакован: нужна доработка';
+    if (row.started) return 'Сборка уже начата: шаблон не меняется';
     if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии';
     return '';
   }

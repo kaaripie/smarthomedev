@@ -188,7 +188,6 @@ export function ChangeWorkPanel({ apartment, model, role, showReason = true }) {
                 />
               )}
               <Reason text={work.taskEdit.available ? '' : work.taskEdit.reason} />
-              {work.restartNote && <BodyS className="notice">{work.restartNote}</BodyS>}
               {work.technicalComplete ? (
                 <BodyS className="flow-success">{TEXT.technicalDone}</BodyS>
               ) : (
