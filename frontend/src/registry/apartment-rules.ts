@@ -46,6 +46,9 @@ export const texts = Object.freeze({
   imported: (count: number) => `Импортировано квартир: ${count}`,
   added: (number: string, externalId: string) =>
     `Квартира ${number} добавлена · внешний ID ${externalId}`,
+  addedWithTemplate: (number: string, externalId: string, template: string) =>
+    `Квартира ${number} добавлена · внешний ID ${externalId} · шаблон ${template}`,
+  templateUnavailable: 'Шаблон больше нельзя назначить. Закройте форму и откройте её снова.',
   templateSaved: 'Шаблон импорта сохранён',
   forbidden: 'Нет права на операцию',
 });

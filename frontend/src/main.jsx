@@ -810,6 +810,7 @@ function RegistryScreen({
           role={role}
           objectLabel={model.registry.objectLabel || ''}
           rows={rows}
+          templates={permissions.template ? templates : undefined}
           model={model}
           toast={notify}
           onClose={() => setDialog(null)}

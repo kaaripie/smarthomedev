@@ -295,6 +295,12 @@ function FamilyBlock({ family, manage, act, external }) {
                 text="Архивировать"
                 onClick={() => act.archive(family)}
               />
+              <ActionButton
+                subject={family}
+                action="restore"
+                text="Вернуть из архива"
+                onClick={() => act.restore(family)}
+              />
               <BlockerNote subject={family} action="delete" id={deleteNoteId} />
             </div>
           )}
@@ -377,6 +383,13 @@ export function TemplatesPage({ api, role, actorId, objectId, ...external }) {
     },
     deleteFamily: (family) => setDialog({ kind: 'deleteFamily', family }),
     archive: (family) => setDialog({ kind: 'archive', family }),
+    // Возврат ничего не удаляет и обратим архивированием: без окна подтверждения, итог – тостом.
+    restore: (family) =>
+      run(
+        'restoreTemplateFamily',
+        { familyId: family.familyId },
+        { onDone: (result) => result.message && setToast(result.message) },
+      ),
     deleteVersion: (family, version) => setDialog({ kind: 'deleteVersion', family, version }),
   };
 

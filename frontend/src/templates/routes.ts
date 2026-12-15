@@ -6,6 +6,7 @@ export const templateApplicationRoutes = Object.freeze({
   duplicateTemplateFamily: '/commands/duplicate-template-family',
   renameTemplateFamily: '/commands/rename-template-family',
   archiveTemplateFamily: '/commands/archive-template-family',
+  restoreTemplateFamily: '/commands/restore-template-family',
   deleteTemplateFamily: '/commands/delete-template-family',
   deleteTemplateVersion: '/commands/delete-template-version',
   previewTemplatePublish: '/queries/template-publish-preview',

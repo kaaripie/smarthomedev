@@ -465,7 +465,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
 
 /**
  * @param {{ api, objectId: string, templateId: string,
- *           onAction?: (action: {type: 'deleteDraft'|'publish'|'report'|'decisions'|'newVersion'|'layoutRevisionPublished', templateId: string, dirty: boolean, draft?: object — живой черновик, только для report неопубликованной версии}) => void,
+ *           onAction?: (action: {type: 'deleteDraft'|'publish'|'report'|'decisions'|'assign'|'newVersion'|'layoutRevisionPublished', templateId: string, dirty: boolean, draft?: object — живой черновик, только для report неопубликованной версии}) => void,
  *           availableActions?: string[] — действия, для которых у оболочки есть обработчик,
  *           showCrumbs?: boolean — false, если крошки рисует оболочка,
  *           renderTab?: (tab: string, ctx: object) => React.ReactNode,
@@ -538,6 +538,7 @@ export function TemplateEditorPage({
     deleteDraft: 'deleteDraft',
     publish: 'publish',
     decisions: 'versionDecisions',
+    assign: 'assignApartments',
   };
   const can = (type) =>
     Boolean(caps[CAP[type]] && onAction && (!availableActions || availableActions.includes(type)));
@@ -706,9 +707,18 @@ export function TemplateEditorPage({
               {can('newVersion') ? (
                 <Button
                   size="s"
-                  view="accent"
+                  // Ожидающие решения по квартирам важнее: тогда основное действие – они.
+                  view={can('decisions') ? 'secondary' : 'accent'}
                   text="Новая версия шаблона"
                   onClick={() => action('newVersion')}
+                />
+              ) : null}
+              {can('assign') ? (
+                <Button
+                  size="s"
+                  view="secondary"
+                  text="Назначить квартирам"
+                  onClick={() => action('assign')}
                 />
               ) : null}
               {can('report') ? (
@@ -720,9 +730,10 @@ export function TemplateEditorPage({
                 />
               ) : null}
               {can('decisions') ? (
+                // Кнопка есть, только пока есть квартиры без решения (capabilities.versionDecisions).
                 <Button
                   size="s"
-                  view="secondary"
+                  view="accent"
                   text="Решения по квартирам"
                   onClick={() => action('decisions')}
                 />

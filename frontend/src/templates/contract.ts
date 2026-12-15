@@ -16,6 +16,7 @@ export const TEMPLATE_VERSION_ACTIONS = Object.freeze([
 ]);
 export const TEMPLATE_FAMILY_ACTIONS = Object.freeze([
   'archive',
+  'restore',
   'newVersion',
   'duplicate',
   'rename',
@@ -275,6 +276,18 @@ export const templateOperations = Object.freeze([
     { changed: 'boolean' },
     [{ code: 'NOT_FOUND', reason: 'TEMPLATE_FAMILY_NOT_FOUND' }],
     [],
+  ),
+  command(
+    'restoreTemplateFamily',
+    '«Вернуть из архива»: семейство снова доступно для назначения и смены шаблона',
+    { familyId: 'string' },
+    { changed: 'boolean', message: 'string?' },
+    [{ code: 'NOT_FOUND', reason: 'TEMPLATE_FAMILY_NOT_FOUND' }],
+    [
+      'Право – как у archiveTemplateFamily. Действие restore в allowedActions только у архивного семейства.',
+      'Версии, назначения квартир, решения по версиям и коды не меняются; к назначению доступна последняя опубликованная версия.',
+      'Повтор по неархивному семейству – успех, changed: false, ревизия прежняя. Аудит «Возвращён из архива шаблон <имя>».',
+    ],
   ),
   command(
     'renameTemplateFamily',

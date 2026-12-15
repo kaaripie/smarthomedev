@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BodyS, Button, TextField } from '@salutejs/sdds-serv';
 import { RegistryModal } from './RegistryModal.jsx';
 import { addApartmentError } from './apartment-rules.ts';
+import { RegistrySelect } from './RegistrySelect.jsx';
+import { ASSIGN_TEMPLATE_TEXTS, templateChoices } from '../templates/assignment.ts';
 
 function Field({ label, children }) {
   return (
@@ -14,9 +16,25 @@ function Field({ label, children }) {
 }
 
 // «Добавить квартиру» (v8.12 openAddApartment/commitAddApartment). query — чтение API ЛК,
+const NO_TEMPLATE = 'none';
+
 // run — команда через useRegistry.runApi (возвращает undefined при ошибке).
-export function AddApartmentDialog({ role, objectLabel, rows, query, run, onClose, onDone }) {
+// templates — опубликованные шаблоны объекта из реестра; передаются, только если у сессии есть
+// право назначать шаблон. Поле «Шаблон» необязательное: «Без шаблона» – квартира без назначения.
+export function AddApartmentDialog({
+  role,
+  objectLabel,
+  rows,
+  templates,
+  query,
+  run,
+  onClose,
+  onDone,
+}) {
   const [form, setForm] = useState({ number: '', floor: '', section: '1', extra: '' });
+  // SDDS Select не показывает пустое значение – «Без шаблона» хранится как NO_TEMPLATE.
+  const [templateId, setTemplateId] = useState(NO_TEMPLATE);
+  const choices = templates ? templateChoices(templates) : null;
   const [externalId, setExternalId] = useState('');
   const [revision, setRevision] = useState(null);
   const number = useRef(null);
@@ -40,7 +58,13 @@ export function AddApartmentDialog({ role, objectLabel, rows, query, run, onClos
     if (local) return notifyFailure(local);
     const result = await run(async (api) => {
       try {
-        return await api.createApartment({ role, ...form, externalId, expectedRevision: revision });
+        return await api.createApartment({
+          role,
+          ...form,
+          externalId,
+          ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+          expectedRevision: revision,
+        });
       } catch (e) {
         // Снимок формы устарел: повторная отправка с тем же снимком недоступна.
         if (e.code === 'CONFLICT' || e.outcomeUnknown) {
@@ -115,6 +139,14 @@ export function AddApartmentDialog({ role, objectLabel, rows, query, run, onClos
             onChange={set('extra')}
           />
         </Field>
+        {choices && (
+          <RegistrySelect
+            label="Шаблон"
+            value={templateId}
+            options={[{ value: NO_TEMPLATE, label: ASSIGN_TEMPLATE_TEXTS.skip }, ...choices]}
+            onChange={setTemplateId}
+          />
+        )}
         <Field label="Внешний ID">
           <TextField aria-label="Внешний ID" value={externalId} readOnly aria-readonly="true" />
         </Field>

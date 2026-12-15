@@ -394,7 +394,8 @@ export function buildTemplateFamilyList(
     const familyBlockers: Record<string, Blocker> = {};
     if (canManage) {
       familyActions.push('newVersion', 'duplicate', 'rename', 'delete');
-      if (!archived) familyActions.push('archive');
+      // «Архивировать» и «Вернуть из архива» – одно право записи шаблонов, по состоянию семейства.
+      familyActions.push(archived ? 'restore' : 'archive');
       if (!published.length) {
         familyBlockers.newVersion = {
           reason: 'NO_PUBLISHED_VERSION',

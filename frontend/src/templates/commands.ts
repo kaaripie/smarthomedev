@@ -31,6 +31,8 @@ export const TEMPLATE_COMMAND_TEXTS = Object.freeze({
   versionInUse: 'Версия используется квартирой или незавершённой работой',
   duplicated: (name: string) => `Создан отдельный шаблон: ${name} · v1, черновик`,
   draftDeleted: 'Черновик удалён',
+  restored: (name: string | undefined) =>
+    `Шаблон «${name || ''}» возвращён из архива. Его снова можно назначать квартирам`,
   draftDeletedOpened: (version: number) =>
     `Черновик удалён. Открыта опубликованная версия v${version}`,
 });
@@ -381,6 +383,30 @@ export function archiveTemplateFamily(
   view.templateFamilies![key].archived = true;
   audit(view, ctx, `Архивирован шаблон ${head.name}`);
   return { changed: true };
+}
+
+/**
+ * «Вернуть из архива»: обратная операция к archiveTemplateFamily, то же право записи шаблонов.
+ * Семейство снова доступно для назначения и замены (последняя опубликованная версия); версии,
+ * назначения квартир, решения по версиям и коды не меняются. Повтор – успех без записи.
+ */
+export function restoreTemplateFamily(
+  view: View,
+  ctx: Ctx,
+  { objectId, familyId }: { objectId: string; familyId: string },
+) {
+  resolveTemplatesWriteScope(view, ctx.person, objectId);
+  const versions = familyVersions(view, objectId, familyId);
+  const [head] = versions;
+  const key = `${objectId}:${familyId}`;
+  // Признак архива – запись семейства; у старых сохранений он мог остаться на версиях.
+  const legacy = versions.filter((item) => item.archived === true);
+  if (!view.templateFamilies?.[key]?.archived && !legacy.length) return { changed: false };
+  touchFamily(view, head, ctx, ctx.now());
+  delete view.templateFamilies![key].archived;
+  for (const item of legacy) delete item.archived;
+  audit(view, ctx, `Возвращён из архива шаблон ${head.name}`);
+  return { changed: true, message: TEMPLATE_COMMAND_TEXTS.restored(head.name) };
 }
 
 export function deleteTemplateFamily(

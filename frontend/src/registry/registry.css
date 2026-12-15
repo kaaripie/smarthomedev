@@ -61,3 +61,17 @@
   padding: 10px 14px;
   border-radius: 8px;
 }
+
+/* Карточка квартиры без шаблона: «Назначить шаблон». */
+.assign-template {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-transparent-tertiary);
+}
+
+.assign-template-error {
+  color: var(--text-negative);
+}

@@ -13,6 +13,7 @@ import {
   texts,
 } from './apartment-rules.ts';
 import { engineerCapable } from './apartment-params.ts';
+import { assignableTemplates, withAssignedTemplate } from '../templates/assignment.ts';
 
 const IMPORT_LIMIT = 20000;
 
@@ -29,6 +30,8 @@ export interface ApartmentRequest extends ApartmentInput {
   objectId?: unknown;
   objectLabel?: unknown;
   externalId?: unknown;
+  /** Необязательный шаблон новой квартиры: последняя опубликованная версия семейства объекта. */
+  templateId?: unknown;
   expectedRevision?: number;
   fileName?: unknown;
   rows?: unknown;
@@ -150,15 +153,37 @@ export function createApartmentMethods({
         isExternalId(externalId) && !taken.has(externalId as string)
           ? (externalId as string)
           : generateExternalId(taken, random);
-      const created = row(state, object, value, id);
+      // Шаблон – по правилу назначения реестра (assign kind 'template'): та же цель, тот же
+      // снимок, в одной записи с квартирой. Право создания квартиры и назначения шаблона – одно.
+      const { templateId } = request;
+      if (templateId !== undefined && templateId !== null && typeof templateId !== 'string')
+        throw new ApiError('VALIDATION', texts.templateUnavailable);
+      const target = templateId
+        ? assignableTemplates(state, object.id).find((t) => t.id === templateId)
+        : null;
+      if (templateId && !target) throw new ApiError('VALIDATION', texts.templateUnavailable);
+      const plain = row(state, object, value, id);
+      const created = target ? withAssignedTemplate(plain, target) : plain;
       state.rows.push(created);
       bump(state);
-      audit(state, `Добавлена квартира ${created.number} (${object.label}), внешний ID ${id}`);
+      const label = target ? `${target.name} · v${target.version}` : '';
+      audit(
+        state,
+        `Добавлена квартира ${plain.number} (${object.label}), внешний ID ${id}` +
+          (target ? `, шаблон ${label}` : ''),
+      );
       save(state);
       return {
         revision: state.revision,
-        apartment: { id: created.id, number: created.number, externalId: id },
-        message: texts.added(created.number, id),
+        apartment: {
+          id: plain.id,
+          number: plain.number,
+          externalId: id,
+          ...(target ? { templateId: target.id } : {}),
+        },
+        message: target
+          ? texts.addedWithTemplate(plain.number, id, label)
+          : texts.added(plain.number, id),
       };
     },
     async previewApartmentImport(request: ApartmentRequest = {}) {

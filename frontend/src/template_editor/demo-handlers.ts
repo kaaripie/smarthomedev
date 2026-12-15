@@ -12,6 +12,7 @@ import { nextCode, physicalChannels } from './compatibility.ts';
 import { normalizeDraft, stripEmptyPinNotes, templateContentKey } from './draft-model.ts';
 import { TEMPLATE_EDITOR_REASONS as R } from './contract.ts';
 import { hasVersionDecisions } from '../templates/read-model.ts';
+import { archivedFamily } from '../templates/archive-state.ts';
 import {
   TemplateEditorError,
   resolveScope,
@@ -150,6 +151,14 @@ function view(state: CabinetState, ctx: Scope, cat: Catalog, revisionOf: Revisio
         !ctx.canEdit &&
         accessLevel(person, t.obj, 'template_assign') >= 2 &&
         hasVersionDecisions({ ...state, apartments: state.apartments || [] }, t),
+      // «Назначить квартирам»: цель назначения реестра – последняя опубликованная версия
+      // неархивного семейства; право – template_assign (как assign kind 'template').
+      assignApartments:
+        !ctx.canEdit &&
+        Boolean(t.published) &&
+        latestPublishedVersion(state, t.family, t.obj)?.id === t.id &&
+        !archivedFamily(state, t) &&
+        accessLevel(person, t.obj, 'template_assign') >= 2,
     },
     attribution: attribution(state, t),
     revision: revisionOf(state, t.id),

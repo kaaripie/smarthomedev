@@ -25,6 +25,8 @@ import { WorkBasis } from './WorkBasis.jsx';
 import { kitBadges } from './registry-view.ts';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import { AssigneeName } from './ui/Unassigned.jsx';
+import { AssignTemplate } from './registry/AssignTemplate.jsx';
+import { withoutTemplate } from './templates/assignment.ts';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -198,6 +200,12 @@ export function ApartmentPanel({
           />
         )}
         {workspace && !hasComposition && <BodyS>{emptyCompositionText}</BodyS>}
+        {workspace &&
+          !hasComposition &&
+          withoutTemplate(apartment) &&
+          model.registry.capabilities?.[role]?.template === true && (
+            <AssignTemplate model={model} role={role} apartment={apartment} />
+          )}
         {hasComposition && (
           <>
             {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}

@@ -47,7 +47,7 @@ export interface TemplateFamilyItem {
   archived: boolean;
   duplicateSource: { templateId: string; version: number; published: boolean } | null;
   attribution: TemplateAttribution;
-  /** newVersion, duplicate, rename, delete, archive. */
+  /** newVersion, duplicate, rename, delete, archive | restore. */
   allowedActions: string[];
   blockers: Record<string, TemplateBlocker>;
   versions: TemplateVersionItem[];

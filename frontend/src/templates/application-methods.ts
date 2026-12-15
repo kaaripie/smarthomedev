@@ -24,6 +24,7 @@ import {
   createTemplateVersion,
   deleteTemplateFamily,
   archiveTemplateFamily,
+  restoreTemplateFamily,
   deleteTemplateVersion,
   duplicateTemplateFamily,
   renameTemplateFamily,
@@ -209,6 +210,8 @@ export function createTemplateMethods({
       command(input, renameTemplateFamily),
     archiveTemplateFamily: async (input: OperationInput<typeof archiveTemplateFamily>) =>
       command(input, archiveTemplateFamily),
+    restoreTemplateFamily: async (input: OperationInput<typeof restoreTemplateFamily>) =>
+      command(input, restoreTemplateFamily),
     deleteTemplateFamily: async (input: OperationInput<typeof deleteTemplateFamily>) =>
       command(input, deleteTemplateFamily),
     deleteTemplateVersion: async (input: OperationInput<typeof deleteTemplateVersion>) =>

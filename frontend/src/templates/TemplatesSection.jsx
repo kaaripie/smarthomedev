@@ -13,6 +13,7 @@ import { configDiff, reportRows } from './report.ts';
 import { PUBLISH_TEXTS } from './publish.ts';
 import { DECISION_TEXTS } from './decisions.ts';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
+import { AssignApartmentsDialog } from './AssignApartmentsDialog.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
 import { DeliveryBadge, KitStatusBadges } from '../KitStatusBadges.jsx';
@@ -30,6 +31,7 @@ export const EDITOR_ACTIONS = Object.freeze([
   'publish',
   'report',
   'decisions',
+  'assign',
 ]);
 let reportCatalog = null;
 
@@ -89,6 +91,7 @@ export function TemplatesSection({
   const [listEpoch, setListEpoch] = useState(0);
   const [importReview, setImportReview] = useState(null);
   const [applied, setApplied] = useState(null);
+  const [assigning, setAssigning] = useState(null);
   const fileInput = useRef(null);
   const identity = { role, actorId, objectId };
 
@@ -124,6 +127,7 @@ export function TemplatesSection({
       }
       if (type === 'report') return openReport(id, draft);
       if (type === 'decisions') return openDecisions(id);
+      if (type === 'assign') return setAssigning(id);
       if (type === 'deleteDraft') {
         const list = await api.listTemplateFamilies(identity);
         const found = previousPublished(list, id);
@@ -349,6 +353,20 @@ export function TemplatesSection({
         data-testid="templates-import-input"
         onChange={readImportFiles}
       />
+      {assigning && (
+        <AssignApartmentsDialog
+          api={api}
+          identity={identity}
+          templateId={assigning}
+          onClose={() => setAssigning(null)}
+          onDone={(message) => {
+            setAssigning(null);
+            setToast(message);
+            // Квартиры версии изменились: шапка перечитывает capabilities.
+            setEditorEpoch((value) => value + 1);
+          }}
+        />
+      )}
       {importReview && (
         <TemplatesDialog
           id="templates-import"

@@ -15,6 +15,8 @@ export interface TemplateEditorCapabilities {
   newVersion: boolean;
   /** В схеме есть, клиент не проверяет. */
   versionDecisions?: boolean;
+  /** «Назначить квартирам»: последняя опубликованная версия, не архив, право template_assign. */
+  assignApartments?: boolean;
 }
 
 /** Строка «Последнее сохранённое изменение» (attribution в template_editor/access.ts). */

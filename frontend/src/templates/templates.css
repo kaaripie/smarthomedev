@@ -245,3 +245,22 @@
 .templates-muted {
   color: var(--text-secondary, #5c5c5c);
 }
+
+/* «Назначить квартирам» в редакторе опубликованной версии. */
+.templates-assign-list {
+  display: grid;
+  max-height: min(420px, 50vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.templates-assign-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--surface-transparent-tertiary);
+}
+
+.templates-assign-row:last-child {
+  border-bottom: 0;
+}

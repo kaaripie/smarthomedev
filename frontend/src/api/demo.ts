@@ -10,7 +10,11 @@ import type {
 } from '../types/domain.ts';
 import { safePointReason } from './pairing-pause.ts';
 import { longPauseDeadline } from './production-calendar.ts';
-import { archivedFamily } from '../templates/archive-state.ts';
+import {
+  assignableTemplates,
+  latestPublishedTemplates,
+  withAssignedTemplate,
+} from '../templates/assignment.ts';
 import { roles, workers, can, stages, delivery } from '../domain.ts';
 import {
   assembledWorker,
@@ -48,18 +52,6 @@ export class ApiError extends Error {
     super(message);
     this.code = code;
   }
-}
-
-function templateOptions(state: CabinetState) {
-  const latest = new Map<string, Template>();
-  for (const t of state.templates) {
-    const key = `${t.obj}:${t.family}`;
-    if (t.published && (!latest.has(key) || latest.get(key)!.version < t.version))
-      latest.set(key, t);
-  }
-  return [...latest.values()].map((t): Template & { archived?: boolean } =>
-    archivedFamily(state, t) ? { ...t, archived: true } : t,
-  );
 }
 
 /**
@@ -277,7 +269,7 @@ export function createDemoApi(storage: KeyValueStorage) {
         objectId: 'o1',
         objectLabel: 'Объект 1 · Демонстрационный объект',
         rows,
-        templates: templateOptions(state),
+        templates: latestPublishedTemplates(state),
         workers,
         roles,
         stages,
@@ -310,7 +302,7 @@ export function createDemoApi(storage: KeyValueStorage) {
         );
       const list =
         kind === 'template'
-          ? templateOptions(state).filter((t) => t.obj === objectId && !t.archived)
+          ? assignableTemplates(state, objectId)
           : objectTechnicians(state, objectId);
       if (kind === 'worker' && !targetId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       const clearing = ['release-worker', 'clear-template'].includes(kind);
@@ -404,14 +396,7 @@ export function createDemoApi(storage: KeyValueStorage) {
             }
             return next;
           }
-          return {
-            ...row,
-            tpl: target!.id,
-            version: target!.version,
-            snapshot: clone(target as Template),
-            started: false,
-            paused: false,
-          };
+          return withAssignedTemplate(row, target as Template);
         });
         if (kind === 'worker') {
           // Штатное переназначение: исполнитель открытой обычной заявки следует за строкой и
