@@ -62,6 +62,7 @@ export const applicationRoutes = Object.freeze({
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
   updateApartmentParams: '/commands/update-apartment-params',
+  deleteApartment: '/commands/delete-apartment',
   startDevicePairing: '/commands/start-device-pairing',
   stopDevicePairing: '/commands/stop-device-pairing',
   rejectPairedDevice: '/commands/reject-paired-device',

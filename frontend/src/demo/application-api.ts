@@ -37,6 +37,8 @@ import {
   createApartmentParamsMethods,
   engineerCapable,
 } from '../registry/apartment-params.ts';
+import { createApartmentDeleteMethods } from '../registry/apartment-delete.ts';
+import { OBJECT_ARCHIVED, objectLifecycleTexts } from '../users_object/object-lifecycle.ts';
 import { finishFlowAdapter } from '../api/device-pairing.ts';
 import { createDemoDevicePairingApi, createDemoPairingGateway } from './device-pairing-demo.ts';
 import { createAssemblyFinishApi } from '../assembly_finish/demo-api.ts';
@@ -202,7 +204,11 @@ export function createDemoApplicationApi(
     ...deps,
     assemblyBlocker: serviceAssemblyBlocker,
   });
-  const apartments = { ...createApartmentMethods(deps), ...createApartmentParamsMethods(deps) };
+  const apartments = {
+    ...createApartmentMethods(deps),
+    ...createApartmentParamsMethods(deps),
+    ...createApartmentDeleteMethods(deps),
+  };
   // Сброс Hn каскадом: привязки и результаты UC-08 зависимых приборов, итоговые проверки/упаковка.
   const headBinding = createHeadBindingDemoMethods({
     ...deps,
@@ -377,7 +383,8 @@ export function createDemoApplicationApi(
             versionDecision: engineerCapable({ roles: person.roles }),
             // UC-02 и «Параметры квартиры»: право инженера по всем ролям аккаунта в доступном
             // объекте, а не по основной роли сессии (v8.12 allow('engineer')).
-            apartments: engineerCapable({ roles: person.roles }),
+            // В архивном объекте (Р-04) заводить квартиры нельзя.
+            apartments: engineerCapable({ roles: person.roles }) && obj.archived !== true,
           },
         },
         session: {
@@ -424,6 +431,11 @@ export function createDemoApplicationApi(
       const { state, request, objectId, person } = resolve(input);
       const obj = state.objects.find((item) => item.id === objectId);
       if (obj?.type !== 'apt') throw missing();
+      // Р-04: в архивном объекте состав квартир не меняется (параметры – по правилам квартиры).
+      if (obj.archived === true && name !== 'updateApartmentParams')
+        throw Object.assign(new ApiError('BLOCKED', objectLifecycleTexts.archived), {
+          reason: OBJECT_ARCHIVED,
+        });
       // Журнал v8.12 пишет имя объекта (O().name), а не подпись реестра. roles — из учётной
       // записи сессии; присланные в теле roles затираются.
       return method({ ...request, roles: [...person.roles], objectLabel: obj.name });

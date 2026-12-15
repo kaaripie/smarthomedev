@@ -15,7 +15,12 @@ export const WORKSPACE_STAGE_KEYS = [
 export type WorkspaceStageKey = (typeof WORKSPACE_STAGE_KEYS)[number];
 
 /** Действия уровня квартиры. */
-export const WORKSPACE_ROW_ACTIONS = ['editParameters', 'pause', 'resume'] as const;
+export const WORKSPACE_ROW_ACTIONS = [
+  'editParameters',
+  'deleteApartment',
+  'pause',
+  'resume',
+] as const;
 export type WorkspaceRowAction = (typeof WORKSPACE_ROW_ACTIONS)[number];
 
 /** Действия уровня позиции. */

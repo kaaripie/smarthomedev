@@ -39,6 +39,14 @@ import {
 import { messages, validEmail, validPhone } from './texts.ts';
 import { createTeamMethods } from './team-methods.ts';
 import { teamUi } from './team-texts.ts';
+import {
+  OBJECT_ARCHIVED,
+  OBJECT_HAS_SHIPPED,
+  OBJECT_NOTHING_SHIPPED,
+  objectLifecycle,
+  objectLifecycleTexts,
+  removeObject,
+} from './object-lifecycle.ts';
 
 const clone = <T>(value: T): T => structuredClone(value);
 const REGISTRY_ROLES: Role[] = ['admin', 'rp', 'engineer', 'tech'];
@@ -93,7 +101,13 @@ export const primaryRoleOf = (account: Person | null | undefined) =>
 export const registryRoleOf = (account: Person | null | undefined) =>
   account?.active ? REGISTRY_ROLES.find((role) => account.roles.includes(role)) || null : null;
 
-const objectView = (o: CabinetObject) => ({ id: o.id, name: o.name, type: o.type });
+// archived – только у объекта в архиве (Р-04), у действующего поля нет.
+const objectView = (o: CabinetObject) => ({
+  id: o.id,
+  name: o.name,
+  type: o.type,
+  ...(o.archived === true ? { archived: true } : {}),
+});
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 // Фиктивная запись эмулятора; боевой сервер отдаёт реальные метаданные без токенов.
@@ -114,6 +128,9 @@ export function createUsersObjectMethods({
 }) {
   const fail: UsersFail = (code, message, details) =>
     Object.assign(new ApiError(code, message), details ? { details } : {});
+  // Отказ 409 с предметной причиной (reason) для HTTP-стенда и Go-сервера.
+  const refuse = (code: string, message: string, reason: string, details?: unknown) =>
+    Object.assign(fail(code, message, details), { reason });
 
   function scope(state: CabinetState, input: UsersInput = {}): UsersCtx {
     ensureUsersObjectState(state);
@@ -371,7 +388,11 @@ export function createUsersObjectMethods({
             customer: object.customer || '',
             integrator: object.integrator || DEMO_INTEGRATOR,
           },
-          editable: ctx.me.roles.includes('admin'),
+          editable: ctx.me.roles.includes('admin') && object.archived !== true,
+          // Р-04: удаление или архив – действие выбирает сервер по отгруженным квартирам.
+          lifecycle: objectLifecycle(ctx.state, object, {
+            admin: Boolean(ctx.me.active && ctx.me.roles.includes('admin')),
+          }),
           ...(ctx.me.roles.includes('dev') && object.type === 'apt'
             ? {
                 residentContact: organizationContact(ctx.state, object) || {
@@ -394,6 +415,8 @@ export function createUsersObjectMethods({
           return object;
         },
         (ctx, object, state) => {
+          if (object.archived === true)
+            throw refuse('BLOCKED', objectLifecycleTexts.archived, OBJECT_ARCHIVED);
           const fields = objectFields(input);
           if (
             state.objects.some(
@@ -432,6 +455,59 @@ export function createUsersObjectMethods({
           setOrganizationContact(state, object, c);
           audit(state, ctx, 'Обновлены контакты организации для жителей');
           return { residentContact: c };
+        },
+      );
+    },
+
+    // Р-04: объект без отгруженных квартир удаляется вместе с квартирами и шаблонами.
+    async deleteObject(input: UsersInput = {}) {
+      return command(
+        input,
+        (ctx) => {
+          const object = objectScope(ctx);
+          if (!ctx.me.roles.includes('admin')) throw fail('FORBIDDEN', 'Нет права на операцию');
+          return object;
+        },
+        (ctx, object, state) => {
+          const { shipped } = objectLifecycle(state, object, { admin: true });
+          if (shipped)
+            throw refuse('BLOCKED', objectLifecycleTexts.hasShipped(shipped), OBJECT_HAS_SHIPPED, {
+              shipped,
+            });
+          const removed = removeObject(state, object.id);
+          audit(state, ctx, objectLifecycleTexts.auditDeleted(object.name, removed.apartments));
+          return {
+            objectId: object.id,
+            deleted: true,
+            apartments: removed.apartments,
+            message: objectLifecycleTexts.deleted(object.name),
+          };
+        },
+      );
+    },
+
+    // Р-04: объект с отгруженными квартирами – только архив.
+    async archiveObject(input: UsersInput = {}) {
+      return command(
+        input,
+        (ctx) => {
+          const object = objectScope(ctx);
+          if (!ctx.me.roles.includes('admin')) throw fail('FORBIDDEN', 'Нет права на операцию');
+          return object;
+        },
+        (ctx, object, state) => {
+          if (object.archived === true)
+            throw refuse('BLOCKED', objectLifecycleTexts.archived, OBJECT_ARCHIVED);
+          const { shipped } = objectLifecycle(state, object, { admin: true });
+          if (!shipped)
+            throw refuse('BLOCKED', objectLifecycleTexts.nothingShipped, OBJECT_NOTHING_SHIPPED);
+          object.archived = true;
+          object.archivedAt = new Date().toISOString();
+          audit(state, ctx, objectLifecycleTexts.auditArchived(object.name, shipped));
+          return {
+            object: objectView(object),
+            message: objectLifecycleTexts.archivedDone(object.name),
+          };
         },
       );
     },

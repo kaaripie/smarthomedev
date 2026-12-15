@@ -13,6 +13,9 @@ import './templates/layout-notices.css';
 import { ServicePanel } from './shipments_service/ServicePanel.jsx';
 import { WorkArchiveLink } from './archive/WorkArchive.jsx';
 import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
+import { DeleteApartmentDialog } from './registry/DeleteApartmentDialog.jsx';
+import { DangerButton } from './DangerButton.jsx';
+import { deleteApartmentTexts } from './registry/apartment-delete.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
@@ -43,6 +46,7 @@ export function ApartmentPanel({
 }) {
   const heading = useRef(null);
   const [params, setParams] = useState(false);
+  const [removal, setRemoval] = useState(false);
   const {
     data: workspace,
     error,
@@ -51,6 +55,8 @@ export function ApartmentPanel({
   } = useApartmentWorkspace(model, apartment.id);
   const actorId = model.registry.session.actorId;
   const editable = workspace?.allowedActions.includes('editParameters');
+  // Р-03: кнопку удаления выдаёт только сервер (К1, К2, право инженера).
+  const deletable = workspace?.allowedActions.includes('deleteApartment');
   const sessionAction = apartment.paused ? 'resume' : 'pause';
   // В доработке паузой и продолжением управляет блок «Доработка» (свои кнопки и причина).
   const manualRework = workspace?.workBasis?.some((item) => item.kind === 'rework');
@@ -153,6 +159,14 @@ export function ApartmentPanel({
                 text="Параметры квартиры"
                 disabled={model.busy}
                 onClick={() => setParams(true)}
+              />
+            )}
+            {deletable && (
+              <DangerButton
+                size="s"
+                text={deleteApartmentTexts.action}
+                disabled={model.busy}
+                onClick={() => setRemoval(true)}
               />
             )}
             <Button size="s" view="secondary" text="Вернуться в реестр" onClick={onClose} />
@@ -275,6 +289,25 @@ export function ApartmentPanel({
           onClose={() => setParams(false)}
           onDone={(message) => {
             setParams(false);
+            toast?.(message);
+          }}
+        />
+      )}
+      {removal && deletable && (
+        <DeleteApartmentDialog
+          key={`${apartment.id}:${model.registry.revision}`}
+          apartment={apartment}
+          revision={model.registry.revision}
+          role={role}
+          run={model.runApi}
+          onClose={() => setRemoval(false)}
+          onFailed={() => {
+            setRemoval(false);
+            model.refresh();
+          }}
+          onDone={(message) => {
+            setRemoval(false);
+            onClose();
             toast?.(message);
           }}
         />

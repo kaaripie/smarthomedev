@@ -36,7 +36,9 @@ const access = (names: string[]): Fields => ({
     object(v) &&
     Object.entries(v).every(([k, text]) => names.includes(k) && string(text) && !!text),
 });
-const rowAccess = ['editParameters', 'pause', 'resume'];
+const rowAccess = ['editParameters', 'deleteApartment', 'pause', 'resume'];
+// Действия квартиры, а не этапов: допустимы и в карточке без живого состава (К1 без шаблона).
+const recordActions = ['editParameters', 'deleteApartment'];
 const blockerCodes = [
   'UNKNOWN_ACTOR',
   'NOT_FOUND',
@@ -278,7 +280,7 @@ export function workspaceMatches(
       Object.values(dto.stages).some((s) =>
         s.allowedActions.some((a: string) => !['downloadKit', 'downloadSeal'].includes(a)),
       ) ||
-      dto.allowedActions.some((a) => a !== 'editParameters'))
+      dto.allowedActions.some((a) => !recordActions.includes(a)))
   )
     return false;
   if (['dev', 'manager'].includes(session.role) && dto.allowedActions.length) return false;

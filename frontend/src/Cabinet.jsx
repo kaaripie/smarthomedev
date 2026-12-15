@@ -15,6 +15,7 @@ import { parseTemplateEditorRoute } from './template_editor/TemplateEditorRoute.
 import { AllPeoplePage } from './users_object/AllPeoplePage.jsx';
 import { UsersPage } from './users_object/UsersPage.jsx';
 import { AddObjectDialog, ObjectInfoPage } from './users_object/ObjectInfoPage.jsx';
+import { objectLifecycleTexts } from './users_object/object-lifecycle.ts';
 import { ProfilePage } from './users_object/ProfilePage.jsx';
 import './cabinet.css';
 
@@ -287,7 +288,10 @@ export function Cabinet({ RegistrySection }) {
                 value={objectId || ''}
                 placeholder={workspace.objectPlaceholder || 'Выберите объект'}
                 items={[
-                  ...workspace.objects.map((o) => ({ value: o.id, label: o.name })),
+                  ...workspace.objects.map((o) => ({
+                    value: o.id,
+                    label: o.archived ? objectLifecycleTexts.archivedOption(o.name) : o.name,
+                  })),
                   ...(workspace.canCreateObject
                     ? [{ value: '+', label: '＋ Добавить объект' }]
                     : []),
@@ -450,7 +454,19 @@ export function Cabinet({ RegistrySection }) {
             ) : page === 'users' ? (
               <UsersPage {...pageProps} onOpenAllPeople={allPeopleAllowed ? openAllPeople : null} />
             ) : page === 'info' ? (
-              <ObjectInfoPage {...pageProps} />
+              <ObjectInfoPage
+                {...pageProps}
+                onArchived={(result) => {
+                  notify(result.message, { view: 'positive' });
+                  refresh();
+                }}
+                onRemoved={(result) => {
+                  notify(result.message, { view: 'positive' });
+                  // Р-04: удалённого объекта больше нет – переход на первый доступный.
+                  const next = workspace.objects.find((item) => item.id !== result.objectId);
+                  navigate(next?.id || '', next?.type === 'hotel' ? 'info' : 'apartments');
+                }}
+              />
             ) : page === 'templates' ? (
               <TemplatesSection
                 {...ctx}

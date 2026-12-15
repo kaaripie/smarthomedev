@@ -114,7 +114,12 @@ export function migrateRegistryState(
     !Array.isArray(state.rows) ||
     state.rows.some((row) => !record(row)) ||
     new Set(state.rows.map((row) => row.id)).size !== state.rows.length ||
-    !seed.every((row) => state.rows.some((item) => item.id === row.id)) ||
+    // Р-03/Р-04: удалённая квартира демо-набора помечена в deletedApartmentIds – это не порча.
+    !seed.every(
+      (row) =>
+        state.rows.some((item) => item.id === row.id) ||
+        (Array.isArray(state.deletedApartmentIds) && state.deletedApartmentIds.includes(row.id)),
+    ) ||
     (state.schema === 1 && state.rows.length !== seed.length) ||
     // UC-02: сверх демо-набора допускаются только квартиры, созданные добавлением/импортом.
     state.rows.some(

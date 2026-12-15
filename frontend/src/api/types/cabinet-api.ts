@@ -14,6 +14,7 @@ import type { residentInvitationRequestFields } from '../../resident/routes.ts';
 import type { serviceRequestFields } from '../../shipments_service/service-routes.ts';
 import type { shipmentRequestFields } from '../../shipments_service/shipment-routes.ts';
 import type { apartmentParamsRequestFields } from '../../registry/apartment-params.ts';
+import type { deleteApartmentRequestFields } from '../../registry/apartment-delete.ts';
 import type {
   PackingPhotoQuery,
   StagePackingPhotoInput,
@@ -59,6 +60,7 @@ export type DeclaredRequests = FieldMap<typeof usersObjectRequestFields> &
   FieldMap<typeof serviceRequestFields> &
   FieldMap<typeof shipmentRequestFields> & {
     updateApartmentParams: FieldsRequest<typeof apartmentParamsRequestFields>;
+    deleteApartment: FieldsRequest<typeof deleteApartmentRequestFields>;
     getApartmentWorkspace: ApartmentWorkspaceRequest;
     getApartmentArchive: { objectId?: string; rowId?: string };
     getManualReturn: { objectId?: string; rowId?: string };

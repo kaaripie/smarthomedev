@@ -1,0 +1,18 @@
+/* Окно подтверждения: только ширина и раскладка; поверхность – .cab-modal. */
+.cab-confirm {
+  width: min(480px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cab-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cab-confirm-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}

@@ -17,7 +17,7 @@ const spec = {
       account: '{ id, displayName, email, initials, roles, roleLabels, side, active }',
       role: 'основная роль: admin > rp > engineer > tech > dev > manager',
       registryRole: "'admin'|'rp'|'engineer'|'tech'|null – роль для операций реестра",
-      objects: "Array<{ id, name, type: 'apt'|'hotel' }>",
+      objects: "Array<{ id, name, type: 'apt'|'hotel', archived?: true }>",
       objectId: 'запрошенный objectId (как есть)',
       selectedObjectId: 'objectId, если доступен, иначе null – никогда не подменяется',
       defaultObjectId: 'первый доступный объект или null (подсказка оболочке)',
@@ -76,7 +76,9 @@ const spec = {
     roles: all,
     response: {
       object: '{ id, name, type, address, customer, integrator }',
-      editable: 'boolean – только Администратор',
+      editable: 'boolean – только Администратор, объект не в архиве',
+      lifecycle:
+        "{ archived, apartments, shipped, actions: Array<'deleteObject'|'archiveObject'> } – Р-04",
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
     rules: ['Нет доступа к объекту – FORBIDDEN без данных.'],
@@ -151,6 +153,41 @@ const spec = {
     rules: [
       'Проверки как у updateObjectInfo; «Идентификатор уже занят, откройте окно заново».',
       'После создания оболочка переходит на объект и страницу page.',
+    ],
+  },
+  deleteObject: {
+    tag: 'objects',
+    summary: 'Удалить объект без отгруженных квартир (Р-04)',
+    roles: ['admin'],
+    response: {
+      objectId: 'string',
+      deleted: 'true',
+      apartments: 'integer – удалено квартир',
+      message: 'string',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
+    rules: [
+      'Отгруженная квартира (К9–К14) есть – 409, reason OBJECT_HAS_SHIPPED, details { shipped }; ничего не удаляется.',
+      'Удаляются квартиры объекта, их заявки и приглашения, шаблоны, отгрузки, доступ сотрудников к объекту. Журналы аудита и архив работ сохраняются.',
+      'Аудит: «Удалён объект <имя> (квартир: N)». После удаления оболочка переходит на первый доступный объект.',
+    ],
+  },
+  archiveObject: {
+    tag: 'objects',
+    summary: 'Перевести в архив объект с отгруженными квартирами (Р-04)',
+    roles: ['admin'],
+    response: {
+      object: '{ id, name, type, archived: true }',
+      message: 'string',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
+    rules: [
+      'Отгруженных квартир нет – 409, reason OBJECT_NOTHING_SHIPPED: такой объект удаляется.',
+      'Объект уже в архиве – 409, reason OBJECT_ARCHIVED. Выхода из архива нет.',
+      'В архиве: объект и квартиры читаются, работы и сервис по квартирам продолжаются; updateObjectInfo, создание, импорт и удаление квартир – 409 OBJECT_ARCHIVED.',
+      'Аудит: «Объект <имя> переведён в архив (отгружено квартир: N)».',
     ],
   },
   listEmployees: {

@@ -902,6 +902,8 @@ export interface CabinetState {
   residentAudit?: ResidentAuditEntry[];
   /** Квартиры в форме прототипа (= rows) для read-model «Шаблоны». */
   apartments?: Row[];
+  /** Р-03/Р-04: id удалённых квартир (демо-набор сверяется с ними при чтении). */
+  deletedApartmentIds?: string[];
   workSequence?: number;
   serviceSequence?: number;
   /** Ключи идемпотентности создания заявок: `${actorId}:${key}` → id заявки. */

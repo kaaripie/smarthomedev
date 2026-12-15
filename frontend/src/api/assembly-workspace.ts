@@ -37,6 +37,7 @@ import {
 import { headControls, finishControls, deviceControls } from './workspace-controls.ts';
 import { serviceAssemblyContext } from './service-assembly.ts';
 import { canEditApartmentParams } from '../registry/apartment-params.ts';
+import { canDeleteApartment } from '../registry/apartment-delete.ts';
 import { workerAssignCapable } from '../users_object/rules.ts';
 import { returnEligible, reworkAuthor, reworkBlocker } from '../returns/manual-return.ts';
 import { startBlocker } from '../change_work/rules.ts';
@@ -264,6 +265,16 @@ function buildWorkspace(
     })
   )
     permit(access, 'editParameters');
+  // Р-03: удалить квартиру может инженер, только в К1 и К2; в архивном объекте (Р-04) – нет.
+  if (
+    state.objects?.find((item) => item.id === row.obj)?.archived !== true &&
+    canDeleteApartment(row, {
+      roles: person?.roles || [],
+      objectId: row.obj,
+      services: state.services,
+    })
+  )
+    permit(access, 'deleteApartment');
   if (frozen) {
     if (!saved) return dto;
     dto.current = 'packing';
