@@ -20,7 +20,7 @@ test('Архив работ: фильтр по итогу, выгрузка и �
   await expect(date).toHaveValue('');
   await expect(item('SRV-101')).toBeVisible();
   await expect(modal.getByRole('combobox', { name: 'Тип', exact: true })).toBeDisabled();
-  await pickSelect(modal, 'Итог', 'Отклонена');
+  await pickSelect(modal, 'Статус', 'Отклонена');
   await expect(item('SRV-101')).toHaveCount(0);
   await item('SRV-102').click();
   await expect(modal.getByRole('region', { name: 'Подробности SRV-102' })).toContainText(

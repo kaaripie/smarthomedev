@@ -37,28 +37,47 @@
   width: 100%;
   min-width: 66rem;
 }
-.work-archive .table-wrap td {
+/* Короткие столбцы – по содержимому, без переносов; остаток ширины – «Основание». */
+.work-archive .table-wrap :is(th, td) {
+  white-space: nowrap;
+  vertical-align: top;
+}
+.work-archive .table-wrap :is(th, td):last-child {
+  width: 100%;
+  min-width: 18rem;
+  white-space: normal;
+}
+.work-archive .work-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.work-archive .work-nowrap {
+  white-space: nowrap;
+}
+.work-archive .work-basis-cell {
   white-space: pre-line;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.work-archive .work-fact {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--cab-control-space);
 }
 .work-archive .table-wrap tbody tr:is(:hover, :focus-within) > td {
   background: var(--surface-transparent-secondary);
 }
-.work-archive .table-wrap tbody td:first-child button[aria-expanded] {
+.work-archive .table-wrap tbody td button[aria-expanded] {
   --plasma-button-font-size: var(--plasma-typo-body-s-font-size);
   --plasma-button-line-height: var(--plasma-typo-body-s-line-height);
+  --plasma-button-padding: 0;
+  /* Кнопка xxs выше строки Body S: подпись выравнивается по первой строке соседних ячеек. */
+  margin-block: calc((var(--plasma-typo-body-s-line-height) - 1.5rem) / 2);
   font-size: inherit;
   line-height: inherit;
 }
-.work-archive .table-wrap :is(th, td):is(:nth-child(3), :nth-child(7)) {
-  width: 20%;
-}
-.work-archive .table-wrap time {
+.work-archive .work-stamp {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.work-archive .table-wrap small {
-  display: block;
-  font-size: var(--plasma-typo-body-xs-font-size);
-  line-height: var(--plasma-typo-body-xs-line-height);
 }

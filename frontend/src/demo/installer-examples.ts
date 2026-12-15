@@ -339,6 +339,7 @@ function seedManualRework(state: CabinetState) {
     initialWorker: row.worker as string,
     status: 'Активен',
     basis: DEMO_REWORK_BASIS,
+    place: 'Стенд',
     worker: row.worker as string,
     previousConfig: { tpl: row.tpl, version: row.version, snapshot: clone(row.snapshot) },
     by: 'rp',

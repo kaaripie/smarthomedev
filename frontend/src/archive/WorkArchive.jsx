@@ -1,13 +1,13 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState, useId } from 'react';
-import { BodyS, BodyXS, Button, H4, TextField } from '@salutejs/sdds-serv';
+import { Badge, BodyS, BodyXS, Button, H4, Link, TextField } from '@salutejs/sdds-serv';
 import { Heading } from '../users_object/common.jsx';
 import '../users_object/users-object.css';
 import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { downloadBytes } from '../registry/download.ts';
 import { cabinetHash } from '../cabinet-route.ts';
-import { filterWorkRecords, workArchiveRoles, workColumns } from './work-records.ts';
+import { filterWorkRecords, isWorkClosed, workArchiveRoles, workColumns } from './work-records.ts';
 import { workArchiveBytes } from './work-report.ts';
 import { WorkDatePicker } from './WorkDatePicker.jsx';
 import './work-grid.css';
@@ -24,20 +24,22 @@ const moscow = new Intl.DateTimeFormat('ru-RU', {
   hour: '2-digit',
   minute: '2-digit',
 });
-function stamp(value) {
-  if (!value) return <BodyS>Нет данных</BodyS>;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
-    return <BodyS>{value.split('-').reverse().join('.')}</BodyS>;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return <BodyS>{value}</BodyS>;
-  const [day, clock] = moscow.format(date).split(', ');
+// Дата и время по Москве одной строкой; пустое значение – подпись состояния.
+function stamp(label, value, missing) {
+  const text = !value
+    ? missing
+    : /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value.split('-').reverse().join('.')
+      : Number.isNaN(Date.parse(value))
+        ? value
+        : moscow.format(new Date(value));
   return (
-    <time dateTime={value}>
-      <BodyS as="span">{day}</BodyS>
-      <BodyXS className="work-secondary">{clock} МСК</BodyXS>
-    </time>
+    <BodyS as="span" className="work-stamp">
+      {label}: {value ? <time dateTime={value}>{text}</time> : text}
+    </BodyS>
   );
 }
+const statusView = { Открыта: 'warning', Выполнена: 'positive', Отклонена: 'negative' };
 export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const [params, setParams] = useState(query),
     [data, setData] = useState(null),
@@ -123,44 +125,96 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           .filter(Boolean),
       ),
     ].sort();
-  const col = (id, label) => ({
-    id,
-    label,
-    renderCell: (_, r) => <BodyS>{r[id] || 'Нет данных'}</BodyS>,
-  });
   const columns = [
     {
       id: 'number',
       label: 'Квартира',
+      renderCell: (_, r) =>
+        isWorkClosed(r) ? (
+          <BodyS className="work-nowrap">{r.number}</BodyS>
+        ) : (
+          <Link
+            view="accent"
+            href={cabinetHash(objectId, 'apartments') + '/' + encodeURIComponent(r.rowId)}
+            aria-label={'Открыть квартиру ' + r.number}
+            className="work-nowrap"
+          >
+            {r.number}
+          </Link>
+        ),
+    },
+    {
+      id: 'id',
+      label: 'Работа',
       renderCell: (_, r) => (
-        <Button
-          size="xxs"
-          view="clear"
-          text={r.number}
-          aria-label={'Раскрыть ' + r.id + ' · квартира ' + r.number}
-          aria-expanded={expanded === key(r)}
-          aria-controls={expanded === key(r) ? details : undefined}
-          onClick={() => setExpanded(expanded === key(r) ? '' : key(r))}
+        <div className="work-stack">
+          <Button
+            size="xxs"
+            view="clear"
+            text={r.id}
+            aria-label={'Раскрыть ' + r.id + ' · квартира ' + r.number}
+            aria-expanded={expanded === key(r)}
+            aria-controls={expanded === key(r) ? details : undefined}
+            onClick={() => setExpanded(expanded === key(r) ? '' : key(r))}
+          />
+          <BodyXS className="work-secondary work-nowrap">Место: {r.place || 'не указано'}</BodyXS>
+        </div>
+      ),
+    },
+    {
+      id: 'mode',
+      label: 'Тип',
+      renderCell: (_, r) => <BodyS className="work-nowrap">{r.mode || 'Нет данных'}</BodyS>,
+    },
+    {
+      id: 'outcome',
+      label: 'Статус',
+      renderCell: (_, r) => (
+        <Badge
+          size="s"
+          appearance="transparent"
+          view={statusView[r.outcome] || 'default'}
+          text={r.outcome || 'Нет данных'}
         />
       ),
     },
-    col('mode', 'Тип'),
-    col('basis', 'Основание'),
     {
       id: 'author',
       label: 'Участники',
       renderCell: (_, r) => (
-        <div>
+        <div className="work-stack work-nowrap">
           <BodyS>Инициатор: {r.author || 'Нет данных'}</BodyS>
-          <BodyXS className="work-secondary">Исполнитель: {r.currentWorker || 'Нет данных'}</BodyXS>
+          <BodyXS className="work-secondary">
+            Исполнитель: {r.currentWorker || 'не назначен'}
+          </BodyXS>
         </div>
       ),
     },
-    { id: 'started', label: 'Начало', renderCell: (_, r) => stamp(r.started) },
-    { id: 'finished', label: 'Конец', renderCell: (_, r) => stamp(r.finished) },
-    col('workList', 'Объём работ'),
-    col('types', 'Вид работ'),
-    col('outcome', 'Итог'),
+    {
+      id: 'period',
+      label: 'Период, МСК',
+      renderCell: (_, r) => (
+        <div className="work-stack work-nowrap">
+          {stamp('Начало', r.started, 'не начата')}
+          {stamp('Конец', r.finished, isWorkClosed(r) ? 'нет данных' : 'не завершена')}
+        </div>
+      ),
+    },
+    {
+      id: 'basis',
+      label: 'Основание',
+      renderCell: (_, r) => (
+        <div className="work-stack work-basis-cell">
+          <BodyS>{r.basis || 'Основание не указано'}</BodyS>
+          {isWorkClosed(r) && (r.workList || r.outcome === 'Выполнена') && (
+            <div className="work-fact" role="group" aria-label="Фактический объём">
+              <BodyXS className="work-secondary">Фактический объём</BodyXS>
+              <BodyS>{r.workList || 'Нет данных'}</BodyS>
+            </div>
+          )}
+        </div>
+      ),
+    },
   ];
   function save() {
     try {
@@ -194,7 +248,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           onChange={(e) => change('apartment', e.target.value)}
         />
         {select('type', 'Тип', external ? ['service'] : Object.keys(labels))}
-        {select('outcome', 'Итог', choices('outcome'))}
+        {select('outcome', 'Статус', choices('outcome'))}
         {['from', 'to'].map((k) => (
           <WorkDatePicker
             key={k}

@@ -5,6 +5,8 @@ import {
   workArchiveView,
   archiveResponseMatches,
   filterWorkRecords,
+  isWorkClosed,
+  workColumns,
 } from './work-records.ts';
 import { workArchiveBytes } from './work-report.ts';
 import { readXlsxZip } from '../registry/xlsx-read.ts';
@@ -144,4 +146,23 @@ test('демо-команды атомарно дополняют архив, з
   assert.ok((await api.getWorkArchive(input)).records.every((r) => r.mode === 'Сервис'));
   await api.switchDemoAccount({ actorId: 'w1' });
   await assert.rejects(api.getWorkArchive(input), { code: 'FORBIDDEN' });
+});
+test('статус работы: открыта только «Открыта», подписи выгрузки совпадают с таблицей', () => {
+  const records = collectWorkRecords(make());
+  const byId = Object.fromEntries(records.map((r) => [r.id, r]));
+  assert.equal(isWorkClosed(byId['SRV-103']), false);
+  for (const id of ['SRV-101', 'SRV-102', 'RET-demo']) assert.equal(isWorkClosed(byId[id]), true);
+  assert.equal(
+    byId['SRV-101'].workList,
+    'Сценарий перенастроен, связанные проверки пройдены повторно.',
+  );
+  assert.equal(byId['SRV-101'].place, 'Стенд');
+  for (const [key, label] of Object.entries({
+    mode: 'Тип',
+    outcome: 'Статус',
+    basis: 'Основание',
+    place: 'Место проведения',
+    workList: 'Фактический объём',
+  }))
+    assert.equal(workColumns[key], label);
 });

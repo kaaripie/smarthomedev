@@ -6,13 +6,13 @@ export const workColumns = {
   id: 'Запись',
   objectName: 'Объект',
   number: 'Квартира',
-  mode: 'Режим',
+  mode: 'Тип',
   author: 'Инициатор',
   roleName: 'Роль инициатора',
   organization: 'Организация',
   at: 'Дата перевода',
-  basis: 'Обоснование',
-  place: 'Место',
+  basis: 'Основание',
+  place: 'Место проведения',
   decision: 'Решение второй стороны',
   workers: 'Исполнители и смены',
   currentWorker: 'Исполнитель',
@@ -20,10 +20,13 @@ export const workColumns = {
   started: 'Начало',
   finished: 'Завершение',
   pauses: 'Паузы и длительность',
-  workList: 'Выполненные работы',
+  workList: 'Фактический объём',
   types: 'Вид работ',
-  outcome: 'Итог',
+  outcome: 'Статус',
 };
+/** Статус открытой работы; любой другой статус означает, что работа завершена. */
+export const OPEN_WORK = 'Открыта';
+export const isWorkClosed = (r: Pick<WorkRecord, 'outcome'>) => r.outcome !== OPEN_WORK;
 const outcomes: Record<string, string> = {
   Завершён: 'Выполнена',
   Завершена: 'Выполнена',
@@ -88,10 +91,10 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
     };
     const key = keyOf(scope),
       prior = records.get(key);
-    if (prior && prior.outcome !== 'Открыта') return;
+    if (prior && isWorkClosed(prior)) return;
     const author = person(e.by);
     const role = e.byRole || author?.roles?.[0];
-    const result = outcomes[e.status as string] || 'Открыта';
+    const result = outcomes[e.status as string] || OPEN_WORK;
     const finished =
       e.completedAt ||
       e.finishedAt ||
