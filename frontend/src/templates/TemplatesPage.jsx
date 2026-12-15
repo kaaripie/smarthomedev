@@ -1,6 +1,7 @@
 import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
+import { TABLE_BUTTON_SIZE } from '../ui/TableButton.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import RefreshOutline from '@salutejs/sdds-icons/16/RefreshOutline';
 import {
@@ -203,28 +204,28 @@ function FamilyBlock({ family, manage, act, external }) {
         <div className="templates-actions templates-version-actions">
           <ActionButton
             subject={row}
-            size="xxs"
+            size={TABLE_BUTTON_SIZE}
             action="open"
             text="Открыть"
             onClick={external.onOpen && (() => external.onOpen(row.id))}
           />
           <ActionButton
             subject={row}
-            size="xxs"
+            size={TABLE_BUTTON_SIZE}
             action="report"
             text="Отчёт"
             onClick={external.onReport && (() => external.onReport(row.id))}
           />
           <ActionButton
             subject={row}
-            size="xxs"
+            size={TABLE_BUTTON_SIZE}
             action="decisions"
             text="Решения по квартирам"
             onClick={external.onDecisions && (() => external.onDecisions(row.id))}
           />
           <ActionButton
             subject={row}
-            size="xxs"
+            size={TABLE_BUTTON_SIZE}
             action="delete"
             text="Удалить"
             onClick={() => act.deleteVersion(family, row)}

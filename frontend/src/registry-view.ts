@@ -123,6 +123,9 @@ export function kitBadges(row: Row): Array<{ text: string; view: KitBadgeView; k
   return [kit, { key: 'type', text: 'Нужна доработка', view: kitViews.reworkNeeded }];
 }
 
+/** Подпись отсутствующего исполнителя (наладчика) в реестре и карточке. */
+export const UNASSIGNED = 'Не назначен';
+
 export function registryService(row: Row, workers: Array<{ id: string; name: string }> = []) {
   const service = row.service || row.workCase?.kind === 'service';
   const rework =
@@ -149,7 +152,7 @@ export function registryService(row: Row, workers: Array<{ id: string; name: str
       ? row.serviceWorkerLabel ||
         (row.service as { workerLabel?: string } | undefined)?.workerLabel ||
         workers.find((p) => p.id === worker)?.name ||
-        'Не назначен'
+        UNASSIGNED
       : row.workerLabel,
   };
 }
@@ -206,7 +209,6 @@ export function filterRegistryRows(
     status = 'all',
     tpl = 'all',
     worker = 'all',
-    templateState = 'all',
     templates = [],
     serviceTab = false,
     searchExtra = () => '',
@@ -215,7 +217,6 @@ export function filterRegistryRows(
     status?: string;
     tpl?: string;
     worker?: string;
-    templateState?: string;
     templates?: Template[];
     serviceTab?: boolean;
     searchExtra?: (row: Row) => unknown;
@@ -271,8 +272,7 @@ export function filterRegistryRows(
       (worker === 'all' ||
         (worker === 'none'
           ? !('serviceWorkerId' in row ? row.serviceWorkerId : assignedWorker)
-          : worker === ('serviceWorkerId' in row ? row.serviceWorkerId : assignedWorker))) &&
-      (templateState === 'all' || templateState === state.key)
+          : worker === ('serviceWorkerId' in row ? row.serviceWorkerId : assignedWorker)))
     );
   });
 }

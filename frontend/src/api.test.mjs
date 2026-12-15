@@ -179,7 +179,6 @@ test('schema 2: API projects all seven states and view consumes that projection'
   for (let index = 0; index < keys.length; index++) {
     const row = registry.rows[index];
     assert.equal(templateStateOf(row).key, keys[index]);
-    assert.equal(filterRegistryRows([row], { templateState: keys[index] }).length, 1);
   }
   assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 1);
   assert.equal(store.getItem(), raw);

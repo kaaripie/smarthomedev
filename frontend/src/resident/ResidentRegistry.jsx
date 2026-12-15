@@ -1,5 +1,6 @@
 import { useCabinetNotify, NegativeNotice } from '../notify.jsx';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
+import { TableButton } from '../ui/TableButton.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button } from '@salutejs/sdds-serv';
 import { BADGE_VIEWS, InvitationDialog } from './InvitationDialog.jsx';
@@ -320,10 +321,7 @@ export function useResidentRegistry({ api, workspace }) {
     return (
       <span className="invite-row-actions">
         {view.canTake && (
-          <Button
-            size="s"
-            view="secondary"
-            stretching="filled"
+          <TableButton
             text="Взять себе"
             disabled={busy}
             aria-label={`Взять себе квартиру ${view.number}`}
@@ -331,20 +329,14 @@ export function useResidentRegistry({ api, workspace }) {
           />
         )}
         {view.invitation ? (
-          <Button
-            size="s"
-            view="secondary"
-            stretching="filled"
+          <TableButton
             text="Приглашение"
             aria-label={`Приглашение квартиры ${view.number}`}
             onClick={() => setOpen(view.rowId)}
           />
         ) : (
           <span title={view.blocker?.message}>
-            <Button
-              size="s"
-              view="secondary"
-              stretching="filled"
+            <TableButton
               text="Пригласить"
               aria-label={`Пригласить в квартиру ${view.number}`}
               disabled={Boolean(view.blocker)}
@@ -378,29 +370,30 @@ export function useResidentRegistry({ api, workspace }) {
   }
 
   const managers = overview?.managers || [];
-  const filterControls = (
-    <div className="invite-resp-filter">
-      <RegistrySelect
-        label="Статус приглашения"
-        value={inviteFilter}
-        onChange={setInviteFilter}
-        options={INVITATION_FILTERS.map(([value, label]) => ({ value, label }))}
-      />
-      <RegistrySelect
-        label="Ответственный менеджер"
-        value={resp}
-        onChange={setResp}
-        options={[
-          { value: ALL, label: 'Все ответственные' },
-          { value: NONE, label: 'Не назначен' },
-          ...(role === 'manager' ? [{ value: MINE, label: 'Мои квартиры' }] : []),
-          ...[...managers]
-            .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
-            .map((m) => ({ value: m.id, label: m.name })),
-        ]}
-      />
-    </div>
-  );
+  // Селекты строки фильтров реестра (RegistryFilters): статус приглашения и ответственный.
+  const filterSelects = [
+    {
+      id: 'invitation',
+      label: 'Статус приглашения',
+      value: inviteFilter,
+      onChange: setInviteFilter,
+      options: INVITATION_FILTERS.map(([value, label]) => ({ value, label })),
+    },
+    {
+      id: 'responsible',
+      label: 'Ответственный менеджер',
+      value: resp,
+      onChange: setResp,
+      options: [
+        { value: ALL, label: 'Все ответственные' },
+        { value: NONE, label: 'Не назначен' },
+        ...(role === 'manager' ? [{ value: MINE, label: 'Мои квартиры' }] : []),
+        ...[...managers]
+          .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+          .map((m) => ({ value: m.id, label: m.name })),
+      ],
+    },
+  ];
 
   const elements = (
     <>
@@ -490,16 +483,16 @@ export function useResidentRegistry({ api, workspace }) {
       setResp(ALL);
       setInviteFilter(ALL);
     },
-    mineFilter: role === 'manager' && (
-      <Button
-        view="secondary"
-        size="s"
-        text="Только мои"
-        aria-pressed={resp === MINE}
-        onClick={() => setResp(resp === MINE ? ALL : MINE)}
-      />
-    ),
-    filterControls,
+    mineToggle:
+      role === 'manager'
+        ? {
+            id: 'mine',
+            text: 'Только мои',
+            pressed: resp === MINE,
+            onClick: () => setResp(resp === MINE ? ALL : MINE),
+          }
+        : null,
+    filterSelects,
     elements,
     reload: load,
   };

@@ -3,6 +3,7 @@
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { TableButton } from '../ui/TableButton.jsx';
 import { ErrorNote, FilterSelect, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import {
   DeactivateDialog,
@@ -259,41 +260,31 @@ export function AllPeoplePage({ api, identity = {}, objectId, onRefresh }) {
                   <>
                     <div className="uo-actions">
                       {p.actions.includes('editEmployee') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={teamUi.edit}
                           onClick={(e) => open('edit', { person: p }, e.currentTarget)}
                         />
                       )}
                       {p.actions.includes('viewAccountRoles') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={ui.viewAccountRoles}
                           onClick={(e) => openRoles(p, e.currentTarget)}
                         />
                       )}
                       {p.actions.includes('editEmployeeAccess') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={teamUi.objectAccess}
                           onClick={(e) => open('access', { person: p }, e.currentTarget)}
                         />
                       )}
                       {p.actions.includes('deactivateEmployee') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={teamUi.deactivate}
                           onClick={(e) => open('deactivate', { person: p }, e.currentTarget)}
                         />
                       )}
                       {p.actions.includes('restoreEmployee') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={teamUi.restore}
                           onClick={(e) => open('restore', { person: p }, e.currentTarget)}
                         />

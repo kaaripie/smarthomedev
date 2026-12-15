@@ -57,13 +57,9 @@ test('registry states: exact seven labels, supported state precedence', () => {
   assert.equal(templateStateOf({ ...rows[3], templateLabel: 'Не назначен' }).key, 'none');
 });
 
-test('registry filters: independent kit, service and template states', () => {
+test('registry filters: independent kit and service states', () => {
   assert.deepEqual(ids({ status: 'service' }), ['c']);
   assert.deepEqual(ids({ status: 'packed' }), ['c', 'd']);
-  assert.deepEqual(ids({ templateState: 'frozen' }), ['d']);
-  assert.deepEqual(ids({ templateState: 'none' }), ['a']);
-  assert.deepEqual(ids({ status: 'service', templateState: 'frozen' }), []);
-  assert.deepEqual(ids({ templateState: 'decision' }), []);
 });
 
 test('registry attention: safe pause and failed checks without problem text', () => {
@@ -137,7 +133,7 @@ test('registry search: yo/e, punctuation, Unicode spaces and visible template st
 
 test('registry filters: intersections, unassigned worker and no mutation', () => {
   const before = structuredClone(rows);
-  assert.deepEqual(ids({ tpl: 't1', worker: 'w1', templateState: 'applied' }), ['b']);
+  assert.deepEqual(ids({ tpl: 't1', worker: 'w1' }), ['b']);
   assert.deepEqual(ids({ tpl: 'none', worker: 'none' }), ['a']);
   assert.deepEqual(ids({ query: 'нет совпадений' }), []);
   assert.deepEqual(rows, before);

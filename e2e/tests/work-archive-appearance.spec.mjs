@@ -8,7 +8,9 @@ for (const width of [375, 768, 1440]) {
     await page.getByRole('tree').getByText('РП застройщика', { exact: true }).click();
     await page.getByRole('link', { name: 'Работы', exact: true }).click();
     const archive = page.getByRole('region', { name: 'Архив работ' });
-    await expect(archive.getByRole('heading', { name: 'Работы', level: 1, exact: true })).toBeVisible();
+    await expect(
+      archive.getByRole('heading', { name: 'Работы', level: 1, exact: true }),
+    ).toBeVisible();
     const subtitle = archive.locator('header').getByText(/^Работ: \d+$/);
     await expect(subtitle).toBeVisible();
     const total = await subtitle.innerText();
@@ -68,6 +70,8 @@ for (const width of [375, 768, 1440]) {
     await archive.getByRole('textbox', { name: 'Номер квартиры', exact: true }).fill('000000');
     await expect(archive.getByText('Нет записей по выбранным условиям')).toBeVisible();
     await expect(subtitle).toHaveText(total);
-    await expect(archive.getByRole('button', { name: 'Обновить данные', exact: true })).toBeVisible();
+    await expect(
+      archive.getByRole('button', { name: 'Обновить данные', exact: true }),
+    ).toBeVisible();
   });
 }

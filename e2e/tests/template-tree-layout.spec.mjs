@@ -37,7 +37,9 @@ for (const width of [375, 768, 1024, 1440]) {
       const deviceBoxes = await room.locator('li > .structure-item').evaluateAll((nodes) =>
         nodes.map((node) => {
           const box = node.getBoundingClientRect();
-          const code = node.querySelector('.structure-line').firstElementChild.getBoundingClientRect();
+          const code = node
+            .querySelector('.structure-line')
+            .firstElementChild.getBoundingClientRect();
           const text = node.querySelector('.structure-text').getBoundingClientRect();
           return { left: box.left, right: box.right, gap: text.left - code.right };
         }),
@@ -57,7 +59,9 @@ for (const width of [375, 768, 1024, 1440]) {
         await expect(dialog).toBeVisible();
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
         if (!draft) {
-          await expect(dialog.getByRole('button', { name: 'Сохранить', exact: true })).toHaveCount(0);
+          await expect(dialog.getByRole('button', { name: 'Сохранить', exact: true })).toHaveCount(
+            0,
+          );
         }
         await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
       }

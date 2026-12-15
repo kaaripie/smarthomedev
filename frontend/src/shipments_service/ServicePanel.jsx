@@ -16,6 +16,7 @@ import { StatusBadge } from '../KitStatusBadges.jsx';
 import { kitViews } from '../registry-view.ts';
 import './shipments.css';
 import './service.css';
+import { AssigneeName } from '../ui/Unassigned.jsx';
 
 export function attributionDate(value) {
   if (!value) return 'Не зафиксировано';
@@ -117,7 +118,7 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
         </div>
       )}
       <div className="service-banner-line">
-        Наладчик: {request.worker?.name || 'Не назначен'}
+        Наладчик: <AssigneeName name={request.worker?.name} />
         {active && request.startedAt
           ? ` · работа начата ${attributionDate(request.startedAt)}`
           : ''}

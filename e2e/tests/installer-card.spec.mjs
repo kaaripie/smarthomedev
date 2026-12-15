@@ -73,7 +73,9 @@ test('пять этапов новой демо-квартиры: осмотр �
     const badge = drawer.locator('.installer-stage-caption').getByText('Этап еще недоступен');
     if (i > 1) await expect(badge).toBeVisible();
     else await expect(badge).toHaveCount(0);
-    await expect(drawer.getByText(/Можно просмотреть этап|Этап (проверки|упаковки) сейчас недоступен/i)).toHaveCount(0);
+    await expect(
+      drawer.getByText(/Можно просмотреть этап|Этап (проверки|упаковки) сейчас недоступен/i),
+    ).toHaveCount(0);
     await expect(tab).toHaveAccessibleDescription(/^(Подтверждено|Текущий шаг|Не подтверждено)$/);
     if (i === 0)
       await expect(drawer.getByRole('columnheader', { name: 'Количество' })).toBeVisible();
@@ -127,81 +129,82 @@ async function expectControlsInside(row) {
 }
 
 for (const width of [1440, 1024, 768, 390])
-  test('проверка клавиши и маркировка: блоки и перенос по ширине карточки, ' + width, async ({
-    page,
-  }) => {
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/');
-    await actor(page, 'Наладчик');
-    const drawer = await open(page, '201');
-    await expect(drawer.locator('.apartment-intro .apartment-meta')).toContainText('KIT-201');
-    await expect(drawer.locator('.installer-delivery-badge')).toBeVisible();
-    const back = button(drawer, 'Вернуться в реестр');
-    await expect(button(drawer, 'Приостановить')).toHaveCSS(
-      'height',
-      await back.evaluate((n) => getComputedStyle(n).height),
-    );
-    await page.evaluate(() => document.fonts.ready);
-    const caption = drawer.locator('.installer-tab-caption').first();
-    const label = await caption.locator('span').boundingBox();
-    const status = await caption.locator('small').boundingBox();
-    expect(Math.abs(status.x - label.x)).toBeLessThanOrEqual(1);
-    expect(status.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
-    await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
-    const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
-    const panel = drawer.locator('.installer-position');
-    await expect(channel.getByRole('heading')).toHaveCount(1);
-    await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
-    await expect(drawer.locator('.installer-step-head')).toHaveCSS('border-bottom-width', '0px');
-    await expect(panel.getByRole('tab', { name: 'Состояние и история этапа' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await page.evaluate(() => document.fonts.ready);
-    const raw = () => page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'));
-    const before = await raw();
-    const reaction = channel.locator('.channel-reaction');
-    const controls = reaction.locator('.channel-control-row');
-    const marking = panel.locator('.device-marking');
-    const marks = marking.locator('.installer-mark-actions');
-    const title = await channel.getByRole('heading').boundingBox();
-    const hint = await reaction.locator(':scope > small').boundingBox();
-    const actions = await controls.boundingBox();
-    expect(hint.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
-    expect(actions.y).toBeGreaterThanOrEqual(hint.y + hint.height - 1);
-    const markingTitle = await marking.locator(':scope > div').first().boundingBox();
-    const markingActions = await marks.boundingBox();
-    expect(markingActions.y).toBeGreaterThanOrEqual(markingTitle.y + markingTitle.height - 1);
-    for (const row of [controls, marks]) {
-      await expect(row).toHaveCSS('flex-wrap', 'wrap');
-      await expectControlsInside(row);
-    }
-    if (width === 390) {
-      const steps = drawer.getByRole('tablist', { name: 'Этапы наладки' });
-      await expect(steps).toHaveAttribute('aria-orientation', 'vertical');
-      await expect(steps).toHaveCSS('flex-direction', 'column');
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width + 1,
-    );
-    await panel.screenshot({
-      path: 'test-results/channel-position-' + width + '.png',
-      animations: 'disabled',
-    });
-    for (const row of [controls, marks]) {
-      await row.evaluate((node) => {
-        node.style.maxInlineSize = 'min(260px, 100%)';
-      });
-      const boxes = await expectControlsInside(row);
-      expect(Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y))).toBeGreaterThan(
-        3,
+  test(
+    'проверка клавиши и маркировка: блоки и перенос по ширине карточки, ' + width,
+    async ({ page }) => {
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto('/');
+      await actor(page, 'Наладчик');
+      const drawer = await open(page, '201');
+      await expect(drawer.locator('.apartment-intro .apartment-meta')).toContainText('KIT-201');
+      await expect(drawer.locator('.installer-delivery-badge')).toBeVisible();
+      const back = button(drawer, 'Вернуться в реестр');
+      await expect(button(drawer, 'Приостановить')).toHaveCSS(
+        'height',
+        await back.evaluate((n) => getComputedStyle(n).height),
       );
-    }
-    expect(await raw()).toBe(before);
-    expect(errors).toEqual([]);
-  });
+      await page.evaluate(() => document.fonts.ready);
+      const caption = drawer.locator('.installer-tab-caption').first();
+      const label = await caption.locator('span').boundingBox();
+      const status = await caption.locator('small').boundingBox();
+      expect(Math.abs(status.x - label.x)).toBeLessThanOrEqual(1);
+      expect(status.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+      await drawer.getByRole('tab', { name: 'Устройства', exact: true }).click();
+      const channel = drawer.getByRole('region', { name: 'Канал Верхний свет', exact: true });
+      const panel = drawer.locator('.installer-position');
+      await expect(channel.getByRole('heading')).toHaveCount(1);
+      await expect(panel.locator('.device-settings-stamp')).toHaveCSS('font-size', '12px');
+      await expect(drawer.locator('.installer-step-head')).toHaveCSS('border-bottom-width', '0px');
+      await expect(panel.getByRole('tab', { name: 'Состояние и история этапа' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+      await page.evaluate(() => document.fonts.ready);
+      const raw = () => page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'));
+      const before = await raw();
+      const reaction = channel.locator('.channel-reaction');
+      const controls = reaction.locator('.channel-control-row');
+      const marking = panel.locator('.device-marking');
+      const marks = marking.locator('.installer-mark-actions');
+      const title = await channel.getByRole('heading').boundingBox();
+      const hint = await reaction.locator(':scope > small').boundingBox();
+      const actions = await controls.boundingBox();
+      expect(hint.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      expect(actions.y).toBeGreaterThanOrEqual(hint.y + hint.height - 1);
+      const markingTitle = await marking.locator(':scope > div').first().boundingBox();
+      const markingActions = await marks.boundingBox();
+      expect(markingActions.y).toBeGreaterThanOrEqual(markingTitle.y + markingTitle.height - 1);
+      for (const row of [controls, marks]) {
+        await expect(row).toHaveCSS('flex-wrap', 'wrap');
+        await expectControlsInside(row);
+      }
+      if (width === 390) {
+        const steps = drawer.getByRole('tablist', { name: 'Этапы наладки' });
+        await expect(steps).toHaveAttribute('aria-orientation', 'vertical');
+        await expect(steps).toHaveCSS('flex-direction', 'column');
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width + 1,
+      );
+      await panel.screenshot({
+        path: 'test-results/channel-position-' + width + '.png',
+        animations: 'disabled',
+      });
+      for (const row of [controls, marks]) {
+        await row.evaluate((node) => {
+          node.style.maxInlineSize = 'min(260px, 100%)';
+        });
+        const boxes = await expectControlsInside(row);
+        expect(
+          Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y)),
+        ).toBeGreaterThan(3);
+      }
+      expect(await raw()).toBe(before);
+      expect(errors).toEqual([]);
+    },
+  );
 
 for (const width of [1440, 768, 390])
   test('оболочка, шаблоны и карточка менеджера: ' + width, async ({ page }) => {
@@ -214,22 +217,26 @@ for (const width of [1440, 768, 390])
     await expect(filter.getByText('Статус комплекта', { exact: true })).toHaveCount(0);
     await actor(page, 'Наладчик');
     await page.evaluate(() => document.fonts.ready);
+    // Р-119: поиск, Статус комплекта, Исполнитель, Шаблон, «Только мои», «Сбросить фильтры».
+    // Одна строка на 1440; на узких экранах допустим перенос, но без выхода за экран.
     const boxes = await Promise.all(
       [
         filter.locator('.registry-query'),
-        filter.getByRole('combobox'),
+        filter.getByRole('combobox', { name: 'Статус комплекта' }),
+        filter.getByRole('combobox', { name: 'Исполнитель' }),
+        filter.getByRole('combobox', { name: 'Шаблон' }),
         button(filter, 'Только мои'),
         button(filter, 'Сбросить фильтры'),
       ].map((n) => n.boundingBox()),
     );
-    if (width >= 768) {
+    if (width >= 1440) {
       expect(
         Math.max(...boxes.map((b) => b.y + b.height / 2)) -
           Math.min(...boxes.map((b) => b.y + b.height / 2)),
       ).toBeLessThan(3);
       expect(boxes[0].width).toBeLessThan(400);
-      expect(boxes.at(-1).x + boxes.at(-1).width).toBeLessThanOrEqual(width);
     }
+    for (const b of boxes) expect(b.x + b.width).toBeLessThanOrEqual(width);
     await picture(page, 'registry-tech-' + width);
     await actor(page, 'Инженер');
     await expect(button(page, 'Импортировать список квартир')).toBeVisible();

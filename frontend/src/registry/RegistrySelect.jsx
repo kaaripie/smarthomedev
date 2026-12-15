@@ -11,9 +11,10 @@ export function RegistrySelect({
   showLabel = !compact,
   placeholder,
   disabled = false,
+  className,
 }) {
   return (
-    <div onKeyDown={keepDialogOnListEscape}>
+    <div className={className} onKeyDown={keepDialogOnListEscape}>
       <Select
         {...SELECT_LIST_PROPS}
         disabled={disabled}

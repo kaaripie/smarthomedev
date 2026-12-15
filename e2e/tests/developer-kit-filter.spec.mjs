@@ -22,7 +22,9 @@ test('developer and manager kit status filter matches the reference options and 
     // Вкладки застройщика (D29): по умолчанию «В работе»; матрицу фильтра смотрим на «Все».
     await tab('Все').click();
     await expect(tab('Все')).toHaveAttribute('aria-selected', 'true');
-    await expect(filters.getByText('Исполнитель', { exact: true })).toHaveCount(0);
+    await expect(filters.getByRole('combobox', { name: 'Исполнитель', exact: true })).toHaveCount(
+      0,
+    );
     await filters.getByRole('combobox').first().click();
     await expect(page.getByRole('tree').getByRole('treeitem')).toHaveText([
       'Все статусы комплекта',
@@ -52,7 +54,7 @@ test('developer and manager kit status filter matches the reference options and 
   }
   // Интегратор: прежний список статусов.
   await pick(page, page.locator('.role'), 'Администратор');
-  await expect(filters.getByText('Исполнитель', { exact: true })).toHaveCount(1);
+  await expect(filters.getByRole('combobox', { name: 'Исполнитель', exact: true })).toHaveCount(1);
   await filters.getByRole('combobox').first().click();
   await expect(page.getByRole('tree').getByText('Требует внимания', { exact: true })).toBeVisible();
 });

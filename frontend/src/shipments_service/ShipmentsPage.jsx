@@ -21,6 +21,7 @@ import { StatusBadge } from '../KitStatusBadges.jsx';
 import { kitViews } from '../registry-view.ts';
 import { stages } from '../domain.ts';
 import './shipments.css';
+import { AssigneeName } from '../ui/Unassigned.jsx';
 
 const pad = (value) => String(value).padStart(2, '0');
 export const localToday = (date = new Date()) =>
@@ -365,7 +366,7 @@ export function ShipmentsPage({
                 {
                   id: 'worker',
                   label: 'Исполнитель',
-                  renderCell: (worker) => worker?.name || 'Не назначен',
+                  renderCell: (worker) => <AssigneeName name={worker?.name} />,
                 },
               ]}
             />

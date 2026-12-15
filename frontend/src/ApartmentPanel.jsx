@@ -24,6 +24,7 @@ import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNot
 import { WorkBasis } from './WorkBasis.jsx';
 import { kitBadges } from './registry-view.ts';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
+import { AssigneeName } from './ui/Unassigned.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -139,7 +140,11 @@ export function ApartmentPanel({
                 <DeliveryBadge row={apartment} className="installer-delivery-badge" />
               </div>
               {/* В сервисе наладчика заявки называет и назначает блок «Сервис». */}
-              {!serviceBlock && <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>}
+              {!serviceBlock && (
+                <small>
+                  Наладчик: <AssigneeName name={workspace?.worker} />
+                </small>
+              )}
             </div>
             {canPause && !manualRework && (
               <StageSessionControls

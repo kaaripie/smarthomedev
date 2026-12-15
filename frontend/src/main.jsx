@@ -1,7 +1,5 @@
-import { CabinetDisclosure } from './CabinetData.jsx';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import SearchOutline from '@salutejs/sdds-icons/16/SearchOutline';
 import {
   Badge,
   BodyS,
@@ -12,7 +10,6 @@ import {
   H3,
   H4,
   Note,
-  TextField,
   PopupProvider,
 } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
@@ -42,6 +39,9 @@ import {
   attentionReasons,
 } from './registry-view.ts';
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
+import { TableButton } from './ui/TableButton.jsx';
+import { RegistryFilters } from './registry/RegistryFilters.jsx';
+import { AssigneeName } from './ui/Unassigned.jsx';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import './styles.css';
 import './installer-card.css';
@@ -152,6 +152,9 @@ function RegistryScreen({
   // Вкладки застройщика — apartmentTabs() прототипа (side developer), состояние передачи — из
   // проекции приглашений сервера; без неё (нет resident) — прежние вкладки.
   const developerTabs = developer && Boolean(resident);
+  // Р-119: фильтры исполнителя и шаблона – только у интегратора; у застройщика их нет в строке
+  // фильтров и они не действуют.
+  const ownFilters = !developer;
   const [tab, setTab] = useState(
     developerTabs ? DEVELOPER_DEFAULT_TAB : developer ? 'all' : 'work',
   );
@@ -160,8 +163,7 @@ function RegistryScreen({
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('all'),
     [tpl, setTpl] = useState('all'),
-    [worker, setWorker] = useState('all'),
-    [templateState, setTemplateState] = useState('all');
+    [worker, setWorker] = useState('all');
   const [storedSelection, setSelected] = useState([]),
     [target, setTarget] = useState('');
   const [report, setReport] = useState(null);
@@ -211,9 +213,8 @@ function RegistryScreen({
       templates,
       serviceTab: tab === 'service',
       status,
-      tpl,
-      worker,
-      templateState,
+      tpl: ownFilters ? tpl : 'all',
+      worker: ownFilters ? worker : 'all',
       searchExtra: resident?.searchText,
     },
   );
@@ -245,7 +246,6 @@ function RegistryScreen({
   const permissions = capabilities[role];
   const preview = model.preview,
     allowed = preview?.items.filter((a) => a.eligible).length || 0;
-  const extraCount = [tpl, worker, templateState].filter((value) => value !== 'all').length;
   function toggle(id) {
     setTransfer(null);
     model.invalidate();
@@ -374,11 +374,17 @@ function RegistryScreen({
                 renderCell: (_, a) => (
                   <div>
                     {registryService(a, workers).label || '—'}
-                    <small>{registryService(a, workers).workerLabel}</small>
+                    <small>
+                      <AssigneeName name={registryService(a, workers).workerLabel} />
+                    </small>
                   </div>
                 ),
               }
-            : { id: 'workerLabel', label: 'Исполнитель' },
+            : {
+                id: 'workerLabel',
+                label: 'Исполнитель',
+                renderCell: (_, a) => <AssigneeName name={a.workerLabel} />,
+              },
           ...(resident ? resident.columns : []),
         ]),
     {
@@ -387,9 +393,7 @@ function RegistryScreen({
       width: resident ? undefined : 132,
       renderCell: (_, a) => (
         <span className="registry-row-actions">
-          <Button
-            view="secondary"
-            size="xxs"
+          <TableButton
             text="Открыть"
             onClick={(event) => {
               opener.current = event.currentTarget;
@@ -497,23 +501,15 @@ function RegistryScreen({
                     }))
             }
           />
-          <section aria-label="Фильтры" className="filter-card">
-            <div className="filters">
-              <div className="registry-query">
-                <TextField
-                  aria-label="Поиск квартир"
-                  size="s"
-                  contentLeft={<SearchOutline aria-hidden="true" />}
-                  value={query}
-                  placeholder="Квартира, шаблон, исполнитель"
-                  onChange={(e) => change(setQuery, e.target.value)}
-                />
-              </div>
-              <Pick
-                label="Статус комплекта"
-                compact
-                value={status}
-                options={items(
+          <RegistryFilters
+            query={query}
+            onQuery={(value) => change(setQuery, value)}
+            selects={[
+              {
+                id: 'status',
+                label: 'Статус комплекта',
+                value: status,
+                options: items(
                   // v8.12: у застройщика/менеджера только «Собран» и «Сервис и доработки».
                   developer
                     ? {
@@ -528,82 +524,66 @@ function RegistryScreen({
                         attention: 'Требует внимания',
                         reassign: 'Требует переназначения',
                       },
-                )}
-                onChange={(v) => change(setStatus, v)}
-              />
-              {resident?.mineFilter}
-              {model.registry.technician?.work && (
-                <Button
-                  view="secondary"
-                  size="s"
-                  text="Только мои"
-                  aria-pressed={worker === model.registry.session.actorId}
-                  onClick={() =>
-                    change(
-                      setWorker,
-                      worker === model.registry.session.actorId
-                        ? 'all'
-                        : model.registry.session.actorId,
-                    )
-                  }
-                />
-              )}
-              <Button
-                view="secondary"
-                size="s"
-                text="Сбросить фильтры"
-                onClick={() => {
-                  setQuery('');
-                  setStatus('all');
-                  setTpl('all');
-                  setWorker('all');
-                  setTemplateState('all');
-                  resident?.resetFilters();
-                  clear(false);
-                }}
-              />
-            </div>
-            {resident?.filterControls}
-            <CabinetDisclosure
-              className="extra-filters"
-              title={<>Дополнительные фильтры{extraCount ? ` · ${extraCount}` : ''}</>}
-            >
-              <div className="extra-filter-grid">
-                <Pick
-                  label="Шаблон"
-                  value={tpl}
-                  options={[
-                    { value: 'all', label: 'Все шаблоны' },
-                    { value: 'none', label: 'Не назначен' },
-                    ...familyOptions(rows, templates),
-                  ]}
-                  onChange={(v) => change(setTpl, v)}
-                />
-                <Pick
-                  label="Состояние шаблона в квартире"
-                  value={templateState}
-                  options={items({
-                    all: 'Все состояния шаблона',
-                    ...templateStates,
-                  })}
-                  onChange={(v) => change(setTemplateState, v)}
-                />
-                {/* v8.12: селекта «Исполнитель» у застройщика/менеджера нет. */}
-                {!developer && (
-                  <Pick
-                    label="Исполнитель"
-                    value={worker}
-                    options={[
-                      { value: 'all', label: 'Все исполнители' },
-                      { value: 'none', label: 'Не назначен' },
-                      ...workers.map((w) => ({ value: w.id, label: w.name })),
-                    ]}
-                    onChange={(v) => change(setWorker, v)}
-                  />
-                )}
-              </div>
-            </CabinetDisclosure>
-          </section>
+                ),
+                onChange: (v) => change(setStatus, v),
+              },
+              // Р-119: интегратор – исполнитель и шаблон; застройщик и менеджер – приглашение и
+              // ответственный (селекта «Исполнитель» у застройщика нет, v8.12).
+              ...(ownFilters
+                ? [
+                    {
+                      id: 'worker',
+                      label: 'Исполнитель',
+                      value: worker,
+                      options: [
+                        { value: 'all', label: 'Все исполнители' },
+                        { value: 'none', label: 'Не назначен' },
+                        ...workers.map((w) => ({ value: w.id, label: w.name })),
+                      ],
+                      onChange: (v) => change(setWorker, v),
+                    },
+                    {
+                      id: 'tpl',
+                      label: 'Шаблон',
+                      value: tpl,
+                      options: [
+                        { value: 'all', label: 'Все шаблоны' },
+                        { value: 'none', label: 'Не назначен' },
+                        ...familyOptions(rows, templates),
+                      ],
+                      onChange: (v) => change(setTpl, v),
+                    },
+                  ]
+                : resident?.filterSelects || []),
+            ]}
+            toggles={[
+              ...(resident?.mineToggle ? [resident.mineToggle] : []),
+              ...(model.registry.technician?.work
+                ? [
+                    {
+                      id: 'mine',
+                      text: 'Только мои',
+                      pressed: worker === model.registry.session.actorId,
+                      onClick: () =>
+                        change(
+                          setWorker,
+                          worker === model.registry.session.actorId
+                            ? 'all'
+                            : model.registry.session.actorId,
+                        ),
+                    },
+                  ]
+                : []),
+            ]}
+            onReset={() => {
+              setQuery('');
+              setStatus('all');
+              setTpl('all');
+              setWorker('all');
+              resident?.resetFilters();
+              clear(false);
+            }}
+          />
           <div className="selection-line">
             <span className="muted">Найдено: {filtered.length}</span>
           </div>
@@ -842,7 +822,6 @@ function RegistryScreen({
             setStatus('all');
             setTpl('all');
             setWorker('all');
-            setTemplateState('all');
             setTab('work');
             clear();
             notify(message);

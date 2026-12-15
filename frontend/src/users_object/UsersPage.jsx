@@ -3,6 +3,7 @@
 import { CabinetTable } from '../CabinetData.jsx';
 import React, { useRef, useState } from 'react';
 import { Button, Select, TextField } from '@salutejs/sdds-serv';
+import { TableButton } from '../ui/TableButton.jsx';
 import { SELECT_LIST_PROPS, selectedValue } from '../ui/select-list.ts';
 import { Dialog, ErrorNote, Heading, Loading, RoleBadges, useApiQuery } from './common.jsx';
 import { TeamEditorDialog } from './TeamEditorDialog.jsx';
@@ -159,17 +160,13 @@ export function UsersPage({ api, identity = {}, objectId, onChanged, onOpenAllPe
                   <>
                     <div className="uo-actions uo-row-actions">
                       {p.actions.includes('viewAccountRoles') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={ui.viewAccountRoles}
                           onClick={(e) => openRoles(p, e.currentTarget)}
                         />
                       )}
                       {p.actions.includes('revokeObjectAccess') && (
-                        <Button
-                          size="xxs"
-                          view="secondary"
+                        <TableButton
                           text={ui.revoke}
                           onClick={(e) => {
                             opener.current = e.currentTarget;

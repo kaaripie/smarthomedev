@@ -28,7 +28,9 @@ async function openApartment(page, actorId, number) {
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(number);
   await button(page, 'Открыть').click();
   const dialog = await settledDrawer(page);
-  await expect(dialog.getByRole('heading', { name: 'Квартира ' + number, exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { name: 'Квартира ' + number, exact: true }),
+  ).toBeVisible();
   return dialog;
 }
 
@@ -45,7 +47,10 @@ const choose = (dialog, code) =>
     .first()
     .click();
 const stage = (dialog, title) =>
-  dialog.getByRole('tab', { name: new RegExp(title) }).first().click();
+  dialog
+    .getByRole('tab', { name: new RegExp(title) })
+    .first()
+    .click();
 
 test('сборка 402: на паузе замена неактивна, подсказка – структурная причина', async ({ page }) => {
   const dialog = await openApartment(page, 'w2', '402');
@@ -136,7 +141,9 @@ test('сборка 402: замена головного с подчинённы�
   await expect(
     tree(dialog).getByRole('button', { name: /^H2 · .*Экземпляр не назначен · Не назначено$/ }),
   ).toBeVisible();
-  await expect(dialog.getByRole('tab', { name: /Головные устройства/, selected: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('tab', { name: /Головные устройства/, selected: true }),
+  ).toBeVisible();
 });
 
 test('сборка 402: головное без подчинённых – обычное подтверждение', async ({ page }) => {
@@ -149,7 +156,9 @@ test('сборка 402: головное без подчинённых – об�
   await button(first, 'Отключить устройство').click();
   await expect(first).toHaveCount(0);
   const before = await stored(page, 'a8');
-  expect(before.snapshot.positions.some((p) => p.parent === 'H1' && before.bound[p.code])).toBe(false);
+  expect(before.snapshot.positions.some((p) => p.parent === 'H1' && before.bound[p.code])).toBe(
+    false,
+  );
   await stage(dialog, 'Головные устройства');
   await choose(dialog, 'H1');
   await button(
@@ -178,7 +187,11 @@ test('доработка 502: замена исполнительного по �
   const row = await stored(page, 'a10');
   expect(row.bound.S2).toBeUndefined();
   expect(row.phase).toBe('devices');
-  expect(row.deviceStageHistory.at(-1)).toMatchObject({ to: 'devices', reason: 'rework-replace', code: 'S2' });
+  expect(row.deviceStageHistory.at(-1)).toMatchObject({
+    to: 'devices',
+    reason: 'rework-replace',
+    code: 'S2',
+  });
   expect(row.finalChecks).toBeUndefined();
   await expect(
     tree(dialog).getByRole('button', { name: /^S2 · .*Экземпляр не назначен · Не назначено$/ }),
@@ -215,5 +228,8 @@ test('сервис 501: замена сбрасывает проверки то�
   );
   for (const key of otherKeys) expect(row.deviceChecks[key]).toEqual(before.deviceChecks[key]);
   expect(row.packing).toEqual(before.packing);
-  expect(row.deviceStageHistory.at(-1)).toMatchObject({ reason: 'service-reset', code: target.code });
+  expect(row.deviceStageHistory.at(-1)).toMatchObject({
+    reason: 'service-reset',
+    code: target.code,
+  });
 });

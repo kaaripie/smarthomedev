@@ -55,21 +55,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
-}
-/* Действия строки реестра («Сведения», «Взять себе», «Пригласить»/«Приглашение») — одной
-   колонкой равной ширины. */
-.row-actions-stack {
-  display: grid;
-  grid-auto-flow: row;
   gap: 0.375rem;
-  min-inline-size: 8.25rem;
-}
-.row-actions-stack .invite-row-actions {
-  display: contents;
-}
-.row-actions-stack .invite-row-actions > span {
-  display: grid;
 }
 /* Окно приглашения: ссылка и текст слева, карточка с QR справа; на узком экране — столбцом. */
 .invite-columns {
@@ -113,13 +99,6 @@
 }
 .invite-modal-small {
   width: min(560px, 96vw);
-}
-.invite-resp-filter {
-  display: flex;
-  flex-wrap: wrap;
-  min-inline-size: 0;
-  align-items: flex-end;
-  gap: 0.5rem;
 }
 .invite-responsible {
   display: grid;

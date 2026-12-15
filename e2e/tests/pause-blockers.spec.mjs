@@ -97,6 +97,8 @@ test('503: продолжение ждёт решения инженера по 
   await expect(decision).toBeFocused();
   await expect(decision).toBeInViewport();
   await expect(decision).toContainText('v2');
-  await expect(decision.getByRole('button', { name: 'Оставить прежнюю', exact: true })).toBeVisible();
+  await expect(
+    decision.getByRole('button', { name: 'Оставить прежнюю', exact: true }),
+  ).toBeVisible();
   await shot(page, 'pause-503-engineer-decision.png');
 });

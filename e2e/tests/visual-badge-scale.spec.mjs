@@ -20,3 +20,56 @@ test('Квартиры: основные бейджи 24 px, бейдж прим
   );
   await height(row.getByRole('button', { name: 'Открыть' }), 24);
 });
+
+// Р-120: кнопки строк реестра – один размер (TableButton, 24 px) у всех ролей.
+const actor = async (page, name) => {
+  await page.locator('.role').getByRole('combobox').click();
+  await page.getByRole('tree').getByText(name, { exact: true }).click();
+};
+for (const name of ['Менеджер застройщика', 'РП застройщика']) {
+  test(`${name}: кнопки строк реестра 24 px`, async ({ page }) => {
+    await page.goto('/');
+    await actor(page, name);
+    const row = page.getByRole('table').first().getByRole('row').filter({ hasText: '302' });
+    const buttons = row.getByRole('button');
+    await expect(buttons.first()).toBeVisible();
+    const count = await buttons.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i += 1) await height(buttons.nth(i), 24);
+  });
+}
+
+// Р-119: одна строка фильтров у всех ролей – поиск, три селекта, кнопки; второй строки нет.
+const filterRows = [
+  ['Инженер', ['Статус комплекта', 'Исполнитель', 'Шаблон'], ['Сбросить фильтры']],
+  [
+    'РП застройщика',
+    ['Статус комплекта', 'Статус приглашения', 'Ответственный менеджер'],
+    ['Сбросить фильтры'],
+  ],
+  [
+    'Менеджер застройщика',
+    ['Статус комплекта', 'Статус приглашения', 'Ответственный менеджер'],
+    ['Только мои', 'Сбросить фильтры'],
+  ],
+];
+for (const [name, selects, buttons] of filterRows) {
+  test(`${name}: фильтры реестра – одна строка на 1440`, async ({ page }) => {
+    await page.goto('/');
+    if (name !== 'Инженер') await actor(page, name);
+    const filters = page.getByRole('region', { name: 'Фильтры' });
+    await expect(filters.getByRole('combobox')).toHaveCount(selects.length);
+    for (const [index, label] of selects.entries())
+      await expect(filters.getByRole('combobox').nth(index)).toHaveAccessibleName(label);
+    await expect(filters.getByRole('button')).toHaveText(buttons);
+    await expect(page.getByText('Дополнительные фильтры')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Состояние шаблона в квартире' })).toHaveCount(
+      0,
+    );
+    const tops = await filters
+      .locator('.filters > *')
+      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    expect(tops.length).toBe(1 + selects.length + buttons.length);
+    expect(new Set(tops).size).toBe(1);
+  });
+}

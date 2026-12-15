@@ -84,17 +84,17 @@ dt,
   align-items: center;
   gap: var(--cab-control-space);
 }
+/* Р-119: поиск, три селекта и кнопки – одной строкой на 1440 у всех ролей. */
 .filters .registry-query {
-  flex: 0 1 22rem;
+  flex: 0 1 18rem;
 }
-.filters > div:has([aria-label='Статус комплекта']) {
-  flex: 0 1 14rem;
+.filters > .filter-select {
+  flex: 0 1 15rem;
 }
 .filters > button {
   white-space: nowrap;
 }
 .filters > *,
-.extra-filter-grid > *,
 .registry-content {
   min-width: 0;
 }
@@ -116,15 +116,6 @@ dt,
 .field-label {
   display: block;
   margin-bottom: 8px;
-}
-.extra-filters {
-  margin-top: 10px;
-}
-.extra-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding-top: 12px;
 }
 .selection-line {
   margin: 12px 0;
@@ -197,10 +188,6 @@ dt,
 }
 .table-wrap tr[aria-selected='true'] {
   background: var(--surface-transparent-accent);
-}
-.invite-resp-filter > div {
-  flex: 1 1 11rem;
-  min-width: 0;
 }
 @media (min-width: 1100px) {
   .table-wrap th:has(input[type='checkbox']) + th,
@@ -357,27 +344,25 @@ small {
   outline-offset: 3px;
 }
 @media (min-width: 701px) and (max-width: 1000px) {
-  .filters {
-    flex-wrap: nowrap;
-  }
+  /* Три селекта не помещаются в строку – перенос вместо обрезки подписей. */
   .filters > button {
     flex-shrink: 0;
   }
-  .filters .registry-query {
-    flex-basis: clamp(11rem, 28vw, 19rem);
-  }
-  .filters > div:has([aria-label='Статус комплекта']) {
-    flex-basis: 11rem;
+  .filters > .filter-select {
+    flex: 0 0 15rem;
   }
 }
 @media (max-width: 700px) {
   main {
     padding: 16px;
   }
-  .filters,
-  .extra-filter-grid {
+  /* Узкий экран: поиск и селекты – по строке, кнопки фильтров – парой в одной строке. */
+  .filters {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters > :not(button) {
+    grid-column: 1 / -1;
   }
   .role {
     width: 100%;
@@ -385,4 +370,8 @@ small {
   .apartment-panel {
     padding: 20px;
   }
+}
+/* «Не назначен» у исполнителя и наладчика – вторичный текст SDDS (AssigneeName). */
+.unassigned {
+  color: var(--text-secondary);
 }
