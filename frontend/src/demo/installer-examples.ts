@@ -8,6 +8,8 @@ import {
   physicalChannels,
 } from '../api/device-models.ts';
 import { captureReadyRecord } from '../archive/ready-record.ts';
+import { serviceStatuses } from '../shipments_service/service-status.ts';
+import { syncServiceMirror } from '../shipments_service/service-rules.ts';
 import { kitDocumentModel, sealModel } from '../assembly_finish/kit-document.ts';
 
 // Синтетические экземпляры нового демо. Не миграция: существующий storage не дополняется.
@@ -142,6 +144,7 @@ export function seedInstallerExamples(state: CabinetState) {
   seedFailedChannelCheck(state);
   seedPendingVersionDecision(state);
   seedManualRework(state);
+  seedStartedService(state);
   return state;
 }
 
@@ -318,6 +321,25 @@ function seedPendingVersionDecision(state: CabinetState) {
   );
   row.phase = 'heads';
   pausedBy(row, '2026-12-09T09:30:00.000Z', 'Вышла новая версия шаблона, ждём решения инженера');
+}
+
+/**
+ * Квартира 501 (Наладчик 1): по подтверждённой заявке SRV-103 работы начаты и не завершены –
+ * как после startServiceWork: исполнитель заявки, время начала, квартира снята с пломбы.
+ */
+function seedStartedService(state: CabinetState) {
+  const request = state.services?.find((item) => item.id === 'SRV-103');
+  const row = state.rows.find((item) => item.id === request?.apt);
+  if (!request || !row || request.status !== serviceStatuses.approved || !row.worker) return;
+  Object.assign(request, {
+    worker: row.worker,
+    status: serviceStatuses.started,
+    startedAt: '2026-11-26T07:40:00.000Z',
+    startedBy: row.worker,
+  });
+  // K12 – сервис отгруженного комплекта в работе (statusAfterCommand для этой строки).
+  Object.assign(row, { sealed: false, started: true, paused: false, phase: '', kitStatus: 'K12' });
+  syncServiceMirror(state, row.id);
 }
 
 /** Основание демо-доработки 502: что менять, где и почему. */

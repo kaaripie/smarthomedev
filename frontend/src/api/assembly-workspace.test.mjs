@@ -6,7 +6,8 @@ import { workspaceMatches } from './assembly-workspace-contract.ts';
 import { assemblyWorkspace } from './assembly-workspace.ts';
 
 const actors = ['admin', 'rp', 'engineer', 'w1', 'w2', 'rp2', 'dev', 'manager'];
-const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K11', 'K14'];
+// K12 – 501: сервис SRV-103 в работе (демо-сид); подтверждённой незапущенной заявки в сиде нет.
+const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K12', 'K14'];
 const stageNames = ['preparation', 'heads', 'devices', 'tests', 'packing'];
 function setup() {
   const map = new Map();
@@ -78,12 +79,12 @@ test('Карточка: прежняя готовность не читает ж
 });
 test('Отсутствие архивной записи не стирает факт выбранного состава и не достраивает архив', async () => {
   const { api, store } = setup();
-  // Отгруженный комплект без архивной записи (демо-сид 501 её имеет – убираем).
+  // Отгруженный опломбированный комплект без архивной записи (демо-сид 302 её имеет – убираем).
   const state = store.read();
-  delete state.rows.find((r) => r.id === 'a9').readySnapshot;
+  delete state.rows.find((r) => r.id === 'a6').readySnapshot;
   store.save(state);
   await api.switchDemoAccount({ actorId: 'manager' });
-  const dto = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a9' });
+  const dto = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a6' });
   assert.equal(dto.source, 'missing');
   assert.equal(dto.hasComposition, true);
   assert.deepEqual(dto.positions, []);

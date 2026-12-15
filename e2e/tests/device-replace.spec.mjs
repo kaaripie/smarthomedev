@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
+import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
 
 // «Заменить устройство» в любом контексте работ: сборка (402), доработка (502), сервис (501).
 // Подтверждение – общий CabinetModal с ConfirmButton(danger); недоступная замена – неактивная
@@ -188,9 +189,13 @@ test('сервис 501: замена сбрасывает проверки то�
   page,
 }) => {
   const dialog = await openApartment(page, 'w1', '501');
-  await button(dialog, 'Начать работу по сервису').click();
+  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1); до первой команды демо ничего не
+  // записывает в storage, поэтому исходная строка – из того же сида.
   await expect(button(dialog, 'Приостановить работу')).toBeVisible();
-  const before = await stored(page, 'a9');
+  const before =
+    (await page.evaluate((key) => localStorage.getItem(key), KEY)) === null
+      ? freshCabinetState().rows.find((r) => r.id === 'a9')
+      : await stored(page, 'a9');
   const devices = before.snapshot.positions.filter((p) => !p.type.startsWith('head-'));
   const [target, other] = devices.filter((p) => before.bound[p.code]);
   const otherKeys = Object.keys(before.deviceChecks || {}).filter(

@@ -3,7 +3,7 @@ import { pickSelect } from '../helpers/select.mjs';
 import { readFile } from 'node:fs/promises';
 import { readXlsxZip } from '../../frontend/src/registry/xlsx-read.ts';
 
-test('Архив работ: фильтр по итогу, выгрузка и переход в архив квартиры', async ({ page }) => {
+test('Архив работ: фильтр по статусу, выгрузка и переход в архив квартиры', async ({ page }) => {
   await page.goto('/');
   await page.locator('.role').getByRole('combobox').click();
   await page.getByRole('tree').getByText('РП застройщика', { exact: true }).click();
@@ -26,7 +26,7 @@ test('Архив работ: фильтр по итогу, выгрузка и �
   await expect(modal.getByRole('region', { name: 'Подробности SRV-102' })).toContainText(
     'Отклонена',
   );
-  await expect(page).toHaveURL(/outcome=/);
+  await expect(page).toHaveURL(/status=/);
   const download = page.waitForEvent('download');
   await modal.getByRole('button', { name: 'Скачать XLSX' }).click();
   const book = await readXlsxZip(await readFile(await (await download).path()));

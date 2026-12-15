@@ -1,5 +1,6 @@
 import type { ApiErrorClass, CabinetState, Role, Row, Session } from '../types/domain.ts';
 import { ROLE_LABELS } from '../users_object/access-matrix.ts';
+import { serviceStatusLabel } from '../shipments_service/service-status.ts';
 
 export const workArchiveRoles: string[] = ['admin', 'rp', 'engineer', 'dev'];
 export const workColumns = {
@@ -7,6 +8,7 @@ export const workColumns = {
   objectName: 'Объект',
   number: 'Квартира',
   mode: 'Тип',
+  status: 'Статус',
   author: 'Инициатор',
   roleName: 'Роль инициатора',
   organization: 'Организация',
@@ -22,10 +24,19 @@ export const workColumns = {
   pauses: 'Паузы и длительность',
   workList: 'Фактический объём',
   types: 'Вид работ',
-  outcome: 'Статус',
+  outcome: 'Итог',
 };
-/** Статус открытой работы; любой другой статус означает, что работа завершена. */
+/** Итог открытой работы; любой другой итог означает, что работа завершена. */
 export const OPEN_WORK = 'Открыта';
+const reworkLabels: Record<string, string> = { Завершён: 'Завершена', Отозвано: 'Отозвана' };
+// Статус работы так, как его показывает карточка квартиры: заявка – serviceStatusLabel, доработка –
+// «Назначена / В работе / Пауза» (getManualReturn). Закрытая запись хранит последний статус.
+function statusOf(e: WorkEpisode, row: Row, service: boolean) {
+  const status = e.status || '';
+  if (service) return serviceStatusLabel(status, Boolean(row.paused));
+  if (status !== 'Активен') return reworkLabels[status] || status;
+  return !e.startedAt ? 'Назначена' : row.paused ? 'Пауза' : 'В работе';
+}
 export const isWorkClosed = (r: Pick<WorkRecord, 'outcome'>) => r.outcome !== OPEN_WORK;
 const outcomes: Record<string, string> = {
   Завершён: 'Выполнена',
@@ -91,7 +102,12 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
     };
     const key = keyOf(scope),
       prior = records.get(key);
-    if (prior && isWorkClosed(prior)) return;
+    if (prior && isWorkClosed(prior)) {
+      // Записи до появления столбца «Статус»: статус берётся из того же эпизода, факты не меняются.
+      if (prior.status === undefined)
+        records.set(key, { ...prior, status: statusOf(e, row, service) });
+      return;
+    }
     const author = person(e.by);
     const role = e.byRole || author?.roles?.[0];
     const result = outcomes[e.status as string] || OPEN_WORK;
@@ -132,6 +148,7 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       roleName: prior?.roleName || ROLE_LABELS[role as Role] || '',
       organization: prior?.organization || org,
       at: e.at || '',
+      status: statusOf(e, row, service),
       basis: e.problem || e.basis || '',
       place: e.place || '',
       decision: e.decision
@@ -189,7 +206,10 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
     const row = state.rows.find((r) => r.id === s.apt);
     if (row) upsert(row, s as WorkEpisode, true);
   }
-  return [...records.values()];
+  // Закрытые записи без эпизода в состоянии и без статуса (сохранены до столбца) – по итогу.
+  return [...records.values()].map((r) =>
+    r.status === undefined ? { ...r, status: r.outcome } : r,
+  );
 }
 
 export function workArchiveView(
@@ -264,7 +284,7 @@ export interface WorkRecordFilter {
   mode?: string;
   author?: string;
   outcome?: string;
-  types?: string;
+  status?: string;
 }
 
 export function filterWorkRecords(records: WorkRecord[], f: WorkRecordFilter) {
@@ -272,7 +292,6 @@ export function filterWorkRecords(records: WorkRecord[], f: WorkRecordFilter) {
     (r) =>
       (!f.from || r.at.slice(0, 10) >= f.from) &&
       (!f.to || (r.at && r.at.slice(0, 10) <= f.to)) &&
-      (['mode', 'author', 'outcome'] as const).every((k) => !f[k] || f[k] === r[k]) &&
-      (!f.types || r.types.split(', ').includes(f.types)),
+      (['mode', 'author', 'outcome', 'status'] as const).every((k) => !f[k] || f[k] === r[k]),
   );
 }

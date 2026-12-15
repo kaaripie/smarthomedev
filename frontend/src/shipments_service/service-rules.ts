@@ -15,28 +15,11 @@ import { activeChange, configuration, pendingVersionDecision } from '../template
 
 export const SERVICE_TEXT_MAX = 4000;
 export const servicePlaces: readonly string[] = Object.freeze(['Стенд', 'Квартира']);
-export const serviceStatuses: Readonly<
-  Record<'pending' | 'approved' | 'started' | 'done' | 'rejected' | 'withdrawn', string>
-> = Object.freeze({
-  pending: 'На подтверждении',
-  approved: 'Подтверждена',
-  started: 'Работы начаты',
-  done: 'Завершена',
-  rejected: 'Отклонена',
-  withdrawn: 'Отозвана',
-});
+export { serviceStatuses, serviceStatusLabel } from './service-status.ts';
+import { serviceStatuses } from './service-status.ts';
 const closedStatuses = ['Закрыто', 'Отозвано', 'Завершена', 'Отклонена', 'Отозвана'];
 export const isOpenServiceRequest = (request: Pick<ServiceRequest, 'status'> | null | undefined) =>
   Boolean(request) && !closedStatuses.includes(request!.status);
-
-const statusLabels: Record<string, string> = {
-  'Работы начаты': 'Исполняется',
-  Подтверждена: 'Одобрена',
-  'На подтверждении': 'Создана',
-  Создано: 'Ожидает начала работ',
-};
-export const serviceStatusLabel = (status: string, paused = false) =>
-  status === serviceStatuses.started && paused ? 'Пауза' : statusLabels[status] || status;
 
 export const developerRoles: readonly Role[] = Object.freeze(['dev', 'manager']);
 export const sideOf = (role: Role) => (developerRoles.includes(role) ? 'developer' : 'integrator');

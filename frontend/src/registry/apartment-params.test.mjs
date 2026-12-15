@@ -203,8 +203,8 @@ test('у жителя (архив), отгружена без начатых р�
   const archived = JSON.stringify(store.raw().rows.find((row) => row.id === 'a7'));
   for (const [id, message] of [
     ['a7', paramsTexts.resident],
+    // 501 (a9) в демо – сервис «Работы начаты», правка разрешена (следующий тест).
     ['a6', paramsTexts.shipped],
-    ['a9', paramsTexts.shipped],
   ]) {
     // Строка «У жителя» идёт через архивный allowlist: поля правки в ней нет вовсе.
     if (id === 'a7') assert.equal('paramsEditable' in rowOf(registry, id), false);

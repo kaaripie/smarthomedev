@@ -121,7 +121,7 @@ test('доработка 502: секция одна, карточка целик
 test('сервис 501: карточка целиком, этапы видны; пауза – DangerButton, продолжение – accent', async ({ page }) => {
   test.setTimeout(90000);
   const dialog = await openApartment(page, 'w1', '501');
-  await button(dialog, 'Начать работу по сервису').click();
+  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1).
   await expectDanger(button(dialog, 'Приостановить работу'));
   await expectFullCard(dialog);
   await dialog.getByRole('tab', { name: /Головные устройства/ }).click();
@@ -215,7 +215,7 @@ test('карточка без дублей: основание и «Переда
   if (process.env.REPLACE_SHOTS_DIR)
     await page.screenshot({ path: `${process.env.REPLACE_SHOTS_DIR}/rework-502-block.png`, fullPage: true });
   dialog = await openApartment(page, 'w1', '501');
-  await button(dialog, 'Начать работу по сервису').click();
+  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1).
   await expect(button(dialog, 'Приостановить работу')).toBeVisible();
   // Один блок заявки: статус, основание, кто передал, наладчик и кнопки.
   const request = dialog.getByRole('status', { name: 'Сервис', exact: true });

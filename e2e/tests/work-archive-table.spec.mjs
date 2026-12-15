@@ -61,7 +61,7 @@ for (const width of [1280, 1440]) {
   });
 }
 
-test('Работы: открытая работа – ссылка на квартиру, период в две строки, без фактического объёма', async ({
+test('Работы: начатая работа – исходный статус, ссылка на квартиру, период в две строки, без фактического объёма', async ({
   page,
 }) => {
   const table = await openWorks(page, 1440);
@@ -69,9 +69,9 @@ test('Работы: открытая работа – ссылка на квар
   const cells = row.getByRole('cell');
   await expect(cells.nth(1)).toContainText('Место: Квартира');
   await expect(cells.nth(2)).toHaveText('Сервис');
-  await expect(cells.nth(3)).toHaveText('Открыта');
+  await expect(cells.nth(3)).toHaveText('Исполняется');
   const period = cells.nth(5).locator('.work-stamp');
-  await expect(period).toHaveText(['Начало: не начата', 'Конец: не завершена']);
+  await expect(period).toHaveText(['Начало: 26.11.2026, 10:40', 'Конец: не завершена']);
   const [first, second] = await period.evaluateAll((els) =>
     els.map((el) => el.getBoundingClientRect().top),
   );
@@ -82,7 +82,9 @@ test('Работы: открытая работа – ссылка на квар
   await expect(link).toHaveText('501');
   await link.click();
   await expect(page).toHaveURL(/#\/objects\/[^/]+\/apartments\/a9$/);
-  await expect(page.getByRole('heading', { name: 'Квартира 501', level: 2, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Квартира 501', level: 2, exact: true }),
+  ).toBeVisible();
 });
 
 test('Работы: завершённая работа – номер квартиры текстом, фактический объём под основанием', async ({
@@ -91,7 +93,7 @@ test('Работы: завершённая работа – номер квар�
   const table = await openWorks(page, 1440);
   const row = rowOf(table, 'SRV-101');
   const cells = row.getByRole('cell');
-  await expect(cells.nth(3)).toHaveText('Выполнена');
+  await expect(cells.nth(3)).toHaveText('Завершена');
   await expect(cells.first().getByRole('link')).toHaveCount(0);
   await expect(cells.first()).toHaveText('302');
   await expect(cells.nth(5).locator('.work-stamp')).toHaveText([

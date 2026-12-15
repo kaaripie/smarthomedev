@@ -11,7 +11,7 @@ import {
 import { workArchiveBytes } from './work-report.ts';
 import { readXlsxZip } from '../registry/xlsx-read.ts';
 import { createApplicationApi } from '../api/application.ts';
-import { initialRegistryState } from '../demo/initial-state.ts';
+import { freshCabinetState, initialRegistryState } from '../demo/initial-state.ts';
 import { storeKitState } from '../api/kit-lifecycle.ts';
 
 const make = () => {
@@ -70,10 +70,6 @@ test('архив работ: границы роли, объекта и квар
     { ...all, role: 'dev', actorId: 'dev' },
   ])
     assert.equal(archiveResponseMatches(bad, { objectId: 'o1' }, session(bad.role)), false);
-  assert.deepEqual(
-    filterWorkRecords(all.records, { types: 'По шаблону' }).map((r) => r.id),
-    ['RET-demo'],
-  );
 });
 test('одна строка на эпизод; пауза, смена исполнителя и решение по версии; после итога снимок неизменен', () => {
   const s = make(),
@@ -159,10 +155,53 @@ test('статус работы: открыта только «Открыта»,
   assert.equal(byId['SRV-101'].place, 'Стенд');
   for (const [key, label] of Object.entries({
     mode: 'Тип',
-    outcome: 'Статус',
+    status: 'Статус',
+    outcome: 'Итог',
     basis: 'Основание',
     place: 'Место проведения',
     workList: 'Фактический объём',
   }))
     assert.equal(workColumns[key], label);
+});
+test('статус работы – как в карточке, без нормализации; закрытая запись хранит свой статус', () => {
+  const s = freshCabinetState();
+  const byId = () => Object.fromEntries(collectWorkRecords(s).map((r) => [r.id, r]));
+  let records = byId();
+  assert.deepEqual(
+    ['SRV-101', 'SRV-102', 'SRV-103', 'RET-502-1'].map((id) => [
+      records[id].status,
+      records[id].outcome,
+    ]),
+    [
+      ['Завершена', 'Выполнена'],
+      ['Отклонена', 'Отклонена'],
+      ['Исполняется', 'Открыта'],
+      ['Назначена', 'Открыта'],
+    ],
+  );
+  assert.equal(records['SRV-103'].started, '2026-11-26T07:40:00.000Z');
+  assert.equal(records['SRV-103'].finished, '');
+  const a9 = s.rows.find((r) => r.id === 'a9');
+  a9.paused = true;
+  assert.equal(byId()['SRV-103'].status, 'Пауза');
+  a9.paused = false;
+  const a10 = s.rows.find((r) => r.id === 'a10');
+  a10.returnToWork.startedAt = '2026-11-19T08:00:00.000Z';
+  assert.equal(byId()['RET-502-1'].status, 'Пауза');
+  a10.paused = false;
+  assert.equal(byId()['RET-502-1'].status, 'В работе');
+  assert.deepEqual(
+    filterWorkRecords(collectWorkRecords(s), { status: 'Исполняется' }).map((r) => r.id),
+    ['SRV-103'],
+  );
+  // Запись, сохранённая до столбца «Статус»: статус из эпизода или из итога, факты не меняются.
+  const saved = collectWorkRecords(s).map((r) => {
+    const copy = { ...r };
+    delete copy.status;
+    return copy;
+  });
+  const legacy = { ...saved.find((r) => r.id === 'SRV-101'), id: 'SRV-090' };
+  records = Object.fromEntries(collectWorkRecords(s, [...saved, legacy]).map((r) => [r.id, r]));
+  assert.equal(records['SRV-101'].status, 'Завершена');
+  assert.deepEqual(records['SRV-090'], { ...legacy, status: 'Выполнена' });
 });

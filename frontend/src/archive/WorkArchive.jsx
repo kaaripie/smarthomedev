@@ -40,7 +40,7 @@ function stamp(label, value, missing) {
     </BodyS>
   );
 }
-// Статус работы: открытая — «в работе» (синий, как бейджи комплекта), размер — StatusBadge.
+// Цвет – по итогу работы (статус показывается исходный): открытая — «в работе» (синий, как бейджи комплекта), размер — StatusBadge.
 const statusView = { Открыта: 'info', Выполнена: 'positive', Отклонена: 'negative' };
 export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const [params, setParams] = useState(query),
@@ -90,10 +90,9 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const f = {
     mode: labels[type] || '',
     author: val('author'),
-    outcome: val('outcome'),
+    status: val('status'),
     from: val('from'),
     to: val('to'),
-    types: val('workType'),
   };
   const rows = filterWorkRecords(data?.records || [], f).filter(
     (r) =>
@@ -120,13 +119,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
     );
   }
   const choices = (k) =>
-    [
-      ...new Set(
-        (data?.records || [])
-          .flatMap((r) => (k === 'types' ? r.types.split(', ') : [r[k]]))
-          .filter(Boolean),
-      ),
-    ].sort();
+    [...new Set((data?.records || []).map((r) => r[k]).filter(Boolean))].sort();
   const columns = [
     {
       id: 'number',
@@ -169,13 +162,13 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       renderCell: (_, r) => <BodyS className="work-nowrap">{r.mode || 'Нет данных'}</BodyS>,
     },
     {
-      id: 'outcome',
+      id: 'status',
       label: 'Статус',
       renderCell: (_, r) => (
         <StatusBadge
           badge={{
             key: 'work',
-            text: r.outcome || 'Нет данных',
+            text: r.status || r.outcome || 'Нет данных',
             view: statusView[r.outcome] || 'default',
           }}
         />
@@ -251,7 +244,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           onChange={(e) => change('apartment', e.target.value)}
         />
         {select('type', 'Тип', external ? ['service'] : Object.keys(labels))}
-        {select('outcome', 'Статус', choices('outcome'))}
+        {select('status', 'Статус', choices('status'))}
         {['from', 'to'].map((k) => (
           <WorkDatePicker
             key={k}
@@ -264,7 +257,6 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       <CabinetDisclosure title="Дополнительные фильтры">
         <div className="work-filter-grid work-filter-extra">
           {select('author', 'Инициатор', choices('author'))}
-          {select('workType', 'Вид работ', choices('types'))}
         </div>
       </CabinetDisclosure>
       {error && <NegativeNotice text={error} />}
