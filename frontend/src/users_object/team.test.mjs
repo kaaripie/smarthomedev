@@ -61,8 +61,6 @@ test('listEmployees: пул по стороне, заголовок, дейст�
   const admin = await api.listEmployees(as('admin'));
   assert.equal(admin.subtitle, 'Всего сотрудников: 9');
   assert.deepEqual(admin.actions, ['createEmployee']);
-  assert.deepEqual((await api.listEmployees(as('rp'))).actions, [], 'Р-111: РП не создаёт');
-  assert.deepEqual((await api.listEmployees(as('dev'))).actions, ['createEmployee']);
   assert.deepEqual(ids(admin.items), [
     'admin',
     'rp',
@@ -123,7 +121,7 @@ test('listEmployees: фильтры поиска, роли и активност
   assert.equal(all.items.length, 9);
 });
 
-test('createEmployee: проверки прототипа, дубль, роли стороны, без объектов (Р-111: создаёт администратор)', async () => {
+test('createEmployee: проверки прототипа, дубль, роли стороны, без объектов', async () => {
   const h = harness();
   const { api } = h;
   const base = {
@@ -134,19 +132,19 @@ test('createEmployee: проверки прототипа, дубль, роли 
   const storedEmail = (id) => h.state().people.find((p) => p.id === id).email;
   const rev = h.state().revision;
   await rejects(
-    api.createEmployee(as('admin', { ...base, accountRoles: [], expectedRevision: rev })),
+    api.createEmployee(as('rp', { ...base, accountRoles: [], expectedRevision: rev })),
     'VALIDATION',
     teamMessages.employeeRequired,
   );
   await rejects(
     api.createEmployee(
-      as('admin', { ...base, email: 'bad', accountRoles: ['tech'], expectedRevision: rev }),
+      as('rp', { ...base, email: 'bad', accountRoles: ['tech'], expectedRevision: rev }),
     ),
     'VALIDATION',
     teamMessages.employeeRequired,
   );
   await rejects(
-    api.createEmployee(as('admin', { ...base, accountRoles: ['manager'], expectedRevision: rev })),
+    api.createEmployee(as('rp', { ...base, accountRoles: ['dev'], expectedRevision: rev })),
     'VALIDATION',
     teamMessages.roleUnavailable,
   );
@@ -159,7 +157,7 @@ test('createEmployee: проверки прототипа, дубль, роли 
   );
   const dup = await api
     .createEmployee(
-      as('admin', {
+      as('rp', {
         ...base,
         email: storedEmail('w1').toUpperCase(),
         accountRoles: ['tech'],
@@ -179,10 +177,10 @@ test('createEmployee: проверки прототипа, дубль, роли 
   // Дубль вне пула актора не раскрывается.
   await rejects(
     api.createEmployee(
-      as('dev', {
+      as('rp', {
         ...base,
-        email: storedEmail('w1'),
-        accountRoles: ['manager'],
+        email: storedEmail('manager'),
+        accountRoles: ['tech'],
         expectedRevision: rev,
       }),
     ),
@@ -190,19 +188,16 @@ test('createEmployee: проверки прототипа, дубль, роли 
     teamMessages.emailTakenHidden,
   );
   assert.equal(h.saves(), 0, 'отказы ничего не записывают');
-  // Р-111: ни наладчик, ни РП интегратора сотрудников не создают.
-  for (const actor of ['w1', 'rp', 'rp2'])
-    await rejects(
-      api.createEmployee(as(actor, { ...base, accountRoles: ['tech'], expectedRevision: rev })),
-      'FORBIDDEN',
-    );
-  await rejects(api.getEmployeeForm(as('rp')), 'FORBIDDEN');
   await rejects(
-    api.createEmployee(as('admin', { ...base, accountRoles: ['tech'], expectedRevision: rev - 1 })),
+    api.createEmployee(as('w1', { ...base, accountRoles: ['tech'], expectedRevision: rev })),
+    'FORBIDDEN',
+  );
+  await rejects(
+    api.createEmployee(as('rp', { ...base, accountRoles: ['tech'], expectedRevision: rev - 1 })),
     'CONFLICT',
   );
   const ok = await api.createEmployee(
-    as('admin', {
+    as('rp', {
       ...base,
       email: ' ' + base.email.toUpperCase() + ' ',
       accountRoles: ['tech'],
@@ -213,7 +208,7 @@ test('createEmployee: проверки прототипа, дубль, роли 
   assert.equal(ok.employee.email, base.email);
   assert.deepEqual(ok.employee.objects, []);
   const stored = h.state().people.find((p) => p.id === ok.employee.id);
-  assert.equal(stored.creator, 'admin');
+  assert.equal(stored.creator, 'rp');
   assert.deepEqual(stored.objects, []);
   assert.equal(h.state().audit[0].text, 'Создан сотрудник в реестре ' + base.email);
 });
@@ -407,9 +402,6 @@ test('состав команды: черновик, предпросмотр, �
   await rejects(api.getTeamDraft(as('manager')), 'FORBIDDEN');
   const draft = await api.getTeamDraft(as('rp'));
   assert.equal(draft.title, 'Состав команды · Объект 1');
-  // Р-111: РП интегратора собирает команду из реестра, но «Создать сотрудника» у него нет.
-  assert.equal(draft.canCreateEmployee, false);
-  assert.equal((await api.getTeamDraft(as('admin'))).canCreateEmployee, true);
   const row = (id) => draft.items.find((p) => p.id === id);
   // РП не убирает другого РП (canManage), но видит его в пуле.
   assert.equal(row('rp2').editable, false);

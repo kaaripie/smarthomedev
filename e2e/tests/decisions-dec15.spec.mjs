@@ -3,7 +3,7 @@ import { settledDrawer } from '../helpers/drawer.mjs';
 import { pickSelect } from '../helpers/select.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
-// Решения заказчика 15.12: Р-77, Р-111, Р-52, Р-110, Р-107.
+// Решения заказчика 15.12: Р-77, Р-118, Р-52, Р-110, Р-107.
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const shots = process.env.DECISIONS_SHOTS_DIR;
 const shot = async (page, name) => {
@@ -60,25 +60,26 @@ test('Р-77: отгрузку оформляет только РП интегр�
   await expect(button(page, 'Подготовить передачу застройщику')).toBeVisible();
 });
 
-test('Р-111: «Создать в реестре» есть у администратора и нет у РП интегратора', async ({ page }) => {
-  await start(page, 'admin');
-  await link(page, 'Пользователи').click();
-  await button(page, 'Состав команды').click();
-  const team = page.getByRole('dialog', { name: 'Состав команды · Объект 1', exact: true });
-  await expect(button(team, 'Нет нужного сотрудника? Создать в реестре')).toBeVisible();
-  await shot(page, 'team-admin-create.png');
-  await button(team, 'Нет нужного сотрудника? Создать в реестре').click();
-  const form = page.getByRole('dialog', { name: 'Создание сотрудника', exact: true });
-  for (const role of ['РП интегратора', 'Инженер', 'Наладчик'])
-    await expect(form.getByRole('checkbox', { name: role, exact: true })).toBeVisible();
-
-  await start(page, 'rp');
-  await link(page, 'Пользователи').click();
-  await button(page, 'Состав команды').click();
-  const rpTeam = page.getByRole('dialog', { name: 'Состав команды · Объект 1', exact: true });
-  await expect(rpTeam.getByRole('row').first()).toBeVisible();
-  await expect(button(rpTeam, 'Нет нужного сотрудника? Создать в реестре')).toHaveCount(0);
-  await shot(page, 'team-rp-no-create.png');
+test('Р-118: «Создать в реестре» есть у администратора и у РП интегратора', async ({ page }) => {
+  for (const [actorId, name] of [
+    ['admin', 'team-admin-create.png'],
+    ['rp', 'team-rp-create.png'],
+  ]) {
+    await start(page, actorId);
+    await link(page, 'Пользователи').click();
+    await button(page, 'Состав команды').click();
+    const team = page.getByRole('dialog', { name: 'Состав команды · Объект 1', exact: true });
+    await expect(button(team, 'Нет нужного сотрудника? Создать в реестре')).toBeVisible();
+    await shot(page, name);
+    await button(team, 'Нет нужного сотрудника? Создать в реестре').click();
+    const form = page.getByRole('dialog', { name: 'Создание сотрудника', exact: true });
+    for (const role of ['РП интегратора', 'Инженер', 'Наладчик'])
+      await expect(form.getByRole('checkbox', { name: role, exact: true })).toBeVisible();
+    // РП застройщика выдаёт только администратор.
+    await expect(form.getByRole('checkbox', { name: 'РП застройщика', exact: true })).toHaveCount(
+      actorId === 'admin' ? 1 : 0,
+    );
+  }
 });
 
 test('Р-52: причина паузы сборки – из справочника, без неё приостановить нельзя', async ({

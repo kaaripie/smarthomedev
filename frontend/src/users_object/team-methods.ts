@@ -224,7 +224,7 @@ export function createTeamMethods({
         return {
           title: teamUi.allPeopleTitle,
           subtitle: `Всего сотрудников: ${employees.length}`,
-          actions: manageableRoles(ctx).length ? ['createEmployee'] : [],
+          actions: ['createEmployee'],
           roleFilterOptions: roleFilterOptions(ctx),
           stateOptions: teamUi.stateOptions,
           objectOptions: availableObjects(ctx).map((o) => ({ id: o.id, name: o.name })),
@@ -244,7 +244,6 @@ export function createTeamMethods({
         registryScope(ctx);
         const target = input.personId ? person(ctx, input.personId) : null;
         if (input.personId && (!target || !managedByAdmin(ctx, target))) throw denied();
-        if (!target && !manageableRoles(ctx).length) throw denied();
         const fields = employeeNameFields(target);
         return {
           mode: target ? 'edit' : 'create',
@@ -263,11 +262,7 @@ export function createTeamMethods({
     async createEmployee(input: UsersInput = {}) {
       return command(
         input,
-        (ctx) => {
-          registryScope(ctx);
-          // Р-111: создавать сотрудников может только тот, кому есть какие роли выдать.
-          if (!manageableRoles(ctx).length) throw denied();
-        },
+        (ctx) => registryScope(ctx),
         (ctx, _, state) => {
           const f = employeeFields(ctx, input, null);
           let counter = Number.isSafeInteger(state.personCounter)
@@ -476,7 +471,7 @@ export function createTeamMethods({
           title: `${teamUi.teamTitlePrefix}${object.name}`,
           roleFilterOptions: roleFilterOptions(ctx),
           participationOptions: teamUi.participationOptions,
-          canCreateEmployee: manageableRoles(ctx).length > 0,
+          canCreateEmployee: true,
           items: pool(ctx)
             .filter((p) => p.active)
             .map((p) => {

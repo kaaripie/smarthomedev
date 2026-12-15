@@ -244,8 +244,7 @@ test('listObjectTeam: Администратор, РП, двойная роль,
     rp2: 'viewAccountRoles',
   });
   assert.ok(!rp.roleFilterOptions.some((o) => o.id === 'admin'));
-  // Р-111: РП интегратора собирает команду, но сотрудников не создаёт.
-  assert.deepEqual(rp.manageableRoles, []);
+  assert.deepEqual(rp.manageableRoles, ['rp', 'engineer', 'tech']);
   assert.deepEqual(
     actionsOf(await api.listObjectTeam({ actorId: 'rp2', objectId: 'o1' })),
     actionsOf(rp),

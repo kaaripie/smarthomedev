@@ -169,10 +169,10 @@ test('manageableRoles и пул состава команды', () => {
   const state = usersObjectState();
   const roles = (actor) => manageableRoles(context(state, actor, 'o1'));
   assert.deepEqual(roles('admin'), ['rp', 'engineer', 'tech', 'dev']);
+  assert.deepEqual(roles('rp'), ['rp', 'engineer', 'tech']);
+  assert.deepEqual(roles('rp2'), ['rp', 'engineer', 'tech']);
   assert.deepEqual(roles('dev'), ['manager']);
-  // Р-111: сотрудников интегратора создаёт администратор; РП интегратора ролей не выдаёт.
-  for (const actor of ['rp', 'rp2', 'engineer', 'w1', 'manager'])
-    assert.deepEqual(roles(actor), []);
+  for (const actor of ['engineer', 'w1', 'manager']) assert.deepEqual(roles(actor), []);
   assert.deepEqual(visible('engineer', 'o1', canSeePool), [], 'пул только у rp/dev/admin');
   const ctx = context(state, 'rp', 'o1');
   assert.equal(teamCanEdit(ctx, person(state, 'w1'), true), true);
