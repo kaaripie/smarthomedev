@@ -63,6 +63,7 @@ export const TEMPLATE_ACCESS_MATRIX = Object.freeze({
  */
 export const TEMPLATE_BLOCKERS = Object.freeze({
   NO_PUBLISHED_VERSION: 'Новая версия создаётся из опубликованной версии',
+  FAMILY_ARCHIVED: 'Шаблон в архиве. Верните его из архива, чтобы создать новую версию',
   // Р-107: причина видна у неактивной «Удалить шаблон»; тост команды – TEMPLATE_COMMAND_TEXTS.
   TEMPLATE_IN_USE: 'Шаблон используется – доступен только архив',
   VERSION_IN_USE: 'Версия используется квартирой или незавершённой работой',
@@ -396,7 +397,12 @@ export function buildTemplateFamilyList(
       familyActions.push('newVersion', 'duplicate', 'rename', 'delete');
       // «Архивировать» и «Вернуть из архива» – одно право записи шаблонов, по состоянию семейства.
       familyActions.push(archived ? 'restore' : 'archive');
-      if (!published.length) {
+      if (archived) {
+        familyBlockers.newVersion = {
+          reason: 'FAMILY_ARCHIVED',
+          message: TEMPLATE_BLOCKERS.FAMILY_ARCHIVED,
+        };
+      } else if (!published.length) {
         familyBlockers.newVersion = {
           reason: 'NO_PUBLISHED_VERSION',
           message: TEMPLATE_BLOCKERS.NO_PUBLISHED_VERSION,

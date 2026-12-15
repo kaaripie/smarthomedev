@@ -24,7 +24,10 @@ export function AssignTemplate({ model, role, apartment }) {
     model.invalidate();
   }
   async function confirm() {
-    const result = await model.assign(target);
+    const result = await model.assign(
+      target,
+      ASSIGN_TEMPLATE_TEXTS.assigned(apartment.number, chosen.label),
+    );
     if (result) setOpen(false);
   }
   return (

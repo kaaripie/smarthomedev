@@ -9,9 +9,11 @@
  */
 import type { Template } from '../types/domain.ts';
 import type { TemplatesCommandContext, TemplatesState } from './read-model.ts';
+import { archivedFamily } from './archive-state.ts';
 import {
   latestFamilyVersion,
   resolveTemplatesWriteScope,
+  TEMPLATE_BLOCKERS,
   templateFamilyMetadata,
   TemplatesError,
   versionUse,
@@ -187,6 +189,10 @@ export function createTemplateVersion(
   }
   // familyId без значения: familyVersions отвечает TEMPLATE_FAMILY_NOT_FOUND.
   const versions = familyVersions(view, objectId, familyId as string);
+  // Архивное семейство не развивается: сначала «Вернуть из архива».
+  if (versions.some((item) => archivedFamily(view, item))) {
+    throw fail('CONFLICT', 'FAMILY_ARCHIVED', TEMPLATE_BLOCKERS.FAMILY_ARCHIVED);
+  }
   const source = versions.filter((item) => item.published).sort((a, b) => b.version - a.version)[0];
   if (!source) {
     throw fail(

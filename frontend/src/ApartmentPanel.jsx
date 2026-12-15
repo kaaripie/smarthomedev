@@ -22,11 +22,11 @@ import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
 import { WorkBasis } from './WorkBasis.jsx';
-import { kitBadges } from './registry-view.ts';
+import { kitBadges, templateStateOf } from './registry-view.ts';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import { AssigneeName } from './ui/Unassigned.jsx';
 import { AssignTemplate } from './registry/AssignTemplate.jsx';
-import { withoutTemplate } from './templates/assignment.ts';
+import { ASSIGN_TEMPLATE_TEXTS, withoutTemplate } from './templates/assignment.ts';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -199,13 +199,19 @@ export function ApartmentPanel({
             onOpenApartment={onOpenApartment}
           />
         )}
-        {workspace && !hasComposition && <BodyS>{emptyCompositionText}</BodyS>}
         {workspace &&
           !hasComposition &&
-          withoutTemplate(apartment) &&
-          model.registry.capabilities?.[role]?.template === true && (
+          // Без шаблона – «Шаблон не назначен» (инженеру – с кнопкой назначения);
+          // назначенный шаблон без состава – прежняя строка о пустом снимке.
+          (withoutTemplate(apartment) && model.registry.capabilities?.[role]?.template === true ? (
             <AssignTemplate model={model} role={role} apartment={apartment} />
-          )}
+          ) : (
+            <BodyS>
+              {templateStateOf(apartment).key === 'none'
+                ? ASSIGN_TEMPLATE_TEXTS.none
+                : emptyCompositionText}
+            </BodyS>
+          ))}
         {hasComposition && (
           <>
             {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}

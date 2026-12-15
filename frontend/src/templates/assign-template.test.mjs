@@ -292,3 +292,44 @@ test('Возврат из архива: то же право, ревизия, и
   });
   assert.equal(store.read().rows.find((r) => r.id === 'a1').tpl, 't1');
 });
+
+test('Архивное семейство: «Новая версия» запрещена до возврата из архива', async () => {
+  const { api, store } = demo();
+  await api.switchDemoAccount({ actorId: 'engineer' });
+  const family = async () =>
+    (await api.listTemplateFamilies({ objectId: 'o1' })).families.find((f) => f.familyId === 't2');
+  assert.equal((await family()).blockers.newVersion, undefined);
+  const archived = await api.archiveTemplateFamily({
+    objectId: 'o1',
+    familyId: 't2',
+    expectedRevision: store.read().revision,
+  });
+  assert.equal((await family()).blockers.newVersion.reason, 'FAMILY_ARCHIVED');
+  assert.equal(
+    (await api.getTemplateEditor({ objectId: 'o1', templateId: 't2' })).capabilities.newVersion,
+    false,
+  );
+  await assert.rejects(
+    api.createTemplateVersion({
+      objectId: 'o1',
+      familyId: 't2',
+      expectedRevision: archived.revision,
+    }),
+    { code: 'CONFLICT', reason: 'FAMILY_ARCHIVED' },
+  );
+  assert.equal(store.read().templates.filter((t) => t.family === 't2').length, 1);
+  assert.equal(store.read().revision, archived.revision);
+
+  const restored = await api.restoreTemplateFamily({
+    objectId: 'o1',
+    familyId: 't2',
+    expectedRevision: archived.revision,
+  });
+  assert.equal((await family()).blockers.newVersion, undefined);
+  const draft = await api.createTemplateVersion({
+    objectId: 'o1',
+    familyId: 't2',
+    expectedRevision: restored.revision,
+  });
+  assert.equal(draft.changed, true);
+});

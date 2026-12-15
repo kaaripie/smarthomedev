@@ -73,6 +73,7 @@ test('Карточка квартиры без шаблона: «Назначи�
   await button(dialog, 'Подтвердить назначение').click();
   await expect(dialog).toHaveCount(0);
   await expect(section).toHaveCount(0);
+  await expect(toast(page)).toHaveText('Квартире 101 назначен шаблон Однокомнатная · v2');
   const assigned = await row(page, '101');
   expect([assigned.tpl, assigned.version]).toEqual(['t1', 2]);
   await shot(page, '03-card-after-assign');
@@ -84,7 +85,7 @@ test('Карточка с шаблоном и роли без права не п
   await expect(page.getByRole('region', { name: 'Шаблон квартиры' })).toHaveCount(0);
   await selectDemoActor(page, 'admin');
   await page.goto('/#/objects/o1/apartments/a1');
-  await expect(page.getByText(/В снимке шаблона нет состава/)).toBeVisible();
+  await expect(page.getByText('Шаблон не назначен', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Шаблон квартиры' })).toHaveCount(0);
 });
 
@@ -166,6 +167,8 @@ test('Возврат из архива: шаблон снова в общем с
   await button(page.getByRole('dialog', { name: 'Архивировать шаблон' }), 'Архивировать').click();
   await expect(family.getByText('Архивный', { exact: true })).toBeVisible();
   await expect(button(family, 'Архивировать')).toHaveCount(0);
+  // У архивного семейства новой версии нет, пока его не вернули из архива.
+  await expect(button(family, 'Новая версия')).toBeDisabled();
   await shot(page, '07-templates-archived');
 
   await selectDemoActor(page, 'admin');
@@ -184,6 +187,7 @@ test('Возврат из архива: шаблон снова в общем с
   ).toBeVisible();
   await expect(family.getByText('Архивный', { exact: true })).toHaveCount(0);
   await expect(button(family, 'Архивировать')).toBeVisible();
+  await expect(button(family, 'Новая версия')).toBeEnabled();
   await expect(page.locator('.templates-family').first()).toHaveAccessibleName(
     'Шаблон Однокомнатная',
   );

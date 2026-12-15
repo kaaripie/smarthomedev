@@ -203,7 +203,7 @@ export const templateOperations = Object.freeze([
       'appliedCount – квартиры объекта с фактическим назначением этой версии (a.tpl), а не «последней опубликованной».',
       'report – только version > 1; decisions – только у последней опубликованной версии > 1 при наличии квартир, требующих решения (versionDecisionRequired).',
       'blockers.delete (VERSION_IN_USE / TEMPLATE_IN_USE) – версия назначена, лежит в снимке квартиры или в незавершённой работе (versionUse).',
-      'blockers.newVersion (NO_PUBLISHED_VERSION) – в семействе нет опубликованной версии.',
+      'blockers.newVersion (NO_PUBLISHED_VERSION) – в семействе нет опубликованной версии; (FAMILY_ARCHIVED) – семейство в архиве, сначала restore.',
     ],
   },
   command(
@@ -234,8 +234,10 @@ export const templateOperations = Object.freeze([
     [
       { code: 'NOT_FOUND', reason: 'TEMPLATE_FAMILY_NOT_FOUND' },
       { code: 'CONFLICT', reason: 'NO_PUBLISHED_VERSION' },
+      { code: 'CONFLICT', reason: 'FAMILY_ARCHIVED' },
     ],
     [
+      'Архивное семейство – CONFLICT FAMILY_ARCHIVED (и для существующего черновика): сначала restoreTemplateFamily.',
       'Если черновик семейства уже есть – возвращается он (existingDraft=true, ревизия не меняется).',
       'Номер = max(versionCounters[family], max версий) + 1: номера не переиспользуются после удаления.',
       'Аудит «Явно создана v<N> на основе v<M>».',

@@ -16,7 +16,7 @@ for (const [number, fixture] of [
   ['401', 'readySnapshot'],
 ]) {
   test(
-    'Администратор: только шапка и одна строка при пустом составе квартиры ' + number,
+    'Администратор: только шапка и одна строка без шаблона или при пустом составе ' + number,
     async ({ page }) => {
       if (fixture) {
         const state = initialRegistryState();
@@ -37,8 +37,11 @@ for (const [number, fixture] of [
         panel.getByRole('heading', { name: 'Квартира ' + number, exact: true }),
       ).toBeVisible();
       const body = panel.locator('.panel-heading ~ *');
+      // Без шаблона (101) – «Шаблон не назначен»; назначенный шаблон без состава – пустой снимок.
       await expect(body).toHaveText([
-        'В снимке шаблона нет состава устройств. Начало сборки недоступно',
+        fixture
+          ? 'В снимке шаблона нет состава устройств. Начало сборки недоступно'
+          : 'Шаблон не назначен',
       ]);
       await expect(body).toBeVisible();
       await expect(panel.getByRole('tab')).toHaveCount(0);

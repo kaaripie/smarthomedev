@@ -268,7 +268,8 @@ export function useRegistry(api: CabinetApi = applicationApi) {
         if (active.current) notify('Сверка головного устройства сохранена.');
         return result;
       }),
-    assign: (targetId: string | null) =>
+    // success – конкретный текст уведомления (карточка квартиры), если назначение прошло без пропусков.
+    assign: (targetId: string | null, success?: string) =>
       run(async () => {
         if (!preview) return;
         const result = await api.assign({
@@ -280,7 +281,11 @@ export function useRegistry(api: CabinetApi = applicationApi) {
         });
         if (active.current) {
           invalidate();
-          notify(`Изменено: ${result.changedIds.length}. Пропущено: ${result.skipped.length}.`);
+          notify(
+            success && result.changedIds.length && !result.skipped.length
+              ? success
+              : `Изменено: ${result.changedIds.length}. Пропущено: ${result.skipped.length}.`,
+          );
         }
         await reload();
         return result;

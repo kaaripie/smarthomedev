@@ -145,7 +145,10 @@ function view(state: CabinetState, ctx: Scope, cat: Catalog, revisionOf: Revisio
         Boolean(t.published) &&
         engineer &&
         latestPublishedVersion(state, t.family, t.obj)?.id === t.id,
-      newVersion: Boolean(t.published) && accessLevel(person, t.obj, 'template_manage') >= 2,
+      newVersion:
+        Boolean(t.published) &&
+        !archivedFamily(state, t) &&
+        accessLevel(person, t.obj, 'template_manage') >= 2,
       // proto: matrixWrite('template_assign') && hasVersionDecisions(t) (только «Только чтение»).
       versionDecisions:
         !ctx.canEdit &&
