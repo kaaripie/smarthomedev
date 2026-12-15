@@ -1,0 +1,13 @@
+/*
+ * Плавающее подтверждение поверх карточки (пауза, продолжение и т. п.): непрозрачная
+ * поверхность --surface-solid-card, как у модалок (.cab-modal). Полупрозрачные фоны
+ * .confirmation из контекста карточки (.apartment-panel, assembly-finish) сюда не протекают:
+ * `:root .confirmation.cab-popover` (0,3,0) сильнее `.apartment-panel .confirmation` (0,2,0).
+ */
+:root .cab-popover,
+:root .confirmation.cab-popover {
+  background: var(--surface-solid-card, #fff);
+  color: var(--text-primary);
+  border-radius: 12px;
+  box-shadow: var(--shadow-down-soft-s);
+}

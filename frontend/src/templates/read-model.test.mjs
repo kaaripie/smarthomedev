@@ -89,7 +89,7 @@ test('инженер: кнопки строк и блокировки как в 
     'delete',
     'archive',
   ]);
-  assert.equal(families.fA.blockers.delete.message, 'Шаблон используется');
+  assert.equal(families.fA.blockers.delete.message, 'Шаблон используется – доступен только архив');
   assert.equal(families.fD.blockers.newVersion.reason, 'NO_PUBLISHED_VERSION');
   assert.equal(families.fD.blockers.delete, undefined);
   assert.equal(families.fD.duplicateSource.published, false);
@@ -265,4 +265,17 @@ test('resolveActor оболочки авторитетен, битая форм�
 test('контракт: описана операция списка и роли', () => {
   const operation = templateOperations.find((item) => item.operationId === 'listTemplateFamilies');
   assert.deepEqual(operation.roles, ['admin', 'rp', 'engineer']);
+});
+
+test('Р-107: причина у неактивной «Удалить шаблон» – «доступен только архив», у архивного – без неё', () => {
+  const state = templatesState();
+  const family = (s) => list(s, 'u-eng', '').families.find((f) => f.familyId === 'fA');
+  assert.equal(
+    family(state).blockers.delete.message,
+    'Шаблон используется – доступен только архив',
+  );
+  state.templateFamilies['o1:fA'] = { ...state.templateFamilies['o1:fA'], archived: true };
+  const archived = family(state);
+  assert.equal(archived.archived, true);
+  assert.equal(archived.blockers.delete.message, 'Шаблон используется');
 });

@@ -32,6 +32,22 @@ async function openApartment(page, actorId, number) {
   return dialog;
 }
 
+/** Плавающее подтверждение непрозрачно: фон = --surface-solid-card, альфа 1. */
+async function expectSolidPopover(scope) {
+  const popover = scope.getByRole('region', { name: 'Подтверждение рабочего действия' });
+  await expect(popover).toBeVisible();
+  const [background, card] = await popover.evaluate((el) => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--surface-solid-card)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(el).backgroundColor, value];
+  });
+  expect(background).toBe(card);
+  expect(background).toMatch(/^rgb\(/);
+}
+
 async function selectRow(page, number) {
   const box = page.getByRole('checkbox', { name: 'Выбрать квартиру ' + number, exact: true });
   await box.focus();
@@ -87,6 +103,7 @@ test('Р-52: причина паузы сборки – из справочни�
 }) => {
   const dialog = await openApartment(page, 'w1', '201');
   await button(dialog, 'Приостановить').click();
+  await expectSolidPopover(dialog);
   const confirm = button(dialog, 'Подтвердить действие');
   await expect(confirm).toBeDisabled();
   await expect(dialog.getByRole('textbox', { name: 'Причина паузы' })).toHaveCount(0);
@@ -108,6 +125,14 @@ test('Р-52: причина паузы сборки – из справочни�
     .poll(() => page.evaluate((key) => localStorage.getItem(key), 'smarthome-sdds-registry-v1'))
     .toContain('Неисправность');
   await shot(page, 'pause-reason-saved.png');
+});
+
+test('подтверждение паузы и продолжения в карточке – непрозрачный поповер', async ({ page }) => {
+  // 402 – сборка на паузе у Наладчика 2: «Продолжить работу» открывает тот же поповер.
+  const dialog = await openApartment(page, 'w2', '402');
+  await button(dialog, 'Продолжить работу').click();
+  await expectSolidPopover(dialog);
+  await shot(page, 'resume-popover-solid.png');
 });
 
 test('Р-110: «Работы» не видны наладчику и менеджеру застройщика', async ({ page }) => {
@@ -132,7 +157,11 @@ test('Р-107: использованный шаблон нельзя удали�
   await start(page, 'engineer');
   await link(page, 'Шаблоны').click();
   const family = page.getByRole('region', { name: 'Шаблон Однокомнатная', exact: true });
-  await expect(button(family, 'Удалить шаблон')).toBeDisabled();
+  const remove = button(family, 'Удалить шаблон');
+  await expect(remove).toBeDisabled();
+  const note = family.getByText('Шаблон используется – доступен только архив', { exact: true });
+  await expect(note).toBeVisible();
+  await expect(remove).toHaveAccessibleDescription('Шаблон используется – доступен только архив');
   await expect(button(family, 'Архивировать')).toBeEnabled();
   await shot(page, 'template-in-use-delete-disabled.png');
 });

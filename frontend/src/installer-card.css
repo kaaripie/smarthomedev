@@ -320,7 +320,6 @@ main .apartment-panel {
   min-width: 210px;
   padding: 12px;
   border: 1px solid var(--cab-work-border);
-  box-shadow: var(--shadow-down-soft-s);
 }
 .installer-pause .confirmation button {
   margin: 4px;

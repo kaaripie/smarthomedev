@@ -66,6 +66,12 @@
 .templates-head > div:first-child > :last-child {
   color: var(--cab-readable-secondary);
 }
+.templates-blocker-note {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: end;
+  color: var(--cab-readable-secondary);
+}
 .templates-actions-label {
   display: block;
   flex: 1;
@@ -125,6 +131,9 @@
   .templates-head > .templates-actions {
     justify-content: flex-start;
     margin-inline-start: 0;
+  }
+  .templates-blocker-note {
+    text-align: start;
   }
 }
 

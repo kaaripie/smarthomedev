@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
 import { RegistrySelect } from './registry/RegistrySelect.jsx';
 import { pauseReasons } from './returns/episode.ts';
+import './ui/cabinet-popover.css';
 import { deviceModel } from './api/device-models.ts';
 import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
@@ -40,7 +41,7 @@ export function StageSessionControls({
         }}
       />
       {request?.expectedRevision === model.registry.revision && (
-        <section className="confirmation" aria-label="Подтверждение рабочего действия">
+        <section className="confirmation cab-popover" aria-label="Подтверждение рабочего действия">
           <BodyS>
             {label}: квартира {apartment.number}
           </BodyS>

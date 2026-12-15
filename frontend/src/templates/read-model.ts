@@ -63,9 +63,12 @@ export const TEMPLATE_ACCESS_MATRIX = Object.freeze({
  */
 export const TEMPLATE_BLOCKERS = Object.freeze({
   NO_PUBLISHED_VERSION: 'Новая версия создаётся из опубликованной версии',
-  TEMPLATE_IN_USE: 'Шаблон используется',
+  // Р-107: причина видна у неактивной «Удалить шаблон»; тост команды – TEMPLATE_COMMAND_TEXTS.
+  TEMPLATE_IN_USE: 'Шаблон используется – доступен только архив',
   VERSION_IN_USE: 'Версия используется квартирой или незавершённой работой',
 });
+
+const TEMPLATE_COMMAND_IN_USE = 'Шаблон используется';
 
 export class TemplatesError extends Error {
   declare code: string;
@@ -401,7 +404,8 @@ export function buildTemplateFamilyList(
       if (familyInUse) {
         familyBlockers.delete = {
           reason: 'TEMPLATE_IN_USE',
-          message: TEMPLATE_BLOCKERS.TEMPLATE_IN_USE,
+          // Архивный шаблон уже в архиве: подсказка про архив ему не нужна.
+          message: archived ? TEMPLATE_COMMAND_IN_USE : TEMPLATE_BLOCKERS.TEMPLATE_IN_USE,
         };
       }
     }

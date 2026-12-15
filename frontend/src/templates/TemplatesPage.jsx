@@ -105,14 +105,36 @@ function NameField({ label, value, onChange, placeholder }) {
   );
 }
 
-function ActionButton({ subject, action, text, onClick, view = 'secondary', size = 'xs' }) {
+function ActionButton({
+  subject,
+  action,
+  text,
+  onClick,
+  view = 'secondary',
+  size = 'xs',
+  describedBy,
+}) {
   if (!subject.allowedActions.includes(action) || !onClick) return null;
-  // Как в 8.12: недоступная кнопка просто disabled, без подсказки.
-  const props = { size, text, disabled: Boolean(subject.blockers[action]), onClick };
+  // Недоступная кнопка disabled; причину, где она нужна заказчику, показывает BlockerNote.
+  const blocked = Boolean(subject.blockers[action]);
+  const props = { size, text, disabled: blocked, onClick };
+  if (blocked && describedBy) props['aria-describedby'] = describedBy;
   return action === 'delete' ? <DangerButton {...props} /> : <Button {...props} view={view} />;
 }
 
+/** Причина блокировки действия семейства коротким текстом под кнопками (Р-107: удаление). */
+function BlockerNote({ subject, action, id }) {
+  const blocker = subject.allowedActions.includes(action) && subject.blockers[action];
+  if (!blocker) return null;
+  return (
+    <BodyXS id={id} className="templates-blocker-note">
+      {blocker.message}
+    </BodyXS>
+  );
+}
+
 function FamilyBlock({ family, manage, act, external }) {
+  const deleteNoteId = `templates-delete-note-${family.familyId}`;
   const actionHandlers = {
     open: external.onOpen,
     report: external.onReport,
@@ -255,6 +277,7 @@ function FamilyBlock({ family, manage, act, external }) {
                 subject={family}
                 action="delete"
                 text="Удалить шаблон"
+                describedBy={deleteNoteId}
                 onClick={() => act.deleteFamily(family)}
               />
               <ActionButton
@@ -263,6 +286,7 @@ function FamilyBlock({ family, manage, act, external }) {
                 text="Архивировать"
                 onClick={() => act.archive(family)}
               />
+              <BlockerNote subject={family} action="delete" id={deleteNoteId} />
             </div>
           )}
         </div>
