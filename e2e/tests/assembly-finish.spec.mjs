@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { finishSeedViaDeviceApi } from '../helpers/finish-seed.mjs';
 import { finishDemoState } from '../../frontend/src/assembly_finish/test-fixtures.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { pickSelect } from '../helpers/select.mjs';
 
 // UC-09/UC-10 в основном приложении: роль «Наладчик», карточка квартиры 201, шаги 4–5.
 // Узкий сценарий, НЕ полный путь: этап «Устройства» пройден штатными командами UC-08 через API ЛК
@@ -232,7 +233,7 @@ test('отмена и пауза не меняют данных; на паузе
   await controls.getByRole('button', { name: 'Отменить действие', exact: true }).click();
   expect(await raw(page)).toBe(before);
   await controls.getByRole('button', { name: 'Приостановить', exact: true }).click();
-  await controls.getByRole('textbox', { name: 'Причина паузы' }).fill('Пауза стенда');
+  await pickSelect(controls, 'Причина паузы', 'Нет оборудования');
   await controls.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(
     controls.getByRole('button', { name: 'Продолжить работу', exact: true }),

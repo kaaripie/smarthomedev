@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Badge, BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { RegistrySelect } from './registry/RegistrySelect.jsx';
+import { pauseReasons } from './returns/episode.ts';
 import { deviceModel } from './api/device-models.ts';
 import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
@@ -43,18 +45,23 @@ export function StageSessionControls({
             {label}: квартира {apartment.number}
           </BodyS>
           {request.action === 'pause' && (
-            <TextField
-              size="s"
-              label="Причина паузы"
-              value={request.pauseReason || ''}
-              onChange={(e) => setRequest({ ...request, pauseReason: e.target.value })}
-            />
+            <div className="installer-pause-reason">
+              <RegistrySelect
+                label="Причина паузы"
+                value={request.pauseReason || ''}
+                options={pauseReasons.map((value) => ({ value, label: value }))}
+                onChange={(pauseReason) => setRequest({ ...request, pauseReason })}
+              />
+            </div>
           )}
           <Button
             size="xs"
             view="accent"
             text="Подтвердить действие"
-            disabled={model.busy || (request.action === 'pause' && !request.pauseReason?.trim())}
+            disabled={
+              model.busy ||
+              (request.action === 'pause' && !pauseReasons.includes(request.pauseReason))
+            }
             onClick={() => {
               const command = request;
               setRequest(null);

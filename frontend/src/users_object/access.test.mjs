@@ -26,7 +26,7 @@ apartments         R R R R R R
 registry           - - W - - -
 assign_worker      W W W - - -
 commissioning      R R R W R R
-shipments          W W - - R -
+shipments          R W - - R -
 templates          R R R - - -
 template_draft     R R W - - -
 template_published R R R - - -
@@ -82,6 +82,9 @@ test('меню разделов объекта по ролям (o1, кварти
   assert.equal(nav('w1', 'o1'), 'Квартиры | Об объекте');
   assert.equal(nav('w2', 'o1'), 'Квартиры | Об объекте');
   assert.equal(nav('manager', 'o1'), 'Квартиры | Об объекте');
+  // Р-110: «Работы» не видны наладчику и менеджеру застройщика.
+  for (const actor of ['w1', 'w2', 'manager'])
+    assert.ok(!nav(actor, 'o1').split(' | ').includes('Работы'), actor);
   assert.equal(nav('admin', 'o3'), 'Помещения | Пользователи | Об объекте');
 });
 
@@ -166,10 +169,10 @@ test('manageableRoles и пул состава команды', () => {
   const state = usersObjectState();
   const roles = (actor) => manageableRoles(context(state, actor, 'o1'));
   assert.deepEqual(roles('admin'), ['rp', 'engineer', 'tech', 'dev']);
-  assert.deepEqual(roles('rp'), ['rp', 'engineer', 'tech']);
-  assert.deepEqual(roles('rp2'), ['rp', 'engineer', 'tech']);
   assert.deepEqual(roles('dev'), ['manager']);
-  for (const actor of ['engineer', 'w1', 'manager']) assert.deepEqual(roles(actor), []);
+  // Р-111: сотрудников интегратора создаёт администратор; РП интегратора ролей не выдаёт.
+  for (const actor of ['rp', 'rp2', 'engineer', 'w1', 'manager'])
+    assert.deepEqual(roles(actor), []);
   assert.deepEqual(visible('engineer', 'o1', canSeePool), [], 'пул только у rp/dev/admin');
   const ctx = context(state, 'rp', 'o1');
   assert.equal(teamCanEdit(ctx, person(state, 'w1'), true), true);

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { devicePairingDemoState } from '../../frontend/src/demo/device-pairing-demo.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { pickSelect } from '../helpers/select.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
@@ -218,7 +219,7 @@ test('UC-08/UC-11: на паузе проверки и маркировка не
   await bind(dialog, card);
   await expect(card).toContainText('Протечка обнаружена');
   await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
-  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Ожидаем стенд');
+  await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByRole('region', { name: 'Подключение устройств' })).toContainText(
     'Работа приостановлена',
@@ -249,7 +250,7 @@ test('UC-08: пауза ждёт завершения применения на�
   await card.screenshot({ path: 'test-results/device-settings-pause-running-card.png' });
   await expect(pause).toBeEnabled({ timeout: 12000 });
   await pause.click();
-  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Ожидаем стенд');
+  await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog).toContainText('Работа приостановлена.');
   expect((await apartment(page)).kitStatus).toBe('K4');

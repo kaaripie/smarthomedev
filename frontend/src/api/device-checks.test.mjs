@@ -145,7 +145,7 @@ function workSession(t) {
     api.changeWorkSession({
       ...t.base,
       action,
-      pauseReason: 'Пауза стенда',
+      pauseReason: 'Неисправность',
       expectedRevision: t.rev(),
     });
 }

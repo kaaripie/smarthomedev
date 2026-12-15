@@ -98,6 +98,8 @@ test('доработка 502: секция одна, карточка целик
   test.setTimeout(90000);
   const dialog = await openApartment(page, 'w2', '502');
   await expect(dialog.getByRole('note', { name: 'Начать нельзя' })).toHaveCount(0);
+  // Р-114: «Начать доработку» – основная кнопка.
+  await expectAccent(button(dialog, 'Начать доработку'));
   await button(dialog, 'Начать доработку').click();
   const rework = dialog.getByRole('region', { name: 'Доработка' });
   await expect(rework).toHaveCount(1);

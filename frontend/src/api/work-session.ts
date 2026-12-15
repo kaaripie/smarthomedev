@@ -278,10 +278,9 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
           ? serviceSessionBlocker(state, row, actorId, action)
           : workSessionBlocker(state, row, actorId, action);
       if (blocker) throw new ApiError('BLOCKED', blocker.message);
-      if (service && action === 'pause' && !pauseReasons.includes(pauseReason as string))
+      // Р-52: причина паузы сборки и сервиса – из общего справочника (как у доработки).
+      if (action === 'pause' && !pauseReasons.includes(pauseReason as string))
         throw new ApiError('VALIDATION', 'Выберите причину паузы');
-      if (!service && action === 'pause' && !text(pauseReason))
-        throw new ApiError('VALIDATION', 'Укажите причину паузы');
       if (row.workSessionHistory !== undefined && !Array.isArray(row.workSessionHistory)) {
         throw new ApiError('CORRUPT', 'Повреждена история рабочих действий');
       }

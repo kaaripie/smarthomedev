@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
+import { pickSelect } from '../helpers/select.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -53,7 +54,7 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   expect(await raw(page)).toBe(before);
   await button(dialog, 'Приостановить').click();
   await expect(button(dialog, 'Подтвердить действие')).toBeDisabled();
-  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Нужны расходные материалы');
+  await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
   await button(dialog, 'Подтвердить действие').click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Работа приостановлена.' }),
@@ -136,7 +137,7 @@ for (const kind of ['pause', 'identity']) {
       ? button(dialog, 'Приостановить').click()
       : dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space'));
     if (kind === 'pause')
-      await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Ожидаем стенд');
+      await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
     await page.evaluate((key) => {
       const state = JSON.parse(localStorage.getItem(key));
       state.revision++;

@@ -42,9 +42,10 @@ export const shipmentReasons = Object.freeze({
   NO_PUBLISHED_CONFIG: 'Нет опубликованной конфигурации',
 });
 
-// ACCESS_MATRIX.shipments: admin/rp – «изменение», dev – «чтение», остальные – «недоступен».
+// ACCESS_MATRIX.shipments: rp – «изменение» (Р-77: отгрузку оформляет только РП интегратора),
+// admin и dev – «чтение», остальные – «недоступен».
 const shipmentAccess: Readonly<Partial<Record<Role, 'write' | 'read'>>> = Object.freeze({
-  admin: 'write',
+  admin: 'read',
   rp: 'write',
   dev: 'read',
 });

@@ -1,6 +1,6 @@
 # Статусы и блокировки
 
-Цвета – по Р-112, Р-113 и Р-97. Колонка «Сейчас в коде» – срез `feat/code-labels` (таблица kitViews в frontend/src/registry-view.ts, все бейджи 24 px), только для сверки, эталон – решение. Расхождения вынесены в open-questions.md.
+Цвета – по Р-112, Р-113 и Р-97. Колонка «Сейчас в коде» – срез `feat/decisions-dec15` поверх `feat/code-labels` (таблица kitViews в frontend/src/registry-view.ts, все бейджи 24 px), только для сверки, эталон – решение. Расхождения вынесены в open-questions.md.
 
 ## Статус комплекта
 

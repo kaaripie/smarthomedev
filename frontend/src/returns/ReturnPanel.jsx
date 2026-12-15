@@ -200,7 +200,7 @@ export function ReturnPanel({ apartment, model }) {
         if (result) setOpen(false);
       }}
     >
-      <h3>Вернуть в работу · квартира {apartment.number}</h3>
+      <h3>Перевести в доработку · квартира {apartment.number}</h3>
       <p>
         До начала доработки пломба и фото сохраняются. Отгрузка недоступна, пока доработка не
         завершена или не отменена.
@@ -228,7 +228,7 @@ export function ReturnPanel({ apartment, model }) {
           type="submit"
           disabled={!basis.trim() || !workers.some((p) => p.id === worker) || model.busy}
         >
-          Подтвердить возврат
+          Подтвердить перевод
         </Button>{' '}
         <Button
           size="s"
@@ -248,7 +248,7 @@ export function ReturnPanel({ apartment, model }) {
     <Button
       size="s"
       view="secondary"
-      text="Вернуть в работу"
+      text="Перевести в доработку"
       onClick={() => setOpen(true)}
       disabled={model.busy}
     />

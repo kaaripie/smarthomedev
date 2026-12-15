@@ -325,6 +325,11 @@ main .apartment-panel {
 .installer-pause .confirmation button {
   margin: 4px;
 }
+.installer-pause-reason {
+  min-width: 260px;
+  margin: 4px;
+  text-align: start;
+}
 .installer-dialog :is(button, input):focus-visible {
   outline: 2px solid var(--cab-step-ink);
   outline-offset: 2px;

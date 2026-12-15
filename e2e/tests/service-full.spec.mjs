@@ -473,16 +473,16 @@ test('квартира из главной: параметры сохраняю�
   expect(sealed.floor).toBe(8);
   const old = sealed.readySnapshot;
   const initial = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await expect(button(initial, 'Вернуть в работу')).toHaveCount(0);
+  await expect(button(initial, 'Перевести в доработку')).toHaveCount(0);
   await closeCard(initial);
   const rp = await openApartment(page, 'РП интегратора');
-  await button(rp, 'Вернуть в работу').click();
-  await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
+  await button(rp, 'Перевести в доработку').click();
+  await expect(button(rp, 'Подтвердить перевод')).toBeDisabled();
   // Основание обязательно: строка из пробелов – тоже пустое основание.
   await rp.getByLabel('Основание возврата').fill('   ');
-  await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
+  await expect(button(rp, 'Подтвердить перевод')).toBeDisabled();
   await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
-  await button(rp, 'Подтвердить возврат').click();
+  await button(rp, 'Подтвердить перевод').click();
   await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Доработка · назначена');
   expect((await apartment(page)).packing).toEqual(sealed.packing);
   expect((await apartment(page)).readySnapshot).toEqual(old);
@@ -543,9 +543,9 @@ test('UC12: новая квартира, обновление версии, по
   test.setTimeout(240000);
   const sealed = await assembleAndSeal(page);
   const rp = await openApartment(page, 'РП интегратора');
-  await button(rp, 'Вернуть в работу').click();
+  await button(rp, 'Перевести в доработку').click();
   await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
-  await button(rp, 'Подтвердить возврат').click();
+  await button(rp, 'Подтвердить перевод').click();
   await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Доработка · назначена');
   await closeCard(rp);
   await actor(page, 'Инженер');

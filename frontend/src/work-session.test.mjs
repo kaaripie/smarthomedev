@@ -39,27 +39,27 @@ function setup(patch = {}, otherPatch = {}) {
     actorId: 'w1',
     rowId: 'a3',
     action: 'pause',
-    pauseReason: 'Ожидаем расходные материалы',
+    pauseReason: 'Нет оборудования',
     expectedRevision: 0,
   };
   return { api: createDemoApi(store), store, request };
 }
 
 const apartment = (state) => state.rows.find((row) => row.id === 'a3');
-test('К4: пустая причина отклонена без записи; календарная граница ставит К4д один раз', async (t) => {
+test('К4: пустая причина и причина вне справочника (Р-52) отклонены без записи; календарная граница ставит К4д один раз', async (t) => {
   const start = Date.parse('2026-12-29T22:17:00Z');
   t.mock.timers.enable({ apis: ['Date'], now: start });
   const { api, store, request } = setup();
   const before = store.value;
-  for (const pauseReason of [null, ' \t ', 7]) {
+  for (const pauseReason of [null, ' \t ', 7, 'Ожидаем электрика', ' Неисправность ']) {
     await assert.rejects(api.changeWorkSession({ ...request, pauseReason }), {
       code: 'VALIDATION',
     });
     assert.equal(store.value, before);
   }
-  await api.changeWorkSession({ ...request, pauseReason: '  Ожидаем электрика  ' });
+  await api.changeWorkSession({ ...request, pauseReason: 'Неисправность' });
   const paused = apartment(unpackStoredKitState(JSON.parse(store.value)));
-  assert.equal(paused.workSessionHistory.at(-1).reason, 'Ожидаем электрика');
+  assert.equal(paused.workSessionHistory.at(-1).reason, 'Неисправность');
   const due = Date.parse('2027-01-14T22:17:00Z');
   assert.equal(Date.parse(longPauseDeadline(paused)), due);
   t.mock.timers.setTime(due - 1);

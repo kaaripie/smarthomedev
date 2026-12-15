@@ -85,14 +85,14 @@ const create = (api, extra = {}) =>
     ...extra,
   });
 
-test('права: admin/rp оформляют, dev только читает историю, прочие без доступа', async () => {
+test('права (Р-77): оформляет только rp, admin и dev читают историю, прочие без доступа', async () => {
   assert.deepEqual(
     ['admin', 'rp', 'dev', 'engineer', 'tech', 'manager', 'resident', 'x'].map((r) => [
       canViewShipments(r),
       canCreateShipment(r),
     ]),
     [
-      [true, true],
+      [true, false],
       [true, true],
       [true, false],
       [false, false],
@@ -104,6 +104,8 @@ test('права: admin/rp оформляют, dev только читает и�
   );
   const { api, writes } = fixture();
   const history = await api.listShipments({ role: 'dev', actorId: 'u1', objectId: 'o1' });
+  const adminHistory = await api.listShipments({ role: 'admin', actorId: 'u1', objectId: 'o1' });
+  assert.equal(adminHistory.items.length, 2);
   assert.deepEqual(
     history.items.map((item) => item.id),
     ['ship-seed-01', 'ship-seed-02'],
@@ -113,6 +115,10 @@ test('права: admin/rp оформляют, dev только читает и�
     () => api.checkShipment({ role: 'dev', actorId: 'u1', objectId: 'o1', apartmentIds: ['a48'] }),
     () => create(api, { role: 'dev' }),
     () => create(api, { role: 'tech' }),
+    () => create(api, { role: 'admin' }),
+    () => api.listShipmentCandidates({ role: 'admin', actorId: 'u1', objectId: 'o1' }),
+    () =>
+      api.checkShipment({ role: 'admin', actorId: 'u1', objectId: 'o1', apartmentIds: ['a48'] }),
     () => api.listShipments({ role: 'engineer', actorId: 'u1', objectId: 'o1' }),
   ]) {
     await assert.rejects(call, {
@@ -170,7 +176,7 @@ test('кандидаты: собранные неотгруженные без �
     packedRow('a07', '007', { rework: true }),
     packedRow('a11', '011', { obj: 'o2' }),
   ]);
-  const list = await api.listShipmentCandidates({ role: 'admin', actorId: 'u1', objectId: 'o1' });
+  const list = await api.listShipmentCandidates({ role: 'rp', actorId: 'u1', objectId: 'o1' });
   assert.deepEqual(
     list.items.map((item) => [item.number, item.selectable, item.blocker?.reason ?? null]),
     [

@@ -112,7 +112,19 @@ test('передать → решить → назначить → начать;
   await actor(page, 'Наладчик');
   card = await openApartment(page, '302');
   const before = await stored(page);
-  await button(card, 'Начать работу по сервису').click();
+  // Р-114: «Начать работу по сервису» – основная кнопка (заливка --surface-accent).
+  const startService = button(card, 'Начать работу по сервису');
+  await expect(startService).not.toHaveClass(/cab-danger-button/);
+  const [fill, accent] = await startService.evaluate((el) => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--surface-accent)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(el).backgroundColor, value];
+  });
+  expect(fill).toBe(accent);
+  await startService.click();
   const active = card.getByRole('status', { name: 'Сервис' });
   await expect(active).toContainText('Исполняется');
   await expect(active).toContainText('работа начата');

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { pickSelect } from '../helpers/select.mjs';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const raw = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -91,7 +92,7 @@ test('pausing discards the old preview and blocks new label preparation', async 
   await dialog.getByRole('button', { name: 'Напечатать наклейки', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Приостановить', exact: true }).click();
-  await dialog.getByRole('textbox', { name: 'Причина паузы' }).fill('Нет этикеток');
+  await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
   await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(dialog.getByTitle('Пара этикеток H1', { exact: true })).toHaveCount(0);
   await expect(

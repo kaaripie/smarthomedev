@@ -156,9 +156,11 @@ export function canManage(ctx: AccessContext, person: Person) {
   );
 }
 
+// Роли, которые актор может выдать при создании сотрудника. Р-111: сотрудников интегратора
+// (РП, инженеры, наладчики) и РП застройщика создаёт администратор, менеджеров – РП застройщика.
+// РП интегратора сотрудников не создаёт: он только собирает команду объекта из реестра (canAdd).
 export function manageableRoles(ctx: AccessContext): Role[] {
   if (isAdmin(ctx)) return ['rp', 'engineer', 'tech', 'dev'];
-  if (hasRole(ctx, 'rp')) return ['rp', 'engineer', 'tech'];
   if (hasRole(ctx, 'dev')) return ['manager'];
   return [];
 }

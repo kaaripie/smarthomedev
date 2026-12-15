@@ -183,7 +183,7 @@ test('доработка 502: до начала – «Начать нельзя�
     actorId: 'w2',
     rowId: 'a8',
     action: 'pause',
-    pauseReason: 'Конец смены',
+    pauseReason: 'Решение инженера',
     expectedRevision: await t.revision(),
   });
   const registry = async () => (await t.api.getRegistry()).rows.find((r) => r.id === 'a10');

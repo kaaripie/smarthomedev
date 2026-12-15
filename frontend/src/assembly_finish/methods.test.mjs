@@ -124,8 +124,9 @@ test('ручной возврат готового комплекта: сохр�
   const rowId = 'a3',
     objectId = f.row().obj;
   const ship = createShipmentService(f.deps);
-  let person = { active: true, roles: ['admin'], id: 'admin', name: 'Администратор' };
-  const session = { actorId: person.id, role: 'admin', objectIds: [objectId] };
+  // Р-77: отгрузку оформляет только РП интегратора.
+  let person = { active: true, roles: ['rp'], id: 'rp', name: 'РП Демо' };
+  const session = { actorId: person.id, role: 'rp', objectIds: [objectId] };
   const dispatch = {
     objectId,
     apartmentIds: [rowId],

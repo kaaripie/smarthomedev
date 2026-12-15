@@ -1,5 +1,6 @@
 // Матрица доступа «роль × область» – дословный перенос ACCESS_MATRIX прототипа v8.12
 // (proto.js, раздел 1, L13) с переопределением L14: rp.allpeople и dev.allpeople = «изменение».
+// Р-77: admin.shipments = «чтение» — отгрузку оформляет только РП интегратора.
 // Матрица – грубый фильтр. Окончательные решения по сотрудникам принимают правила rules.ts
 // (canSee/canAdd/canManage/canUseRegistry/canReadAccount), как в прототипе.
 
@@ -68,7 +69,7 @@ const N = ACCESS.NONE,
 
 // Порядок значений – как ACCESS_KEYS.
 const rows: Record<Role, AccessLevel[]> = {
-  admin: [W, R, N, W, R, W, R, R, R, N, N, R, W, W, W, R, N, R, W, W, W, W, R],
+  admin: [W, R, N, W, R, R, R, R, R, N, N, R, W, W, W, R, N, R, W, W, W, W, R],
   rp: [R, R, N, W, R, W, R, R, R, N, N, R, W, W, W, R, N, R, W, R, W, N, R],
   engineer: [R, R, W, W, R, N, R, W, R, W, W, R, N, N, N, R, N, R, R, R, N, N, R],
   tech: [R, R, N, N, W, N, N, N, N, N, N, R, N, N, N, W, N, R, N, N, N, N, R],

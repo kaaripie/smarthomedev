@@ -52,7 +52,7 @@ test('developer registry → received apartment → frozen channels, PDF, histor
   await expect(
     page
       .getByRole('region', { name: /^Квартира / })
-      .getByRole('button', { name: /Вернуть в работу|Передать в сервис|Начать сборку/ }),
+      .getByRole('button', { name: /Перевести в доработку|Передать в сервис|Начать сборку/ }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('archive-handoff.png') });
   await page.getByRole('button', { name: 'Вернуться в реестр' }).click();

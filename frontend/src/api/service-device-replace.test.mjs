@@ -181,7 +181,7 @@ async function serviceStarted() {
   await h.bound.changeWorkSession({
     rowId: 'a3',
     action: 'pause',
-    pauseReason: 'Смена стенда',
+    pauseReason: 'Прочее',
     expectedRevision: (await h.registry()).revision,
   });
   const dto = await h.registry();

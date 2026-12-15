@@ -283,3 +283,56 @@ test('«Удалить черновик» из редактора: только 
   assert.equal(result.draftMessage, 'Черновик удалён. Открыта опубликованная версия v1');
   assert.equal(state().audit[0].text, 'Удалён черновик Шаблон B v2');
 });
+
+test('Р-107: удалить шаблон можно, только если он нигде не использован, иначе – только архив', async () => {
+  const cases = [
+    ['квартира на шаблоне', (s) => s.rows.push({ id: 'z1', number: 'z1', obj: 'o1', tpl: 'tX1' })],
+    [
+      'снимок у квартиры',
+      (s) => s.rows.push({ id: 'z1', number: 'z1', obj: 'o1', snapshot: { id: 'tX1' } }),
+    ],
+    [
+      'целевая версия незавершённой смены шаблона',
+      (s) =>
+        s.rows.push({
+          id: 'z1',
+          number: 'z1',
+          obj: 'o1',
+          tpl: 'tB1',
+          changeWork: { status: 'В работе', source: { id: 'tB1' }, target: { id: 'tX1' } },
+        }),
+    ],
+  ];
+  for (const [label, mutate] of cases) {
+    const { api, engineer, writes } = setup(mutate);
+    const family = (await api.listTemplateFamilies(engineer({}))).families.find(
+      (f) => f.familyId === 'tX1',
+    );
+    assert.equal(family.blockers.delete?.reason, 'TEMPLATE_IN_USE', label);
+    await fails(
+      api.deleteTemplateFamily(engineer({ familyId: 'tX1' })),
+      'CONFLICT',
+      'TEMPLATE_IN_USE',
+    );
+    await fails(
+      api.deleteTemplateVersion(engineer({ templateId: 'tX1' })),
+      'CONFLICT',
+      'VERSION_IN_USE',
+    );
+    assert.equal(writes(), 0, label);
+    const archived = await api.archiveTemplateFamily(engineer({ familyId: 'tX1' }));
+    assert.equal(archived.changed, true, `${label}: архив доступен`);
+  }
+  // Завершённая смена шаблона версию больше не держит.
+  const { api, engineer } = setup((s) =>
+    s.rows.push({
+      id: 'z1',
+      number: 'z1',
+      obj: 'o1',
+      tpl: 'tB1',
+      changeWork: { status: 'Завершена', source: { id: 'tB1' }, target: { id: 'tX1' } },
+    }),
+  );
+  const removed = await api.deleteTemplateFamily(engineer({ familyId: 'tX1' }));
+  assert.deepEqual(removed.removedTemplateIds, ['tX1']);
+});

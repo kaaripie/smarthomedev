@@ -1,6 +1,7 @@
 import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
 import { settledDrawer } from '../helpers/drawer.mjs';
+import { pickSelect } from '../helpers/select.mjs';
 
 // Мастер UC-08 → UC-09 → UC-10 в основном приложении от роли «Наладчик».
 // Вход: штатный демо-сид UC-07 (головные завершены, этап «Устройства»). Конечные устройства
@@ -85,7 +86,7 @@ async function startNewApartment(page, number, template) {
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   if (number === '102') {
     await button(prep, 'Приостановить квартиру 201').click();
-    await prep.getByRole('textbox', { name: 'Причина паузы' }).fill('Смена стенда');
+    await pickSelect(prep, 'Причина паузы', 'Нет оборудования');
     await button(prep, 'Подтвердить действие').click();
     await expect(
       prep.getByRole('checkbox', { name: 'Весь состав приборов подготовлен' }),
