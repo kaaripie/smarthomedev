@@ -1,6 +1,6 @@
 import { notifyFailure } from '../notice-channel.ts';
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, BodyXS, Button, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
+import { Badge, BodyS, BodyXS, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
 import {
   defaultRenderTab,
   TemplateEditorRoute,
@@ -17,6 +17,7 @@ import { AssignApartmentsDialog } from './AssignApartmentsDialog.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
 import { DeliveryBadge, KitStatusBadges } from '../KitStatusBadges.jsx';
+import { TableButton } from '../ui/TableButton.jsx';
 import './templates.css';
 
 /**
@@ -515,23 +516,25 @@ export function TemplatesSection({
                   label: DECISION_TEXTS.columns[1],
                   renderCell: (value) => 'v' + value,
                 },
-                { id: 'state', label: DECISION_TEXTS.columns[2] },
+                {
+                  id: 'kit',
+                  label: DECISION_TEXTS.columns[2],
+                  renderCell: (kit) => (
+                    <KitStatusBadges row={kit} className="registry-badges templates-decision-kit" />
+                  ),
+                },
                 {
                   id: 'actions',
                   label: DECISION_TEXTS.columns[3],
                   renderCell: (_, row) => (
                     <div className="templates-decision-actions">
-                      <Button
-                        size="s"
-                        view="accent"
+                      <TableButton
                         text={DECISION_TEXTS.apply}
                         disabled={busy || Boolean(row.decisionBlocker)}
                         title={row.decisionBlocker}
                         onClick={() => decide(row, 'apply')}
                       />
-                      <Button
-                        size="s"
-                        view="secondary"
+                      <TableButton
                         text={DECISION_TEXTS.keep}
                         disabled={busy || Boolean(row.decisionBlocker)}
                         title={row.decisionBlocker}

@@ -262,6 +262,8 @@
 
 Кнопка «Решения по квартирам» в редакторе (`capabilities.versionDecisions`) показывается акцентной, только когда есть ожидающие решения.
 
+Строка `rows[]` в `getTemplateVersionDecisions`: `id, number, version, keepVersion, kit` и при ожидании второй стороны `decisionBlocker`. `kit` – проекция для бейджа статуса комплекта (`kitKey, kitLabel, reworkState, service, rework, manualReturnActive, workCase{kind,status}`), та же, что у строки реестра (`api/kit-badge-row.ts`); отдельной текстовой подписи состояния нет. В диалоге обе кнопки решения – табличные secondary в одну строку.
+
 ## Группы устройств шаблона
 
 - **Хранение:** `Template.groups[]` = `{ id, name, room, type, members }` в `saveTemplateDraft`: исполнительные логические каналы (`{code}` или `{code}~{index}`) одного `typeId` каталога, не меньше двух, канал – в одной группе, `room` – не `r0`, имя до 80 символов и уникально без учёта регистра. Комната каналов равна комнате группы. Сохранение проверяет только форму (`TEMPLATE_STRUCTURE`), правила – `previewTemplatePublish`. Правка групп опубликованной версии – через новую версию шаблона. [Схема](../frontend/src/template_editor/contract.ts), [правила](../frontend/src/template_editor/groups.ts).

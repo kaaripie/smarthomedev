@@ -80,6 +80,17 @@ test('editor seam: «Решения по квартирам» в просмот�
   const decisions = dialog(page);
   await expect(decisions.getByRole('heading', { name: 'Решения по квартирам · v3' })).toBeVisible();
   expect(await decisions.getByRole('row').count()).toBeGreaterThan(1);
+  // Состояние – бейдж комплекта как в реестре; кнопки – табличные secondary в одну строку.
+  const first = decisions.getByRole('row').nth(1);
+  await expect(first.getByRole('group', { name: 'Статус комплекта' })).toBeVisible();
+  const apply = first.getByRole('button', { name: 'Обновить', exact: true });
+  const keep = first.getByRole('button', { name: 'Оставить как было', exact: true });
+  const [a, k] = [await apply.boundingBox(), await keep.boundingBox()];
+  expect(Math.abs(a.y - k.y)).toBeLessThan(1);
+  expect(a.height).toBe(24);
+  expect(k.height).toBe(24);
+  const bg = (button) => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(await bg(apply)).toBe(await bg(keep));
   await button(decisions, 'Закрыть').click();
 
   // Отчёт опубликованной версии – сохранённый, с обоснованием выпуска.

@@ -238,3 +238,15 @@ test('schema 2: damaged versions and unknown schemas never overwrite stored data
     assert.equal(store.getItem(), raw);
   }
 });
+test('«Решения по квартирам»: бейдж комплекта – та же проекция, что в реестре', async () => {
+  const { kitBadges } = await import('./registry-view.ts');
+  const { kitBadgeRow } = await import('./api/kit-badge-row.ts');
+  const { freshCabinetState } = await import('./demo/initial-state.ts');
+  const registry = await createDemoApi(memory()).getRegistry();
+  const state = freshCabinetState();
+  assert.ok(registry.rows.length > 5);
+  for (const row of registry.rows) {
+    const stored = state.rows.find((item) => item.id === row.id);
+    assert.deepEqual(kitBadges(kitBadgeRow(stored, state.templates)), kitBadges(row), row.number);
+  }
+});

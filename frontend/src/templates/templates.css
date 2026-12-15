@@ -204,8 +204,9 @@
 
 .templates-decision-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .templates-import-list {
@@ -263,4 +264,10 @@
 
 .templates-assign-row:last-child {
   border-bottom: 0;
+}
+
+/* «Решения по квартирам»: бейджи статуса комплекта в одну строку, как кнопки решения. */
+.registry-badges.templates-decision-kit {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }

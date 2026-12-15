@@ -43,6 +43,7 @@ import {
 } from '../shipments_service/service-rules.ts';
 import { engineerCapable, workerAssignCapable } from '../users_object/rules.ts';
 import { createChangeWorkMethods } from '../change_work/methods.ts';
+import { kitKey, reworkState } from './kit-badge-row.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = <T>(value: T): T => structuredClone(value);
@@ -54,33 +55,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Состояние доработки собранного комплекта для бейджей реестра и карточки. Сервис (отгруженная
- * квартира) сюда не входит: у него свои бейджи «<статус> + Сервис».
- */
-export function reworkState(row: Row): Row['reworkState'] {
-  if (row.shipped || row.resident) return undefined;
-  const r = row.returnToWork;
-  if (r?.status === 'Активен') return !r.startedAt ? 'assigned' : row.paused ? 'paused' : 'active';
-  if (!row.rework && row.workCase?.kind !== 'rework') return undefined;
-  const started = row.workCase?.status === 'В работе' || row.changeWork?.physicalStarted === true;
-  return !started ? 'assigned' : row.paused ? 'paused' : 'active';
-}
-
-function kitKey(row: Row, catalog: Template[]) {
-  if (row.kitStatus === 'K4d') return 'longPause';
-  if (!configuration(row, catalog)) return 'design';
-  if (
-    row.resident ||
-    row.shipped ||
-    row.sealed ||
-    row.rework ||
-    row.returnToWork?.status === 'Активен'
-  )
-    return 'packed';
-  if (row.paused) return 'pause';
-  return row.started ? 'assembly' : 'ready';
-}
+export { reworkState };
 
 function assignmentReason(row: Row, kind: string, state: CabinetState) {
   const { templates: catalog, services = [] } = state;

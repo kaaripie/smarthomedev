@@ -4,6 +4,7 @@
  */
 import type { Person, Row } from '../types/domain.ts';
 import type { TemplatesState } from './read-model.ts';
+import { kitBadgeRow } from '../api/kit-badge-row.ts';
 import { activeChange, serviceDecisionWait, approvalWaitText } from '../template-versions.ts';
 import {
   isDecisionVersion,
@@ -27,8 +28,6 @@ export const DECISION_TEXTS = Object.freeze({
   reasonRequired: 'Укажите обоснование',
 });
 
-const stateLabel = (row: Row) =>
-  row.shipped ? 'Отгружена' : row.sealed ? 'Готова' : row.paused ? 'Приостановлена' : 'В работе';
 const byNumber = (a: Row, b: Row) =>
   String(a.number ?? '').localeCompare(String(b.number ?? ''), 'ru', { numeric: true });
 
@@ -57,7 +56,8 @@ export function templateVersionDecisions(
       version: row.version,
       // activeChange(row) — у строки есть changeWork.
       keepVersion: activeChange(row) ? row.changeWork!.target.version : row.version,
-      state: stateLabel(row),
+      // Бейдж статуса комплекта как в реестре (KitStatusBadges), а не своя подпись.
+      kit: kitBadgeRow(row, view.templates),
       ...(serviceDecisionWait(row) ? { decisionBlocker: approvalWaitText } : {}),
     }));
   return {

@@ -355,6 +355,9 @@ test('«Решения по квартирам»: только начатые к
   assert.ok(!ids.includes('a06'), 'оставленная с обоснованием не показывается');
   const target = before.rows[0];
   assert.equal(target.keepVersion, 1);
+  // Состояние – бейдж комплекта как в реестре, без своей подписи.
+  assert.equal('state' in target, false);
+  assert.equal(typeof target.kit.kitLabel, 'string');
   // Запись decideTemplateVersion (template-versions.decideVersion): { family, version, choice, reason }.
   box.state.rows.find((row) => row.id === target.id).versionDecisions = [
     { family: 'fA', version: 2, choice: 'keep', reason: 'Согласовано' },
