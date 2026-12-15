@@ -15,7 +15,7 @@ import { DECISION_TEXTS } from './decisions.ts';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
-import { kitViews } from '../registry-view.ts';
+import { DeliveryBadge, KitStatusBadges } from '../KitStatusBadges.jsx';
 import './templates.css';
 
 /**
@@ -411,32 +411,12 @@ export function TemplatesSection({
                 {
                   id: 'kitLabel',
                   label: applied.columns[1],
-                  renderCell: (label, row) => (
-                    <Badge
-                      size="s"
-                      view={kitViews[row.kitKey] || 'default'}
-                      appearance="transparent"
-                      text={label}
-                    />
-                  ),
+                  renderCell: (_, row) => <KitStatusBadges row={row} />,
                 },
                 {
                   id: 'deliveryLabel',
                   label: applied.columns[2],
-                  renderCell: (label, row) => (
-                    <Badge
-                      size="s"
-                      view={
-                        row.delivery === 'resident'
-                          ? 'positive'
-                          : row.delivery === 'shipped'
-                            ? 'accent'
-                            : 'default'
-                      }
-                      appearance="transparent"
-                      text={label}
-                    />
-                  ),
+                  renderCell: (_, row) => <DeliveryBadge row={row} />,
                 },
               ]}
             />

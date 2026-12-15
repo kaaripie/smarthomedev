@@ -8,17 +8,7 @@ import { CabinetTable } from '../CabinetData.jsx';
 import { formatCalendarDate } from '../cabinet-dates.ts';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Badge,
-  BodyS,
-  BodyXS,
-  Button,
-  Checkbox,
-  DatePicker,
-  H3,
-  H4,
-  TextArea,
-} from '@salutejs/sdds-serv';
+import { BodyS, BodyXS, Button, Checkbox, DatePicker, H3, H4, TextArea } from '@salutejs/sdds-serv';
 import {
   SHIPMENT_BASIS_MAX,
   canCreateShipment,
@@ -27,6 +17,9 @@ import {
   validateShipmentDraft,
   isShipmentDate,
 } from './shipment-rules.ts';
+import { StatusBadge } from '../KitStatusBadges.jsx';
+import { kitViews } from '../registry-view.ts';
+import { stages } from '../domain.ts';
 import './shipments.css';
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -44,8 +37,10 @@ let keySequence = 0;
 const newIdempotencyKey = () =>
   globalThis.crypto?.randomUUID?.() || `ship-${Date.now()}-${++keySequence}`;
 
+// В отгрузке только собранные комплекты: бейдж этапа packed из общей таблицы цветов.
+const packedBadge = { key: 'kit', text: stages.packed, view: kitViews.packed };
 function KitBadge() {
-  return <Badge text="Собран" view="positive" appearance="transparent" size="m" />;
+  return <StatusBadge badge={packedBadge} />;
 }
 
 function ShipmentModal({ id, title, children, footer, onClose }) {

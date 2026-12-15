@@ -1,6 +1,6 @@
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useState, useId } from 'react';
-import { Badge, BodyS, BodyXS, Button, H4, Link, TextField } from '@salutejs/sdds-serv';
+import { BodyS, BodyXS, Button, H4, Link, TextField } from '@salutejs/sdds-serv';
 import { Heading } from '../users_object/common.jsx';
 import '../users_object/users-object.css';
 import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
@@ -10,6 +10,7 @@ import { cabinetHash } from '../cabinet-route.ts';
 import { filterWorkRecords, isWorkClosed, workArchiveRoles, workColumns } from './work-records.ts';
 import { workArchiveBytes } from './work-report.ts';
 import { WorkDatePicker } from './WorkDatePicker.jsx';
+import { StatusBadge } from '../KitStatusBadges.jsx';
 import './work-grid.css';
 
 function query() {
@@ -39,7 +40,8 @@ function stamp(label, value, missing) {
     </BodyS>
   );
 }
-const statusView = { Открыта: 'warning', Выполнена: 'positive', Отклонена: 'negative' };
+// Статус работы: открытая — «в работе» (синий, как бейджи комплекта), размер — StatusBadge.
+const statusView = { Открыта: 'info', Выполнена: 'positive', Отклонена: 'negative' };
 export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const [params, setParams] = useState(query),
     [data, setData] = useState(null),
@@ -170,11 +172,12 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       id: 'outcome',
       label: 'Статус',
       renderCell: (_, r) => (
-        <Badge
-          size="s"
-          appearance="transparent"
-          view={statusView[r.outcome] || 'default'}
-          text={r.outcome || 'Нет данных'}
+        <StatusBadge
+          badge={{
+            key: 'work',
+            text: r.outcome || 'Нет данных',
+            view: statusView[r.outcome] || 'default',
+          }}
         />
       ),
     },

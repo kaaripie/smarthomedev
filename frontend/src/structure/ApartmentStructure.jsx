@@ -1,15 +1,7 @@
 import React, { useId } from 'react';
-import {
-  Accordion,
-  AccordionItem,
-  Badge,
-  BodyS,
-  BodyXS,
-  Button,
-  H4,
-  Indicator,
-} from '@salutejs/sdds-serv';
+import { Accordion, AccordionItem, Badge, BodyS, BodyXS, Button, H4 } from '@salutejs/sdds-serv';
 import SettingsOutline from '@salutejs/sdds-icons/16/SettingsOutline';
+import { entryStatusLabels } from './structure-model.ts';
 import './apartment-structure.css';
 
 /**
@@ -141,6 +133,18 @@ function Group({ group, ...shared }) {
   );
 }
 
+/** Маркер статуса устройства наладчика: серый кружок, зелёная рамка или зелёная заливка. */
+export function StatusMarker({ status }) {
+  return (
+    <span
+      role="img"
+      className={'structure-status structure-status-' + status}
+      data-status={status}
+      aria-label={'Статус: ' + entryStatusLabels[status]}
+    />
+  );
+}
+
 /** Строка устройства: ярлык кода, название и пояснения, точка статуса (если есть). */
 export function StructureRow({ entry, selection = 'current', disabled = false, onSelect }) {
   const selected = entry.selected;
@@ -171,14 +175,7 @@ export function StructureRow({ entry, selection = 'current', disabled = false, o
               </BodyXS>
             ))}
           </span>
-          {entry.status ? (
-            <Indicator
-              size="s"
-              view={entry.status}
-              className="structure-status"
-              aria-hidden="true"
-            />
-          ) : null}
+          {entry.status ? <StatusMarker status={entry.status} /> : null}
         </span>
       </Button>
     </li>

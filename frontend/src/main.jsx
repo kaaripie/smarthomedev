@@ -36,13 +36,13 @@ import {
   registryOrder,
   registryService,
   templateCell,
-  kitBadges,
   templateViews,
   projectionLag,
   templateStates,
   attentionReasons,
 } from './registry-view.ts';
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
+import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import './styles.css';
 import './installer-card.css';
 import { demoBuild } from './build-mode.ts';
@@ -339,35 +339,16 @@ function RegistryScreen({
       id: 'kitLabel',
       label: 'Статус комплекта',
       renderCell: (_, a) => (
-        <div
-          className="registry-badges"
-          role="group"
-          aria-label="Статус комплекта"
+        <KitStatusBadges
+          row={a}
           title={(a.attentionReasons || attentionReasons(a)).join('\n') || undefined}
-        >
-          {kitBadges(a).map((badge) => (
-            <Badge
-              key={badge.key}
-              size={badge.key === 'kit' ? 'm' : 's'}
-              view={badge.view}
-              appearance="transparent"
-              text={badge.text}
-            />
-          ))}
-        </div>
+        />
       ),
     },
     {
       id: 'deliveryLabel',
       label: 'Статус отгрузки',
-      renderCell: (_, a) => (
-        <Badge
-          size="m"
-          view={a.resident ? 'positive' : a.shipped ? 'accent' : 'default'}
-          appearance="transparent"
-          text={a.deliveryLabel}
-        />
-      ),
+      renderCell: (_, a) => <DeliveryBadge row={a} />,
     },
     // apartmentTable прототипа: у застройщика вместо «Исполнитель» — «Приглашение» и
     // «Ответственный», во вкладке «Сервис» — ещё «Обращение».

@@ -101,7 +101,7 @@ test('доработка 502: секция одна, карточка целик
   await button(dialog, 'Начать доработку').click();
   const rework = dialog.getByRole('region', { name: 'Доработка' });
   await expect(rework).toHaveCount(1);
-  await expect(rework.getByRole('heading', { name: 'Доработка · В работе' })).toBeVisible();
+  await expect(rework.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
   await expect(page.getByText('Состояние комплекта изменилось')).toHaveCount(0);
   await expectDanger(button(rework, 'Приостановить доработку'));
   const select = rework.locator('.return-pause-select');
@@ -114,7 +114,7 @@ test('доработка 502: секция одна, карточка целик
   // Пауза и продолжение доработки: продолжить – основная кнопка.
   await pickSelect(rework, 'Причина паузы', 'Нет оборудования');
   await button(rework, 'Приостановить доработку').click();
-  await expect(rework.getByRole('heading', { name: 'Доработка · Пауза' })).toBeVisible();
+  await expect(rework.getByRole('heading', { name: 'Доработка · пауза' })).toBeVisible();
   await expectAccent(button(rework, 'Продолжить доработку'));
 });
 
@@ -181,14 +181,14 @@ test('бейджи доработки 502: назначена – «Собран
   await expectBadges(page, '502', 'Собран Нужна доработка');
   let dialog = await openApartment(page, 'w2', '502', { reload: false });
   await button(dialog, 'Начать доработку').click();
-  await expect(dialog.getByRole('heading', { name: 'Доработка · В работе' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
   await button(dialog, 'Вернуться в реестр').click();
   await expectBadges(page, '502', 'Доработка');
   dialog = await openApartment(page, 'w2', '502', { reload: false });
   const rework = dialog.getByRole('region', { name: 'Доработка' });
   await pickSelect(rework, 'Причина паузы', 'Нет оборудования');
   await button(rework, 'Приостановить доработку').click();
-  await expect(rework.getByRole('heading', { name: 'Доработка · Пауза' })).toBeVisible();
+  await expect(rework.getByRole('heading', { name: 'Доработка · пауза' })).toBeVisible();
   await expect(rework).toContainText('Причина паузы: Нет оборудования');
   await button(dialog, 'Вернуться в реестр').click();
   await expectBadges(page, '502', 'Доработка · пауза');

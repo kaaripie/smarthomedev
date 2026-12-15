@@ -75,7 +75,7 @@ export function ReturnPanel({ apartment, model }) {
     return (
       <section aria-label="Доработка" className="return-panel">
         <div className="return-head">
-          <h3>Доработка · {view.active.state}</h3>
+          <h3>Доработка · {view.active.state.toLowerCase()}</h3>
           <BodyS className="muted">
             {view.active.id} · Передал: {view.active.author}
             {view.active.at && <> · {formatAt(view.active.at)}</>}

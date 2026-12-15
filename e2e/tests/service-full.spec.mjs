@@ -483,7 +483,7 @@ test('квартира из главной: параметры сохраняю�
   await expect(button(rp, 'Подтвердить возврат')).toBeDisabled();
   await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
   await button(rp, 'Подтвердить возврат').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Доработка · назначена');
   expect((await apartment(page)).packing).toEqual(sealed.packing);
   expect((await apartment(page)).readySnapshot).toEqual(old);
   await closeCard(rp);
@@ -546,7 +546,7 @@ test('UC12: новая квартира, обновление версии, по
   await button(rp, 'Вернуть в работу').click();
   await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
   await button(rp, 'Подтвердить возврат').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Назначена');
+  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText('Доработка · назначена');
   await closeCard(rp);
   await actor(page, 'Инженер');
   await page.goto('/#/objects/o1/templates/t1');

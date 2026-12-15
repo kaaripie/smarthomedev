@@ -3,14 +3,49 @@ import { templateStates } from './template-versions.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
 
 export { templateStates };
+/**
+ * Цвет бейджа статуса комплекта — одна таблица для реестра, карточки, отгрузок, «Работ» и
+ * диалогов. Группы: зелёный (positive) — только итог («Собран», «У жителя»); серый (default) —
+ * не начат; синий (info) — в работе; оранжевый (warning) — пауза, доработка и сервис.
+ * Ключи этапов — row.kitKey; rework* и service — дополнительные бейджи kitBadges.
+ */
 export const kitViews = {
-  packed: 'positive',
-  assembly: 'accent',
+  design: 'default',
+  ready: 'default',
+  assembly: 'info',
   pause: 'warning',
   longPause: 'warning',
-  design: 'warning',
-  ready: 'default',
-};
+  packed: 'positive',
+  rework: 'info',
+  reworkPaused: 'warning',
+  reworkNeeded: 'warning',
+  service: 'warning',
+} as const;
+export type KitBadgeView = (typeof kitViews)[keyof typeof kitViews];
+/** Цвет бейджа отгрузки: «У жителя» — итог (зелёный), «У застройщика» — в пути (синий). */
+export const deliveryViews = { resident: 'positive', shipped: 'info', none: 'default' } as const;
+/**
+ * В теме SDDS Serv view «accent» зелёный, а view «info» у Badge нет: синий бейдж — view default
+ * с токенами info (StatusBadge).
+ */
+export const INFO_BADGE = {
+  customColor: 'var(--text-info)',
+  customBackgroundColor: 'var(--surface-transparent-info)',
+} as const;
+/** Размер бейджей статуса — как основные бейджи таблиц (24 px, SDDS size m). */
+export const STATUS_BADGE_SIZE = 'm';
+/** Бейдж отгрузки строки реестра (resident/shipped) или проекции с ключом delivery. */
+export const deliveryBadge = (row: Partial<Row> & { delivery?: string }) => ({
+  key: 'delivery',
+  text: row.deliveryLabel || '',
+  view: deliveryViews[
+    row.resident || row.delivery === 'resident'
+      ? 'resident'
+      : row.shipped || row.delivery === 'shipped'
+        ? 'shipped'
+        : 'none'
+  ],
+});
 export const templateViews = {
   none: 'warning',
   applied: 'positive',
@@ -71,19 +106,20 @@ export function templateCell(row: Row) {
  * Сервис: «<статус> + Сервис». Доработка: назначена — «Собран + Нужна доработка»,
  * в работе — «Доработка», на паузе — «Доработка · пауза».
  */
-export function kitBadges(row: Row): Array<{ text: string; view: string; key: string }> {
+export function kitBadges(row: Row): Array<{ text: string; view: KitBadgeView; key: string }> {
   const kit = {
     key: 'kit',
     text: row.kitLabel || '',
-    view: kitViews[row.kitKey as keyof typeof kitViews] || 'default',
+    view: kitViews[row.kitKey as keyof typeof kitViews] || kitViews.ready,
   };
   const { type } = registryService(row);
-  if (type === 'Сервис') return [kit, { key: 'type', text: 'Сервис', view: 'negative' }];
+  if (type === 'Сервис') return [kit, { key: 'type', text: 'Сервис', view: kitViews.service }];
   if (type !== 'Доработка') return [kit];
-  if (row.reworkState === 'active') return [{ key: 'kit', text: 'Доработка', view: 'accent' }];
+  if (row.reworkState === 'active')
+    return [{ key: 'kit', text: 'Доработка', view: kitViews.rework }];
   if (row.reworkState === 'paused')
-    return [{ key: 'kit', text: 'Доработка · пауза', view: 'warning' }];
-  return [kit, { key: 'type', text: 'Нужна доработка', view: 'negative' }];
+    return [{ key: 'kit', text: 'Доработка · пауза', view: kitViews.reworkPaused }];
+  return [kit, { key: 'type', text: 'Нужна доработка', view: kitViews.reworkNeeded }];
 }
 
 export function registryService(row: Row, workers: Array<{ id: string; name: string }> = []) {

@@ -115,7 +115,24 @@
 }
 .structure-line .structure-status {
   flex-shrink: 0;
+  box-sizing: border-box;
+  inline-size: 10px;
+  block-size: 10px;
   margin-inline-start: var(--spacing-2x);
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+/* Три состояния устройства наладчика: не назначено, назначено, все проверки пройдены. */
+.structure-line .structure-status-unassigned {
+  background: var(--surface-solid-tertiary);
+}
+.structure-line .structure-status-assigned {
+  border-color: var(--text-positive);
+  background: transparent;
+}
+.structure-line .structure-status-checked {
+  border-color: var(--text-positive);
+  background: var(--text-positive);
 }
 
 /* Группа-папка: заголовок без места под иконку и полоса слева от её устройств. */

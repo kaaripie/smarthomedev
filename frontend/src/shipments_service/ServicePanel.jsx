@@ -8,10 +8,12 @@ import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, Checkbox, TextArea } from '@salutejs/sdds-serv';
+import { BodyS, Button, Checkbox, TextArea } from '@salutejs/sdds-serv';
 import { pauseReasons, workTypes } from '../returns/episode.ts';
 import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.ts';
 import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
+import { StatusBadge } from '../KitStatusBadges.jsx';
+import { kitViews } from '../registry-view.ts';
 import './shipments.css';
 import './service.css';
 
@@ -90,7 +92,11 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
         <span className={`service-status service-status-${statusTone(request)}`}>
           {request.statusLabel}
         </span>
-        {active && request.paused && <Badge text="Работа приостановлена" view="warning" size="s" />}
+        {active && request.paused && (
+          <StatusBadge
+            badge={{ key: 'pause', text: 'Работа приостановлена', view: kitViews.pause }}
+          />
+        )}
         <span className="shipments-muted">
           Место: <b>{request.place}</b>
         </span>
@@ -374,7 +380,7 @@ export function ServicePanel({
       {view.legacyServiceOpen && (
         <section className="service-banner" role="status" aria-label="Сервис">
           <div className="service-banner-head">
-            <Badge text="Сервис" view="negative" size="s" />
+            <StatusBadge badge={{ key: 'type', text: 'Сервис', view: kitViews.service }} />
             <b>Открыт сервис</b>
           </div>
           <div className="service-banner-line shipments-muted">{serviceTexts.legacyOpen}</div>

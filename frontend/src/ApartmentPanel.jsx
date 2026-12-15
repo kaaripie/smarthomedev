@@ -20,6 +20,7 @@ import { StageSessionControls } from './HeadStagePanel.jsx';
 import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
 import { WorkBasis } from './WorkBasis.jsx';
 import { kitBadges } from './registry-view.ts';
+import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -128,23 +129,8 @@ export function ApartmentPanel({
             <WorkArchiveLink model={model} role={role} row={apartment} />
             <div className="installer-status">
               <div>
-                <span className="installer-kit-badges" role="group" aria-label="Статус комплекта">
-                  {kitBadges(apartment).map((badge) => (
-                    <Badge
-                      key={badge.key}
-                      text={badge.text}
-                      view={badge.view}
-                      appearance="transparent"
-                      size="s"
-                    />
-                  ))}
-                </span>
-                <Badge
-                  text={apartment.deliveryLabel}
-                  appearance="transparent"
-                  size="s"
-                  className="installer-delivery-badge"
-                />
+                <KitStatusBadges row={apartment} className="installer-kit-badges" />
+                <DeliveryBadge row={apartment} className="installer-delivery-badge" />
               </div>
               {/* В сервисе наладчика заявки называет и назначает блок «Сервис». */}
               {!serviceBlock && <small>Наладчик: {workspace?.worker || 'Не назначен'}</small>}

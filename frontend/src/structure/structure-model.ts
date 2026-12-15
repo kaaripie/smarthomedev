@@ -8,8 +8,18 @@ import { devicesCount, groupDescriptor, roomTree } from '../template_editor/grou
 import { GROUP_SELECTION } from '../template_editor/editor-session.ts';
 import type { Template } from '../types/domain.ts';
 
-/** Статус строки наладчика: точка справа (проверено / назначено / не назначено). */
-export type EntryStatus = 'positive' | 'accent' | 'inactive';
+/**
+ * Статус строки наладчика: маркер справа. Не назначен — серый кружок, назначен — зелёная рамка
+ * без заливки, все проверки пройдены — зелёный с заливкой.
+ */
+export type EntryStatus = 'unassigned' | 'assigned' | 'checked';
+export const entryStatusLabels: Record<EntryStatus, string> = {
+  unassigned: 'Не назначено',
+  assigned: 'Назначено',
+  checked: 'Проверено',
+};
+export const installerStatus = (node: Pick<InstallerNode, 'bound' | 'done'>): EntryStatus =>
+  node.done ? 'checked' : node.bound ? 'assigned' : 'unassigned';
 
 /** Строка устройства: ярлык кода, название, поясняющие строки. */
 export interface StructureEntry {
@@ -170,7 +180,8 @@ function installerEntry(
   };
   const title = node.name || p.name || p.model || '';
   const detail = p.sn ? 'S/N: ' + p.sn : node.bound ? 'Подключено' : 'Экземпляр не назначен';
-  const state = node.done ? 'Проверено' : node.bound ? 'Назначено' : 'Не назначено';
+  const status = installerStatus(node),
+    state = entryStatusLabels[status];
   return {
     key: installerKey(node),
     code: node.code,
@@ -179,7 +190,7 @@ function installerEntry(
     lines: [node.type + (p.parent ? ' · ' + p.parent : ''), detail],
     selected: node.code === chosen.code && (node.channel ?? null) === (chosen.channel ?? null),
     ariaLabel: node.code + ' · ' + title + ' ' + node.type + ' ' + detail + ' · ' + state,
-    status: node.done ? 'positive' : node.bound ? 'accent' : 'inactive',
+    status,
   };
 }
 

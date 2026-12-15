@@ -166,7 +166,7 @@ test('сборка 402: головное без подчинённых – об�
 test('доработка 502: замена исполнительного по правилам доработки', async ({ page }) => {
   const dialog = await openApartment(page, 'w2', '502');
   await button(dialog, 'Начать доработку').click();
-  await expect(dialog.getByRole('heading', { name: 'Доработка · В работе' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
   await stage(dialog, '^\\d?\\s*Устройства');
   await choose(dialog, 'S2');
   await button(dialog, 'Заменить устройство').click();

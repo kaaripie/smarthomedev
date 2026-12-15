@@ -8,6 +8,7 @@ import { createGroup, devicesCount } from '../template_editor/groups.ts';
 import { demoTemplateContent } from '../api/demo-templates.ts';
 import {
   editorCounters,
+  entryStatusLabels,
   editorStructure,
   installerCounters,
   installerKey,
@@ -130,8 +131,10 @@ test('наладчик: группа – только папка, строки �
   assert.equal(s1.ariaLabel, 'S1 · Верхний свет Выключатель S/N: SN-1 · Назначено');
   assert.deepEqual(
     [s1.status, s2.status, hall.items[0].status],
-    ['accent', 'positive', 'inactive'],
+    ['assigned', 'checked', 'unassigned'],
   );
+  assert.equal(hall.items[0].ariaLabel.endsWith(' · ' + entryStatusLabels.unassigned), true);
+  assert.equal(s2.ariaLabel.endsWith(' · Проверено'), true);
   assert.equal(hall.items[0].lines[1], 'Экземпляр не назначен');
   assert.deepEqual(
     installerCounters({ physicalBound: 1, physicalTotal: 5, logicalDone: 0, logicalTotal: 6 }),
