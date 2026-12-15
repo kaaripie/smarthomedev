@@ -4,7 +4,7 @@
  *
  * proto v8.12: до «Применена» наладка по новой конфигурации не ведётся (changePanel —
  * «До начала работ конфигурация не меняется»); после применения — открытые шаги наладки
- * (finishDisassembly: flowState(a).view = 0; applySelectiveUpdate: view = 1|2).
+ * (applySelectiveUpdate: view = 1|2).
  * Закрытая работа (Завершена/Отменена) — только история и ничего не блокирует (activeChange).
  */
 import type { Row, Template } from '../types/domain.ts';
@@ -28,12 +28,12 @@ export function changeContextBlocksAssembly(row: Row) {
 }
 
 /**
- * До применения согласованной доработки/замены мастер не работает с новой конфигурацией.
+ * До применения согласованной доработки мастер не работает с новой конфигурацией.
  * Само ожидание решения по версии блокирует идущую сборку только на упаковке; продолжение
  * приостановленной сборки ждёт решения (workSessionBlocker: TEMPLATE_DECISION_REQUIRED).
  */
 export function templateBlocksAssembly(row: Row, templates: Template[]) {
   const state = projectTemplateState(row, templates);
   // A new version alone leaves the current snapshot usable all the way through checks.
-  return ['rework', 'replacement'].includes(state.key) && !appliedChangeWork(row);
+  return state.key === 'rework' && !appliedChangeWork(row);
 }

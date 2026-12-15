@@ -2,8 +2,8 @@
  * UC-12 · Чистые переходы работы по изменению конфигурации над черновиком состояния внутри
  * одной команды вызывающего модуля (не сохраняют, revision не увеличивают).
  * Эталон: прототип v8.12 (proto.js), последние определения: assignConfig, commitChange,
- * startAutoReturn, startChangeWork, prepareSelectiveUpdate, applySelectiveUpdate,
- * confirmChangeReturn, finishDisassembly, finishChangeWork, cancelChangeWork,
+ * startChangeWork, prepareSelectiveUpdate, applySelectiveUpdate,
+ * confirmChangeReturn, finishChangeWork, cancelChangeWork,
  * replacePlannedVersionWork, continueVersionWork, finalizeVersionWorks, finalizeReturnWorks.
  *
  * Связанная сервисная заявка — только через shipments_service/service-linked.ts (источник
@@ -13,7 +13,6 @@ import type {
   CabinetState,
   ChangeWork,
   DiffEntry,
-  ReturnToWork,
   Row,
   ServiceRequest,
   Template,
@@ -33,9 +32,7 @@ import {
   LinkedServiceError,
   linkedServiceFor,
   mirrorLinkedService,
-  openLinkedServiceRequest,
   startLinkedService,
-  withdrawLinkedService,
 } from '../shipments_service/service-linked.ts';
 
 export class ChangeWorkError extends Error {
@@ -180,7 +177,6 @@ export const ASSEMBLY_RESULTS: ReadonlyArray<keyof Row> = Object.freeze([
   'deviceOperation',
 ]);
 
-/** proto startAutoReturn: доработка собранного неотгруженного комплекта. */
 /** Контекст команды: исполнитель, время и ревизия записи. */
 export interface WorkContext {
   actorId: string;
@@ -189,53 +185,20 @@ export interface WorkContext {
   revision?: number;
 }
 
-function startAutoReturn(
-  row: Row,
-  work: ChangeWork,
-  why: string | undefined,
-  { actorId, actorName, at, revision }: WorkContext,
-) {
-  const resets = trackStepResets(row);
-  const previous = row.readySnapshot;
-  const sequence = (row.returnHistory || []).length + 1;
-  row.returnToWork = {
-    id: `RET-${work.id}-${sequence}`,
-    initialWorker: row.worker || null,
-    status: 'Активен',
-    basis: why,
-    by: actorId,
-    byName: actorName || actorId,
-    at,
-    newBox: false,
-    auto: true,
-    workId: work.id,
-    previousReadyAt: previous?.at || null,
-  };
-  row.sealed = false;
-  row.started = true;
-  row.paused = true;
-  delete row.pending;
-  dropFinish(row, false);
-  resets({ actorId, at, revision }, 'возврат на доработку');
-}
-
 /**
  * proto commitChange для начатой квартиры: назначение работы без изменения конфигурации.
- * kind: 'replace' | 'update'. Возвращает созданную работу.
+ * Работа всегда kind 'update' (новая версия того же шаблона). Возвращает созданную работу.
  */
 export function createWork(
   state: CabinetState,
   row: Row,
   {
-    kind,
     target,
     diff,
     reason,
     actorId,
-    actorName,
     at,
   }: WorkContext & {
-    kind: ChangeWork['kind'];
     target: Template;
     diff: DiffEntry[];
     reason?: string;
@@ -246,7 +209,7 @@ export function createWork(
   const id = nextWorkId(state);
   const work: ChangeWork = {
     id,
-    kind,
+    kind: 'update',
     status: 'Назначена',
     source: clone(source),
     target: clone(target),
@@ -263,26 +226,15 @@ export function createWork(
   row.changeWork = work;
   const caseKind = workCaseKind(row);
   const rework = caseKind === 'rework';
-  const episode = kind === 'update' && manualVersionEpisode(state, row);
-  if (kind === 'update' && caseKind !== 'assembly' && !episode)
+  // Собранный или отгруженный комплект обновляется только внутри доработки или сервиса с
+  // основанием (Р-31, Р-122): своего эпизода работа по версии не открывает.
+  const episode = manualVersionEpisode(state, row);
+  if (caseKind !== 'assembly' && !episode)
     throw new ChangeWorkError('CONFLICT', 'Сначала откройте доработку или сервис');
   if (episode && caseKind === 'service') {
     episode.workId = id;
     work.serviceId = episode.id;
     mirrorLinkedService(state, episode as ServiceRequest);
-  } else if (caseKind === 'service') {
-    linked(() =>
-      openLinkedServiceRequest(state, {
-        rowId: row.id,
-        workId: id,
-        problem: reason,
-        actorId,
-        actorName,
-        at,
-      }),
-    );
-    work.createdService = true;
-    work.serviceId = linkedServiceFor(state, id)?.id || null;
   } else {
     row.workCase = {
       id: `wc-${id}`,
@@ -300,10 +252,6 @@ export function createWork(
   if (episode && rework) {
     work.wasSealed = false;
     episode.workId = id;
-  } else if (rework) {
-    work.wasSealed = false;
-    work.autoReturn = true;
-    startAutoReturn(row, work, reason, { actorId, actorName, at, revision: state.revision + 1 });
   }
   return work;
 }
@@ -340,7 +288,7 @@ export function startWork(state: CabinetState, row: Row, { actorId, at }: WorkCo
   } else if (row.workCase?.workId === work.id) {
     row.workCase = { ...row.workCase, status: 'В работе', startedAt: at, workerId: actorId };
   }
-  if (work.kind !== 'replace') prepareSelectiveUpdate(state, row, { actorId, at });
+  prepareSelectiveUpdate(state, row, { actorId, at });
 }
 
 /** proto prepareSelectiveUpdate. */
@@ -477,27 +425,8 @@ export function returnDevice(
     { actorId, at, revision: state.revision + 1 },
     'возврат ' + code + ' при изменении шаблона',
   );
-  if (work.kind !== 'replace' && (work.pendingDetach || []).every((c) => !row.bound![c]))
+  if ((work.pendingDetach || []).every((c) => !row.bound![c]))
     applySelectiveUpdate(state, row, { actorId, at });
-}
-
-/** proto finishDisassembly: новая конфигурация, все прежние проверки сброшены, шаг 1. */
-export function finishDisassembly(state: CabinetState, row: Row, { actorId, at }: WorkContext) {
-  const work = row.changeWork!;
-  const resets = trackStepResets(row);
-  archiveStages(row, work, at);
-  assignConfig(row, work.target, false);
-  resets({ actorId, at, revision: state.revision + 1 }, 'завершена разборка комплекта');
-  row.changeWork = work;
-  work.tasks = ['Начать наладку новой конфигурации с первого шага'];
-  work.checks = {};
-  work.status = 'Применена';
-  work.appliedAt = at;
-  // proto: started=true, view=0 («Подготовка»). В IC6 шаг 1 — startAssembly, который требует
-  // started=false и пустой assemblyStart; занятость наладчика держит workCase «В работе».
-  row.started = false;
-  row.paused = false;
-  row.sealed = false;
 }
 
 /** proto finishChangeWork после проверок (rules.finishTechnicalReason). */
@@ -509,18 +438,10 @@ export function finishTechnical(row: Row, { at }: { at: string }) {
 }
 
 /** Перепривязать связанную заявку к новой работе (proto: service.workId = new.id). */
-function relinkService(
-  state: CabinetState,
-  row: Row,
-  fromId: string,
-  toId: string,
-  problem?: string,
-) {
+function relinkService(state: CabinetState, fromId: string, toId: string) {
   const request = linkedServiceFor(state, fromId);
   if (!request) return;
   request.workId = toId;
-  if (problem && row.changeWork?.createdService && request.status === 'На подтверждении')
-    request.problem = problem;
   mirrorLinkedService(state, request);
 }
 
@@ -561,7 +482,7 @@ export function continueVersionWork(state: CabinetState, row: Row, { actorId, at
     by: queued.by,
     status: 'Работы начаты',
   });
-  relinkService(state, row, old.id, id);
+  relinkService(state, old.id, id);
   relinkCase(row, old.id, id);
   for (const d of row.versionDecisions || [])
     if (d.version === target.version && d.family === target.family && !d.canceled) {
@@ -602,15 +523,7 @@ export function replacePlannedVersionWork(
       finishedAt: at,
     };
     const request = linkedServiceFor(state, old.id);
-    if (request && old.createdService)
-      linked(() =>
-        withdrawLinkedService(state, {
-          workId: old.id,
-          at,
-          comment: 'Сводное сравнение не требует работ; прежний план не начинался',
-        }),
-      );
-    if (request && !old.createdService) {
+    if (request) {
       request.workId = null;
       mirrorLinkedService(state, request);
     }
@@ -629,7 +542,7 @@ export function replacePlannedVersionWork(
     wasSealed: old.wasSealed || Boolean(row.sealed),
     wasShipped: old.wasShipped || Boolean(row.shipped),
   });
-  relinkService(state, row, old.id, id, row.changeWork.reason);
+  relinkService(state, old.id, id);
   relinkCase(row, old.id, id);
   row.targetTpl = target.id;
   row.templateDecision = 'rework';
@@ -640,11 +553,7 @@ export function replacePlannedVersionWork(
 export function cancelWork(state: CabinetState, row: Row, { at }: { at: string }) {
   const work = row.changeWork!;
   for (const d of row.versionDecisions || []) if (d.workId === work.id) d.canceled = true;
-  if (work.createdService)
-    linked(() =>
-      withdrawLinkedService(state, { workId: work.id, at, comment: 'Отмена до начала изменений' }),
-    );
-  else if (work.serviceId) {
+  if (work.serviceId) {
     const request = linkedServiceFor(state, work.id);
     if (request) {
       request.workId = null;
@@ -692,16 +601,5 @@ export function finalizeChangeWork(
   delete row.targetTpl;
   delete row.templateDecision;
   closeWorkCase(row, work.id, 'Завершена', at);
-  const ret = row.returnToWork;
-  if (ret?.status === 'Активен' && ret.kind !== 'manual' && row.sealed) {
-    const finished: ReturnToWork = {
-      ...ret,
-      status: 'Завершён',
-      finishedAt: at,
-      finishedBy: row.worker || null,
-    };
-    row.returnToWork = finished;
-    row.returnHistory = [...(row.returnHistory || []), clone(finished)];
-  }
   return true;
 }

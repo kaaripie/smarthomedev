@@ -162,7 +162,6 @@ export function versionDecisionRequired(
   ) {
     return false;
   }
-  if (activeChange(apartment) && apartment.changeWork!.kind === 'replace') return false;
   if (
     // Форма 8.12 ({ target }) и общей модели версий ({ family, version }, decideTemplateVersion).
     (apartment.versionDecisions || []).some(

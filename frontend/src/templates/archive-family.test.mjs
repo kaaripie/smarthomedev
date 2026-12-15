@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoApplicationApi } from '../demo/application-api.ts';
 import { createDemoStore } from '../api/demo.ts';
-import { replacementTargets } from '../change_work/rules.ts';
 
 test('Архивирование: право, ревизия, конец списка и запрет новых назначений без изменения квартир', async () => {
   const map = new Map(),
@@ -28,11 +27,6 @@ test('Архивирование: право, ревизия, конец спи�
   const after = store.read();
   for (const row of state.rows)
     assert.deepEqual(after.rows.find((r) => r.id === row.id).snapshot, row.snapshot);
-  const target = after.rows.find((r) => r.id === 'a4');
-  assert.equal(
-    replacementTargets(after, target).some((t) => t.family === tpl.family),
-    false,
-  );
   assert.equal((await api.getRegistry()).templates.find((t) => t.id === tpl.id).archived, true);
   await assert.rejects(
     api.assign({

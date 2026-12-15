@@ -66,12 +66,12 @@ test('decision choices, reason, preview and cancel have separate spacing', async
   const cancel = button('Отменить решение');
   const key = 'smarthome-sdds-registry-v1';
   const before = await page.evaluate((name) => localStorage.getItem(name), key);
-  await button('Оставить прежнюю').click();
+  await button('Оставить как было').click();
   const reason = decision.locator('.decision-reason');
   await expectGap(actions, reason);
   await expectGap(reason, prepare);
   await expectGap(prepare, cancel);
-  await button('Применить новую').click();
+  await button('Обновить').click();
   await expect(reason).toHaveCount(0);
   await expectGap(actions, prepare);
   await prepare.click();

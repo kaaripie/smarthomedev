@@ -1,16 +1,14 @@
 /**
- * UC-12 · Экран исполнения работы по смене шаблона (proto changePanel + changeConfigDialog
- * kind='replace'). Все решения о доступности — из rules.changeWorkView; команды проверяются
- * повторно на стороне ЛК (methods.ts). Цели и отчёт configDiff — из previewTemplateReplacement
- * (в реестре только последние версии семейств, а диалогу нужны все опубликованные шаблоны).
+ * UC-12 · Экран исполнения работы по новой версии шаблона (proto changePanel, kind='update').
+ * Все решения о доступности — из rules.changeWorkView; команды проверяются повторно на стороне
+ * ЛК (methods.ts). Разукомплектования и замены шаблона здесь нет: устройства освобождает
+ * «Заменить устройство», собранный комплект обновляется через доработку с основанием.
  */
 import { CabinetDisclosure, CabinetTable } from '../CabinetData.jsx';
 import { NegativeNotice } from '../notify.jsx';
-import React, { useState } from 'react';
-import { BodyS, Button, Checkbox, H5, Select, TextArea } from '@salutejs/sdds-serv';
-import { SELECT_LIST_PROPS, selectedValue, keepDialogOnListEscape } from '../ui/select-list.ts';
+import React from 'react';
+import { BodyS, Button, Checkbox, H5 } from '@salutejs/sdds-serv';
 import { TEXT, changeWorkView } from './rules.ts';
-import { useReplacementPreview } from './useReplacementPreview.ts';
 import { finishFlowAdapterFrom, finishGate } from '../assembly_finish/projection.ts';
 import { finishFlowAdapter } from '../api/device-pairing.ts';
 import './change-work.css';
@@ -61,80 +59,8 @@ function Action({ id, text, action, busy, onClick, view = 'secondary' }) {
   );
 }
 
-function ReplacementForm({ apartment, model, run, base, onDone }) {
-  const [targetId, setTargetId] = useState('');
-  const [reason, setReason] = useState('');
-  const { preview, failed, retry } = useReplacementPreview(model, base, targetId);
-  if (!preview) {
-    return (
-      <section className="cw-form" aria-label={TEXT.dialogTitle}>
-        <BodyS aria-live="polite">
-          {failed ? 'Не удалось загрузить отчёт об изменениях.' : 'Загружаем изменения…'}
-        </BodyS>
-        <div className="actions">
-          {failed && <Button size="s" text="Повторить загрузку" view="secondary" onClick={retry} />}
-          <Button size="s" text="Закрыть" view="secondary" onClick={onDone} />
-        </div>
-      </section>
-    );
-  }
-  const reviewedId = preview.target.id;
-  const targetItems = preview.targets.map((t) => ({ value: t.id, label: t.label }));
-  return (
-    <section className="cw-form" aria-label={TEXT.dialogTitle}>
-      <H5 role="heading" aria-level={4}>
-        {TEXT.dialogTitle}
-      </H5>
-      <div className="cw-select" onKeyDown={keepDialogOnListEscape}>
-        <Select
-          {...SELECT_LIST_PROPS}
-          size="s"
-          label={TEXT.targetLabel}
-          labelPlacement="outer"
-          items={targetItems}
-          value={reviewedId}
-          onChange={(...args) => {
-            const next = selectedValue(args, targetItems);
-            if (next !== undefined) setTargetId(next);
-          }}
-        />
-      </div>
-      <TextArea
-        id={'cw-reason-' + apartment.id}
-        aria-label={TEXT.reasonLabel}
-        label={TEXT.reasonLabel}
-        labelPlacement="outer"
-        maxLength={4000}
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      <BodyS>
-        Текущая конфигурация: {preview.source?.name || apartment.templateLabel} · v
-        {preview.source?.version ?? apartment.version}. {preview.note}
-      </BodyS>
-      <DiffReport rows={preview.diff} />
-      <div className="actions">
-        <Button
-          size="s"
-          text={preview.submit}
-          view="accent"
-          disabled={model.busy || !reason.trim()}
-          onClick={async () => {
-            const ok = await run((api, b) =>
-              api.assignTemplateReplacement({ ...b, targetId: reviewedId, reason }),
-            );
-            if (ok) onDone();
-          }}
-        />
-        <Button size="s" text="Закрыть" view="secondary" disabled={model.busy} onClick={onDone} />
-      </div>
-    </section>
-  );
-}
-
 // showReason=false: основание уже в шапке карточки («Основание работ»), здесь не повторяется.
 export function ChangeWorkPanel({ apartment, model, role, showReason = true }) {
-  const [open, setOpen] = useState(false);
   const registry = model.registry;
   const actorId = registry.session?.actorId;
   const state = registry;
@@ -159,32 +85,9 @@ export function ChangeWorkPanel({ apartment, model, role, showReason = true }) {
     return result !== undefined;
   };
   const busy = model.busy;
-  if (!view.assign.visible && !work) return null;
+  if (!work) return null;
   return (
-    <section className="cw-panel" aria-label="Работа по смене шаблона">
-      {view.assign.visible && !(work && work.active) && (
-        <div className="cw-assign">
-          {!open && (
-            <Action
-              id={'cw-open-' + apartment.id}
-              text={TEXT.openButton}
-              action={view.assign}
-              busy={busy}
-              onClick={() => setOpen(true)}
-            />
-          )}
-          {open && view.assign.available && (
-            <ReplacementForm
-              key={apartment.id}
-              apartment={apartment}
-              model={model}
-              run={run}
-              base={base}
-              onDone={() => setOpen(false)}
-            />
-          )}
-        </div>
-      )}
+    <section className="cw-panel" aria-label="Работа по новой версии шаблона">
       {work && work.active && (
         <section className="card change-work" aria-labelledby={'cw-title-' + work.id}>
           <H5 id={'cw-title-' + work.id} role="heading" aria-level={4}>
@@ -259,16 +162,6 @@ export function ChangeWorkPanel({ apartment, model, role, showReason = true }) {
             <BodyS className="muted">
               Подтверждён возврат: {work.returned.map((x) => x.code).join(', ')}
             </BodyS>
-          )}
-          {work.finishDisassembly.visible && (
-            <Action
-              id={'cw-finish-' + work.id}
-              text={TEXT.finishDisassembly}
-              view="accent"
-              action={work.finishDisassembly}
-              busy={busy}
-              onClick={() => run((api, b) => api.finishDisassembly(b))}
-            />
           )}
           {work.status === 'Применена' && (
             <div className="cw-applied">

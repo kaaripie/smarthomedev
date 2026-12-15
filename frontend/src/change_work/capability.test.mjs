@@ -15,6 +15,13 @@ function app(patchPeople = {}) {
     if (patchPeople[person.id]) person.roles = patchPeople[person.id];
   const a3 = state.rows.find((r) => r.id === 'a3');
   a3.paused = true;
+  // Новая версия семейства a3: работа по изменению возникает только из решения «Обновить».
+  const current = state.templates.find((t) => t.id === a3.tpl);
+  const next = structuredClone(current);
+  next.id = current.family + '-v' + (current.version + 1);
+  next.version = current.version + 1;
+  next.positions = current.positions.slice(0, -1);
+  state.templates.push(next);
   const data = new Map([[KEY, JSON.stringify(state)]]);
   const storage = {
     getItem: (k) => data.get(k) ?? null,
@@ -28,11 +35,12 @@ function app(patchPeople = {}) {
 async function assign(ctx, actorId, extra = {}) {
   await ctx.api.switchDemoAccount({ actorId });
   const { revision } = await ctx.api.getRegistry({ objectId: 'o1' });
-  return ctx.api.assignTemplateReplacement({
+  const row = ctx.row();
+  return ctx.api.decideTemplateVersion({
     objectId: 'o1',
     rowId: 'a3',
-    targetId: 't2',
-    reason: 'Покупатель выбрал другую планировку',
+    targetId: row.tpl + '-v' + (row.version + 1),
+    choice: 'apply',
     expectedRevision: revision,
     ...extra,
   });
@@ -68,7 +76,8 @@ test('UC-12: работа наладчика по праву tech при осн�
   await ctx.api.switchDemoAccount({ actorId: 'w1' });
   const { revision } = await ctx.api.getRegistry({ objectId: 'o1' });
   await ctx.api.startChangeWork({ objectId: 'o1', rowId: 'a3', expectedRevision: revision });
-  assert.equal(ctx.row().changeWork.status, 'Работы начаты');
+  // Отключать нечего: выборочное обновление применяется сразу при старте.
+  assert.equal(ctx.row().changeWork.status, 'Применена');
   // Наладчик без права инженера не назначает и не отменяет.
   const other = app();
   await denied(assign(other, 'w1'));

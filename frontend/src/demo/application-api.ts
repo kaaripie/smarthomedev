@@ -128,7 +128,6 @@ const workCommands = new Set([
   // UC-12 (proto changeActor: has('tech') + назначенный наладчик): по праву наладчика.
   'startChangeWork',
   'confirmChangeReturn',
-  'finishDisassembly',
   'setChangeTask',
   'finishChangeWork',
   'continueVersionWork',

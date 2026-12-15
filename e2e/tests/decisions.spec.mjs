@@ -46,7 +46,7 @@ async function openApartment(page, number) {
   ).toBeVisible();
 }
 async function preview(page) {
-  await button(page, 'Применить новую').click();
+  await button(page, 'Обновить').click();
   await button(page, 'Проверить последствия решения').click();
   await expect(confirmation(page)).toBeVisible();
 }
@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
 test('keep: validation, read-only preview, confirmation and reload', async ({ page }) => {
   await openApartment(page, '201');
   const before = await saved(page);
-  await button(page, 'Оставить прежнюю').click();
+  await button(page, 'Оставить как было').click();
   const reason = page.getByRole('textbox', {
     name: 'Обоснование сохранения прежней версии',
     exact: true,
@@ -102,7 +102,7 @@ test('keep: validation, read-only preview, confirmation and reload', async ({ pa
   await page.reload();
   await expect(page.getByRole('region', { name: 'Квартира ' + '201', exact: true })).toBeVisible();
   expect(await saved(page)).toEqual(after);
-  await expect(button(page, 'Оставить прежнюю')).toHaveCount(0);
+  await expect(button(page, 'Оставить как было')).toHaveCount(0);
 });
 
 for (const [id, number, kind, status] of [
@@ -163,7 +163,7 @@ for (const [id, number, kind, status] of [
 test('editing reason invalidates old confirmation', async ({ page }) => {
   await openApartment(page, '201');
   const before = await raw(page);
-  await button(page, 'Оставить прежнюю').click();
+  await button(page, 'Оставить как было').click();
   const reason = page.getByRole('textbox', {
     name: 'Обоснование сохранения прежней версии',
     exact: true,
@@ -233,7 +233,7 @@ test('choice switch discards the previous preview', async ({ page }) => {
   await openApartment(page, '201');
   const before = await raw(page);
   await preview(page);
-  await button(page, 'Оставить прежнюю').click();
+  await button(page, 'Оставить как было').click();
   await expect(confirmation(page)).toHaveCount(0);
   await expect(button(page, 'Проверить последствия решения')).toBeDisabled();
   expect(await raw(page)).toBe(before);
@@ -241,6 +241,6 @@ test('choice switch discards the previous preview', async ({ page }) => {
 
 test('resident apartment does not expose engineer decision actions', async ({ page }) => {
   await openApartment(page, '401');
-  await expect(button(page, 'Оставить прежнюю')).toHaveCount(0);
-  await expect(button(page, 'Применить новую')).toHaveCount(0);
+  await expect(button(page, 'Оставить как было')).toHaveCount(0);
+  await expect(button(page, 'Обновить')).toHaveCount(0);
 });

@@ -47,8 +47,10 @@ const rows = [
 ];
 const ids = (options) => filterRegistryRows(rows, options).map((row) => row.id);
 
-test('registry states: exact seven labels, supported state precedence', () => {
-  assert.equal(Object.keys(templateStates).length, 7);
+test('registry states: exact six labels, supported state precedence', () => {
+  // «Назначена замена шаблона» удалена вместе с разукомплектованием (Р-122).
+  assert.equal(Object.keys(templateStates).length, 6);
+  assert.equal('replacement' in templateStates, false);
   assert.equal(templateStates.frozen, 'Зафиксирован у жителя');
   assert.equal(templateStateOf(rows[0]).key, 'none');
   assert.equal(templateStateOf(rows[1]).key, 'applied');
@@ -116,7 +118,7 @@ test('family includes old versions and scoped rows; search indexes visible locat
   assert.equal(
     templateCell({
       ...data[0],
-      templateState: { key: 'replacement' },
+      templateState: { key: 'rework' },
       changeWork: { target: { name: 'Бета', version: 2 } },
     }).version,
     'v1 → v2',

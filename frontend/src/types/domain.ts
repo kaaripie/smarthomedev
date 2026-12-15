@@ -372,7 +372,7 @@ export interface DiffEntry {
 /** Задание (работа) по изменению конфигурации квартиры, UC-12. */
 export interface ChangeWork {
   id: string;
-  kind: 'update' | 'replace';
+  kind: 'update';
   status: string;
   source: Template;
   target: Template;
@@ -396,9 +396,7 @@ export interface ChangeWork {
   technicalCompletedAt?: string;
   wasSealed?: boolean;
   newBox?: boolean;
-  autoReturn?: boolean;
   detachConfirmed?: boolean;
-  createdService?: boolean;
   serviceId?: string | null;
   workerId?: string;
   workId?: string;

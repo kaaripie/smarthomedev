@@ -196,14 +196,14 @@ test('templates: publish a new version with report, reason and auto-update', asy
   await expect(decisions.getByRole('cell', { name: '302', exact: true })).toHaveCount(0);
   const count = await rows.count();
   expect(count).toBeGreaterThan(1);
-  await button(decisions, 'Оставить старую').first().click();
+  await button(decisions, 'Оставить как было').first().click();
   await expect(dialog(page).getByText(/^Оставить v2 вместо v3\.$/)).toBeVisible();
-  await button(dialog(page), 'Оставить старую').click();
+  await button(dialog(page), 'Оставить как было').click();
   await expect(
     page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Укажите обоснование' }),
   ).toBeVisible();
   await dialog(page).getByRole('textbox').fill('Согласовано с заказчиком');
-  await button(dialog(page), 'Оставить старую').click();
+  await button(dialog(page), 'Оставить как было').click();
   await expect(dialog(page).getByRole('row')).toHaveCount(count - 1);
   expect(errors).toEqual([]);
 });

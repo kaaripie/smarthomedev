@@ -47,9 +47,9 @@ for (const [number, kind] of [
     await expect(
       page.getByRole('heading', { name: `Квартира ${number}`, exact: true }),
     ).toBeVisible();
-    await expect(button('Применить новую')).toBeVisible();
+    await expect(button('Обновить')).toBeVisible();
     await capture('before');
-    await button('Применить новую').click();
+    await button('Обновить').click();
     await button('Проверить последствия решения').click();
     await expect(
       page.getByRole('region', { name: 'Подтверждение решения инженера', exact: true }),

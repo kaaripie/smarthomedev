@@ -4,20 +4,15 @@
  * Переходы — change_work/engine.ts (общие с решениями по версии и хуком после пломбы).
  * Сервисная заявка отгруженного комплекта — shipments_service/service-linked.ts (через engine).
  */
-import type { ApiErrorClass, CabinetState, Role, Row, Template } from '../types/domain.ts';
+import type { ApiErrorClass, CabinetState, Role, Row } from '../types/domain.ts';
 import { engineerCapable } from '../users_object/rules.ts';
-import { configuration } from '../template-versions.ts';
 import { migrateRegistryState } from '../api/registry-state.ts';
 import { finishGate, finishFlowAdapterFrom } from '../assembly_finish/projection.ts';
 import { finishFlowAdapter } from '../api/device-pairing.ts';
 import {
   ChangeWorkError,
-  assignConfig,
   cancelWork,
   continueVersionWork,
-  createWork,
-  diffOf,
-  finishDisassembly,
   finishTechnical,
   returnDevice,
   startWork,
@@ -26,13 +21,8 @@ import {
   STATUS,
   TEXT,
   cancelReason,
-  changeGuard,
   continueReason,
-  diffRows,
-  finishDisassemblyReason,
   finishTechnicalReason,
-  hasBegun,
-  replacementTargets,
   returnReason,
   startReason,
   taskReason,
@@ -40,9 +30,7 @@ import {
 import { pendingVersionDecision } from '../template-versions.ts';
 import { reconcileUpdateTechnical } from './auto-technical.ts';
 
-const clone = <T>(value: T): T => structuredClone(value);
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
-const targetLabel = (t: Template) => t.name + ' · v' + t.version;
 
 /** Тело команд changeWork: поля сессии (role, roles, actorId, displayName) добавляет сервер. */
 export interface ChangeWorkRequest {
@@ -52,8 +40,6 @@ export interface ChangeWorkRequest {
   displayName?: string;
   expectedRevision?: number;
   rowId?: string;
-  targetId?: string;
-  reason?: unknown;
   code?: string;
   confirmed?: unknown;
   index?: unknown;
@@ -122,32 +108,6 @@ export function createChangeWorkMethods({
     ];
   };
 
-  function planReplacement(
-    { role, roles, targetId, reason }: ChangeWorkRequest,
-    state: CabinetState,
-    row: Row,
-    { requireReason = true } = {},
-  ) {
-    const guard = changeGuard(state, row, role, roles);
-    if (guard)
-      throw new ApiError(engineerCapable({ role, roles }) ? 'BLOCKED' : 'FORBIDDEN', guard);
-    const targets = replacementTargets(state, row);
-    if (!targets.length) throw new ApiError('BLOCKED', TEXT.noTarget);
-    // proto changeConfigDialog: недоступная цель → версия по умолчанию (наибольшая).
-    const target = targets.find((t) => t.id === targetId) || (requireReason ? null : targets[0]);
-    const why = typeof reason === 'string' ? reason.trim() : '';
-    if (!target || (requireReason && !why)) throw new ApiError('VALIDATION', TEXT.needTargetReason);
-    if (why.length > 4000) throw new ApiError('VALIDATION', 'Обоснование длиннее 4000 символов');
-    const begun = hasBegun(row);
-    if (begun && !activeChange(row) && (row.workCase || row.rework)) {
-      throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
-    }
-    return { target, targets, why, begun };
-  }
-
-  const activeChange = (row: Row) =>
-    Boolean(row.changeWork) && !['Завершена', 'Отменена'].includes(row.changeWork!.status);
-
   function techCommand(request: ChangeWorkRequest, reasonOf: ReasonOf) {
     const { role, actorId } = request;
     const { state, row } = begin(request);
@@ -163,64 +123,6 @@ export function createChangeWorkMethods({
   }
 
   return {
-    /**
-     * proto changeConfigDialog(kind='replace') → changePreview: список целей (все опубликованные
-     * шаблоны объекта, кроме текущего) и отчёт configDiff по выбранной; состояние не меняется.
-     */
-    async previewTemplateReplacement(request: ChangeWorkRequest = {}) {
-      const { state, row } = begin(request);
-      const plan = planReplacement(request, state, row, { requireReason: false });
-      const source = configuration(row, state.templates);
-      return clone({
-        revision: state.revision,
-        rowId: row.id,
-        source,
-        targets: plan.targets.map((t) => ({ id: t.id, label: targetLabel(t), version: t.version })),
-        target: { id: plan.target.id, label: targetLabel(plan.target) },
-        diff: diffRows(diffOf(source, plan.target)),
-        begun: plan.begun,
-        note: plan.begun ? TEXT.begunNote : TEXT.unbegunNote,
-        submit: plan.begun ? TEXT.submitBegun : TEXT.submitUnbegun,
-        changesConfiguration: !plan.begun,
-      });
-    },
-
-    /** proto commitChange(kind='replace'). */
-    async assignTemplateReplacement(request: ChangeWorkRequest = {}) {
-      const { actorId, displayName } = request;
-      const { state, row } = begin(request);
-      const { target, why, begun } = planReplacement(request, state, row);
-      if (!begun) {
-        // Неначатая квартира: конфигурация назначается сразу, работа не создаётся.
-        assignConfig(row, target, false);
-        audit(row, actorId, 'assign-config', {
-          targetId: target.id,
-          version: target.version,
-          reason: why,
-        });
-        return commit(state, row.id, { workId: null, applied: true });
-      }
-      const source = configuration(row, state.templates);
-      const work = guarded(() =>
-        createWork(state, row, {
-          kind: 'replace',
-          target,
-          diff: diffOf(source, target),
-          reason: why,
-          // actorId сессии подставляет сервер.
-          actorId: actorId as string,
-          actorName: displayName,
-          at: at(),
-        }),
-      );
-      audit(row, actorId, 'assign-replace', {
-        targetId: target.id,
-        version: target.version,
-        reason: why,
-      });
-      return commit(state, row.id, { workId: work.id, workCaseId: row.workCase?.id || null });
-    },
-
     /** proto startChangeWork. Повтор после начала — BLOCKED, состояние не меняется. */
     async startChangeWork(request: ChangeWorkRequest = {}) {
       const { state, row, actorId } = techCommand(request, startReason);
@@ -241,14 +143,6 @@ export function createChangeWorkMethods({
       guarded(() => returnDevice(state, row, code as string, { actorId, at: at() }));
       audit(row, actorId, 'return-b2c', { code, demo: true });
       return commit(state, row.id, { code, status: row.changeWork.status });
-    },
-
-    /** proto finishDisassembly: новая конфигурация, все прежние проверки сброшены, шаг 1. */
-    async finishDisassembly(request: ChangeWorkRequest = {}) {
-      const { state, row, actorId } = techCommand(request, finishDisassemblyReason);
-      finishDisassembly(state, row, { actorId, at: at() });
-      audit(row, actorId, 'finish-disassembly', { note: 'все прежние проверки сброшены' });
-      return commit(state, row.id, { status: row.changeWork.status });
     },
 
     /** proto changeTask / changeNewBox. */

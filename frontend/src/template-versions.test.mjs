@@ -105,7 +105,7 @@ test('новая версия не приостанавливает пригла
   }
 });
 
-test('versions: open service blocks a new linked work (changeGuard «Сначала завершите сервис»)', () => {
+test('versions: open service blocks a new linked work («Сначала завершите сервис»)', () => {
   const s = state(apartment({ sealed: true, shipped: true, service: true }));
   assert.throws(() => decide(s, 'apply'), { code: 'CONFLICT' });
 });
@@ -167,10 +167,10 @@ test('versions: started work outranked by a release queues continuation only', (
   assert.equal(next.rows[0].versionDecisions.at(-1).queued, true);
 });
 
-test('versions: no version decision while a template replacement is active (v8.12)', () => {
-  const work = { id: 'tw1', kind: 'replace', status: 'Применена', source: v(1), target: v(2) };
+test('versions: an applied version work still asks about a later release (no replacement exemption)', () => {
+  const work = { id: 'tw1', kind: 'update', status: 'Применена', source: v(1), target: v(2) };
   const row = apartment({ tpl: 't2', version: 2, snapshot: v(2), changeWork: work });
-  assert.equal(pendingVersionDecision(row, [v(1), v(2), v(3)]), null);
+  assert.equal(pendingVersionDecision(row, [v(1), v(2), v(3)])?.version, 3);
 });
 
 test('versions: keeping a later release does not cancel already agreed work', () => {
@@ -181,11 +181,11 @@ test('versions: keeping a later release does not cancel already agreed work', ()
   assert.equal(project(next).blocksFinalization, true);
 });
 
-test('versions: replacement derives from an active job, not from a kit rework flag', () => {
+test('versions: rework derives from an active job, not from a kit rework flag', () => {
   const row = apartment({
-    changeWork: { kind: 'replace', status: 'Назначена', source: v(1), target: v(2) },
+    changeWork: { kind: 'update', status: 'Назначена', source: v(1), target: v(2) },
   });
-  assert.equal(project(state(row)).key, 'replacement');
+  assert.equal(project(state(row)).key, 'rework');
   assert.equal(project(state(apartment({ rework: true }), [v(1)])).key, 'applied');
   for (const status of ['Завершена', 'Отменена']) {
     assert.equal(activeChange({ changeWork: { status } }), false);

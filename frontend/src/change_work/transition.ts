@@ -50,13 +50,7 @@ export function successor(
   plan: Partial<ChangeWork> & Pick<ChangeWork, 'id' | 'status' | 'source' | 'target'>,
 ): ChangeWork {
   const inherited: Partial<ChangeWork> = {};
-  for (const field of [
-    'autoReturn',
-    'serviceId',
-    'createdService',
-    'wasShipped',
-    'wasSealed',
-  ] as const)
+  for (const field of ['serviceId', 'wasShipped', 'wasSealed'] as const)
     (inherited as Record<string, unknown>)[field] = old[field];
   return { ...inherited, kind: 'update', returned: {}, checks: {}, ...plan };
 }

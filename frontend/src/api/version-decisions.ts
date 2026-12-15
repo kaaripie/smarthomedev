@@ -46,7 +46,7 @@ function workPreview(row: Row, proposed: Row) {
   };
 }
 
-/** Что сделает «Применить новую» (proto applyVersionDecision), до изменения состояния. */
+/** Что сделает «Обновить» (proto applyVersionDecision), до изменения состояния. */
 function applyAction(row: Row, proposed: Row) {
   if (activeChange(row)) {
     const work = row.changeWork;

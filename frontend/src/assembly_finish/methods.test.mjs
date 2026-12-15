@@ -8,7 +8,6 @@ import { createMemoryPhotoBlobs } from './photo-blobs.ts';
 import { assemblyCompletionBlocker } from './completion.ts';
 import { createManualReturns } from '../returns/manual-return.ts';
 import { packingProof } from '../returns/packing-proof.ts';
-import { finishDisassembly } from '../change_work/engine.ts';
 import { createShipmentService } from '../shipments_service/shipment-api.ts';
 
 class ApiError extends Error {
@@ -165,23 +164,6 @@ test('ручной возврат готового комплекта: сохр�
   await pack();
   const original = structuredClone(f.row().readySnapshot),
     originalRecord = f.row().readySnapshot;
-  // Полный разбор того же действительно опломбированного комплекта (отдельный черновик).
-  const dismantled = structuredClone(f.row());
-  const previous = structuredClone(dismantled.finishJournal);
-  dismantled.changeWork = { target: structuredClone(dismantled.snapshot) };
-  const at = new Date(f.at()).toISOString();
-  finishDisassembly(f.state, dismantled, { actorId: 'w1', at });
-  assert.deepEqual(dismantled.finishJournal.slice(0, previous.length), previous);
-  assert.deepEqual(
-    dismantled.finishJournal.slice(previous.length).map((e) => [e.key, e.by, e.at, e.revision]),
-    ['prep', 'heads', 'devices', 'tests', 'packing'].map((step) => [
-      'reset-' + step,
-      'w1',
-      at,
-      f.state.revision + 1,
-    ]),
-  );
-  assert.deepEqual(dismantled.readySnapshot, original);
   assert.equal((await ret.getManualReturn(request())).canReturn, true);
   for (const key of [
     'assemblyStart',

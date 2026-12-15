@@ -18,7 +18,7 @@ function fixture(status, { workId = 'tw1', phase = 'devices' } = {}) {
   row.phase = phase;
   row.changeWork = {
     id: 'tw1',
-    kind: 'replace',
+    kind: 'update',
     status,
     source: structuredClone(row.snapshot),
     target: structuredClone(row.snapshot),

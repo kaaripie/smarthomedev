@@ -15,7 +15,6 @@ export const TEMPLATE_STATE_KEYS = [
   'decision',
   'rework',
   'keep',
-  'replacement',
   'frozen',
 ] as const;
 export type TemplateStateKey = (typeof TEMPLATE_STATE_KEYS)[number];

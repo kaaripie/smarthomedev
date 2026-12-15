@@ -24,27 +24,25 @@ function row(extra = {}) {
     rework: true,
     changeWork: {
       id: 'tw1',
-      kind: 'replace',
+      kind: 'update',
       status: 'Применена',
       technicalComplete: true,
       source: tpl('t1', 1),
       target: tpl('t2', 1),
     },
     workCase: { id: 'wc-tw1', kind: 'rework', workId: 'tw1', status: 'В работе' },
-    returnToWork: { id: 'RET-1', status: 'Активен', auto: true, workId: 'tw1' },
     ...extra,
   };
 }
 
-test('finalize после пломбы закрывает работу, контекст доработки и автоматический возврат', () => {
+test('finalize после пломбы закрывает работу и контекст доработки', () => {
   const r = row();
   assert.equal(finalizeChangeWork({ rows: [r], services: [] }, r, { at: 'T', gate }), true);
   assert.equal(r.changeWork.status, 'Завершена');
   assert.equal(r.workCase, undefined);
   assert.equal(r.rework, undefined);
   assert.equal(r.workCaseHistory.at(-1).status, 'Завершена');
-  assert.equal(r.returnToWork.status, 'Завершён');
-  assert.equal(r.returnHistory.length, 1);
+  assert.equal(r.returnToWork, undefined, 'автоматического возврата нет');
   assert.equal(r.started, false);
 });
 

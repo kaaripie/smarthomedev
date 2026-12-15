@@ -185,7 +185,7 @@ function workBasis(state: CabinetState, row: Row): ApartmentWorkspace['workBasis
     out.push({
       kind: 'change',
       id: work.id,
-      title: work.kind === 'replace' ? 'Замена шаблона' : 'Обновление версии шаблона',
+      title: 'Обновление версии шаблона',
       reason: work.reason?.trim() || '',
       author:
         state.people.find((p) => p.id === work.by)?.name ||

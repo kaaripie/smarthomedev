@@ -52,7 +52,6 @@ export const templateViews = {
   applied: 'positive',
   decision: 'warning',
   rework: 'accent',
-  replacement: 'accent',
   keep: 'default',
   frozen: 'default',
 };
@@ -88,9 +87,7 @@ export function templateCell(row: Row) {
         ? row.templateLabel + ' → ' + target.name
         : row.templateLabel,
     version:
-      target?.version &&
-      target.version !== row.version &&
-      ['replacement', 'rework'].includes(state.key)
+      target?.version && target.version !== row.version && state.key === 'rework'
         ? [version, 'v' + target.version].filter(Boolean).join(' → ')
         : version,
     note: [
@@ -179,7 +176,7 @@ export function attentionReasons(row: Row) {
   const reasons: string[] = [];
   if (row.needsReassignment) reasons.push('Требует переназначения');
   const state = templateStateOf(row);
-  if (['decision', 'rework', 'replacement'].includes(state.key)) {
+  if (['decision', 'rework'].includes(state.key)) {
     reasons.push(state.label);
   }
   for (const [key, failure] of Object.entries(row.workflow?.failures || {})) {

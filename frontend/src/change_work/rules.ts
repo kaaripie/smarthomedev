@@ -4,9 +4,11 @@ import { safePointReason } from '../api/pairing-pause.ts';
 /**
  * UC-12 · Исполнение работы по смене шаблона (changeWork) — чистые правила без DOM и сети.
  * Эталон: прототип v8.12 (последние определения proto.js) changeGuard, changeConfigDialog, changePreview,
- * commitChange, changePanel, changeActor, startChangeWork, prepareSelectiveUpdate,
- * applySelectiveUpdate, confirmChangeReturn, finishDisassembly, changeTask, changeNewBox,
- * finishChangeWork, continueVersionWork, cancelChangeWork, finalizeVersionWorks.
+ * commitChange(kind='update'), changePanel, changeActor, startChangeWork, prepareSelectiveUpdate,
+ * applySelectiveUpdate, confirmChangeReturn, changeTask, changeNewBox, finishChangeWork,
+ * continueVersionWork, cancelChangeWork, finalizeVersionWorks.
+ * Разукомплектования и замены шаблона после начала сборки нет: устройства освобождает
+ * «Заменить устройство», собранный комплект обновляется через доработку с основанием.
  *
  * Стыки (не копируются): configDiff/reportRows — templates/report.ts; finishGate —
  * assembly_finish/projection.ts; сервисная заявка — shipments_service/service-linked.ts.
@@ -14,7 +16,6 @@ import { safePointReason } from '../api/pairing-pause.ts';
 import { engineerCapable } from '../users_object/rules.ts';
 import { activeChange, hasBegun } from '../templates/read-model.ts';
 import { pendingVersionDecision } from '../template-versions.ts';
-import { archivedFamily } from '../templates/archive-state.ts';
 import { manualRework } from '../returns/episode.ts';
 import { reportRows } from '../templates/report.ts';
 import { diffOf, intervention, isHeadPosition, workCaseKind } from './engine.ts';
@@ -35,19 +36,6 @@ export const STATUS = Object.freeze({
 
 /** Тексты эталона дословно (changeConfigDialog / changePanel / toast). */
 export const TEXT = Object.freeze({
-  dialogTitle: 'Замена шаблона / разукомплектование',
-  openButton: 'Заменить шаблон / разукомплектовать',
-  targetLabel: 'Конфигурация',
-  reasonLabel: 'Обоснование решения по квартире',
-  begunNote:
-    'Потребуется разукомплектовать, вернуть все связанные приборы в B2C и начать наладку заново с первого шага.',
-  unbegunNote:
-    'Изменения будут применены только к этой квартире; незатронутые результаты сохраняются.',
-  submitBegun: 'Назначить работу / применить',
-  submitUnbegun: 'Применить',
-  noTarget: 'Нет доступной целевой версии',
-  needTargetReason: 'Нужны конфигурация и обоснование',
-  panelTitle: 'Разукомплектовать / заменить шаблон',
   updateTitle: 'Доработки по новой версии',
   updateNote:
     'Сводное задание: разница между конфигурацией квартиры и целевой версией. Промежуточные невыполненные версии не нужно проходить по очереди.',
@@ -67,14 +55,12 @@ export const TEXT = Object.freeze({
     'Снимите старую маркировку с приборов и слотов; подтвердите каждый возврат ниже.',
   ],
   confirmReturn: 'Подтверждаю возврат в B2C',
-  finishDisassembly: 'Разукомплектование завершено — начать с шага 1',
   appliedNote:
     'Незатронутые назначения и результаты сохранены. Выполните задания ниже и открытые шаги наладки.',
   newBox: 'Взята новая коробка; старая коробка и пломба выведены из использования',
   finishTechnical: 'Техническая часть выполнена — к упаковке',
   technicalDone:
     'Техническая часть завершена. Остались финальная упаковка и пломба после всех решений.',
-  restartTask: 'Начать наладку новой конфигурации с первого шага',
   detachTask: 'Отключить/вернуть в рабочий B2C заменяемые и удаляемые приборы: ',
   extraChecksTask: 'Выполнить новые и изменённые дополнительные проверки',
   continueTitle: (v: number | string) => 'Согласовано продолжение до v' + v,
@@ -87,60 +73,15 @@ export const TEXT = Object.freeze({
   startBlocked: 'Проверьте исполнителя и безопасную остановку',
   serviceNotConfirmed: 'Сервис ещё не подтверждён второй стороной: начать работу нельзя',
   cancelAfterStart: 'После начала изменений доступно только восстановление отдельной работой',
-  serviceStarted: 'Сервис уже начат',
   tasksOpen: 'Выполните все задания доработки',
   checksOpen: 'Завершите проверки устройств и комплекта; промежуточная упаковка не требуется',
   waitDecision: 'Техническая часть готова. Ожидается решение инженера по новой версии',
-  selectTemplate: 'Выберите новую версию того же шаблона',
 });
 
 const headOf = isHeadPosition;
 export { diffOf, intervention };
 /** proto reportHTML: строки [Изменение, Тип изменения, Категории работ]. */
 export const diffRows = (diff: DiffEntry[] | null | undefined) => reportRows(diff || []);
-
-/** Открытый сервис по квартире (зеркало заявки или наследие без работы). */
-export function openService(row: Row) {
-  if (
-    row.workCase?.kind === 'service' &&
-    !['Отозвана', 'Завершена'].includes(row.workCase.status as string)
-  )
-    return row.workCase;
-  return row.service === true && !row.changeWork ? { kind: 'service', legacy: true } : null;
-}
-
-/** proto changeGuard. */
-export function changeGuard(
-  state: CabinetState,
-  row: Row,
-  role: Role | undefined,
-  roles?: readonly Role[],
-) {
-  // proto allow('engineer'): роль инженера среди ролей учётной записи (roles — только от сессии).
-  if (!engineerCapable({ role, roles })) return 'Нужна роль инженера';
-  if (!row) return 'Нет доступа';
-  if (row.resident) return 'Проект уже принят жителем — изменения запрещены';
-  if (openService(row) && !activeChange(row)) return 'Сначала завершите сервис по квартире';
-  if (activeChange(row)) return 'Сначала завершите текущую работу';
-  if (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен')
-    return 'Сначала завершите ручной возврат комплекта';
-  if (safePointReason(state, row)) return safePointReason(state, row);
-  return '';
-}
-
-/**
- * proto changeConfigDialog(kind='replace'): все опубликованные шаблоны объекта, кроме текущего;
- * по убыванию версии (первый — выбор по умолчанию).
- */
-export function replacementTargets(state: CabinetState, row: Row) {
-  if (!row) return [];
-  return state.templates
-    .filter(
-      (t) =>
-        t.obj === row.obj && t.published === true && t.id !== row.tpl && !archivedFamily(state, t),
-    )
-    .sort((a, b) => b.version - a.version);
-}
 
 /** Вид контекста работы (как api/version-decisions caseKind). */
 export const caseKind = workCaseKind;
@@ -178,9 +119,7 @@ export function returnRows(row: Row) {
   const work = row.changeWork;
   if (!work || work.status !== STATUS.started) return [];
   return Object.entries(row.bound || {})
-    .filter(
-      ([code, id]) => id && (work.kind === 'replace' || (work.pendingDetach || []).includes(code)),
-    )
+    .filter(([code, id]) => id && (work.pendingDetach || []).includes(code))
     .map(([code, id]) => {
       const position = sourcePosition(work, code);
       const identity = row.physicalIdentities?.[code] || row.headBindings?.[code] || {};
@@ -209,7 +148,7 @@ export function returnReason(
   const work = row.changeWork;
   if (!work || work.status !== STATUS.started) return 'Возврат доступен только после начала работ';
   if (!row.bound?.[code]) return 'Экземпляр уже возвращён или не привязан';
-  if (work.kind !== 'replace' && !(work.pendingDetach || []).includes(code))
+  if (!(work.pendingDetach || []).includes(code))
     return 'Этот прибор не входит в задание на отключение';
   const position = sourcePosition(work, code);
   if (
@@ -262,23 +201,6 @@ export function startBlocker(
   return null;
 }
 
-/** proto finishDisassembly. */
-export function finishDisassemblyReason(
-  state: CabinetState,
-  row: Row,
-  role: Role,
-  actorId: string,
-) {
-  const actor = changeActorReason(state, row, role, actorId);
-  if (actor) return actor;
-  const work = row.changeWork;
-  if (work?.kind !== 'replace' || work.status !== STATUS.started)
-    return 'Разукомплектование ещё не начато';
-  if (Object.values(row.bound || {}).some(Boolean))
-    return 'Сначала подтвердите возврат всех приборов';
-  return '';
-}
-
 /** proto cancelChangeWork. */
 export function cancelReason(row: Row, role: Role | undefined, roles?: readonly Role[]) {
   const work = row?.changeWork;
@@ -290,7 +212,6 @@ export function cancelReason(row: Row, role: Role | undefined, roles?: readonly 
     work.physicalStarted
   )
     return TEXT.cancelAfterStart;
-  if (serviceCaseStatus(row) === 'В работе' && work.createdService) return TEXT.serviceStarted;
   return '';
 }
 
@@ -349,10 +270,7 @@ export function changeWorkAssemblyEntry(row: Row) {
   return row.assemblyStart ? row.phase || 'heads' : 'preparation';
 }
 
-/**
- * Проекция экрана исполнения. targets — список с сервера (registry.templates содержит только
- * последние версии семейств, а диалогу нужны все опубликованные). Ничего не изменяет.
- */
+/** Проекция экрана исполнения работы по новой версии шаблона. Ничего не изменяет. */
 export function changeWorkView(
   state: CabinetState,
   row: Row,
@@ -383,25 +301,7 @@ export function changeWorkView(
   const techRole = (isTech ? 'tech' : role) as Role;
   // Без исполнителя правила ниже отказывают (row.worker !== actorId).
   const actor = actorId as string;
-  const guard = row ? changeGuard(state, row, guardRole) : 'Нет доступа';
-  const view: {
-    assign: {
-      available: boolean;
-      reason: string;
-      visible: boolean;
-      begun: boolean;
-      kind: string | null;
-    };
-    work: Record<string, unknown> | null;
-  } = {
-    assign: {
-      ...action(guard),
-      visible: isEngineer && Boolean(row) && !row.resident,
-      begun: Boolean(row && hasBegun(row)),
-      kind: row ? caseKind(row) : null,
-    },
-    work: null,
-  };
+  const view: { work: Record<string, unknown> | null } = { work: null };
   if (!work) return view;
   const active = activeChange(row);
   const rows = returnRows(row);
@@ -410,7 +310,7 @@ export function changeWorkView(
     kind: work.kind,
     status: work.status,
     active,
-    title: work.kind === 'replace' ? TEXT.panelTitle : TEXT.updateTitle,
+    title: TEXT.updateTitle,
     summary:
       'v' +
       work.source.version +
@@ -434,10 +334,6 @@ export function changeWorkView(
       ...action(returnReason(state, row, techRole, actor, item.code)),
     })),
     returned: Object.entries(work.returned || {}).map(([code, item]) => ({ code, ...item })),
-    finishDisassembly: {
-      ...action(finishDisassemblyReason(state, row, techRole, actor)),
-      visible: work.kind === 'replace' && work.status === STATUS.started && !rows.length,
-    },
     tasks: (work.tasks || []).map((text, i) => ({ text, done: Boolean(work.checks?.[i]) })),
     taskEdit: action(taskReason(state, row, techRole, actor)),
     newBox: work.wasSealed ? Boolean(work.newBox) : null,

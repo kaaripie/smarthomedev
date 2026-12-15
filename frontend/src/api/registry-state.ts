@@ -79,7 +79,7 @@ function checkRow(row: Row, catalog: Template[], apartmentObjects: string[]) {
       !record(work) ||
       typeof work.id !== 'string' ||
       !work.id ||
-      !['update', 'replace'].includes(work.kind) ||
+      work.kind !== 'update' ||
       typeof work.status !== 'string' ||
       !work.status.trim()
     ) {

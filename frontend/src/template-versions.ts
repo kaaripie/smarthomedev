@@ -15,7 +15,6 @@ export const templateStates: Record<string, string> = {
   decision: 'Требуется решение инженера',
   rework: 'Назначена доработка',
   keep: 'Оставлена прежняя версия',
-  replacement: 'Назначена замена шаблона',
   frozen: 'Зафиксирован у жителя',
 };
 
@@ -79,8 +78,6 @@ export function pendingVersionDecision(row: Row, templates: Template[]) {
   const current = configuration(row, templates);
   if (!current || row.resident || outsideVersionQueue(row)) return null;
   const work = activeChange(row) ? row.changeWork : null;
-  // proto versionDecisionRequired: при активной замене шаблона решение по версии не требуется.
-  if (work?.kind === 'replace') return null;
   const reference = work ? work.nextTarget?.template || work.target : current;
   if (!reference?.family || reference.obj !== row.obj) throw new Error('Повреждено задание версии');
   const latest = latestPublishedVersion(templates, row.obj, reference.family);
@@ -108,7 +105,7 @@ export function projectTemplateState(row: Row, templates: Template[]) {
   if (!current) key = 'none';
   else if (row.resident) key = 'frozen';
   else if (pending) key = 'decision';
-  else if (work) key = work.kind === 'replace' ? 'replacement' : 'rework';
+  else if (work) key = 'rework';
   else if (latest!.version > current.version && kept?.choice === 'keep' && kept.reason?.trim())
     key = 'keep';
   return {
@@ -118,7 +115,7 @@ export function projectTemplateState(row: Row, templates: Template[]) {
     pendingVersion: pending?.version ?? null,
     continuation: work?.nextTarget?.template.version ?? null,
     reason: key === 'keep' ? kept!.reason : '',
-    blocksFinalization: ['decision', 'rework', 'replacement'].includes(key),
+    blocksFinalization: ['decision', 'rework'].includes(key),
   };
 }
 
@@ -333,7 +330,6 @@ export function decideVersion(
     return next;
   }
   const work = createWork(next, row, {
-    kind: 'update',
     target,
     diff,
     reason: 'Применение версии v' + target.version + (target.reason ? ': ' + target.reason : ''),

@@ -100,7 +100,7 @@ export function VersionDecision({ model, apartment, role }) {
           <div className="actions">
             <Button
               size="s"
-              text="Оставить прежнюю"
+              text="Оставить как было"
               view="secondary"
               aria-pressed={choice === 'keep'}
               disabled={model.busy || serviceDecisionWait(apartment)}
@@ -108,7 +108,7 @@ export function VersionDecision({ model, apartment, role }) {
             />
             <Button
               size="s"
-              text="Применить новую"
+              text="Обновить"
               view="secondary"
               aria-pressed={choice === 'apply'}
               disabled={model.busy || serviceDecisionWait(apartment)}

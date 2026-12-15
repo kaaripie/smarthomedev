@@ -60,7 +60,7 @@ export function assemblyStage(
     row.shipped ||
     row.resident ||
     // UC-12: применённая работа по изменению ведёт квартиру по обычным этапам мастера
-    // (proto finishDisassembly → view 0, applySelectiveUpdate → view 1|2).
+    // (proto applySelectiveUpdate → view 1|2).
     changeContextBlocksAssembly(row)
   ) {
     return null;

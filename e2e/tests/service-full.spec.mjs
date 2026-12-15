@@ -565,7 +565,7 @@ test('UC12: новая квартира, обновление версии, по
   await expect(page.getByText('v3 · Опубликованная версия')).toBeVisible();
   await page.getByRole('link', { name: 'Квартиры', exact: true }).click();
   const engineer = await openApartment(page, 'Инженер');
-  await button(engineer, 'Применить новую').click();
+  await button(engineer, 'Обновить').click();
   await button(engineer, 'Проверить последствия решения').click();
   await button(engineer, 'Подтвердить решение').click();
   await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Назначена');
@@ -582,7 +582,7 @@ test('UC12: новая квартира, обновление версии, по
     .poll(async () => (await apartment(page)).returnToWork.workList)
     .toBe('Применено новое размещение');
   expect(applied.readySnapshot).toEqual(sealed.readySnapshot);
-  const work = tech.getByRole('region', { name: 'Работа по смене шаблона' });
+  const work = tech.getByRole('region', { name: 'Работа по новой версии шаблона' });
   expect(applied.changeWork.tasks.length).toBeGreaterThan(0);
   for (const task of applied.changeWork.tasks) await packTick(work, task);
   expect((await apartment(page)).changeWork.technicalComplete).not.toBe(true);

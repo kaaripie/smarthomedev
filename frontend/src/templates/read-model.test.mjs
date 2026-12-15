@@ -177,13 +177,6 @@ test('решения по квартирам: keep по v2 не требует �
   assert.ok(!versionsById(list(state, 'u-eng')).tA2.allowedActions.includes('decisions'));
   apartment('a09').versionDecisions[0].canceled = true;
   assert.ok(versionsById(list(state, 'u-eng')).tA2.allowedActions.includes('decisions'));
-  apartment('a09').changeWork = {
-    kind: 'replace',
-    status: 'Назначена',
-    source: { id: 'tA1' },
-    target: { id: 'tC1' },
-  };
-  assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), false);
   // Неначатая квартира и квартира у жителя решений не требуют.
   apartment('a09').changeWork = null;
   apartment('a09').started = false;

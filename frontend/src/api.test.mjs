@@ -143,7 +143,7 @@ test('legacy read is lossless; successful assignment persists the single kit sta
   }
 });
 
-test('schema 2: API projects all seven states and view consumes that projection', async () => {
+test('schema 2: API projects all six states and view consumes that projection', async () => {
   const { store, state, persist } = await versionStore();
   const current = state.templates.find((item) => item.id === 't1');
   const other = state.templates.find((item) => item.id === 't2');
@@ -163,21 +163,18 @@ test('schema 2: API projects all seven states and view consumes that projection'
   state.rows[4].versionDecisions = [
     { family: current.family, version: 3, choice: 'keep', reason: 'Согласованная комплектация' },
   ];
-  state.rows[5].changeWork = {
-    id: 'job2',
-    kind: 'replace',
-    status: 'Назначена',
-    source: current,
-    target: other,
-  };
   persist();
   const raw = store.getItem();
   const registry = await createDemoApi(store).getRegistry();
-  const keys = ['none', 'applied', 'decision', 'rework', 'keep', 'replacement', 'frozen'];
-  const actual = registry.rows.slice(0, 7).map((row) => row.templateState.key);
-  assert.deepEqual(actual, keys);
+  // Состояния «Назначена замена шаблона» нет: разукомплектование убрано (Р-122).
+  const keys = ['none', 'applied', 'decision', 'rework', 'keep', 'frozen'];
+  const rows = [0, 1, 2, 3, 4, 6].map((index) => registry.rows[index]);
+  assert.deepEqual(
+    rows.map((row) => row.templateState.key),
+    keys,
+  );
   for (let index = 0; index < keys.length; index++) {
-    const row = registry.rows[index];
+    const row = rows[index];
     assert.equal(templateStateOf(row).key, keys[index]);
   }
   assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 1);
