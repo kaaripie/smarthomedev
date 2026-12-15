@@ -123,7 +123,7 @@ function ActionButton({
   return action === 'delete' ? <DangerButton {...props} /> : <Button {...props} view={view} />;
 }
 
-/** Причина блокировки действия семейства коротким текстом под кнопками (Р-107: удаление). */
+/** Причина блокировки действия семейства или версии коротким текстом под кнопками (Р-107: удаление). */
 function BlockerNote({ subject, action, id }) {
   const blocker = subject.allowedActions.includes(action) && subject.blockers[action];
   if (!blocker) return null;
@@ -201,34 +201,42 @@ function FamilyBlock({ family, manage, act, external }) {
         <span className="templates-actions-label">{manage ? 'Действия' : 'Просмотр'}</span>
       ),
       renderCell: (_, row) => (
-        <div className="templates-actions templates-version-actions">
-          <ActionButton
+        <div className="templates-version-cell">
+          <div className="templates-actions templates-version-actions">
+            <ActionButton
+              subject={row}
+              size={TABLE_BUTTON_SIZE}
+              action="open"
+              text="Открыть"
+              onClick={external.onOpen && (() => external.onOpen(row.id))}
+            />
+            <ActionButton
+              subject={row}
+              size={TABLE_BUTTON_SIZE}
+              action="report"
+              text="Отчёт"
+              onClick={external.onReport && (() => external.onReport(row.id))}
+            />
+            <ActionButton
+              subject={row}
+              size={TABLE_BUTTON_SIZE}
+              action="decisions"
+              text="Решения по квартирам"
+              onClick={external.onDecisions && (() => external.onDecisions(row.id))}
+            />
+            <ActionButton
+              subject={row}
+              size={TABLE_BUTTON_SIZE}
+              action="delete"
+              text="Удалить"
+              describedBy={`templates-version-delete-note-${row.id}`}
+              onClick={() => act.deleteVersion(family, row)}
+            />
+          </div>
+          <BlockerNote
             subject={row}
-            size={TABLE_BUTTON_SIZE}
-            action="open"
-            text="Открыть"
-            onClick={external.onOpen && (() => external.onOpen(row.id))}
-          />
-          <ActionButton
-            subject={row}
-            size={TABLE_BUTTON_SIZE}
-            action="report"
-            text="Отчёт"
-            onClick={external.onReport && (() => external.onReport(row.id))}
-          />
-          <ActionButton
-            subject={row}
-            size={TABLE_BUTTON_SIZE}
-            action="decisions"
-            text="Решения по квартирам"
-            onClick={external.onDecisions && (() => external.onDecisions(row.id))}
-          />
-          <ActionButton
-            subject={row}
-            size={TABLE_BUTTON_SIZE}
             action="delete"
-            text="Удалить"
-            onClick={() => act.deleteVersion(family, row)}
+            id={`templates-version-delete-note-${row.id}`}
           />
         </div>
       ),

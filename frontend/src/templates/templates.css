@@ -100,6 +100,11 @@
   min-width: 62rem;
 }
 
+.templates-version-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
 .templates-version-actions {
   flex-wrap: nowrap;
   gap: 0.375rem;
