@@ -41,6 +41,8 @@ import { createTeamMethods } from './team-methods.ts';
 import { teamUi } from './team-texts.ts';
 import {
   OBJECT_ARCHIVED,
+  OBJECT_NOT_ARCHIVED,
+  activeWorkBlocker,
   OBJECT_HAS_SHIPPED,
   OBJECT_NOTHING_SHIPPED,
   objectLifecycle,
@@ -474,6 +476,12 @@ export function createUsersObjectMethods({
             throw refuse('BLOCKED', objectLifecycleTexts.hasShipped(shipped), OBJECT_HAS_SHIPPED, {
               shipped,
             });
+          // Р-128: без отгрузок, но с активной наладкой или работами – удалять нельзя.
+          const active = activeWorkBlocker(state, object.id);
+          if (active)
+            throw refuse('CONFLICT', active.message, active.reason, {
+              apartments: active.apartments,
+            });
           const removed = removeObject(state, object.id);
           audit(state, ctx, objectLifecycleTexts.auditDeleted(object.name, removed.apartments));
           return {
@@ -507,6 +515,29 @@ export function createUsersObjectMethods({
           return {
             object: objectView(object),
             message: objectLifecycleTexts.archivedDone(object.name),
+          };
+        },
+      );
+    },
+
+    // Р-128: «Вернуть из архива» – только администратор; объект снова редактируется.
+    async restoreObject(input: UsersInput = {}) {
+      return command(
+        input,
+        (ctx) => {
+          const object = objectScope(ctx);
+          if (!ctx.me.roles.includes('admin')) throw fail('FORBIDDEN', 'Нет права на операцию');
+          return object;
+        },
+        (ctx, object, state) => {
+          if (object.archived !== true)
+            throw refuse('BLOCKED', objectLifecycleTexts.notArchived, OBJECT_NOT_ARCHIVED);
+          delete object.archived;
+          delete object.archivedAt;
+          audit(state, ctx, objectLifecycleTexts.auditRestored(object.name));
+          return {
+            object: objectView(object),
+            message: objectLifecycleTexts.restored(object.name),
           };
         },
       );

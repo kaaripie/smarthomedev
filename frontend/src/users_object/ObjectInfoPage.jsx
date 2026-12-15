@@ -1,7 +1,7 @@
 // «Об объекте», «Помещения» (гостиничный объект) и окно «Добавить объект» (UC-01).
 // Эталон – прототип v8.12: info(), saveObjectInfo(), hotel(), newObject().
 import React, { useEffect, useState } from 'react';
-import { Badge, BodyS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
+import { Badge, BodyS, BodyXS, Button, H4, Select, TextField } from '@salutejs/sdds-serv';
 import { DangerButton } from '../DangerButton.jsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.jsx';
 import { objectLifecycleTexts as lifeTexts } from './object-lifecycle.ts';
@@ -32,7 +32,7 @@ function Input({ label, value, onChange, maxLength, readOnly, disabled }) {
  *   identity: { role?: string, actorId?: string },
  *   objectId: string,
  *   onChanged?: (result) => void, // после сохранения: оболочка обновляет getWorkspace (имя объекта)
- *   onArchived?: (result) => void, // Р-04: объект в архиве – оболочка обновляет шапку
+ *   onArchived?: (result) => void, // Р-04, Р-128: объект в архив или из архива – оболочка обновляет шапку
  *   onRemoved?: (result) => void, // Р-04: объект удалён – оболочка уходит на доступный объект
  * }} props
  */
@@ -67,6 +67,39 @@ export function ObjectInfoPage({
   const { object, editable } = info.data;
   const lifecycle = info.data.lifecycle || null;
   const lifeAction = lifecycle?.actions?.[0] || null;
+  // Р-128: недоступное действие видно, причина – под кнопкой (как «Удалить шаблон»).
+  const lifeBlocker = (lifeAction && lifecycle?.blockers?.[lifeAction]) || null;
+  const lifeView = {
+    deleteObject: {
+      hint: lifeTexts.deleteHint,
+      action: lifeTexts.deleteAction,
+      title: lifeTexts.deleteTitle(object.name),
+      body: lifeTexts.deleteBody(lifecycle?.apartments ?? 0),
+      confirm: lifeTexts.deleteConfirm,
+      danger: true,
+      command: api.deleteObject,
+    },
+    archiveObject: {
+      hint: lifeTexts.archiveHint(lifecycle?.shipped ?? 0),
+      action: lifeTexts.archiveAction,
+      title: lifeTexts.archiveTitle(object.name),
+      body: lifeTexts.archiveBody,
+      confirm: lifeTexts.archiveConfirm,
+      danger: true,
+      command: api.archiveObject,
+    },
+    restoreObject: {
+      hint: lifeTexts.restoreHint,
+      action: lifeTexts.restoreAction,
+      title: lifeTexts.restoreTitle(object.name),
+      body: lifeTexts.restoreBody,
+      confirm: lifeTexts.restoreConfirm,
+      danger: false,
+      command: api.restoreObject,
+    },
+  };
+  const lifeCurrent = lifeAction ? lifeView[lifeAction] : null;
+  const lifeConfirm = confirm ? lifeView[confirm] : null;
   const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));
 
   async function save() {
@@ -113,8 +146,11 @@ export function ObjectInfoPage({
     setBusy(true);
     setError(null);
     try {
-      const command = remove ? api.deleteObject : api.archiveObject;
-      const result = await command({ ...identity, objectId, expectedRevision: info.data.revision });
+      const result = await lifeView[confirm].command({
+        ...identity,
+        objectId,
+        expectedRevision: info.data.revision,
+      });
       setConfirm(null);
       if (remove) onRemoved?.(result);
       else {
@@ -211,45 +247,46 @@ export function ObjectInfoPage({
           />
         </section>
       )}
-      {lifeAction && (
+      {lifeCurrent && (
         <section className="uo-card uo-lifecycle" aria-labelledby="uo-lifecycle-title">
           <H4 id="uo-lifecycle-title" as="h2">
             {lifeTexts.section}
           </H4>
-          <BodyS>
-            {lifeAction === 'deleteObject'
-              ? lifeTexts.deleteHint
-              : lifeTexts.archiveHint(lifecycle.shipped)}
-          </BodyS>
-          <div className="uo-saveline">
-            <DangerButton
-              size="s"
-              text={
-                lifeAction === 'deleteObject' ? lifeTexts.deleteAction : lifeTexts.archiveAction
-              }
-              disabled={busy}
-              onClick={() => setConfirm(lifeAction)}
-            />
+          {!lifeBlocker && <BodyS>{lifeCurrent.hint}</BodyS>}
+          <div className="uo-saveline uo-lifecycle-actions">
+            {lifeCurrent.danger ? (
+              <DangerButton
+                size="s"
+                text={lifeCurrent.action}
+                disabled={busy || Boolean(lifeBlocker)}
+                aria-describedby={lifeBlocker ? 'uo-lifecycle-blocker' : undefined}
+                onClick={() => setConfirm(lifeAction)}
+              />
+            ) : (
+              <Button
+                size="s"
+                view="secondary"
+                text={lifeCurrent.action}
+                disabled={busy}
+                onClick={() => setConfirm(lifeAction)}
+              />
+            )}
+            {lifeBlocker && (
+              <BodyXS id="uo-lifecycle-blocker" className="uo-blocker-note">
+                {lifeBlocker.message}
+              </BodyXS>
+            )}
           </div>
         </section>
       )}
-      {confirm && (
+      {lifeConfirm && (
         <ConfirmDialog
-          id={confirm === 'deleteObject' ? 'uo-delete-object' : 'uo-archive-object'}
-          title={
-            confirm === 'deleteObject'
-              ? lifeTexts.deleteTitle(object.name)
-              : lifeTexts.archiveTitle(object.name)
-          }
-          text={
-            confirm === 'deleteObject'
-              ? lifeTexts.deleteBody(lifecycle.apartments)
-              : lifeTexts.archiveBody
-          }
+          id={`uo-${confirm}`}
+          title={lifeConfirm.title}
+          text={lifeConfirm.body}
           cancelLabel={lifeTexts.cancel}
-          confirmLabel={
-            confirm === 'deleteObject' ? lifeTexts.deleteConfirm : lifeTexts.archiveConfirm
-          }
+          confirmLabel={lifeConfirm.confirm}
+          danger={lifeConfirm.danger}
           busy={busy}
           onConfirm={applyLifecycle}
           onClose={() => setConfirm(null)}

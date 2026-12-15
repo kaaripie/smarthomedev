@@ -16,6 +16,7 @@ export const usersObjectRoutes = Object.freeze({
   createObject: '/commands/create-object',
   deleteObject: '/commands/delete-object',
   archiveObject: '/commands/archive-object',
+  restoreObject: '/commands/restore-object',
   listEmployees: '/queries/employees',
   getEmployeeForm: '/queries/employee-form',
   getEmployeeAccess: '/queries/employee-access',
@@ -48,6 +49,7 @@ export const usersObjectRequestFields = Object.freeze({
   createObject: ['objectId', 'type', 'name', 'address', 'customer', 'expectedRevision'],
   deleteObject: ['objectId', 'expectedRevision'],
   archiveObject: ['objectId', 'expectedRevision'],
+  restoreObject: ['objectId', 'expectedRevision'],
   // Роли сотрудника передаются как accountRoles: поле roles HTTP-клиент вырезает как identity.
   listEmployees: ['objectId', 'q', 'filterRole', 'state'],
   getEmployeeForm: ['objectId', 'personId'],

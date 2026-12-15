@@ -175,3 +175,13 @@
 .uo-link {
   justify-self: start;
 }
+.uo-lifecycle-actions {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.uo-blocker-note {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: end;
+  color: var(--cab-readable-secondary, #575e65);
+}

@@ -2,6 +2,26 @@
 // объект можно только без отгруженных квартир, иначе – архив объекта» (администратор, «Об объекте»).
 import { test, expect } from '@playwright/test';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
+import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
+
+const KEY = 'smarthome-sdds-registry-v1';
+/** Р-128: демоданные, где в «Объект 1» нет отгрузок, но идёт наладка и работы. */
+async function seedUnshippedWork(page) {
+  const state = initialRegistryState();
+  for (const row of state.rows) {
+    delete row.shipped;
+    delete row.resident;
+  }
+  await page.addInitScript(
+    ({ key, value }) => {
+      if (!sessionStorage.getItem('delete-seeded')) {
+        localStorage.setItem(key, JSON.stringify(value));
+        sessionStorage.setItem('delete-seeded', '1');
+      }
+    },
+    { key: KEY, value: state },
+  );
+}
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const card = (page) => page.getByRole('region', { name: /^Квартира \S+$/ });
@@ -110,12 +130,36 @@ test('Р-04: объект с отгруженными квартирами – �
   await expectOpaque(dialog);
   await button(dialog, 'Перевести в архив').click();
   await expect(toast(page)).toContainText('Объект «Объект 1» переведён в архив');
-  await expect(section).toHaveCount(0);
+  // Р-128: после архивации у администратора остаётся только «Вернуть из архива».
+  await expect(button(section, 'Перевести в архив')).toHaveCount(0);
   await expect(page.getByText('В архиве', { exact: true })).toBeVisible();
   await expect(page.getByText(/Объект в архиве: реквизиты не меняются/)).toBeVisible();
   await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue(
     'Объект 1 · архив',
   );
+  // Р-128: «Вернуть из архива» – вторичная кнопка SDDS, с подтверждением.
+  const restoreSection = page.getByRole('region', { name: 'Удаление и архив' });
+  const restore = button(restoreSection, 'Вернуть из архива');
+  await expect(restore).toBeVisible();
+  await expect(restore).not.toHaveClass(/cab-danger-button/);
+  await restore.click();
+  const back = page.getByRole('dialog', { name: 'Вернуть объект «Объект 1» из архива?' });
+  await expectOpaque(back);
+  await expect(button(back, 'Отмена')).toBeFocused();
+  await button(back, 'Отмена').click();
+  await expect(back).toHaveCount(0);
+  await expect(page.getByText('В архиве', { exact: true })).toBeVisible();
+  await restore.click();
+  await button(page.getByRole('dialog'), 'Вернуть из архива').click();
+  await expect(toast(page)).toContainText('Объект «Объект 1» возвращён из архива');
+  await expect(page.getByText('В архиве', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue('Объект 1');
+  await expect(button(restoreSection, 'Перевести в архив')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Адрес объекта' })).toBeEditable();
+  // Снова в архив – для проверки запретов инженеру.
+  await button(restoreSection, 'Перевести в архив').click();
+  await button(page.getByRole('dialog'), 'Перевести в архив').click();
+  await expect(page.getByText('В архиве', { exact: true })).toBeVisible();
   // Инженер: в архивном объекте нет ни добавления, ни удаления квартир.
   await selectDemoActor(page, 'engineer');
   await page.goto('/#/objects/o1/apartments');
@@ -124,4 +168,23 @@ test('Р-04: объект с отгруженными квартирами – �
   await page.goto('/#/objects/o1/apartments/a1');
   await expect(card(page)).toBeVisible();
   await expect(button(card(page), 'Удалить квартиру')).toHaveCount(0);
+});
+
+test('Р-128: без отгрузок, но с наладкой – «Удалить объект» недоступна, причина под кнопкой', async ({
+  page,
+}) => {
+  await seedUnshippedWork(page);
+  await page.goto('/');
+  await selectDemoActor(page, 'admin');
+  await page.goto('/#/objects/o1/info');
+  const section = page.getByRole('region', { name: 'Удаление и архив' });
+  const remove = button(section, 'Удалить объект');
+  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveClass(/cab-danger-button/);
+  await expect(button(section, 'Перевести в архив')).toHaveCount(0);
+  const note = section.locator('#uo-lifecycle-blocker');
+  await expect(note).toHaveText(/^Удалить нельзя: на объекте идут наладка или работы – квартиры 201, /);
+  await expect(remove).toHaveAttribute('aria-describedby', 'uo-lifecycle-blocker');
+  await expect(section).not.toContainText('объект можно удалить');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

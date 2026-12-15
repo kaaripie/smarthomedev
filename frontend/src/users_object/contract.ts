@@ -78,7 +78,7 @@ const spec = {
       object: '{ id, name, type, address, customer, integrator }',
       editable: 'boolean – только Администратор, объект не в архиве',
       lifecycle:
-        "{ archived, apartments, shipped, actions: Array<'deleteObject'|'archiveObject'> } – Р-04",
+        "{ archived, apartments, shipped, actions: Array<'deleteObject'|'archiveObject'|'restoreObject'>, blockers: { deleteObject?: { reason: 'OBJECT_HAS_ACTIVE_WORK', message, apartments } } } – Р-04, Р-128",
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
     rules: ['Нет доступа к объекту – FORBIDDEN без данных.'],
@@ -169,6 +169,7 @@ const spec = {
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
     rules: [
       'Отгруженная квартира (К9–К14) есть – 409, reason OBJECT_HAS_SHIPPED, details { shipped }; ничего не удаляется.',
+      'Р-128: квартира вне К1/К2, открытая доработка или сервис – 409 CONFLICT, reason OBJECT_HAS_ACTIVE_WORK, details { apartments: номера }; ничего не удаляется. Та же причина – в lifecycle.blockers.deleteObject.',
       'Удаляются квартиры объекта, их заявки и приглашения, шаблоны, отгрузки, доступ сотрудников к объекту. Журналы аудита и архив работ сохраняются.',
       'Аудит: «Удалён объект <имя> (квартир: N)». После удаления оболочка переходит на первый доступный объект.',
     ],
@@ -185,9 +186,25 @@ const spec = {
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
     rules: [
       'Отгруженных квартир нет – 409, reason OBJECT_NOTHING_SHIPPED: такой объект удаляется.',
-      'Объект уже в архиве – 409, reason OBJECT_ARCHIVED. Выхода из архива нет.',
+      'Объект уже в архиве – 409, reason OBJECT_ARCHIVED. Вернуть – restoreObject (Р-128).',
       'В архиве: объект и квартиры читаются, работы и сервис по квартирам продолжаются; updateObjectInfo, создание, импорт и удаление квартир – 409 OBJECT_ARCHIVED.',
       'Аудит: «Объект <имя> переведён в архив (отгружено квартир: N)».',
+    ],
+  },
+  restoreObject: {
+    tag: 'objects',
+    summary: '«Вернуть из архива» объект (Р-128)',
+    roles: ['admin'],
+    response: {
+      object: '{ id, name, type }',
+      message: 'string',
+      revision: 'integer',
+    },
+    errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
+    rules: [
+      'Объект не в архиве – 409, reason OBJECT_NOT_ARCHIVED.',
+      'После возврата реквизиты, добавление, импорт и удаление квартир снова доступны; архивация – снова только при отгруженных квартирах.',
+      'Аудит: «Объект <имя> возвращён из архива».',
     ],
   },
   listEmployees: {
