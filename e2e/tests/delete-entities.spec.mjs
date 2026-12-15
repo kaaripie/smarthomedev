@@ -101,7 +101,7 @@ test('Р-04: объект с отгруженными квартирами – �
   await selectDemoActor(page, 'admin');
   await page.goto('/#/objects/o1/info');
   const section = page.getByRole('region', { name: 'Удаление и архив' });
-  await expect(section).toContainText('Отгружено квартир: 3');
+  await expect(section).toContainText('Отгружено квартир: 4');
   await expect(button(section, 'Удалить объект')).toHaveCount(0);
   const archive = button(section, 'Перевести в архив');
   await expect(archive).toHaveClass(/cab-danger-button/);

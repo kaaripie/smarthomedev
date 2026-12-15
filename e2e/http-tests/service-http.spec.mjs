@@ -52,11 +52,11 @@ test('HTTP: передать → отозвать → история → пер�
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-104');
+  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-105');
   await page.screenshot({ path: info.outputPath('http-service-created.png') });
   // Автор отзывает до решения → история, сервис закрыт, можно передать заново.
   await button(card.getByRole('status', { name: 'Сервис' }), 'Отозвать заявку').click();
-  await button(modal(page, 'Отозвать заявку SRV-104'), 'Отозвать').click();
+  await button(modal(page, 'Отозвать заявку SRV-105'), 'Отозвать').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
   await expect(card.locator('.service-history').getByRole('tab')).toHaveText(
     'История сервисных заявок · 2',
@@ -68,12 +68,12 @@ test('HTTP: передать → отозвать → история → пер�
     .fill('Повторно: выключатель в коридоре');
   await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
   await button(form, 'Передать в сервис').click();
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-105');
+  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-106');
 
   await login(page, 'rp');
   card = await openApartment(page, '302');
   await button(card.getByRole('status', { name: 'Сервис' }), 'Подтвердить').click();
-  form = modal(page, 'Подтвердить заявку SRV-105');
+  form = modal(page, 'Подтвердить заявку SRV-106');
   await form
     .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
     .fill('Наладчик согласует визит');
@@ -98,8 +98,8 @@ test('HTTP: передать → отозвать → история → пер�
   await page.screenshot({ path: info.outputPath('http-service-started.png') });
 
   const saved = await standState(page.request);
-  const first = saved.services.find((item) => item.id === 'SRV-104');
-  const second = saved.services.find((item) => item.id === 'SRV-105');
+  const first = saved.services.find((item) => item.id === 'SRV-105');
+  const second = saved.services.find((item) => item.id === 'SRV-106');
   expect([first.status, first.by]).toEqual(['Отозвана', 'dev']);
   // Эталон: назначение меняет исполнителя квартиры; исполнитель заявки фиксируется при старте.
   expect([second.status, second.by, second.decision.by, second.startedBy]).toEqual([

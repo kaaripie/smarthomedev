@@ -215,7 +215,7 @@ test('UC-20: обе проекции перечитаны по ревизии �
   // Проекция обзора перечитана (onClose), реестр ещё прежний — та самая рассинхронизация.
   overview = await manager.getInvitationOverview({ objectId });
   const before = tabs(registry.rows, viewsOf(overview));
-  assert.deepEqual(before.work.sort(), ['302', '501']);
+  assert.deepEqual(before.work.sort(), ['302', '303', '501']);
   const seen = {};
   assert.equal(projectionLag(registry.revision, overview.revision, seen, true), 'registry');
   seen.registry = overview.revision;
@@ -223,7 +223,7 @@ test('UC-20: обе проекции перечитаны по ревизии �
   assert.equal(registry.revision, overview.revision);
   assert.equal(projectionLag(registry.revision, overview.revision, seen, true), null);
   const after = tabs(registry.rows, viewsOf(overview));
-  assert.deepEqual(after.work, ['501']);
+  assert.deepEqual(after.work.sort(), ['303', '501']);
   assert.deepEqual(after.archive.sort(), ['302', '401']);
   assert.equal(registry.rows.find((a) => a.id === 'a6').resident, true);
 });

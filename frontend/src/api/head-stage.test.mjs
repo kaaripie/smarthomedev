@@ -308,5 +308,5 @@ test('demo loader uses the current revision and real state migration', async () 
   await assert.rejects(api.loadDemo(7), { code: 'CONFLICT' });
   await api.loadDemo(8);
   assert.equal(JSON.parse(raw).revision, 9);
-  assert.equal(JSON.parse(raw).rows.length, 11);
+  assert.equal(JSON.parse(raw).rows.length, 12);
 });

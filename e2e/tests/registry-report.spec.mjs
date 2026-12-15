@@ -75,6 +75,7 @@ test('registry report downloads all accessible apartments regardless of filters'
     '202',
     '301',
     '302',
+    '303',
     '401',
     '402',
     '501',
@@ -147,7 +148,7 @@ test('tech can export its registry snapshot without assignment privileges or a p
   const about = Object.fromEntries(cells(files.get('xl/worksheets/sheet2.xml')));
   // Attribution now records the actual demo session, not a generic role label.
   expect(about['Пользователь']).toBe('Наладчик 1');
-  expect(about['Квартир в отчёте']).toBe('11');
+  expect(about['Квартир в отчёте']).toBe('12');
   expect(await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'))).toBe(
     before,
   );
@@ -174,11 +175,12 @@ test('developer and manager export only shipped apartments with the reference co
     await page.locator('.role').getByRole('combobox').click();
     await page.getByRole('tree').getByText(name, { exact: true }).click();
     const external = await sheet();
-    expect([...external.keys()]).toEqual(['302', '401', '501']);
+    expect([...external.keys()]).toEqual(['302', '303', '401', '501']);
     for (const [number, row] of external)
       expect(row, `${name}: ${number}`).toEqual(integrator.get(number));
     expect(external.get('302').slice(18, 20)).toEqual(['2026-11-16', 'Учебный акт передачи №1']);
     expect(external.get('501').slice(18, 20)).toEqual(['2026-11-23', 'Учебный акт передачи №2']);
+    expect(external.get('303').slice(18, 20)).toEqual(['2026-12-02', 'Учебный акт передачи №3']);
     expect(external.get('401')[9]).toBe('У жителя');
   }
 });

@@ -37,7 +37,7 @@ async function setup(initial) {
 }
 const view = (api, apartmentId) => api.getApartmentService({ ...o1, apartmentId });
 
-test('сид нового демо: явная история SRV-101…103, зеркало строки, сессия решает роль', async () => {
+test('сид нового демо: явная история SRV-101…104, зеркало строки, сессия решает роль', async () => {
   const state = initialRegistryState();
   assert.deepEqual(
     state.services.map((item) => [item.id, item.apt, item.status]),
@@ -45,6 +45,7 @@ test('сид нового демо: явная история SRV-101…103, з�
       ['SRV-101', 'a6', 'Завершена'],
       ['SRV-102', 'a9', 'Отклонена'],
       ['SRV-103', 'a9', 'Подтверждена'],
+      ['SRV-104', 'a12', 'Подтверждена'],
     ],
   );
   const a9 = state.rows.find((row) => row.id === 'a9');
@@ -86,7 +87,7 @@ test('передать → решить → назначить → начать 
     place: 'Квартира',
     idempotencyKey: 'k1',
   });
-  assert.equal(created.request.id, 'SRV-104');
+  assert.equal(created.request.id, 'SRV-105');
   assert.equal(created.request.origin, 'Застройщик');
   const replay = await api.createServiceRequest({
     ...o1,
@@ -96,16 +97,16 @@ test('передать → решить → назначить → начать 
     idempotencyKey: 'k1',
   });
   assert.equal(replay.replayed, true);
-  assert.equal(storage.state().services.length, 4);
+  assert.equal(storage.state().services.length, 5);
   assert.equal(serviceInviteBlocker({ id: 'a6' }, storage.state()).reason, 'SERVICE_OPEN');
   // Застройщик не решает свою заявку; решает РП интегратора.
-  await assert.rejects(api.approveServiceRequest({ ...o1, requestId: 'SRV-104' }), {
+  await assert.rejects(api.approveServiceRequest({ ...o1, requestId: 'SRV-105' }), {
     code: 'FORBIDDEN',
   });
   await as('rp');
   const pending = await view(api, 'a6');
   assert.deepEqual(pending.open.allowedActions, ['approve', 'reject', 'assignWorker']);
-  await api.approveServiceRequest({ ...o1, requestId: 'SRV-104', comment: 'Принято' });
+  await api.approveServiceRequest({ ...o1, requestId: 'SRV-105', comment: 'Принято' });
   // Назначение наладчика по правилу прототипа для открытой заявки.
   const preview = await api.previewAssignment({ kind: 'worker', ids: ['a6', 'a9', 'a7'] });
   assert.deepEqual(
@@ -129,7 +130,7 @@ test('передать → решить → назначить → начать 
   assert.deepEqual(approved.open.allowedActions, ['start']);
   assert.equal(approved.open.blockers.start, undefined);
   const active = storage.state().rows.find((row) => row.id === 'a3');
-  const started = await api.startServiceWork({ ...o1, requestId: 'SRV-104' });
+  const started = await api.startServiceWork({ ...o1, requestId: 'SRV-105' });
   assert.deepEqual(
     storage.state().rows.find((row) => row.id === 'a3'),
     active,
@@ -145,7 +146,7 @@ test('передать → решить → назначить → начать 
   assert.equal(inWork.open.blockers.complete.reason, 'STEPS_NOT_CONFIRMED');
   const at = storage.state().revision;
   await assert.rejects(
-    api.completeServiceWork({ ...o1, requestId: 'SRV-104', completion: 'Заменён' }),
+    api.completeServiceWork({ ...o1, requestId: 'SRV-105', completion: 'Заменён' }),
     {
       code: 'CONFLICT',
       reason: 'STEPS_NOT_CONFIRMED',
@@ -154,7 +155,7 @@ test('передать → решить → назначить → начать 
   );
   assert.equal(storage.state().revision, at);
   assert.equal(
-    storage.state().services.find((item) => item.id === 'SRV-104').status,
+    storage.state().services.find((item) => item.id === 'SRV-105').status,
     'Работы начаты',
   );
 });
@@ -169,11 +170,11 @@ test('отзыв автором закрывает заявку: история,
     place: 'Стенд',
   });
   await as('dev');
-  await assert.rejects(api.withdrawServiceRequest({ ...o1, requestId: 'SRV-104' }), {
+  await assert.rejects(api.withdrawServiceRequest({ ...o1, requestId: 'SRV-105' }), {
     code: 'FORBIDDEN',
   });
   await as('rp');
-  await api.withdrawServiceRequest({ ...o1, requestId: 'SRV-104' });
+  await api.withdrawServiceRequest({ ...o1, requestId: 'SRV-105' });
   const state = storage.state();
   const a6 = state.rows.find((row) => row.id === 'a6');
   assert.deepEqual([a6.service, a6.workCase], [undefined, undefined]);
@@ -183,7 +184,7 @@ test('отзыв автором закрывает заявку: история,
   assert.deepEqual(
     after.history.map((item) => [item.id, item.status]),
     [
-      ['SRV-104', 'Отозвана'],
+      ['SRV-105', 'Отозвана'],
       ['SRV-101', 'Завершена'],
     ],
   );
@@ -254,9 +255,9 @@ test('К10 ожидает одобрения без записи решения;
       );
   assert.deepEqual(storage.state(), raw);
   await as('dev');
-  await api.approveServiceRequest({ ...o1, requestId: 'SRV-104' });
+  await api.approveServiceRequest({ ...o1, requestId: 'SRV-105' });
   await as(storage.state().rows.find((r) => r.id === 'a6').worker);
-  await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-104' }), {
+  await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-105' }), {
     code: 'CONFLICT',
     reason: 'VERSION_PENDING',
     details: { check: 'versionDecision' },
@@ -282,12 +283,12 @@ test('К10 ожидает одобрения без записи решения;
   const request = saved.services.find((item) => item.workId === result.workId);
   assert.deepEqual(
     [request.id, request.origin, request.place, request.status, request.by, request.problem],
-    ['SRV-104', 'Интегратор', 'Стенд', 'Подтверждена', 'engineer', 'Проверка комплекта'],
+    ['SRV-105', 'Интегратор', 'Стенд', 'Подтверждена', 'engineer', 'Проверка комплекта'],
   );
   const a6 = saved.rows.find((row) => row.id === 'a6');
   assert.deepEqual(
     [a6.workCase.serviceId, a6.workCase.status, a6.service, result.workCaseId],
-    ['SRV-104', 'Подтверждена', true, a6.workCase.id],
+    ['SRV-105', 'Подтверждена', true, a6.workCase.id],
   );
   await as('dev');
   const linked = await view(api, 'a6');
@@ -348,7 +349,12 @@ test('проекция приглашений застройщика: заявк
     return Object.fromEntries(overview.rows.map((row) => [row.rowId, row.handoff]));
   };
   await as('dev');
-  assert.deepEqual(await handoff(), { a6: 'blocked', a7: 'archive', a9: 'service' });
+  assert.deepEqual(await handoff(), {
+    a6: 'blocked',
+    a7: 'archive',
+    a9: 'service',
+    a12: 'service',
+  });
   const create = (key) =>
     api.createServiceRequest({
       ...o1,
@@ -373,7 +379,12 @@ test('проекция приглашений застройщика: заявк
   await as('rp');
   await api.rejectServiceRequest({ ...o1, requestId: second.request.id, comment: 'Не требуется' });
   await as('dev');
-  assert.deepEqual(await handoff(), { a6: 'blocked', a7: 'archive', a9: 'service' });
+  assert.deepEqual(await handoff(), {
+    a6: 'blocked',
+    a7: 'archive',
+    a9: 'service',
+    a12: 'service',
+  });
   // Подтверждённая (открытая) заявка остаётся «Сервис» до завершения.
   const third = await create('ov-3');
   await as('rp');

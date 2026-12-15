@@ -196,14 +196,14 @@ async function scenario(browser, info) {
     'Все статусы приглашения',
   );
   // Сброс фильтров не меняет вкладку (clearFilters v8.12). Вкладка по умолчанию у застройщика —
-  // «В работе»: отгруженные, ещё не у жителя (302, 501). 401 у жителя видна только во «Все».
+  // «В работе»: отгруженные, ещё не у жителя (302, 303, 501). 401 у жителя видна только во «Все».
   await expect(tab(manager, 'В работе')).toHaveAttribute('aria-selected', 'true');
-  await expect(tab(manager, 'В работе')).toHaveAccessibleName('В работе (2)');
-  await expect(found(manager)).toHaveText('Найдено: 2');
-  await tab(manager, 'Все').click();
+  await expect(tab(manager, 'В работе')).toHaveAccessibleName('В работе (3)');
   await expect(found(manager)).toHaveText('Найдено: 3');
+  await tab(manager, 'Все').click();
+  await expect(found(manager)).toHaveText('Найдено: 4');
   await tab(manager, 'В работе').click();
-  await expect(found(manager)).toHaveText('Найдено: 2');
+  await expect(found(manager)).toHaveText('Найдено: 3');
 
   // Полоса ответственного в карточке: у свободной квартиры — «Взять себе».
   await row(manager, '501').getByRole('button', { name: 'Открыть', exact: true }).click();
@@ -341,12 +341,12 @@ async function scenario(browser, info) {
   await npState(resident, 'NP-40');
   await expect(dialog(manager2).locator('[data-status="accepted"]')).toBeVisible();
   await button(manager2, 'Закрыть').click();
-  // Принятая квартира уходит из «В работе» (там остаётся 501) и видна во «Все» — без ручного
+  // Принятая квартира уходит из «В работе» (там остаются 303 и 501) и видна во «Все» — без ручного
   // «Обновить данные»: после UC-20 перечитываются обе проекции (реестр и приглашения).
-  await expect(tab(manager2, 'В работе')).toHaveAccessibleName('В работе (1)');
+  await expect(tab(manager2, 'В работе')).toHaveAccessibleName('В работе (2)');
   await expect(tab(manager2, 'У жителя')).toHaveAccessibleName('У жителя (2)');
   // Соседнее окно прежнего менеджера (диалог закрыт) обновилось само по событию из окна жителя.
-  await expect(tab(manager, 'В работе')).toHaveAccessibleName('В работе (1)');
+  await expect(tab(manager, 'В работе')).toHaveAccessibleName('В работе (2)');
   await expect(tab(manager, 'У жителя')).toHaveAccessibleName('У жителя (2)');
   await expect(row(manager2, '302')).toHaveCount(0);
   await tab(manager2, 'Все').click();

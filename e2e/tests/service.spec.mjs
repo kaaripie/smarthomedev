@@ -71,7 +71,7 @@ test('передать → решить → назначить → начать;
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   const banner = card.getByRole('status', { name: 'Сервис' });
-  await expect(banner).toContainText('SRV-104');
+  await expect(banner).toContainText('SRV-105');
   await expect(banner).toContainText('Создана');
   await expect(banner).toContainText('Ожидается решение: РП или администратор интегратора');
   await expect(button(banner, 'Подтвердить')).toHaveCount(0);
@@ -87,13 +87,13 @@ test('передать → решить → назначить → начать;
     registry.getByRole('columnheader', { name: 'Обращение', exact: true }),
   ).toBeVisible();
   await expect(registry.getByRole('row').filter({ hasText: '302' })).toContainText(
-    'SRV-104 · Создана',
+    'SRV-105 · Создана',
   );
 
   await actor(page, 'РП интегратора');
   card = await openApartment(page, '302');
   await button(card.getByRole('status', { name: 'Сервис' }), 'Подтвердить').click();
-  form = modal(page, 'Подтвердить заявку SRV-104');
+  form = modal(page, 'Подтвердить заявку SRV-105');
   await form
     .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
     .fill('Наладчик согласует визит');
@@ -145,7 +145,7 @@ test('передать → решить → назначить → начать;
     true,
     'В работе',
   ]);
-  expect(saved.services.find((item) => item.id === 'SRV-104').status).toBe('Работы начаты');
+  expect(saved.services.find((item) => item.id === 'SRV-105').status).toBe('Работы начаты');
   expect(serviceInviteBlocker(row, saved)?.reason).toBe('SERVICE_OPEN');
   await page.screenshot({ path: info.outputPath('service-in-work.png') });
   expect(errors).toEqual([]);
@@ -164,7 +164,7 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   const tab = (label, options = {}) =>
     page.getByRole('tab', { name: new RegExp(`^${label} \\(\\d+\\)$`), ...options });
   const registry = page.getByRole('region', { name: 'Реестр квартир' });
-  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (1)');
+  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (2)');
   await expect(tab('Передача заблокирована')).toHaveAccessibleName('Передача заблокирована (1)');
 
   let card = await openApartment(page, '302');
@@ -177,9 +177,9 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   await button(form, 'Передать в сервис').click();
   await toast(page, 'Заявка передана на подтверждение');
   // ACK команды → проекция приглашений того же объекта перечитана ещё до закрытия карточки.
-  await expect(tab('Сервис', { includeHidden: true })).toHaveAttribute('aria-label', 'Сервис (2)');
+  await expect(tab('Сервис', { includeHidden: true })).toHaveAttribute('aria-label', 'Сервис (3)');
   await closeApartment(card);
-  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (2)');
+  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (3)');
   await expect(tab('Передача заблокирована')).toHaveAccessibleName('Передача заблокирована (0)');
   await tab('Сервис').click();
   await expect(registry).toContainText('302');
@@ -187,12 +187,12 @@ test('застройщик: «Сервис» 1→2→1 при создании �
   card = await openApartment(page, '302');
   const banner = card.getByRole('status', { name: 'Сервис' });
   await button(banner, 'Отозвать заявку').click();
-  await button(modal(page, 'Отозвать заявку SRV-104'), 'Отозвать').click();
+  await button(modal(page, 'Отозвать заявку SRV-105'), 'Отозвать').click();
   await expect(banner).toHaveCount(0);
-  await expect(tab('Сервис', { includeHidden: true })).toHaveAttribute('aria-label', 'Сервис (1)');
+  await expect(tab('Сервис', { includeHidden: true })).toHaveAttribute('aria-label', 'Сервис (2)');
   await closeApartment(card);
   // 302 вернулась в допустимую несервисную вкладку: передача снова заблокирована (не принята).
-  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (1)');
+  await expect(tab('Сервис')).toHaveAccessibleName('Сервис (2)');
   await expect(tab('Передача заблокирована')).toHaveAccessibleName('Передача заблокирована (1)');
   await tab('Сервис').click();
   await expect(registry).toContainText('Квартиры не найдены. Измените фильтры.');
@@ -235,7 +235,7 @@ test('решение второй стороны: отклонение с обо
   await actor(page, 'РП застройщика');
   card = await openApartment(page, '302');
   await button(card.getByRole('status', { name: 'Сервис' }), 'Отклонить').click();
-  const reject = modal(page, 'Отклонить заявку SRV-104');
+  const reject = modal(page, 'Отклонить заявку SRV-105');
   await button(reject, 'Отклонить').click();
   await expect(
     page
@@ -251,7 +251,7 @@ test('решение второй стороны: отклонение с обо
   const history = card.locator('.service-history');
   await expect(history.getByRole('tab')).toHaveText('История сервисных заявок · 2');
   await history.getByRole('tab').click();
-  await expect(history).toContainText('SRV-104 · Отклонена');
+  await expect(history).toContainText('SRV-105 · Отклонена');
   await expect(history).toContainText('Отклонил: Застройщик Демо');
   await expect(button(card, 'Передать в сервис')).toBeVisible();
   expect(errors).toEqual([]);
@@ -281,11 +281,11 @@ test('отзыв автором → история; приглашение жи�
     message: 'Сначала закройте или отзовите сервисное обращение',
   });
   await button(card.getByRole('status', { name: 'Сервис' }), 'Отозвать заявку').click();
-  await button(modal(page, 'Отозвать заявку SRV-104'), 'Отозвать').click();
+  await button(modal(page, 'Отозвать заявку SRV-105'), 'Отозвать').click();
   await expect(card.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
   const history = card.locator('.service-history');
   await history.getByRole('tab').click();
-  await expect(history).toContainText('SRV-104 · Отозвана');
+  await expect(history).toContainText('SRV-105 · Отозвана');
   await expect(history).toContainText('SRV-101 · Завершена');
   saved = await stored(page);
   const row = saved.rows.find((item) => item.id === 'a6');

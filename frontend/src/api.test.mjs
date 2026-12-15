@@ -102,7 +102,7 @@ test('demo API: migrates old data and requires explicit reset for corruption', a
   store.setItem('', '{broken');
   await assert.rejects(api.getRegistry(), { code: 'CORRUPT' });
   await api.resetDemo();
-  assert.equal((await api.getRegistry()).rows.length, 11);
+  assert.equal((await api.getRegistry()).rows.length, 12);
 });
 
 async function versionStore() {

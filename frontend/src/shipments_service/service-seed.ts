@@ -76,13 +76,30 @@ export function demoServiceRequests() {
         'Подтверждаем, наладчик согласует визит.',
       ),
     }),
+    request('SRV-104', 'a12', {
+      status: serviceStatuses.approved,
+      origin: 'Застройщик',
+      by: 'dev',
+      byName: 'Застройщик Демо',
+      at: '2026-12-08T07:15:00.000Z',
+      problem: 'Свет в прихожей включается от выключателя S1 с задержкой 3–4 секунды.',
+      place: 'Квартира',
+      worker: 'w2',
+      decision: decision(
+        serviceStatuses.approved,
+        'rp',
+        'РП Демо',
+        '2026-12-08T10:20:00.000Z',
+        'Подтверждаем, наладчик проверит выключатель и сценарий освещения на объекте.',
+      ),
+    }),
   ];
 }
 
 // Применяется только к свежему состоянию эмулятора.
 export function seedDemoServices(state: CabinetState) {
   state.services = demoServiceRequests();
-  state.serviceSequence = 103;
+  state.serviceSequence = 104;
   for (const row of state.rows) syncServiceMirror(state, row.id);
   return state;
 }

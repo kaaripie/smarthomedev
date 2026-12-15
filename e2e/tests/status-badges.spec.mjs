@@ -76,7 +76,7 @@ async function registryBadges(page) {
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill('');
   await page.getByRole('tab', { name: /^Все \(/ }).click();
   const table = page.getByRole('table').first();
-  await expect(table.getByRole('row')).toHaveCount(12);
+  await expect(table.getByRole('row')).toHaveCount(13);
   return table.getByRole('row').evaluateAll((list, BACKGROUND) => {
     const token = (name) => {
       const probe = document.createElement('div');
@@ -117,7 +117,7 @@ test('Реестр: все бейджи статусов в строке одн�
   const seen = new Set();
   const check = async () => {
     const rows = await registryBadges(page);
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(12);
     for (const badges of rows) {
       expect(new Set(badges.map((badge) => badge.height))).toEqual(new Set([24]));
       for (const badge of badges) {
@@ -128,7 +128,7 @@ test('Реестр: все бейджи статусов в строке одн�
     }
   };
 
-  // Исходное демо: все этапы, «Сервис» (501) и «Собран» + «Нужна доработка» (502).
+  // Исходное демо: все этапы, «Сервис» (303, 501) и «Собран» + «Нужна доработка» (502).
   await check();
   await shot(page, 'registry-all-statuses.png');
   let dialog = await openApartment(page, 'w2', '502');

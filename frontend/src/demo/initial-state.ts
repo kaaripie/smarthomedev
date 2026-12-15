@@ -53,6 +53,7 @@ export function initialRegistryState() {
   state.shipments = [
     { apartmentIds: ['a6', 'a7'], date: '2026-11-16', basis: 'Учебный акт передачи №1' },
     { apartmentIds: ['a9'], date: '2026-11-23', basis: 'Учебный акт передачи №2' },
+    { apartmentIds: ['a12'], date: '2026-12-02', basis: 'Учебный акт передачи №3' },
   ].map(({ apartmentIds, date, basis }, i) => {
     const rows = state.rows.filter((row) => apartmentIds.includes(row.id));
     rows.forEach((row) => Object.assign(row, { shipdate: date, basis }));

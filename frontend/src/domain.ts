@@ -136,6 +136,17 @@ export const seed = (
       tpl: 't1',
       version: 2,
     },
+    {
+      id: 'a12',
+      // Отгружен застройщику; по подтверждённой заявке SRV-104 работы ещё не начаты (K11).
+      kitStatus: 'K11',
+      number: '303',
+      worker: 'w2',
+      floor: 3,
+      section: 1,
+      tpl: 't2',
+      version: 1,
+    },
   ] satisfies SeedRow[] as SeedRow[]
 ).map(projectKitFlags);
 export const can = (role: Role, kind: string) =>

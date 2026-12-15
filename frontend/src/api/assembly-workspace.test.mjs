@@ -6,8 +6,8 @@ import { workspaceMatches } from './assembly-workspace-contract.ts';
 import { assemblyWorkspace } from './assembly-workspace.ts';
 
 const actors = ['admin', 'rp', 'engineer', 'w1', 'w2', 'rp2', 'dev', 'manager'];
-// K12 – 501: сервис SRV-103 в работе (демо-сид); подтверждённой незапущенной заявки в сиде нет.
-const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K12', 'K14'];
+// K11 – 303: заявка SRV-104 подтверждена, работы не начаты; K12 – 501: сервис SRV-103 в работе.
+const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K11', 'K12', 'K14'];
 const stageNames = ['preparation', 'heads', 'devices', 'tests', 'packing'];
 function setup() {
   const map = new Map();

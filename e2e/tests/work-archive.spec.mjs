@@ -39,6 +39,7 @@ test('Архив работ: фильтр по статусу, выгрузка 
   await page.getByRole('tab', { name: /^Сервис/ }).click();
   const row = page
     .getByRole('row')
+    .filter({ hasText: '501' })
     .filter({ has: page.getByRole('button', { name: /Открыть|Сведения/ }) })
     .first();
   await row.getByRole('button', { name: /Открыть|Сведения/ }).click();

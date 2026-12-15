@@ -62,8 +62,8 @@ test('lifecycle: с отгруженными – только архив, без
   const o1 = await info(api, 'o1');
   assert.deepEqual(o1.lifecycle, {
     archived: false,
-    apartments: 9,
-    shipped: 3,
+    apartments: 10,
+    shipped: 4,
     actions: ['archiveObject'],
   });
   const o2 = await info(api, 'o2');
@@ -109,7 +109,7 @@ test('удаление объекта без отгруженных: каска�
     false,
   );
   assert.ok(after.people.every((person) => !person.objects.includes('o2')));
-  assert.equal(after.rows.filter((row) => row.obj === 'o1').length, 9);
+  assert.equal(after.rows.filter((row) => row.obj === 'o1').length, 10);
   // Доступа к объекту больше нет ни у кого.
   await assert.rejects(info(api, 'o2'), (error) => ['FORBIDDEN', 'NOT_FOUND'].includes(error.code));
 });

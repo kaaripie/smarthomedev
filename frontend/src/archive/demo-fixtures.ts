@@ -4,8 +4,8 @@ import { kitDocumentModel, sealModel } from '../assembly_finish/kit-document.ts'
 
 // Invented, consistent history for new demos only. Never reconstruct old evidence on read.
 export function seedArchiveRecords(state: CabinetState) {
-  for (const id of ['a5', 'a6', 'a7', 'a10', 'a9']) {
-    // Квартиры a5–a7, a9 и a10 есть в демо-сиде.
+  for (const id of ['a5', 'a6', 'a7', 'a10', 'a9', 'a12']) {
+    // Квартиры a5–a7, a9, a10 и a12 есть в демо-сиде.
     const row = state.rows.find((r) => r.id === id)!;
     const at = '2026-11-15T12:00:00Z';
     const frozen = {

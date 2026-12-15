@@ -2,10 +2,15 @@
   min-width: 0;
   container-type: inline-size;
 }
+/* Отступы как в реестре «Квартиры»: заголовок → фильтры 16px, фильтры → таблица 12px (.filter-card). */
+.work-archive > header {
+  margin-bottom: 16px;
+}
+/* Компактная строка фильтров как в реестре «Квартиры»: подписи в placeholder и значениях. */
 .work-filter-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: end;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr);
+  align-items: center;
   gap: var(--cab-control-space);
 }
 .work-filter-grid > * {
@@ -13,14 +18,11 @@
   max-width: 100%;
   width: 100%;
 }
-.work-filter-extra {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 @container (max-width: 58rem) {
   .work-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .work-filter-grid:not(.work-filter-extra) > :first-child {
+  .work-filter-grid > :last-child {
     grid-column: 1 / -1;
   }
 }

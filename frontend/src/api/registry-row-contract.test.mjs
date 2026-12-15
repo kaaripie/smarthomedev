@@ -498,9 +498,9 @@ test('external kit filter: v8.12 developer semantics without sealed/service inte
       filterRegistryRows(dto.rows, { status })
         .map((row) => row.number)
         .sort();
-    assert.deepEqual(numbers('all'), ['302', '401', '501']);
+    assert.deepEqual(numbers('all'), ['302', '303', '401', '501']);
     assert.deepEqual(numbers('packed'), ['302', '401']);
-    assert.deepEqual(numbers('service'), ['501']);
+    assert.deepEqual(numbers('service'), ['303', '501']);
     assert.ok(dto.rows.every((row) => row.sealed === undefined));
     const bad = httpBody(dto);
     bad.rows[0].kitFilter = 'assembly';

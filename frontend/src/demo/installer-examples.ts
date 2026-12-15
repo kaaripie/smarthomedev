@@ -23,10 +23,10 @@ export function seedInstallerExamples(state: CabinetState) {
     !available.resident
   )
     delete available.worker;
-  for (const id of ['a3', 'a4', 'a5', 'a10', 'a9']) {
+  for (const id of ['a3', 'a4', 'a5', 'a10', 'a9', 'a12']) {
     const row = state.rows.find((item) => item.id === id);
     if (!row?.snapshot?.positions?.length) continue;
-    // Учебные квартиры a3–a5, a9 и a10 назначены наладчику в демо-сиде.
+    // Учебные квартиры a3–a5, a9, a10 и a12 назначены наладчику в демо-сиде.
     const worker = row.worker as string;
     const at = row.readySnapshot?.at || '2026-11-14T08:00:00.000Z';
     const ready = Boolean(row.sealed);

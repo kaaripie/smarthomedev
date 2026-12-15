@@ -3,13 +3,13 @@ import React, { useEffect, useState, useId } from 'react';
 import { BodyS, BodyXS, Button, H4, Link, TextField } from '@salutejs/sdds-serv';
 import { Heading } from '../users_object/common.jsx';
 import '../users_object/users-object.css';
-import { CabinetTable, CabinetDisclosure } from '../CabinetData.jsx';
+import { CabinetTable } from '../CabinetData.jsx';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { downloadBytes } from '../registry/download.ts';
 import { cabinetHash } from '../cabinet-route.ts';
 import { filterWorkRecords, isWorkClosed, workArchiveRoles, workColumns } from './work-records.ts';
 import { workArchiveBytes } from './work-report.ts';
-import { WorkDatePicker } from './WorkDatePicker.jsx';
+import { WorkDateRange } from './WorkDateRange.jsx';
 import { StatusBadge } from '../KitStatusBadges.jsx';
 import './work-grid.css';
 
@@ -106,7 +106,6 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
     return (
       <RegistrySelect
         compact
-        showLabel
         label={label}
         value={(k === 'type' ? type : val(k)) || 'all'}
         disabled={external && k === 'type'}
@@ -235,30 +234,19 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           />
         }
       />
-      <div className="work-filter-grid">
+      <section aria-label="Фильтры работ" className="filter-card work-filter-grid">
         <TextField
           size="s"
-          label="Номер квартиры"
-          labelPlacement="outer"
+          aria-label="Номер квартиры"
+          placeholder="Номер квартиры"
           value={val('apartment')}
           onChange={(e) => change('apartment', e.target.value)}
         />
         {select('type', 'Тип', external ? ['service'] : Object.keys(labels))}
         {select('status', 'Статус', choices('status'))}
-        {['from', 'to'].map((k) => (
-          <WorkDatePicker
-            key={k}
-            label={k === 'from' ? 'Дата перевода с' : 'Дата перевода по'}
-            value={val(k)}
-            onChange={(value) => change(k, value)}
-          />
-        ))}
-      </div>
-      <CabinetDisclosure title="Дополнительные фильтры">
-        <div className="work-filter-grid work-filter-extra">
-          {select('author', 'Инициатор', choices('author'))}
-        </div>
-      </CabinetDisclosure>
+        {select('author', 'Инициатор', choices('author'))}
+        <WorkDateRange from={val('from')} to={val('to')} onChange={change} />
+      </section>
       {error && <NegativeNotice text={error} />}
       {invalid && <NegativeNotice text="Дата окончания раньше даты начала" />}
       {!error && !data && <BodyS role="status">Загрузка архива…</BodyS>}
@@ -267,9 +255,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           <div className="table-wrap">
             <CabinetTable label="Реестр работ" size="m" data={rows} columns={columns} />
           </div>
-          <BodyS role="status">
-            {rows.length ? 'Записей: ' + rows.length : 'Нет записей по выбранным условиям'}
-          </BodyS>
+          {!rows.length && <BodyS role="status">Нет записей по выбранным условиям</BodyS>}
           {full && (
             <section id={details} aria-label={'Подробности ' + full.id}>
               <H4 role="heading" aria-level={2}>

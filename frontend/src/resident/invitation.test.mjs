@@ -360,8 +360,8 @@ test('поиск реестра: статус приглашения и отве
         searchExtra: (row) => residentSearchText(byRow.get(row.id)),
       }).map((row) => row.number);
     // Подстрока, как в прототипе: «Сформировано» входит и в «Не сформировано».
-    assert.deepEqual(search('Сформировано').sort(), ['302', '501']);
-    assert.deepEqual(search('не сформировано'), ['501']);
+    assert.deepEqual(search('Сформировано').sort(), ['302', '303', '501']);
+    assert.deepEqual(search('не сформировано').sort(), ['303', '501']);
     assert.deepEqual(search('принято жителем'), ['401']);
     assert.deepEqual(search('менеджер демо'), ['302']);
     const free = overview.rows.find((item) => item.number === '501');
