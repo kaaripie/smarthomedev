@@ -136,6 +136,7 @@ function BlockerNote({ subject, action, id }) {
 
 function FamilyBlock({ family, manage, act, external }) {
   const deleteNoteId = `templates-delete-note-${family.familyId}`;
+  const newVersionNoteId = `templates-new-version-note-${family.familyId}`;
   const actionHandlers = {
     open: external.onOpen,
     report: external.onReport,
@@ -268,6 +269,7 @@ function FamilyBlock({ family, manage, act, external }) {
                 action="newVersion"
                 text="Новая версия"
                 view="secondary"
+                describedBy={family.archived ? newVersionNoteId : undefined}
                 onClick={() => act.newVersion(family)}
               />
               <ActionButton
@@ -301,6 +303,9 @@ function FamilyBlock({ family, manage, act, external }) {
                 text="Вернуть из архива"
                 onClick={() => act.restore(family)}
               />
+              {family.archived && (
+                <BlockerNote subject={family} action="newVersion" id={newVersionNoteId} />
+              )}
               <BlockerNote subject={family} action="delete" id={deleteNoteId} />
             </div>
           )}

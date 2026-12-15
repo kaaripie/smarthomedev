@@ -63,7 +63,7 @@ export const TEMPLATE_ACCESS_MATRIX = Object.freeze({
  */
 export const TEMPLATE_BLOCKERS = Object.freeze({
   NO_PUBLISHED_VERSION: 'Новая версия создаётся из опубликованной версии',
-  FAMILY_ARCHIVED: 'Шаблон в архиве. Верните его из архива, чтобы создать новую версию',
+  FAMILY_ARCHIVED: 'Сначала верните шаблон из архива',
   // Р-107: причина видна у неактивной «Удалить шаблон»; тост команды – TEMPLATE_COMMAND_TEXTS.
   TEMPLATE_IN_USE: 'Шаблон используется – доступен только архив',
   VERSION_IN_USE: 'Версия используется квартирой или незавершённой работой',

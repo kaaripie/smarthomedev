@@ -140,12 +140,22 @@ export function AddApartmentDialog({
           />
         </Field>
         {choices && (
-          <RegistrySelect
-            label="Шаблон"
-            value={templateId}
-            options={[{ value: NO_TEMPLATE, label: ASSIGN_TEMPLATE_TEXTS.skip }, ...choices]}
-            onChange={setTemplateId}
-          />
+          // Подпись – та же, что у соседних полей (не внешняя подпись Select другого кегля);
+          // доступное имя селекту без внешней подписи SDDS даёт placeholder (как у компактных фильтров),
+          // значение всегда выбрано («Без шаблона»), поэтому placeholder не виден.
+          <div className="registry-field">
+            <span className="field-label" aria-hidden="true">
+              Шаблон
+            </span>
+            <RegistrySelect
+              label="Шаблон"
+              showLabel={false}
+              placeholder="Шаблон"
+              value={templateId}
+              options={[{ value: NO_TEMPLATE, label: ASSIGN_TEMPLATE_TEXTS.skip }, ...choices]}
+              onChange={setTemplateId}
+            />
+          </div>
         )}
         <Field label="Внешний ID">
           <TextField aria-label="Внешний ID" value={externalId} readOnly aria-readonly="true" />

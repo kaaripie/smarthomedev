@@ -304,7 +304,10 @@ test('Архивное семейство: «Новая версия» запр�
     familyId: 't2',
     expectedRevision: store.read().revision,
   });
-  assert.equal((await family()).blockers.newVersion.reason, 'FAMILY_ARCHIVED');
+  assert.deepEqual((await family()).blockers.newVersion, {
+    reason: 'FAMILY_ARCHIVED',
+    message: 'Сначала верните шаблон из архива',
+  });
   assert.equal(
     (await api.getTemplateEditor({ objectId: 'o1', templateId: 't2' })).capabilities.newVersion,
     false,

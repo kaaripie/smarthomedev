@@ -34,6 +34,24 @@ async function addApartment(page, number, floor, template) {
 
 test('«Добавить квартиру»: шаблон необязателен, выбранный назначается сразу', async ({ page }) => {
   let dialog = await addApartment(page, '601', '6');
+  // Подпись «Шаблон» – того же кегля, что у соседних полей, поле на одной линии с соседним.
+  const box = (name) =>
+    dialog
+      .locator('.registry-field')
+      .filter({ hasText: name })
+      .first()
+      .evaluate((el) => {
+        const label = el.querySelector('.field-label');
+        return {
+          font: getComputedStyle(label).fontSize,
+          top: el.getBoundingClientRect().top,
+          controlTop: el.lastElementChild.getBoundingClientRect().top,
+        };
+      });
+  const [templateField, externalField] = [await box('Шаблон'), await box('Внешний ID')];
+  expect(templateField.font).toBe(externalField.font);
+  expect(templateField.top).toBe(externalField.top);
+  expect(Math.abs(templateField.controlTop - externalField.controlTop)).toBeLessThanOrEqual(1);
   await expect(dialog.getByRole('combobox', { name: 'Шаблон', exact: true })).toHaveValue(
     'Без шаблона',
   );
@@ -169,6 +187,10 @@ test('Возврат из архива: шаблон снова в общем с
   await expect(button(family, 'Архивировать')).toHaveCount(0);
   // У архивного семейства новой версии нет, пока его не вернули из архива.
   await expect(button(family, 'Новая версия')).toBeDisabled();
+  await expect(button(family, 'Новая версия')).toHaveAccessibleDescription(
+    'Сначала верните шаблон из архива',
+  );
+  await expect(family.getByText('Сначала верните шаблон из архива', { exact: true })).toBeVisible();
   await shot(page, '07-templates-archived');
 
   await selectDemoActor(page, 'admin');
@@ -188,6 +210,9 @@ test('Возврат из архива: шаблон снова в общем с
   await expect(family.getByText('Архивный', { exact: true })).toHaveCount(0);
   await expect(button(family, 'Архивировать')).toBeVisible();
   await expect(button(family, 'Новая версия')).toBeEnabled();
+  await expect(family.getByText('Сначала верните шаблон из архива', { exact: true })).toHaveCount(
+    0,
+  );
   await expect(page.locator('.templates-family').first()).toHaveAccessibleName(
     'Шаблон Однокомнатная',
   );
