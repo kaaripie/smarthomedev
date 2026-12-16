@@ -7,7 +7,6 @@ import type {
   KeyValueStorage,
 } from '../types/domain.ts';
 import { collectWorkRecords } from '../archive/work-records.ts';
-import { longPauseDeadline } from './production-calendar.ts';
 // В схеме 3 у квартиры хранится только kitStatus. Поля старого DTO являются
 // проекцией для существующих экранов и обработчиков команд, а не полями хранилища.
 export const kitStatuses = Object.freeze({
@@ -15,7 +14,6 @@ export const kitStatuses = Object.freeze({
   K2: 'Не начат',
   K3: 'В работе',
   K4: 'Приостановлен',
-  K4d: 'Приостановлен – долго',
   K5: 'Собран',
   K6: 'Доработка – назначена',
   K7: 'Доработка – в работе',
@@ -32,8 +30,7 @@ const edges: Record<KitStatus, KitStatus[]> = {
   K1: ['K2'],
   K2: ['K1', 'K3'],
   K3: ['K2', 'K4', 'K5'],
-  K4: ['K2', 'K3', 'K4d'],
-  K4d: ['K2', 'K3'],
+  K4: ['K2', 'K3'],
   K5: ['K6', 'K9'],
   K6: ['K5', 'K7'],
   K7: ['K8', 'K5'],
@@ -94,11 +91,7 @@ export function statusAfterCommand(row: Row, services: ServiceRequest[] = []): K
     return row.paused ? 'K8' : 'K7';
   }
   if (row.sealed) return 'K5';
-  if (row.paused)
-    return row.kitStatus === 'K4d' ||
-      (row.kitStatus === 'K4' && Date.parse(longPauseDeadline(row) as string) <= Date.now())
-      ? 'K4d'
-      : 'K4';
+  if (row.paused) return 'K4';
   if (row.started) return 'K3';
   return row.tpl ? 'K2' : 'K1';
 }
@@ -126,11 +119,11 @@ export function projectKitFlags<R extends KitRowInput>(row: R): R & KitFlags {
     invalid('Неизвестный статус комплекта');
   const k = kitStatus as string;
   const flags: KitFlags = { started: false };
-  if (['K3', 'K4', 'K4d', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.started = true;
+  if (['K3', 'K4', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.started = true;
   if (k === 'K6') flags.started = Boolean(row.returnToWork?.status === 'Активен' || row.changeWork);
   if (k === 'K7' && row.changeWork?.status === 'Применена' && !row.assemblyStart)
     flags.started = false;
-  if (flags.started) flags.paused = ['K4', 'K4d', 'K6', 'K8', 'K13'].includes(k);
+  if (flags.started) flags.paused = ['K4', 'K6', 'K8', 'K13'].includes(k);
   if (['K6', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.sealed = false;
   if (
     k === 'K6' &&
@@ -148,12 +141,24 @@ export function projectKitFlags<R extends KitRowInput>(row: R): R & KitFlags {
   return { ...row, ...flags };
 }
 
+// Р-129: статуса «Приостановлен – долго» (K4d) нет. Сохранённая раньше K4d – обычная пауза K4
+// с той же причиной; старое поле начала паузы для срока больше не хранится.
+export function legacyLongPause(row: Row): Row {
+  const legacy = row as Row & { pauseStartedAt?: unknown };
+  if ((row.kitStatus as string) !== 'K4d' && !Object.hasOwn(legacy, 'pauseStartedAt')) return row;
+  const next = { ...legacy } as Row & { pauseStartedAt?: unknown };
+  delete next.pauseStartedAt;
+  if ((row.kitStatus as string) === 'K4d') next.kitStatus = 'K4';
+  return next;
+}
+
 export function unpackStoredKitState(state: CabinetState) {
   if (state?.schema !== 3) return state;
   return {
     ...state,
     schema: 2,
-    rows: state.rows.map((row) => {
+    rows: state.rows.map((stored) => {
+      const row = legacyLongPause(stored);
       if (oldFields.some((key) => Object.hasOwn(row, key)))
         invalid('Одновременно заданы статус и старые признаки');
       const view = projectKitFlags(row);

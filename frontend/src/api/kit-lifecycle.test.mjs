@@ -48,7 +48,17 @@ test('encoded status changes only along allowed edges; errors leave the input un
     () => unpackStoredKitState({ schema: 3, rows: [{ kitStatus: 'missing' }] }),
     /Неизвестный/,
   );
-  assert.ok(mayTransition('K4', 'K4d'));
+  // Р-129: статуса «Приостановлен – долго» нет; сохранённая раньше K4d читается как пауза K4.
+  assert.ok(!Object.hasOwn(kitStatuses, 'K4d'));
+  assert.ok(!mayTransition('K4', 'K4d'));
+  assert.ok(mayTransition('K4', 'K3'));
+  const legacy = unpackStoredKitState({
+    schema: 3,
+    rows: [{ kitStatus: 'K4d', worker: 'w2', pauseStartedAt: '2026-03-02T08:00:00Z' }],
+  }).rows[0];
+  assert.equal(legacy.kitStatus, 'K4');
+  assert.equal(legacy.paused, true);
+  assert.equal(Object.hasOwn(legacy, 'pauseStartedAt'), false);
   assert.ok(!mayTransition('K14', 'K9'));
   for (const worker of [null, false, ' '])
     assert.throws(

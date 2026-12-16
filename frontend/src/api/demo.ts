@@ -9,7 +9,6 @@ import type {
   WorkCase,
 } from '../types/domain.ts';
 import { safePointReason } from './pairing-pause.ts';
-import { longPauseDeadline } from './production-calendar.ts';
 import {
   assignableTemplates,
   latestPublishedTemplates,
@@ -126,14 +125,6 @@ export function createDemoStore(storage: KeyValueStorage) {
     } catch {
       throw new ApiError('CORRUPT', 'Повреждены демоданные. Сбросьте их с подтверждением.');
     }
-    const due = state.rows.filter(
-      (row) => row.kitStatus === 'K4' && statusAfterCommand(row, state.services) === 'K4d',
-    );
-    if (due.length) {
-      state.revision++;
-      save(state);
-      for (const row of due) row.kitStatus = 'K4d';
-    }
     return state;
   }
   function save(state: CabinetState, options?: SaveOptions) {
@@ -210,7 +201,6 @@ export function createDemoApi(storage: KeyValueStorage) {
             ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }
             : {}),
           kitKey: kit,
-          ...(stored.kitStatus === 'K4' ? { longPauseAt: longPauseDeadline(stored) } : {}),
           kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),
           kitLabel: stages[kit],
           ...(reworkState(stored) ? { reworkState: reworkState(stored) } : {}),

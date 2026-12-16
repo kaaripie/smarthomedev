@@ -16,7 +16,6 @@ export const stages = {
   ready: 'Не начат',
   assembly: 'В работе',
   pause: 'Приостановлен',
-  longPause: 'Приостановлен – долго',
   packed: 'Собран',
 };
 export const templates = [

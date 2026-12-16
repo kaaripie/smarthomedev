@@ -128,11 +128,6 @@ export function useRegistry(api: CabinetApi = applicationApi) {
       .filter((s) => s.active)
       // Нет срока → NaN, отсекается filter(Number.isFinite).
       .map((s) => Date.parse(s.expiresAt as string))
-      .concat(
-        (registry?.rows || [])
-          .map((r) => Date.parse(r.longPauseAt as string))
-          .filter((t) => t > Date.now()),
-      )
       .filter(Number.isFinite);
     if (!deadlines.length) return;
     const timer = setTimeout(sync, Math.max(0, Math.min(...deadlines) - Date.now()) + 10);

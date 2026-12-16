@@ -4,6 +4,7 @@ import { initialRegistryState } from './initial-state.ts';
 import { demoSeedVersion } from './seed-version.ts';
 import { versionedDemoStorage } from './versioned-storage.ts';
 import { packKitState } from '../api/kit-lifecycle.ts';
+import { createDemoApi } from '../api/demo.ts';
 
 const key = 'smarthome-sdds-registry-v1';
 test('старый сид, недопустимый статус или отсутствие исполнителя: сбросить только ключ демо и уведомить один раз', () => {
@@ -51,4 +52,22 @@ test('короткий снимок работы, посторонняя нек�
     );
     assert.equal(store.getItem(key), raw);
   }
+});
+
+test('Р-129: сохранённая K4d не сбрасывает демо и читается как пауза K4', async () => {
+  const state = packKitState(initialRegistryState());
+  const row = state.rows.find((r) => r.kitStatus === 'K4');
+  row.kitStatus = 'K4d';
+  row.pauseStartedAt = '2026-03-02T08:00:00Z';
+  const raw = JSON.stringify(state);
+  const store = versionedDemoStorage(
+    { getItem: () => raw, setItem: () => assert.fail('Запись запрещена') },
+    () => assert.fail('Ложное уведомление'),
+  );
+  assert.equal(store.getItem(key), raw);
+  const registry = await createDemoApi({ getItem: () => raw, setItem() {} }).getRegistry();
+  const read = registry.rows.find((r) => r.id === row.id);
+  assert.equal(read.kitStatus, 'K4');
+  assert.equal(read.kitKey, 'pause');
+  assert.equal(read.kitLabel, 'Приостановлен');
 });

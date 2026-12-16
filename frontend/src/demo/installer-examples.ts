@@ -198,7 +198,6 @@ function headsDone(state: CabinetState, row: Row, at: string, sn: (i: number) =>
 }
 
 const pausedBy = (row: Row, at: string, reason: string) => {
-  row.pauseStartedAt = at;
   row.workSessionHistory = [
     {
       action: 'pause',

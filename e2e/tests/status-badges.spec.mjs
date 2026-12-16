@@ -27,13 +27,6 @@ async function seed(page, state) {
   );
 }
 
-/** Демо: 402 стоит на паузе дольше срока («Приостановлен – долго»), остальное — исходное демо. */
-function withLongPause() {
-  const state = freshCabinetState();
-  state.rows.find((item) => item.id === 'a8').kitStatus = 'K4d';
-  return state;
-}
-
 async function openApartment(page, actorId, number) {
   await selectDemoActor(page, actorId);
   const all = page.getByRole('tab', { name: /^Все \(/ });
@@ -54,7 +47,6 @@ const GROUPS = {
   'Не начат': 'default',
   'В работе': 'info',
   Приостановлен: 'warning',
-  'Приостановлен – долго': 'warning',
   Собран: 'positive',
   'Нужна доработка': 'warning',
   Доработка: 'warning',
@@ -111,7 +103,7 @@ test('Реестр: все бейджи статусов в строке одн�
   page,
 }) => {
   test.setTimeout(90000);
-  await seed(page, withLongPause());
+  await seed(page, freshCabinetState());
   await page.goto('/');
   await expect(button(page, 'Обновить данные')).toBeEnabled();
   const seen = new Set();

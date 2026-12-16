@@ -18,7 +18,6 @@ export function reworkState(row: Row): Row['reworkState'] {
 }
 
 export function kitKey(row: Row, catalog: Template[]) {
-  if (row.kitStatus === 'K4d') return 'longPause';
   if (!configuration(row, catalog)) return 'design';
   if (
     row.resident ||

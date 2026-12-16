@@ -1,27 +1,35 @@
 import { test, expect } from '@playwright/test';
-import { initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
+import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
-test('Реестр показывает долгую паузу в отдельном фильтре и не меняет более свежую', async ({
+
+test('Р-129: долгая пауза остаётся «Приостановлен», отдельного статуса и фильтра «долго» нет', async ({
   page,
 }) => {
-  const state = initialRegistryState();
-  state.rows.find((r) => r.id === 'a4').pauseStartedAt = '2026-03-02T08:00:00Z';
-  state.rows.find((r) => r.id === 'a8').pauseStartedAt = '2026-03-11T08:00:00Z';
+  // Сохранённая до Р-129 запись K4d читается как обычная пауза с той же причиной.
+  const state = freshCabinetState();
+  state.rows.find((r) => r.id === 'a8').kitStatus = 'K4d';
   await page.clock.setFixedTime(new Date('2026-03-12T08:00:00Z'));
   await page.addInitScript((seed) => {
     const key = 'smarthome-sdds-registry-v1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(seed));
   }, state);
   await page.goto('/');
+  await selectDemoActor(page, 'rp');
   await page.getByRole('combobox', { name: 'Статус комплекта', exact: true }).click();
-  await page.getByRole('treeitem', { name: 'Приостановлен – долго', exact: true }).click();
-  await expect(
-    page.getByRole('checkbox', { name: 'Выбрать квартиру 202', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('checkbox', { name: 'Выбрать квартиру 402', exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('treeitem', { name: 'Приостановлен', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: /долго/ })).toHaveCount(0);
+  const shots = process.env.NOK4D_SHOTS_DIR;
+  if (shots) await page.screenshot({ path: `${shots}/registry-rp-status-filter.png`, fullPage: true });
+  await page.getByRole('treeitem', { name: 'Приостановлен', exact: true }).click();
+  for (const number of ['202', '402'])
+    await expect(
+      page.getByRole('checkbox', { name: 'Выбрать квартиру ' + number, exact: true }),
+    ).toBeVisible();
+  await expect(page.getByText(/долго/)).toHaveCount(0);
+  // Старая K4d не сбрасывает демо: квартира 402 читается как обычная пауза.
+  await expect(page.getByText('Демоданные устарели и сброшены')).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/registry-rp-pause.png`, fullPage: true });
 });
 
 test('Архивирование занятого шаблона сохраняет карточку и скрывает шаблон из назначения', async ({

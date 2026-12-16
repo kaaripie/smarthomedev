@@ -14,13 +14,12 @@ export type UnknownRecord = Record<string, unknown>;
 /** Роль сотрудника. */
 export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'dev' | 'manager';
 
-/** Статус комплекта схемы хранения 3 (K4d – долгая пауза). */
+/** Статус комплекта схемы хранения 3. */
 export type KitStatus =
   | 'K1'
   | 'K2'
   | 'K3'
   | 'K4'
-  | 'K4d'
   | 'K5'
   | 'K6'
   | 'K7'
@@ -850,8 +849,6 @@ export interface Row {
    * собранном комплекте): assigned — назначена, не начата; active — в работе; paused — пауза.
    */
   reworkState?: 'assigned' | 'active' | 'paused';
-  /** DTO реестра: срок длительной паузы K4 (longPauseDeadline), ISO или null. */
-  longPauseAt?: string | null;
   kitFilter?: string;
   deliveryLabel?: string;
   workerLabel?: string;
@@ -861,7 +858,6 @@ export interface Row {
   logicalCount?: number;
   pending?: unknown;
   attentionReasons?: string[];
-  pauseStartedAt?: string;
   pauseReason?: string;
   residentReceivedAt?: string;
   residentAccount?: string;

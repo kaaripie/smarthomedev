@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { initialRegistryState } from './demo/initial-state.ts';
 import { createDemoApi } from './api/demo.ts';
 import { activeApartment } from './api/work-session.ts';
-import { longPauseDeadline } from './api/production-calendar.ts';
 
 function setup(patch = {}, otherPatch = {}) {
   const state = initialRegistryState();
@@ -46,7 +45,7 @@ function setup(patch = {}, otherPatch = {}) {
 }
 
 const apartment = (state) => state.rows.find((row) => row.id === 'a3');
-test('К4: пустая причина и причина вне справочника (Р-52) отклонены без записи; календарная граница ставит К4д один раз', async (t) => {
+test('К4: пустая причина и причина вне справочника (Р-52) отклонены без записи; долгая пауза остаётся К4 (Р-129)', async (t) => {
   const start = Date.parse('2026-12-29T22:17:00Z');
   t.mock.timers.enable({ apis: ['Date'], now: start });
   const { api, store, request } = setup();
@@ -60,35 +59,28 @@ test('К4: пустая причина и причина вне справочн
   await api.changeWorkSession({ ...request, pauseReason: 'Неисправность' });
   const paused = apartment(unpackStoredKitState(JSON.parse(store.value)));
   assert.equal(paused.workSessionHistory.at(-1).reason, 'Неисправность');
-  const due = Date.parse('2027-01-14T22:17:00Z');
-  assert.equal(Date.parse(longPauseDeadline(paused)), due);
-  t.mock.timers.setTime(due - 1);
-  assert.equal(apartment(await api.getRegistry()).kitStatus, 'K4');
-  t.mock.timers.setTime(due);
-  const registry = await api.getRegistry();
-  assert.equal(apartment(registry).kitKey, 'longPause');
-  assert.equal(apartment(registry).kitLabel, 'Приостановлен – долго');
-  assert.equal(apartment(JSON.parse(store.value)).kitStatus, 'K4d');
+  assert.equal(Object.hasOwn(paused, 'pauseStartedAt'), false, 'срок паузы не хранится');
+  // Через месяц пауза – та же К4: автоматической отметки «долго» нет, чтение ничего не пишет.
+  t.mock.timers.setTime(Date.parse('2027-01-29T22:17:00Z'));
   const saved = store.value;
-  await api.getRegistry();
+  const registry = await api.getRegistry();
   assert.equal(store.value, saved);
+  assert.equal(apartment(registry).kitStatus, 'K4');
+  assert.equal(apartment(registry).kitKey, 'pause');
+  assert.equal(apartment(registry).kitLabel, 'Приостановлен');
+  assert.equal(Object.hasOwn(apartment(registry), 'longPauseAt'), false);
   await api.changeWorkSession({
     ...request,
     action: 'resume',
     expectedRevision: registry.revision,
   });
   assert.equal(apartment(JSON.parse(store.value)).kitStatus, 'K3');
-  assert.equal(
-    longPauseDeadline({ pauseStartedAt: '2027-02-15T10:00:00Z' }),
-    '2027-02-20T10:00:00.000Z',
-  );
 });
 function progress(row) {
   const result = structuredClone(row);
   delete result.paused;
   delete result.kitStatus;
   delete result.workSessionHistory;
-  delete result.pauseStartedAt;
   return result;
 }
 

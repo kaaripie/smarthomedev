@@ -290,8 +290,6 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
       state.revision++;
       row.paused = action === 'pause';
       const at = new Date().toISOString();
-      if (!service && row.paused) row.pauseStartedAt = at;
-      else delete row.pauseStartedAt;
       if (service) {
         if (row.paused)
           service.pauses = [

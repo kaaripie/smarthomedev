@@ -3,6 +3,7 @@ import { freshCabinetState } from './initial-state.ts';
 import { demoSeedVersion } from './seed-version.ts';
 import {
   kitStatuses,
+  legacyLongPause,
   statusAfterCommand,
   storeKitState,
   validKitWorker,
@@ -35,8 +36,10 @@ function needsReset(raw: string) {
     return true;
   const schema = state.schema;
   const services = (Array.isArray(state.services) ? state.services : []) as ServiceRequest[];
-  return (state.rows as Row[]).some((row) => {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+  return (state.rows as Row[]).some((stored) => {
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
+    // Р-129: K4d прежних сохранений – обычная пауза K4, сброса демо не требует.
+    const row = legacyLongPause(stored);
     if (
       (schema === 3 || Object.hasOwn(row, 'kitStatus')) &&
       !Object.hasOwn(kitStatuses, row.kitStatus as string)

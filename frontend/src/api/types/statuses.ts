@@ -5,7 +5,7 @@ export { kitStatuses as KIT_STATUSES } from '../kit-lifecycle.ts';
 export type { KitStatus } from '../../types/domain.ts';
 
 /** Этап комплекта в реестре (row.kitKey; подписи — registry.stages). */
-export const STAGE_KEYS = ['design', 'ready', 'assembly', 'pause', 'longPause', 'packed'] as const;
+export const STAGE_KEYS = ['design', 'ready', 'assembly', 'pause', 'packed'] as const;
 export type RowStatus = (typeof STAGE_KEYS)[number];
 
 /** Состояние шаблона квартиры (row.templateState.key). */
@@ -19,5 +19,5 @@ export const TEMPLATE_STATE_KEYS = [
 ] as const;
 export type TemplateStateKey = (typeof TEMPLATE_STATE_KEYS)[number];
 
-/** Подпись статуса комплекта K1–K14/K4d. */
+/** Подпись статуса комплекта K1–K14. */
 export type KitStatusLabel = string;

@@ -15,7 +15,6 @@ export const kitViews = {
   ready: 'default',
   assembly: 'info',
   pause: 'warning',
-  longPause: 'warning',
   packed: 'positive',
   rework: 'warning',
   reworkPaused: 'warning',
