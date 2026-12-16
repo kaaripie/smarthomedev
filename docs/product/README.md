@@ -28,27 +28,27 @@
 
 Срез – `feat/sdds-prototype` e3cac95, 16.12.2026. Устаревшие и частично устаревшие помечены строкой в начале файла. Ничего не удалено – удаление только после согласования заказчика.
 
-| Файл                                             | Оценка            | Что не так                                                           |
-| ------------------------------------------------ | ----------------- | -------------------------------------------------------------------- |
-| README.md                                        | актуален          | –                                                                    |
-| docs/README.md                                   | устарел частично  | срез ecc09c4                                                         |
-| docs/api-contract.md                             | актуален          | технический контракт                                                 |
-| docs/code-quality.md                             | устарел частично  | первый запуск и блокировка bootstrap                                 |
+| Файл                                             | Оценка                              | Что не так                                                              |
+| ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------- |
+| README.md                                        | актуален                            | –                                                                       |
+| docs/README.md                                   | устарел частично                    | срез ecc09c4                                                            |
+| docs/api-contract.md                             | актуален                            | технический контракт                                                    |
+| docs/code-quality.md                             | устарел частично                    | первый запуск и блокировка bootstrap                                    |
 | docs/registry-filters.md                         | устарел частично  | «Требует внимания» уточнён по коду; fallback и fixtures – история    |
 | docs/roles-and-locks.md                          | дублирует product | роли назначения и сервиса сверены с Р-14, Р-69                       |
 | docs/scenarios.md                                | устарел частично  | срез ecc09c4; UC11 и RET сверены с Р-52, Р-109                       |
-| docs/sdds-stage-1.md                             | устарел           | исторический этап                                                    |
+| docs/sdds-stage-1.md                             | устарел                             | исторический этап                                                       |
 | docs/template-version-model.md                   | устарел           | применение версии создаёт доработку или сервис; эталон – Р-123       |
-| docs/template-version-preview.md                 | устарел           | то же                                                                |
-| docs/template-version-ui.md                      | устарел           | то же                                                                |
-| docs/ud-integration.md                           | актуален          | –                                                                    |
-| docs/integration/api-gaps.md                     | актуален          | –                                                                    |
-| docs/integration/application-api.md              | устарел частично  | –                                                                    |
-| docs/integration/head-label-print.md             | актуален          | –                                                                    |
+| docs/template-version-preview.md                 | устарел                             | то же                                                                   |
+| docs/template-version-ui.md                      | устарел                             | то же                                                                   |
+| docs/ud-integration.md                           | актуален                            | –                                                                       |
+| docs/integration/api-gaps.md                     | актуален                            | –                                                                       |
+| docs/integration/application-api.md              | устарел частично                    | –                                                                       |
+| docs/integration/head-label-print.md             | актуален                            | –                                                                       |
 | docs/integration/head-stage-completion.md        | устарел частично  | упоминает удалённый WorkControls                                     |
-| docs/integration/horeca-hypothesis.md            | актуален частично | гипотеза, не решение                                                 |
+| docs/integration/horeca-hypothesis.md            | актуален частично                   | гипотеза, не решение                                                    |
 | docs/integration/next-business-slice.md          | устарел           | упоминает удалённый WorkControls                                     |
 | docs/integration/sdds-direct-replacement-plan.md | устарел частично  | упоминает удалённый registry/RegistryToast.jsx                       |
 | docs/integration/task-notifications.md           | устарел           | сам помечен исторической задачей; RegistryToast и notify.mjs удалены |
-| e2e/README.md                                    | устарел частично  | «No Pages deployment» противоречит README                            |
-| frontend/src/vendor/qrcode-generator/README.md   | вне аудита        | сторонний код                                                        |
+| e2e/README.md                                    | устарел частично                    | «No Pages deployment» противоречит README                               |
+| frontend/src/vendor/qrcode-generator/README.md   | вне аудита                          | сторонний код                                                           |
