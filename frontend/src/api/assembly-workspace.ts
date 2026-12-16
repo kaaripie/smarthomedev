@@ -7,9 +7,8 @@ import type {
 } from './types/assembly-workspace.ts';
 import { configuration, activeChange } from '../template-versions.ts';
 import { assemblyStages, assemblyStage } from '../assembly-route.ts';
-import { workspacePositions } from '../archive/ready-record.ts';
+import { cardState, workspacePositions } from '../archive/ready-record.ts';
 import { archiveProjection } from '../archive/projection.ts';
-import { workspaceFacts } from '../assembly_finish/workspace-facts.ts';
 import { canWork } from '../assembly_finish/methods.ts';
 import { finishGate, finishFlowAdapterFrom } from '../assembly_finish/projection.ts';
 import { objectTechnicians } from './object-technicians.ts';
@@ -91,21 +90,64 @@ export function assemblyWorkspace(
   session: Pick<Session, 'actorId' | 'role'>,
 ): ApartmentWorkspace {
   const dto = buildWorkspace(state, row, session);
+  const view = viewRow(row, dto.source);
   // Плашка блокировки уже называет причину и того, кто её снимает: заметка о доступе
   // («назначена другому наладчику», «приостановлена») её не дублирует.
   if (dto.resumeBlocker) dto.accessNote = '';
   // Карточка всегда целиком: если команд у зрителя нет (не исполнитель, пауза,
   // сервис, этап ещё не открыт), этапы всё равно показывают своё состояние только для чтения.
   if (
-    dto.source === 'live' &&
-    !['dev', 'manager'].includes(session.role) &&
     !dto.finishControls &&
     !dto.headControls.length &&
     !dto.deviceControls.length &&
     dto.positions.length
   )
-    readOnlyControls(state, row, dto, row.worker || session.actorId);
+    readOnlyControls(state, view, dto, view.worker || session.actorId);
+  dto.card = workspaceCard(state, row, view, dto);
   return dto;
+}
+
+/**
+ * Р-05: строка, по которой строится карточка. Опломбированный, отгруженный и переданный
+ * жителю комплект (вне сервиса) – из снимка готовности; живой и 'missing' – из самой строки.
+ */
+function viewRow(row: Row, source: ApartmentWorkspace['source']): Row {
+  const card = row.readySnapshot?.card;
+  if (source === 'snapshot' && card) return { ...row, ...structuredClone(card) } as Row;
+  // Сервис К12/К13 (Р-131): упаковка не повторяется – этап показывает прежние отметки из снимка.
+  if (row.workCase?.kind === 'service' && !row.packing && card?.packing)
+    return { ...row, packing: structuredClone(card.packing) } as Row;
+  return row;
+}
+
+/**
+ * Состояние шагов для той же карточки (Р-05): отметки, исполнители (ФИО) и время. Ссылки на
+ * бинарь фото – только у фото, которые разрешены этому зрителю (dto.photos).
+ */
+function workspaceCard(
+  state: CabinetState,
+  row: Row,
+  view: Row,
+  dto: ApartmentWorkspace,
+): ApartmentWorkspace['card'] {
+  const card = cardState(view);
+  const photos = card.packing?.photos as Record<string, unknown> | undefined;
+  for (const photo of dto.photos) {
+    const live = row.packing?.photos;
+    const item = photo.kind === 'devices' ? live?.devices?.[photo.code] : live?.[photo.kind];
+    const target = (
+      photo.kind === 'devices'
+        ? (photos?.devices as Record<string, unknown> | undefined)?.[photo.code]
+        : photos?.[photo.kind]
+    ) as { ref?: unknown; uploadedAt?: unknown } | undefined;
+    if (item?.ref && target && target.uploadedAt === item.uploadedAt) target.ref = item.ref;
+  }
+  const text = JSON.stringify(card);
+  const people = [...(state.people || []), ...(state.workers || [])]
+    .filter((p, i, all) => p?.id && all.findIndex((q) => q?.id === p.id) === i)
+    .filter((p) => text.includes(JSON.stringify(p.id)))
+    .map((p) => ({ id: p.id, name: p.name }));
+  return { row: card, people };
 }
 
 /** Состояние этапов глазами назначенного наладчика: только признаки, без разрешений. */
@@ -217,11 +259,6 @@ function buildWorkspace(
     stages: byStage,
     ...access,
     positions: [],
-    checks: [],
-    packing: [],
-    events: frozen ? archive.events : [],
-    history: frozen ? saved?.productionHistory || [] : [],
-    responsible: frozen ? archive.responsible || '' : '',
     // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); администратор, РП
     // интегратора, инженер.
     returnPanel:
@@ -245,6 +282,7 @@ function buildWorkspace(
     headControls: [],
     deviceControls: [],
     finishControls: null,
+    card: { row: {}, people: [] },
   };
   if (
     canEditApartmentParams(row, {
@@ -280,12 +318,6 @@ function buildWorkspace(
         replace: null,
       };
     });
-    // saved (archive.ready) получен из row.readySnapshot.
-    dto.checks = (row.readySnapshot!.facts?.checks || []).map((c) => ({
-      ...c,
-      recipe: c.recipe || null,
-    }));
-    dto.packing = row.readySnapshot!.facts?.packing || [];
     // Группы – из снимка готовности (та же версия, что и сохранённый состав). Снимок без
     // поля groups (записан до него): текущая конфигурация, только если её версия совпадает.
     const readyGroups = row.readySnapshot!.groups;
@@ -328,9 +360,6 @@ function buildWorkspace(
   }
   const definition = template || ({} as Template);
   const groupName = groupNames(definition);
-  const facts = workspaceFacts(state, row);
-  dto.checks = facts.checks;
-  dto.packing = facts.packing;
   // «Заменить устройство»: у каждой привязанной позиции — привязанные подчинённые (у головного они
   // блокируют замену, Р-132) и причина недоступности для этого зрителя.
   dto.positions = workspacePositions(row, definition).map((p) => ({

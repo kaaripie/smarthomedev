@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCardReadOnly } from './card-readonly.jsx';
 import { BodyS, Button, Tooltip } from '@salutejs/sdds-serv';
 import { CabinetModal } from './ui/CabinetModal.jsx';
 import { ConfirmButton } from './DangerButton.jsx';
@@ -26,6 +27,7 @@ export const replaceTitle = (code) => `${REPLACE_TEXT.action} ${code}?`;
  */
 export function ReplaceDeviceButton({ replace, busy, onClick }) {
   const [hover, setHover] = useState(false);
+  if (useCardReadOnly()) return null;
   const blocker = replace?.blocker || null;
   const hint = blocker
     ? blockerHint(REPLACE_TEXT.action, blocker)

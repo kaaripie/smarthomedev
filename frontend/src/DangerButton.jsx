@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Button } from '@salutejs/sdds-serv';
+import { CardReadOnly } from './card-readonly.jsx';
 import './danger-button.css';
 
 /**
@@ -8,6 +9,8 @@ import './danger-button.css';
  * при наведении – лёгкий критический оттенок фона. Локальные переопределения не нужны.
  */
 export function DangerButton({ className = '', ...props }) {
+  // Р-05: в карточке наладки только для чтения действий нет.
+  if (useContext(CardReadOnly)) return null;
   return (
     <Button {...props} view="secondary" className={('cab-danger-button ' + className).trim()} />
   );
@@ -24,5 +27,6 @@ export function ConfirmButton({ danger, ...props }) {
  * основное (view="accent").
  */
 export function SessionButton({ paused, ...props }) {
+  if (useContext(CardReadOnly)) return null;
   return paused ? <Button {...props} view="accent" /> : <DangerButton {...props} />;
 }

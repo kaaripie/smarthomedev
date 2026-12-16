@@ -2,12 +2,13 @@ import { CabinetDisclosure } from '../CabinetData.jsx';
 import React from 'react';
 import { BodyS } from '@salutejs/sdds-serv';
 import { personName } from './kit-document.ts';
+import { formatCompactDate } from '../cabinet-dates.ts';
 import { assemblyFinishView } from './projection.ts';
 
-/** «Имя · дата» (flowStamp). */
+/** «ФИО · дата и время по Москве» (flowStamp): одинаково в живой карточке и только для чтения. */
 export function stampText(registry, item) {
   if (!item?.at) return '';
-  return personName(registry, item.by) + ' · ' + new Date(item.at).toLocaleString('ru-RU');
+  return personName(registry, item.by) + ' · ' + formatCompactDate(item.at);
 }
 
 /**

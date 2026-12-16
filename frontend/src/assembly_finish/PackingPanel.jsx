@@ -1,12 +1,15 @@
 import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, Checkbox } from '@salutejs/sdds-serv';
+import { Badge, Checkbox } from '@salutejs/sdds-serv';
+import { CardButton, useCardReadOnly } from '../card-readonly.jsx';
 import { catalogV812, model as catalogModel, typeName } from '../template_editor/catalog.ts';
 import { physicalChannels } from '../template_editor/compatibility.ts';
 import { LABELS } from './packing.ts';
 import { downloadBlob, kitDocumentPdfBlob, openBlob, paintSeal, sealPdfBlob } from './kit-pdf.ts';
 import { makeThumb } from './photo-thumb.ts';
+import { FrozenDocuments } from '../archive/FrozenDocuments.jsx';
+import { formatCompactDate } from '../cabinet-dates.ts';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 
 const cat = catalogV812();
@@ -66,7 +69,7 @@ function PhotoCard({ ctx, kind, code, title, sub }) {
               Загрузил:{' '}
               <Stamp registry={model.registry} item={{ by: item.by, at: item.uploadedAt }} />
             </small>
-            <small>Снято: {new Date(item.takenAt).toLocaleString('ru-RU')}</small>
+            <small>Снято: {formatCompactDate(item.takenAt)}</small>
           </>
         )}
         {win.open ? (
@@ -86,7 +89,7 @@ function PhotoCard({ ctx, kind, code, title, sub }) {
                 if (file && !model.busy) upload(kind, code, file);
               }}
             />
-            <Button
+            <CardButton
               text={item ? 'Заменить фото' : 'Выбрать фото'}
               view="secondary"
               size="s"
@@ -153,8 +156,10 @@ const positionSub = (p) => {
  * проекции; команда фиксирует факт с signature, иначе файл не выдаётся.
  */
 export function PackingPanel({ apartment, model, actorId, role, flow }) {
+  const workspace = model.workspace;
   const view = finishView(model, apartment, actorId, flow);
   const docCache = useRef(null);
+  const readOnly = useCardReadOnly();
   const sealKey = view.packing?.seal ? JSON.stringify(view.packing.seal) : '';
   const sealUrl = useMemo(() => {
     if (!sealKey || typeof document === 'undefined') return '';
@@ -231,6 +236,8 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
   const docs = p.ready.document;
   const sealDone = p.ready.sealPdf;
   const rb = p.returnBox;
+  // Снимок готовности: документы выдаются из архива, а не формируются заново.
+  const snapshot = workspace?.source === 'snapshot';
   return (
     <>
       {!(model.browsingStep && view.reason?.startsWith('Сначала подтвердите шаг')) && (
@@ -267,8 +274,15 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
             <p className="muted">
               Реквизиты и сборщик, физический состав, схема, коды и модели, краткий порядок сверки.
             </p>
+            {snapshot && (
+              <FrozenDocuments
+                workspace={workspace}
+                readArchive={model.readArchive}
+                kind="document"
+              />
+            )}
             <div className="actions">
-              <Button
+              <CardButton
                 text={docs ? 'Сформировать PDF повторно' : 'Сформировать PDF'}
                 view="secondary"
                 size="s"
@@ -276,7 +290,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 onClick={buildDocument}
               />
               {docs && (
-                <Button
+                <CardButton
                   size="s"
                   text="Открыть PDF / печать"
                   view="secondary"
@@ -284,11 +298,14 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 />
               )}
             </div>
-            <small>
-              {docs
-                ? 'PDF сформирован. Откройте его и распечатайте штатной командой просмотра PDF. Затем вложите листы и подтвердите ниже.'
-                : 'Сначала сформируйте PDF. Формирование не подтверждает печать и вложение.'}
-            </small>
+            {/* Подсказки к действиям; в карточке только для чтения действий нет. */}
+            {!readOnly && (
+              <small>
+                {docs
+                  ? 'PDF сформирован. Откройте его и распечатайте штатной командой просмотра PDF. Затем вложите листы и подтвердите ниже.'
+                  : 'Сначала сформируйте PDF. Формирование не подтверждает печать и вложение.'}
+              </small>
+            )}
             <PackCheck ctx={ctx} k="pack1" />
           </div>
           <PhotoBlock
@@ -317,8 +334,11 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
           </p>
           <div className="packing-material seal-output">
             <h3>PDF пломбы для печати</h3>
+            {snapshot && (
+              <FrozenDocuments workspace={workspace} readArchive={model.readArchive} kind="seal" />
+            )}
             <div className="actions">
-              <Button
+              <CardButton
                 text={sealDone ? 'Скачать PDF повторно' : 'Скачать PDF'}
                 view="secondary"
                 size="s"
@@ -326,7 +346,7 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 onClick={downloadSeal}
               />
               {sealDone && (
-                <Button
+                <CardButton
                   text="Открыть PDF / печать"
                   view="secondary"
                   size="s"
@@ -335,13 +355,16 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
                 />
               )}
             </div>
-            <small>
-              {sealDone
-                ? 'PDF скачан. Откройте его и распечатайте штатной командой просмотра PDF, затем подтвердите ниже.'
-                : active
-                  ? 'Сначала скачайте PDF. Скачивание не подтверждает печать и наклеивание.'
-                  : 'Доступно только на этапе выполнения работ.'}
-            </small>
+            {/* Подсказки к действиям; в карточке только для чтения действий нет. */}
+            {!readOnly && (
+              <small>
+                {sealDone
+                  ? 'PDF скачан. Откройте его и распечатайте штатной командой просмотра PDF, затем подтвердите ниже.'
+                  : active
+                    ? 'Сначала скачайте PDF. Скачивание не подтверждает печать и наклеивание.'
+                    : 'Доступно только на этапе выполнения работ.'}
+              </small>
+            )}
           </div>
           <PackCheck ctx={ctx} k="sealreceived" />
           <PackCheck ctx={ctx} k="sealglue" />

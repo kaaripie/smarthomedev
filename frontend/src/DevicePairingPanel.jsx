@@ -1,8 +1,11 @@
 import { CabinetDisclosure } from './CabinetData.jsx';
 import { demoBuild } from './build-mode.ts';
 import { installerTools } from './installer-tools.ts';
+import { stampText } from './assembly_finish/ui-common.jsx';
+import { formatCompactDate } from './cabinet-dates.ts';
 import React, { useState } from 'react';
-import { Badge, BodyS, Button } from '@salutejs/sdds-serv';
+import { Badge, BodyS } from '@salutejs/sdds-serv';
+import { CardButton } from './card-readonly.jsx';
 import { configuration } from './template-versions.ts';
 import { devicePairingView, PAIRING_TEXT, statusElsewhere } from './api/device-pairing.ts';
 import { deviceModel, showsSerial } from './api/device-models.ts';
@@ -119,7 +122,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                       </BodyS>
                     </div>
                     {position.searchHere ? (
-                      <Button
+                      <CardButton
                         text="Остановить поиск"
                         size="xs"
                         view="secondary"
@@ -131,7 +134,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                         }
                       />
                     ) : (
-                      <Button
+                      <CardButton
                         text="Запустить поиск"
                         size="xs"
                         view="secondary"
@@ -154,7 +157,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
                   </BodyS>
                   {demoBuild && model.isDemo && position.searchHere && (
                     <div className="proto-test" role="group" aria-label="Поиск на стенде">
-                      <Button
+                      <CardButton
                         text="Эмулировать нахождение устройства"
                         size="xs"
                         view="secondary"
@@ -236,12 +239,12 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               )
             }
           />
-          <Button size="xs" text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
+          <CardButton size="xs" text="Отмена" view="secondary" onClick={() => setConfirm(null)} />
         </section>
       )}
       {demoBuild && model.isDemo && !view.reason && (
         <div className="proto-test">
-          <Button
+          <CardButton
             text="Смоделировать лишнее устройство"
             size="xs"
             view="secondary"
@@ -291,7 +294,10 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               {view.history.map((item, index) => (
                 <li key={index}>
                   {item.text}
-                  {item.detail ? ` · ${item.detail}` : ''} · {item.at}
+                  {item.detail ? ` · ${item.detail}` : ''} ·{' '}
+                  {item.actorId
+                    ? stampText(model.registry, { by: item.actorId, at: item.at })
+                    : formatCompactDate(item.at)}
                 </li>
               ))}
             </ul>
@@ -304,7 +310,7 @@ export function DevicePairingPanel({ apartment, model, actorId, role, code, chan
               {apartment.headCheckHistory.filter(Boolean).map((item, index) => (
                 <li key={index}>
                   {item.code} · {item.passed ? 'Пройдено' : 'Не пройдено'} · {item.observed} ·{' '}
-                  {item.actorId} · {item.at}
+                  {stampText(model.registry, { by: item.actorId, at: item.at })}
                 </li>
               ))}
             </ul>

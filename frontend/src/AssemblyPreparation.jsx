@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { BodyS, Button, Card, Checkbox, H5, Table } from '@salutejs/sdds-serv';
+import { BodyS, Card, Checkbox, H5, Table } from '@salutejs/sdds-serv';
+import { CardButton, CardReadOnly } from './card-readonly.jsx';
 import { assemblyManifest, preparationChecks } from './api/assembly-start.ts';
 import { deviceModel } from './api/device-models.ts';
 import { objectOf } from './assembly_finish/kit-document.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
+import { Stamp } from './assembly_finish/ui-common.jsx';
 import { ClaimApartment } from './ClaimApartment.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 
@@ -19,8 +21,8 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
   const { allowedActions, blockers, complete: completed } = workspace.stages.preparation;
   const canStart = allowedActions.includes('startAssembly');
   const reason = blockers.startAssembly;
-  const manifest =
-    workspace.source === 'live' ? assemblyManifest(apartment, model.registry.templates) : null;
+  // Р-05: состав комплекта строится одинаково для живой карточки и снимка готовности.
+  const manifest = assemblyManifest(apartment, model.registry.templates);
   const occupied = workspace.pauseOther;
   const complete = preparationChecks.every(({ key }) => checks[key] === true);
   return (
@@ -91,13 +93,16 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
         {blockers.takeAvailableApartment && <BodyS>{blockers.takeAvailableApartment}</BodyS>}
         {reason && reason !== manifest?.reason && <BodyS>{reason}</BodyS>}
         {occupied && (
-          <StageSessionControls
-            model={model}
-            apartment={{ id: occupied.rowId, number: occupied.number }}
-            actorId={actorId}
-            role={role}
-            pauseLabel={'Приостановить квартиру ' + occupied.number}
-          />
+          // Команда относится к другой (занятой) квартире: её права проверяет сессия той квартиры.
+          <CardReadOnly.Provider value={false}>
+            <StageSessionControls
+              model={model}
+              apartment={{ id: occupied.rowId, number: occupied.number }}
+              actorId={actorId}
+              role={role}
+              pauseLabel={'Приостановить квартиру ' + occupied.number}
+            />
+          </CardReadOnly.Provider>
         )}
         {(canStart || reason || completed) &&
           preparationChecks.map(({ key, label }) => (
@@ -120,8 +125,14 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
               />
             </div>
           ))}
+        {completed && apartment.assemblyStart?.at && (
+          <Stamp
+            registry={model.registry}
+            item={{ by: apartment.assemblyStart.actorId, at: apartment.assemblyStart.at }}
+          />
+        )}
         {(canStart || reason) && (
-          <Button
+          <CardButton
             size="s"
             view={preview ? 'secondary' : 'accent'}
             text="Начать работу"
@@ -136,7 +147,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
               версия не изменятся. Привязка, настройка и проверка устройств здесь не выполняются.
             </BodyS>
             <div className="actions">
-              <Button
+              <CardButton
                 size="s"
                 view="accent"
                 text="Подтвердить начало сборки"
@@ -153,7 +164,7 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
                   });
                 }}
               />
-              <Button
+              <CardButton
                 size="s"
                 view="secondary"
                 text="Отменить начало сборки"

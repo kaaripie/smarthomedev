@@ -19,15 +19,14 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     .getByRole('button', { name: /Сведения|Открыть/ })
     .click();
   const card = page.getByRole('region', { name: 'Карточка наладки' });
-  await expect(card.getByRole('heading', { name: 'Архив передачи' })).toBeVisible();
-  await expect(card).toContainText('Комплект принят жителем');
-  await expect(card).toContainText('Менеджер Демо');
+  // Р-05: та же полная карточка, только для чтения – без отдельного архивного вида и без действий.
+  await expect(card.getByRole('heading', { name: 'Архив передачи' })).toHaveCount(0);
   const stages = card.getByRole('tablist', { name: 'Этапы наладки' });
   await expect(stages.getByRole('tab')).toHaveCount(5);
   await stages.getByRole('tab', { name: 'Устройства', exact: true }).click();
   await card
     .getByRole('complementary', { name: 'Комнаты и устройства' })
-    .getByRole('button', { name: /^R1 ·/ })
+    .getByRole('button', { name: /^S1 ·/ })
     .first()
     .click();
   await expect(stages.getByRole('tab', { name: 'Устройства', exact: true })).toHaveAttribute(
@@ -44,7 +43,7 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     'aria-pressed',
     'false',
   );
-  await expect(card).toContainText('Подсветка · Гостиная');
+  await expect(card).toContainText('Подсветка ниши · Гостиная');
   await stages.getByRole('tab', { name: 'Упаковка', exact: true }).click();
   const file = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Скачать документацию' }).click();

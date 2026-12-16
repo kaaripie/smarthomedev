@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Badge, BodyS, Button, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Checkbox, TextField } from '@salutejs/sdds-serv';
+import { CardButton, useCardReadOnly } from './card-readonly.jsx';
+import { Stamp } from './assembly_finish/ui-common.jsx';
 import { RegistrySelect } from './registry/RegistrySelect.jsx';
 import { pauseReasons } from './returns/episode.ts';
 import './ui/cabinet-popover.css';
@@ -8,6 +10,8 @@ import { HeadMarking } from './HeadMarking.jsx';
 import { DevicePairingPanel } from './DevicePairingPanel.jsx';
 import { headBadge, HeadBindingPanel } from './HeadBindingPanel.jsx';
 import { SessionButton } from './DangerButton.jsx';
+
+const recordStamp = (r) => (r ? { by: r.actorId, at: r.at } : null);
 
 export function StageSessionControls({
   apartment,
@@ -55,7 +59,7 @@ export function StageSessionControls({
               />
             </div>
           )}
-          <Button
+          <CardButton
             size="xs"
             view="accent"
             text="Подтвердить действие"
@@ -69,7 +73,7 @@ export function StageSessionControls({
               model.changeWorkSession(command);
             }}
           />
-          <Button
+          <CardButton
             size="xs"
             text="Отменить действие"
             view="secondary"
@@ -85,6 +89,7 @@ export function StageSessionControls({
 export function HeadStagePanel({ apartment, model, actorId, role, code }) {
   const [preview, setPreview] = useState(null);
   const [observed, setObserved] = useState({});
+  const readOnly = useCardReadOnly();
   const position = model.positionPolicy;
   const rules = model.workspace.headControls.find((p) => p.code === code);
   if (!rules) return null;
@@ -141,6 +146,12 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
                     : 'Сверка сохранена. Маркировка ещё не подтверждена.'}
                 </small>
               )}
+              {identity.verified && (
+                <Stamp
+                  registry={model.registry}
+                  item={recordStamp(apartment.headIdentityChecks?.[code])}
+                />
+              )}
             </div>
             <Checkbox
               label="Совпадают"
@@ -176,29 +187,31 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
                   <p>Ожидается: {check.expected}</p>
                   {check.result && (
                     <p>
-                      {check.passed ? 'Пройдено' : 'Не пройдено'} · {check.result.actorId} ·{' '}
-                      {check.result.at}
+                      {check.passed ? 'Пройдено' : 'Не пройдено'} ·{' '}
+                      <Stamp registry={model.registry} item={recordStamp(check.result)} />
                       <br />
                       Наблюдение: {check.result.observed}
                     </p>
                   )}
                   {check.reason && <BodyS>{check.reason}</BodyS>}
-                  <TextField
-                    aria-label={`Наблюдение ${check.id}`}
-                    value={observed[check.id] || ''}
-                    disabled={
-                      model.busy ||
-                      !model.workspace.stages.heads.allowedActions.includes('recordHeadCheck') ||
-                      Boolean(check.reason)
-                    }
-                    onChange={(event) => {
-                      setPreview(null);
-                      setObserved({ ...observed, [check.id]: event.target.value });
-                    }}
-                  />
+                  {!readOnly && (
+                    <TextField
+                      aria-label={`Наблюдение ${check.id}`}
+                      value={observed[check.id] || ''}
+                      disabled={
+                        model.busy ||
+                        !model.workspace.stages.heads.allowedActions.includes('recordHeadCheck') ||
+                        Boolean(check.reason)
+                      }
+                      onChange={(event) => {
+                        setPreview(null);
+                        setObserved({ ...observed, [check.id]: event.target.value });
+                      }}
+                    />
+                  )}
                   <div className="actions">
                     {[true, false].map((passed) => (
-                      <Button
+                      <CardButton
                         size="xs"
                         key={String(passed)}
                         text={passed ? 'Проверка пройдена' : 'Проверка не пройдена'}
@@ -238,7 +251,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
               ? `${position.code}: ${identity.binding.model}, S/N ${identity.binding.sn}`
               : `${position.code}: ${preview.request.passed ? 'Пройдено' : 'Не пройдено'}`}
           </BodyS>
-          <Button
+          <CardButton
             size="xs"
             view="accent"
             text={
@@ -252,7 +265,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
               else model.runApi((api) => api.recordHeadCheck(command.request));
             }}
           />
-          <Button
+          <CardButton
             size="xs"
             text="Отменить действие"
             view="secondary"

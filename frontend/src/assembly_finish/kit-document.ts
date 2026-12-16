@@ -49,7 +49,12 @@ export function objectOf(
 
 /** Имя сборщика из справочника людей ЛК; без справочника — идентификатор, а не выдуманное имя. */
 export function personName(state: CabinetState, id: string | null | undefined) {
-  const list = [...(state.people || []), ...(state.workers || []), ...workers];
+  const list = [
+    ...(state.people || []),
+    ...(state.workers || []),
+    ...(state.cardPeople || []),
+    ...workers,
+  ];
   return list.find((p) => p?.id === id)?.name || id || 'Не указан';
 }
 

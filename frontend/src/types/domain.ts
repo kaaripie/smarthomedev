@@ -831,6 +831,8 @@ export interface CabinetState {
   objects: CabinetObject[];
   people: Person[];
   workers?: Array<{ id: string; name: string }>;
+  /** Только проекция UI: ФИО исполнителей отметок карточки наладки (ответ рабочего места). */
+  cardPeople?: Array<{ id: string; name: string }>;
   shipments?: Shipment[];
   shipmentSequence?: number;
   /** Ключи идемпотентности отгрузок: `${actorId}:${key}` → id отгрузки. */

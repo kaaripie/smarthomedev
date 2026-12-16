@@ -11,7 +11,17 @@ import { captureReadyRecord } from '../archive/ready-record.ts';
 import { serviceStatuses } from '../shipments_service/service-status.ts';
 import { syncServiceMirror } from '../shipments_service/service-rules.ts';
 import { kitDocumentModel, sealModel } from '../assembly_finish/kit-document.ts';
-import { finishKit } from '../assembly_finish/projection.ts';
+import { finishFlowAdapterFrom, finishGate, finishKit } from '../assembly_finish/projection.ts';
+import { finishFlowAdapter } from '../api/device-pairing.ts';
+import {
+  completePacking,
+  emptyPacking,
+  recordDocument,
+  recordSealPdf,
+  setPackingCheck,
+  uploadPhoto,
+  type PackingState,
+} from '../assembly_finish/packing.ts';
 import {
   emptyFinalResults,
   finalCheckRows,
@@ -31,124 +41,140 @@ export function seedInstallerExamples(state: CabinetState) {
     !available.resident
   )
     delete available.worker;
-  for (const id of ['a3', 'a4', 'a5', 'a10', 'a9', 'a12']) {
-    const row = state.rows.find((item) => item.id === id);
-    if (!row?.snapshot?.positions?.length) continue;
-    // Учебные квартиры a3–a5, a9, a10 и a12 назначены наладчику в демо-сиде.
-    const worker = row.worker as string;
-    const at = row.readySnapshot?.at || '2026-11-14T08:00:00.000Z';
-    const ready = Boolean(row.sealed);
-    const manifest = assemblyManifest(row, state.templates);
-    row.assemblyStart = {
-      actorId: worker,
-      at,
-      revision: 0,
-      templateId: row.tpl,
-      templateVersion: row.version,
-      token: manifest.token,
-      items: manifest.items,
-      total: manifest.total,
-      confirmations: Object.fromEntries(preparationChecks.map((c) => [c.key, true])),
-      headPlan: headSystemPlan(row.snapshot),
-    };
-    if (!ready) row.phase = 'heads';
-    row.bound = {};
-    row.headBindings = {};
-    row.deviceBindings = {};
-    for (const [i, p] of row.snapshot.positions.entries()) {
-      if (!ready && i === row.snapshot.positions.length - 1) continue;
-      const deviceId = 'training-unit-' + row.number + '-' + p.code;
-      const info = {
-        deviceId,
-        model: p.model,
-        sn: 'LAB-' + row.number + '-' + String(i + 1).padStart(3, '0'),
+  for (const id of ['a3', 'a4', 'a5', 'a6', 'a7', 'a10', 'a9', 'a12']) {
+    const live = state.rows.find((item) => item.id === id);
+    if (!live?.snapshot?.positions?.length) continue;
+    // К13 (a9): сервис отгруженного комплекта идёт по живой строке, а снимок готовности –
+    // полная карточка опломбированного комплекта до сервиса (Р-05, Р-131).
+    const sealedCopy =
+      live.shipped && !live.sealed && live.readySnapshot
+        ? { ...structuredClone(live), sealed: true }
+        : null;
+    for (const row of sealedCopy ? [sealedCopy, live] : [live]) {
+      // Учебные квартиры a3–a7, a9, a10 и a12 назначены наладчику в демо-сиде; a6 (отгружен) и
+      // a7 (у жителя) – с полной карточкой в снимке готовности (Р-05).
+      const worker = row.worker as string;
+      const at = row.readySnapshot?.at || '2026-11-14T08:00:00.000Z';
+      const ready = Boolean(row.sealed);
+      const manifest = assemblyManifest(row, state.templates);
+      row.assemblyStart = {
+        actorId: worker,
+        at,
+        revision: 0,
+        templateId: row.tpl,
+        templateVersion: row.version,
+        token: manifest.token,
+        items: manifest.items,
+        total: manifest.total,
+        confirmations: Object.fromEntries(preparationChecks.map((c) => [c.key, true])),
+        headPlan: headSystemPlan(row.snapshot),
       };
-      row.bound[p.code] = deviceId;
-      if (p.type.startsWith('head-')) {
-        row.headBindings[p.code] = { ...info, status: 'confirmed' };
-        if (ready || (id === 'a4' && i === 0)) {
-          const { token } = headIdentityState(state, row, worker, p.code);
-          if (token) {
-            // Учебная запись стенда в той же форме, что пишут сверка и маркировка API ЛК.
-            const check: HeadIdentityRecord = {
-              code: p.code,
-              token,
-              actorId: worker,
-              at,
-              revision: 0,
-              templateId: row.tpl,
-              templateVersion: row.version,
-              deviceId: info.deviceId,
-              sn: info.sn,
-              model: info.model,
-            };
-            row.headIdentityChecks = { ...row.headIdentityChecks, [p.code]: check };
-            if (ready)
-              row.headMarkings = {
-                ...row.headMarkings,
-                [p.code]: {
-                  ...check,
-                  printed: true,
-                  deviceLabel: true,
-                  slotLabel: true,
-                  evidence: 'manual-application-confirmation',
-                },
-              };
-          }
-        }
-      } else {
-        row.deviceBindings[p.code] = {
-          ...info,
-          // Прибор (не головное) всегда подчинён Hn.
-          head: p.parent as string,
-          sessionId: 'training-' + row.number,
-          actorId: worker,
-          at,
-          revision: 0,
+      if (!ready) row.phase = 'heads';
+      row.bound = {};
+      row.headBindings = {};
+      row.deviceBindings = {};
+      for (const [i, p] of row.snapshot!.positions.entries()) {
+        if (!ready && i === row.snapshot!.positions.length - 1) continue;
+        const deviceId = 'training-unit-' + row.number + '-' + p.code;
+        const info = {
+          deviceId,
+          model: p.model,
+          sn: 'LAB-' + row.number + '-' + String(i + 1).padStart(3, '0'),
         };
-        const mark = { deviceId, actorId: worker, at, revision: 0 };
-        if (hasDeviceSettings(p))
-          row.deviceSettingsApplied = {
-            ...row.deviceSettingsApplied,
-            [p.code]: { ...mark, hash: settingsHash(p) },
-          };
-        const facts = (kinds: string[]) =>
-          Object.fromEntries(kinds.map((kind) => [kind, { ...mark }]));
-        if (ready || i === 2)
-          row.deviceChecks = {
-            ...row.deviceChecks,
-            [p.code]: facts(
-              ready ? ['functional', 'print', 'printok', 'device', 'slot', 'done'] : ['functional'],
-            ),
-          };
-        if (physicalChannels(p) > 1)
-          for (const ch of positionChannels(p)) {
-            if (ready || ch.index === 1)
-              row.deviceChecks = {
-                ...row.deviceChecks,
-                [p.code + '~' + ch.index]: facts(
-                  ready ? ['commands', 'event', 'functional', 'done'] : ['commands'],
-                ),
+        row.bound[p.code] = deviceId;
+        if (p.type.startsWith('head-')) {
+          row.headBindings[p.code] = { ...info, status: 'confirmed', by: worker, at };
+          if (ready || (id === 'a4' && i === 0)) {
+            const { token } = headIdentityState(state, row, worker, p.code);
+            if (token) {
+              // Учебная запись стенда в той же форме, что пишут сверка и маркировка API ЛК.
+              const check: HeadIdentityRecord = {
+                code: p.code,
+                token,
+                actorId: worker,
+                at,
+                revision: 0,
+                templateId: row.tpl,
+                templateVersion: row.version,
+                deviceId: info.deviceId,
+                sn: info.sn,
+                model: info.model,
               };
+              row.headIdentityChecks = { ...row.headIdentityChecks, [p.code]: check };
+              if (ready)
+                row.headMarkings = {
+                  ...row.headMarkings,
+                  [p.code]: {
+                    ...check,
+                    printed: true,
+                    deviceLabel: true,
+                    slotLabel: true,
+                    evidence: 'manual-application-confirmation',
+                  },
+                };
+            }
           }
+        } else {
+          row.deviceBindings[p.code] = {
+            ...info,
+            // Прибор (не головное) всегда подчинён Hn.
+            head: p.parent as string,
+            sessionId: 'training-' + row.number,
+            actorId: worker,
+            at,
+            revision: 0,
+          };
+          const mark = { deviceId, actorId: worker, at, revision: 0 };
+          if (hasDeviceSettings(p))
+            row.deviceSettingsApplied = {
+              ...row.deviceSettingsApplied,
+              [p.code]: { ...mark, hash: settingsHash(p) },
+            };
+          const facts = (kinds: string[]) =>
+            Object.fromEntries(kinds.map((kind) => [kind, { ...mark }]));
+          if (ready || i === 2)
+            row.deviceChecks = {
+              ...row.deviceChecks,
+              [p.code]: facts(
+                ready
+                  ? ['functional', 'print', 'printok', 'device', 'slot', 'done']
+                  : ['functional'],
+              ),
+            };
+          if (physicalChannels(p) > 1)
+            for (const ch of positionChannels(p)) {
+              if (ready || ch.index === 1)
+                row.deviceChecks = {
+                  ...row.deviceChecks,
+                  [p.code + '~' + ch.index]: facts(
+                    ready ? ['commands', 'event', 'functional', 'done'] : ['commands'],
+                  ),
+                };
+            }
+        }
+      }
+      if (ready) {
+        row.headStageHistory = [{ from: 'heads', to: 'devices', actorId: worker, at }];
+        row.deviceStageHistory = [{ from: 'devices', to: 'tests', actorId: worker, at }];
+        seedPassedFinalChecks(state, row, worker, at);
+        seedPacking(state, row, worker, at);
+        row.finishJournal = [
+          { at, text: 'Итоговые проверки завершены на учебном стенде' },
+          { at, text: 'Учебный комплект опломбирован' },
+        ];
+        row.readySnapshot = captureReadyRecord({
+          row,
+          at,
+          workerName: row.readySnapshot!.worker,
+          document: kitDocumentModel(state, row),
+          seal: sealModel(state, row),
+        });
+        // Р-131: учебный комплект хранит упаковку только в снимке готовности (карточка, Р-05);
+        // записи упаковки в строке нет – сервис завершается по снимку, пломба та же.
+        delete row.packing;
       }
     }
-    if (ready) {
-      row.headStageHistory = [{ from: 'heads', to: 'devices', actorId: worker, at }];
-      row.deviceStageHistory = [{ from: 'devices', to: 'tests', actorId: worker, at }];
-      seedPassedFinalChecks(state, row, worker, at);
-      row.finishJournal = [
-        { at, text: 'Итоговые проверки завершены на учебном стенде' },
-        { at, text: 'Учебный комплект опломбирован' },
-      ];
-      row.readySnapshot = captureReadyRecord({
-        row,
-        at,
-        workerName: row.readySnapshot!.worker,
-        document: kitDocumentModel(state, row),
-        seal: sealModel(state, row),
-      });
-    }
+    if (sealedCopy) live.readySnapshot = sealedCopy.readySnapshot;
   }
   seedFailedChannelCheck(state);
   seedPendingVersionDecision(state);
@@ -183,6 +209,46 @@ function seedPassedFinalChecks(state: CabinetState, row: Row, worker: string, at
   ];
 }
 
+/**
+ * Р-05: упаковка учебного комплекта теми же правилами, что команды «Упаковки»: фото, документ,
+ * пломба, отметки с исполнителем и временем. Бинаря фото в демо нет – только метаданные.
+ */
+function seedPacking(state: CabinetState, row: Row, worker: string, at: string) {
+  const keep = {
+    sealed: row.sealed,
+    shipped: row.shipped,
+    resident: row.resident,
+    phase: row.phase,
+  };
+  Object.assign(row, { sealed: false, shipped: false, resident: false, phase: 'packing' });
+  try {
+    // Сеанс работы в сиде не открыт: этап упаковки активен только для этой записи.
+    const gate = {
+      ...finishGate(state, row, worker, finishFlowAdapterFrom(finishFlowAdapter)).gate,
+      active: true,
+      sealed: false,
+    };
+    const ctx = { actor: worker, now: at };
+    const photo = { name: 'demo.jpg', type: 'image/jpeg', size: 1, takenAt: at, ref: null };
+    let p: PackingState = { ...emptyPacking(), artifacts: { signature: gate.signature } };
+    const step = (out: { packing: PackingState }) => (p = out.packing);
+    for (const { code } of gate.positions) step(uploadPhoto(p, 'devices', code, photo, gate, ctx));
+    step(setPackingCheck(p, 'pack0', true, gate, ctx));
+    step(recordDocument(p, gate, ctx, row.number));
+    step(setPackingCheck(p, 'pack1', true, gate, ctx));
+    step(uploadPhoto(p, 'box', '', photo, gate, ctx));
+    step(setPackingCheck(p, 'pack3', true, gate, ctx));
+    step(recordSealPdf(p, gate, ctx, row.number));
+    step(setPackingCheck(p, 'sealreceived', true, gate, ctx));
+    step(setPackingCheck(p, 'sealglue', true, gate, ctx));
+    step(uploadPhoto(p, 'sealed', '', photo, gate, ctx));
+    step(completePacking(p, gate, ctx));
+    row.packing = p;
+  } finally {
+    Object.assign(row, keep);
+  }
+}
+
 /** Начало работ, как его записывает startAssembly: манифест, подтверждения, план головных. */
 function startedBy(state: CabinetState, row: Row, at: string) {
   const manifest = assemblyManifest(row, state.templates);
@@ -209,7 +275,14 @@ function headsDone(state: CabinetState, row: Row, at: string, sn: (i: number) =>
     if (!p.type.startsWith('head-')) continue;
     const deviceId = `unit-${row.number}-${p.code}`;
     row.bound[p.code] = deviceId;
-    row.headBindings[p.code] = { deviceId, model: p.model, sn: sn(i), status: 'confirmed' };
+    row.headBindings[p.code] = {
+      deviceId,
+      model: p.model,
+      sn: sn(i),
+      status: 'confirmed',
+      by: worker,
+      at,
+    };
     const { token } = headIdentityState(state, row, worker, p.code);
     if (!token) continue;
     row.headIdentityChecks = {

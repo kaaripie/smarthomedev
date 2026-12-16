@@ -3,7 +3,8 @@ import { Button } from '@salutejs/sdds-serv';
 import { useCabinetNotify } from '../notify.jsx';
 import { downloadBlob, kitDocumentPdfBlob, sealPdfBlob } from '../assembly_finish/kit-pdf.ts';
 
-export function FrozenDocuments({ workspace, readArchive }) {
+/** Выгрузка документов снимка готовности; kind ограничивает одним документом. */
+export function FrozenDocuments({ workspace, readArchive, kind: only = '' }) {
   const notify = useCabinetNotify(),
     [busy, setBusy] = useState(false),
     live = useRef(false);
@@ -48,7 +49,7 @@ export function FrozenDocuments({ workspace, readArchive }) {
   const actions = workspace.stages.packing.allowedActions;
   return (
     <div className="actions">
-      {actions.includes('downloadKit') && (
+      {actions.includes('downloadKit') && only !== 'seal' && (
         <Button
           size="xs"
           view="secondary"
@@ -57,7 +58,7 @@ export function FrozenDocuments({ workspace, readArchive }) {
           onClick={() => download('document')}
         />
       )}
-      {actions.includes('downloadSeal') && (
+      {actions.includes('downloadSeal') && only !== 'document' && (
         <Button
           size="xs"
           view="secondary"

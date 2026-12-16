@@ -5,7 +5,7 @@ import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplicationApi } from '../api/application.ts';
-import { initialRegistryState } from '../demo/initial-state.ts';
+import { freshCabinetState, initialRegistryState } from '../demo/initial-state.ts';
 import { createDemoStore } from '../api/demo.ts';
 import { serviceInviteBlocker } from './service-rules.ts';
 import { createServiceRequestService } from './service-api.ts';
@@ -101,7 +101,8 @@ test('сид нового демо: завершённый SRV-101 и начат
 test('«Вернуть в работу» К9 → сервис сразу в работе, без «Упаковки»; Р-131 (общий лимит); закрытие fail closed', async () => {
   const { api, as, storage } = await setup();
   const a6 = () => storage.state().rows.find((row) => row.id === 'a6');
-  const seeded = initialRegistryState().rows.find((row) => row.id === 'a6');
+  // Сид хранилища демо – с учебными примерами (снимок готовности с карточкой, Р-05).
+  const seeded = freshCabinetState().rows.find((row) => row.id === 'a6');
   const packing = JSON.stringify(seeded.packing);
   const ready = JSON.stringify(seeded.readySnapshot);
   // Застройщик и наладчик не начинают сервис.

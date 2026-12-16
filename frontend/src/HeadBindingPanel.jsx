@@ -5,7 +5,10 @@ import { installerTools } from './installer-tools.ts';
 // speakerBindingHTML, flowHubCards, flowHeadWrong). Только через API ЛК; действия УД в демо
 // явно эмулируются («Тест прототипа», «эмулировать успешную привязку»).
 import React, { useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Spinner, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Spinner, TextField } from '@salutejs/sdds-serv';
+import { CardButton, useCardReadOnly } from './card-readonly.jsx';
+import { Stamp } from './assembly_finish/ui-common.jsx';
+import { deviceModel } from './api/device-models.ts';
 import {
   HEAD_BINDING_TEXT as T,
   accountMissing,
@@ -26,6 +29,40 @@ export function headBadge(view, done) {
 
 const refocus = new Set();
 
+/** Р-05: та же отметка шага «Поиск устройства» в карточке только для чтения – из строки карточки. */
+function HeadBindingRecord({ apartment, model, code }) {
+  const binding = apartment.headBindings?.[code];
+  const bound = binding?.status === 'confirmed' && apartment.bound?.[code] === binding.deviceId;
+  return (
+    <section className="head-binding" aria-label={`${T.search} ${code}`}>
+      <div className="head-binding-title">
+        <h4>1. {T.search}</h4>
+      </div>
+      {bound ? (
+        <div
+          className="head-result"
+          role="status"
+          aria-label={`Подключено: ${deviceModel(binding.model).name}`}
+        >
+          <div>
+            <b>✓ {deviceModel(binding.model).name}</b>
+            <br />
+            S/N: <span className="code">{binding.sn}</span> · Device ID:{' '}
+            <span className="code">{binding.deviceId}</span>
+            <br />
+            <Stamp
+              registry={model.registry}
+              item={{ by: binding.by || binding.actorId, at: binding.at }}
+            />
+          </div>
+        </div>
+      ) : (
+        <BodyS>Устройство не привязано.</BodyS>
+      )}
+    </section>
+  );
+}
+
 export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
   const revision = model.registry.revision;
   const [loaded, setLoaded] = useState(null);
@@ -39,7 +76,9 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
 
   // Привязку выполняет только наладчик; остальные роли видят карточку только для чтения
   // (сверка ниже показывает модель и S/N) и не запрашивают рабочее состояние стенда.
-  const worker = role === 'tech' || Boolean(model.positionPolicy?.allowedActions?.length);
+  const readOnly = useCardReadOnly();
+  const worker =
+    !readOnly && (role === 'tech' || Boolean(model.positionPolicy?.allowedActions?.length));
   useEffect(() => {
     let alive = true;
     setFailure('');
@@ -75,7 +114,7 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
     field.current.focus();
     field.current.select?.();
   }, [editable, rowId, code]);
-  if (!worker) return null;
+  if (!worker) return <HeadBindingRecord apartment={apartment} model={model} code={code} />;
   if (failure) return <NegativeNotice text={failure} />;
   if (!view) return <BodyS>Загрузка состояния привязки…</BodyS>;
   if (!view.kind) return view.reason ? <BodyS>{view.reason}</BodyS> : null;
@@ -226,7 +265,13 @@ function SpeakerSteps({
           {first ? (
             <span className="speaker-stage-done">{T.done}</span>
           ) : (
-            <Button view="secondary" text={T.done} size="xs" disabled={!enabled} onClick={onApp} />
+            <CardButton
+              view="secondary"
+              text={T.done}
+              size="xs"
+              disabled={!enabled}
+              onClick={onApp}
+            />
           )}
         </div>
       </li>
@@ -250,7 +295,7 @@ function SpeakerSteps({
             onChange={(event) => setSerial(event.target.value)}
           />
           {second ? (
-            <Button
+            <CardButton
               text={T.wrongDevice}
               view="clear"
               size="xs"
@@ -258,7 +303,7 @@ function SpeakerSteps({
               onClick={onReopen}
             />
           ) : (
-            <Button
+            <CardButton
               view="secondary"
               text={T.done}
               size="xs"
@@ -288,7 +333,7 @@ function SpeakerSteps({
             </small>
             {demoBuild && view.demo && (
               <div className="speaker-emulation">
-                <Button
+                <CardButton
                   text={T.speakerEmulate}
                   view="clear"
                   size="xs"
@@ -319,7 +364,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             <small>{hub.registered ? hub.email : accountMissing(hub.actorName)}</small>
           </div>
           {!hub.registered && demoBuild && view.demo && (
-            <Button
+            <CardButton
               view="secondary"
               text={T.register}
               size="xs"
@@ -337,7 +382,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
             </small>
           </div>
           {hub.registered && !hub.home && demoBuild && view.demo && (
-            <Button
+            <CardButton
               view="secondary"
               text={T.createHome}
               size="xs"
@@ -371,7 +416,7 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
                     S/N: <span className="code">{item.sn}</span> · Device ID:{' '}
                     <span className="code">{item.deviceId}</span>
                   </div>
-                  <Button
+                  <CardButton
                     view="secondary"
                     text={T.use}
                     size="xs"
@@ -388,12 +433,12 @@ function HubSteps({ view, enabled, busy, onRegister, onCreateHome, onUse, onEmul
       {busy && (
         <div className="flow-row">
           <span role="status">{T.hubSearching}</span>
-          <Button text={T.stop} view="secondary" size="xs" onClick={onStop} />
+          <CardButton text={T.stop} view="secondary" size="xs" onClick={onStop} />
         </div>
       )}
       {demoBuild && view.demo && (
         <div className="proto-test">
-          <Button
+          <CardButton
             className="hub-emulation-action"
             text={busy ? T.hubEmulateBusy : T.hubEmulate}
             view="secondary"

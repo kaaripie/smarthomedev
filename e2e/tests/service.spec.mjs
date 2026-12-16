@@ -133,7 +133,8 @@ test('Р-131: инженер возвращает К9 в сервис без «�
   test.setTimeout(180000);
   const errors = await start(page);
   // Чистый демо-старт ещё не записал хранилище: эталон К9 – исходный сид.
-  const shipped = (await stored(page))?.rows.find((r) => r.id === 'a12') ??
+  const shipped =
+    (await stored(page))?.rows.find((r) => r.id === 'a12') ??
     unpackStoredKitState(freshCabinetState()).rows.find((r) => r.id === 'a12');
   expect([shipped.kitStatus, shipped.sealed]).toEqual(['K9', true]);
 
@@ -204,9 +205,9 @@ test('Р-131: инженер возвращает К9 в сервис без «�
 
   // Застройщик видит статус, но не действия.
   card = await openApartment(page, 'РП застройщика');
-  await expect(card.getByRole('button', { name: /Отозвать|Отклонить|заявк|Передать в сервис/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    card.getByRole('button', { name: /Отозвать|Отклонить|заявк|Передать в сервис/ }),
+  ).toHaveCount(0);
   await expect(button(card, 'Завершить сервис')).toHaveCount(0);
   await closeApartment(card);
 
@@ -223,7 +224,19 @@ test('Р-131: инженер возвращает К9 в сервис без «�
   // После проверки упаковка не повторяется: шаг «Упаковка» – «Не требуется».
   await expect(card.locator('#stage-status-packing')).toHaveText('Не требуется');
   await expect(card).toContainText('повторная упаковка не требуется, пломба и фото прежние');
-  await expect(card.getByRole('region', { name: 'Пломба комплекта' })).toHaveCount(0);
+  // Р-05: карточка полная – «Упаковка» показывает прежние пломбу и фото только для чтения.
+  await stageTab(card, 'Упаковка').click();
+  await expect(card.getByRole('region', { name: 'Пломба комплекта' })).toBeVisible();
+  expect(
+    await card
+      .locator('#assembly-content')
+      .getByRole('button')
+      .evaluateAll((items) =>
+        items
+          .map((el) => el.textContent.trim())
+          .filter((name) => !['Скачать документацию', 'Скачать PDF пломбы'].includes(name)),
+      ),
+  ).toEqual([]);
   await shot(page, info, 'service-checks-passed.png');
   await finish.click();
   const complete = modal(page, 'Завершить сервис SRV-104');
@@ -274,7 +287,8 @@ test('Р-72: сервис 303 приостанавливает приглаше�
   expect(term).toBeTruthy();
   await button(page, 'Закрыть').click();
   const resident = await context.newPage();
-  const state = (np) => expect(resident.locator('.resident-card')).toHaveAttribute('data-state', np);
+  const state = (np) =>
+    expect(resident.locator('.resident-card')).toHaveAttribute('data-state', np);
   await resident.goto('/' + link.slice(link.indexOf('#')));
   await state('NP-30');
 
@@ -285,9 +299,7 @@ test('Р-72: сервис 303 приостанавливает приглаше�
   await closeApartment(card);
   await resident.reload();
   await state('NP-20');
-  await expect(
-    resident.getByText(/срок его действия не продлевается/).first(),
-  ).toBeVisible();
+  await expect(resident.getByText(/срок его действия не продлевается/).first()).toBeVisible();
   // Уведомление выезжает с анимацией – снимок после её окончания.
   await resident.waitForTimeout(800);
   await shot(resident, info, 'service-resident-paused.png');
@@ -346,10 +358,7 @@ test('Р-132: «Заменить устройство» головного не�
     .click();
   const s1 = card.getByRole('region', { name: 'Позиция S1', exact: true });
   await button(s1, 'Заменить устройство').click();
-  await button(
-    modal(page, 'Заменить устройство S1?'),
-    'Отключить устройство',
-  ).click();
+  await button(modal(page, 'Заменить устройство S1?'), 'Отключить устройство').click();
   await expect.poll(async () => (await rowOf(page)).bound.S1).toBeUndefined();
 
   await stageTab(card, 'Головные устройства').click();

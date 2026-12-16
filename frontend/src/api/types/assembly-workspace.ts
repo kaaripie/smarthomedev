@@ -1,3 +1,4 @@
+import type { CardState } from '../../archive/ready-record.ts';
 import type { SessionBlocker } from '../session-blockers.ts';
 // DTO рабочего пространства квартиры: ответ getApartmentWorkspace
 // (POST /api/cabinet/v1/apartments/workspace). Поля и допустимые значения выведены из
@@ -57,20 +58,6 @@ export type WorkspaceStageAction<K extends WorkspaceStageKey = WorkspaceStageKey
 export interface WorkspaceAccess<A extends string> {
   allowedActions: A[];
   blockers: Partial<Record<A, string>>;
-}
-
-export interface WorkspaceDevice {
-  name: string;
-  room: string;
-}
-
-/** Рецепт проверки сценария (итоговые проверки). */
-export interface WorkspaceRecipe {
-  issuesText: string;
-  orBetweenBlocks: boolean;
-  nonDevice: Array<{ label: string; value: string }>;
-  groups: Array<Array<{ device: WorkspaceDevice | null; event: string }>>;
-  actions: Array<{ target: WorkspaceDevice | null; detail: string }>;
 }
 
 export interface WorkspaceHeadCheck {
@@ -152,15 +139,6 @@ export type WorkspaceStage<K extends WorkspaceStageKey = WorkspaceStageKey> = {
   complete: boolean;
 } & WorkspaceAccess<WorkspaceStageAction<K>>;
 
-export interface WorkspaceCheck {
-  key: string;
-  name: string;
-  description: string;
-  scenario: boolean;
-  recipe: WorkspaceRecipe | null;
-  status: 'passed' | 'failed' | 'pending';
-}
-
 export interface WorkspaceNode {
   code: string;
   channel: string;
@@ -197,11 +175,6 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   current: WorkspaceStageKey;
   stages: { [K in WorkspaceStageKey]: WorkspaceStage<K> };
   positions: WorkspacePosition[];
-  checks: WorkspaceCheck[];
-  packing: Array<{ key: string; name: string; checked: boolean }>;
-  events: Array<{ at: string | null; text: string }>;
-  history: Array<{ at: string | null; text: string }>;
-  responsible: string;
   /** Р-130: показать «Вернуть в работу» (К5 до отгрузки, admin/rp/engineer интегратора). */
   returnPanel: boolean;
   pauseOther: { rowId: string; number: string } | null;
@@ -214,6 +187,11 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   /** «Возврат в работу» / «Сервис»: причина для назначенного наладчика; null — уведомления нет. */
   returnNotice: { kind: 'assembly' | 'service'; reason: string; stage: string } | null;
   nodes: WorkspaceNode[];
+  /**
+   * Р-05: состояние шагов наладки для той же полной карточки – из снимка готовности
+   * (опломбирован, отгружен, у жителя) или из строки. people – ФИО исполнителей отметок.
+   */
+  card: { row: CardState; people: Array<{ id: string; name: string }> };
 }
 
 export interface WorkspaceWorkBasis {

@@ -1,6 +1,7 @@
 import { NegativeNotice } from './notify.jsx';
 import React, { useRef, useState } from 'react';
-import { BodyS, Button } from '@salutejs/sdds-serv';
+import { BodyS } from '@salutejs/sdds-serv';
+import { CardButton } from './card-readonly.jsx';
 import { createHeadLabelDraft, isCurrentHeadLabelDraft } from './head-label-document.ts';
 
 export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
@@ -20,7 +21,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
   const blocked = model.busy || !context.canWork;
   return (
     <section aria-label={`Печать этикеток ${code}`}>
-      <Button
+      <CardButton
         view="secondary"
         size="xs"
         text="Напечатать наклейки"
@@ -55,7 +56,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
             onLoad={() => setLoaded(true)}
           />
           <div className="actions">
-            <Button
+            <CardButton
               view="secondary"
               size="xs"
               text="Печатать пару этикеток"
@@ -71,7 +72,7 @@ export function HeadLabelPrint({ apartment, model, actorId, code, view }) {
                 }
               }}
             />
-            <Button
+            <CardButton
               size="xs"
               text="Закрыть макет"
               view="secondary"

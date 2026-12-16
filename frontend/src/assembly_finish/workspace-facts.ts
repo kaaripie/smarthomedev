@@ -4,7 +4,7 @@ import { currentResults, finishKit, scenarioModel } from './projection.ts';
 import { finalChecksView } from './final-checks.ts';
 import { LABELS, type PackingPhoto, type PackingState } from './packing.ts';
 
-function recipe(snapshot: ScenarioTemplate, scenario: ScenarioInput | undefined) {
+export function scenarioRecipe(snapshot: ScenarioTemplate, scenario: ScenarioInput | undefined) {
   if (!scenario) return null;
   const r = scenarioModel().scenarioRecipeView(snapshot, scenario);
   const name = (d: { name?: string; room?: string } | null) =>
@@ -43,7 +43,7 @@ export function workspaceFacts(state: CabinetState, row: Row) {
       key: r.key,
       name: r.name,
       description: r.description || '',
-      recipe: recipe(kit!.snapshot, r.scenario),
+      recipe: scenarioRecipe(kit!.snapshot, r.scenario),
       scenario: r.kind === 'scenario' || r.kind === 'local-scenario',
       status: (r.checked ? 'passed' : r.failure ? 'failed' : 'pending') as
         | 'passed'

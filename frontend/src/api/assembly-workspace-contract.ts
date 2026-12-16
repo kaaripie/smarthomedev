@@ -1,4 +1,5 @@
 import type { ApartmentWorkspace, ApartmentWorkspaceRequest } from './types/assembly-workspace.ts';
+import { CARD_FIELDS } from '../archive/ready-record.ts';
 
 type Test = (v: unknown) => boolean;
 type Fields = Record<string, Test>;
@@ -19,16 +20,6 @@ const shape =
     Object.entries(fields).every(([key, test]) => Object.hasOwn(v, key) && test(v[key]));
 const stageKeys = ['preparation', 'heads', 'devices', 'tests', 'packing'];
 const stageKey: Test = (v) => stageKeys.includes(v as string);
-const device: Test = (v) => v === null || shape({ name: string, room: string })(v);
-const recipe: Test = (v) =>
-  v === null ||
-  shape({
-    issuesText: string,
-    orBetweenBlocks: bool,
-    nonDevice: array(shape({ label: string, value: string })),
-    groups: array(array(shape({ device, event: string }))),
-    actions: array(shape({ target: device, detail: string })),
-  })(v);
 const access = (names: string[]): Fields => ({
   allowedActions: (v) =>
     Array.isArray(v) && new Set(v).size === v.length && v.every((k) => names.includes(k)),
@@ -101,7 +92,14 @@ const stageAccess: Record<string, string[]> = {
   tests: ['checkKit', 'repeatFinalChecks'],
   packing: ['packKit', 'downloadKit', 'downloadSeal'],
 };
+// Р-05: шаги наладки для полной карточки – только поля CARD_FIELDS (без токенов операций).
+const card = shape({
+  row: (v) =>
+    object(v) && Object.keys(v).every((k) => (CARD_FIELDS as readonly string[]).includes(k)),
+  people: array(shape({ id: string, name: string })),
+});
 const envelope = shape({
+  card,
   photos: array(
     shape({
       kind: (v) => ['devices', 'box', 'sealed'].includes(v as string),
@@ -199,20 +197,6 @@ const envelope = shape({
       ...access(positionAccess),
     }),
   ),
-  checks: array(
-    shape({
-      key: string,
-      name: string,
-      description: string,
-      scenario: bool,
-      recipe,
-      status: (v) => ['passed', 'failed', 'pending'].includes(v as string),
-    }),
-  ),
-  packing: array(shape({ key: string, name: string, checked: bool })),
-  events: array(shape({ at: (v) => v === null || string(v), text: string })),
-  history: array(shape({ at: (v) => v === null || string(v), text: string })),
-  responsible: string,
   returnPanel: bool,
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
   resumeBlocker: (v) => v === null || blocker(v),
@@ -268,19 +252,11 @@ export function workspaceMatches(
   if ((dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) && dto.photos.length)
     return false;
   const readonly = dto.source !== 'live' || ['dev', 'manager'].includes(session.role);
-  if (
-    ['dev', 'manager'].includes(session.role) &&
-    (dto.externalId || dto.history.length || dto.returnPanel)
-  )
+  if (['dev', 'manager'].includes(session.role) && (dto.externalId || dto.returnPanel))
     return false;
-  if (
-    readonly &&
-    (dto.pauseOther !== null ||
-      dto.headControls.length ||
-      dto.deviceControls.length ||
-      dto.finishControls)
-  )
-    return false;
+  // Р-05: карточка только для чтения – та же полная карточка: признаки этапов (controls)
+  // приходят, но ни одного разрешённого действия.
+  if (readonly && dto.pauseOther !== null) return false;
   if (
     readonly &&
     (dto.positions.some((p) => p.allowedActions.length) ||

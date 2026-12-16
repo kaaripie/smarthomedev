@@ -60,7 +60,8 @@ test('capture clones facts at sealing without copying invitation, pairing or pho
 test('read-only archive survives template and membership edits; removal of reader revokes read', async () => {
   const { api, store, map } = setup();
   const before = await api.getApartmentArchive(request);
-  assert.equal(before.ready.positions.length, 2);
+  // Р-05: снимок a7 записан при упаковке полной карточки – все позиции шаблона.
+  assert.equal(before.ready.positions.length, 5);
   assert.ok(before.ready.document.fileName.endsWith('.pdf'));
   const state = store.read();
   state.templates[0].name = 'Переименовано';

@@ -1,7 +1,10 @@
 import { NegativeNotice } from './notify.jsx';
 import { notifyFailure } from './notice-channel.ts';
+import { stampText } from './assembly_finish/ui-common.jsx';
+import { formatCompactDate } from './cabinet-dates.ts';
 import React, { useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Checkbox, Table, TextField } from '@salutejs/sdds-serv';
+import { CardButton } from './card-readonly.jsx';
 import { CHECK_TEXT, OPERATION_TEXT } from './api/device-checks.ts';
 import { createDeviceLabelHtml } from './device-label-document.ts';
 import { DangerButton } from './DangerButton.jsx';
@@ -41,13 +44,8 @@ export function DeviceCheckSteps({
   const revision = model.registry.revision;
   const base = { role, actorId, rowId: apartment.id, code: position.code };
   const busy = model.busy;
-  const workers = model.registry.workers || [];
   const stamp = (item) =>
-    item
-      ? `${workers.find((w) => w.id === item.actorId)?.name || item.actorId || '—'} · ${new Date(
-          item.at,
-        ).toLocaleString('ru-RU')}`
-      : '';
+    item ? stampText(model.registry, { by: item.actorId, at: item.at }) : '';
   const run = (operation) => model.runApi((api) => operation(api, revision));
   const setCheck = (kind, value, extra = {}) =>
     run((api, expectedRevision) =>
@@ -85,7 +83,7 @@ export function DeviceCheckSteps({
           <>
             {check.operation?.status === 'unknown' && (
               <div className="flow-actions">
-                <Button
+                <CardButton
                   text="Обновить данные позиции"
                   size="xs"
                   view="secondary"
@@ -100,7 +98,7 @@ export function DeviceCheckSteps({
             )}
             {check.settings.stale && <NegativeNotice text={CHECK_TEXT.staleSettings} />}
             {!check.settings.unresolved && (
-              <Button
+              <CardButton
                 text={CHECK_TEXT.applySettings}
                 view="accent"
                 size="xs"
@@ -131,7 +129,7 @@ export function DeviceCheckSteps({
         <p className="flow-success">{CHECK_TEXT.sharedLabelsDone}</p>
       ) : (
         <div className="installer-mark-actions">
-          <Button
+          <CardButton
             text={CHECK_TEXT.print}
             size="xs"
             view="secondary"
@@ -195,7 +193,7 @@ export function DeviceCheckSteps({
       {!check.multi && <BodyS>{CHECK_TEXT.printNote}</BodyS>}
 
       <div className="actions">
-        <Button
+        <CardButton
           size="xs"
           text={CHECK_TEXT.print}
           view="secondary"
@@ -215,7 +213,7 @@ export function DeviceCheckSteps({
             );
           }}
         />
-        <Button size="xs" text="Отмена" view="secondary" onClick={() => setPrinting(false)} />
+        <CardButton size="xs" text="Отмена" view="secondary" onClick={() => setPrinting(false)} />
       </div>
     </section>
   );
@@ -245,7 +243,7 @@ export function DeviceCheckSteps({
                   ['on', 'Включить'],
                   ['off', 'Выключить'],
                 ].map(([command, label]) => (
-                  <Button
+                  <CardButton
                     key={command}
                     text={label}
                     size="xs"
@@ -265,7 +263,7 @@ export function DeviceCheckSteps({
               {check.fresh ? (
                 <>
                   <strong>{check.fresh.detail}</strong>{' '}
-                  <time>{new Date(check.fresh.at).toLocaleString('ru-RU')}</time>
+                  <time>{formatCompactDate(check.fresh.at)}</time>
                 </>
               ) : (
                 <span>{CHECK_TEXT.noEvents}</span>
@@ -302,7 +300,7 @@ export function DeviceCheckSteps({
               <div className="notice-warn" role="note">
                 <p>Не пройдена проверка: {ch.label}</p>
                 <p>{ch.failure.observed}</p>
-                <Button
+                <CardButton
                   text={CHECK_TEXT.retry}
                   size="xs"
                   view="secondary"
@@ -322,7 +320,7 @@ export function DeviceCheckSteps({
                   ['on', 'Включить'],
                   ['off', 'Выключить'],
                 ].map(([command, label]) => (
-                  <Button
+                  <CardButton
                     key={command}
                     text={label}
                     size="xs"
@@ -363,13 +361,13 @@ export function DeviceCheckSteps({
                   <span>
                     {ch.fresh.detail} · {ch.label}
                   </span>{' '}
-                  <time>{new Date(ch.fresh.at).toLocaleString('ru-RU')}</time>
+                  <time>{formatCompactDate(ch.fresh.at)}</time>
                 </>
               ) : (
                 <span>{CHECK_TEXT.noChannelEvent}</span>
               )}
             </div>
-            <Button
+            <CardButton
               text={CHECK_TEXT.mismatch}
               size="xs"
               view="clear"
@@ -407,7 +405,7 @@ export function DeviceCheckSteps({
                       );
                     }}
                   />
-                  <Button
+                  <CardButton
                     size="xs"
                     text="Отмена"
                     view="secondary"

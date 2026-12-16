@@ -48,6 +48,65 @@ export interface ReadyRecordInput {
 
 export type ReadyRecord = ReturnType<typeof captureReadyRecord>;
 
+/**
+ * Р-05: состояние шагов наладки на момент пломбы – та же полная карточка, только для чтения.
+ * Отметки шагов, проверки и позиции с исполнителем и временем. Не входят: токены операций и
+ * поиска (deviceOperation, headBindingFlow, uiTokens), рабочие сеансы и ссылки на бинарь фото.
+ */
+export const CARD_FIELDS = Object.freeze([
+  // Признак пломбы нужен этапу «Упаковка»: та же проекция, что у живой карточки.
+  'sealed',
+  'tpl',
+  'version',
+  'worker',
+  'snapshot',
+  'assemblyStart',
+  'bound',
+  'headBindings',
+  'headIdentityChecks',
+  'headMarkings',
+  'headCheckResults',
+  'headCheckHistory',
+  'deviceBindings',
+  'deviceChecks',
+  'deviceEvidence',
+  'deviceFailures',
+  'deviceSettingsApplied',
+  'deviceSettingsUnknown',
+  'pairingExtras',
+  'pairingHistory',
+  'physicalIdentities',
+  'identity',
+  'scenario',
+  'checks',
+  'finalChecks',
+  'packing',
+  'headStageHistory',
+  'deviceStageHistory',
+  'finishHistory',
+] as const satisfies ReadonlyArray<keyof Row>);
+
+export type CardState = Partial<Pick<Row, (typeof CARD_FIELDS)[number]>>;
+
+/** Копия шагов наладки строки (CARD_FIELDS); у фото упаковки – без ссылки на бинарь. */
+export function cardState(row: Row): CardState {
+  const out = Object.fromEntries(
+    CARD_FIELDS.filter((key) => row[key] !== undefined).map((key) => [key, copy(row[key])]),
+  ) as CardState;
+  // Ссылки на бинарь фото и служебные токены привязок в карточку не попадают.
+  const strip = (value: unknown, key: string): void => {
+    if (!value || typeof value !== 'object') return;
+    delete (value as Record<string, unknown>)[key];
+    Object.values(value as Record<string, unknown>).forEach((item) => strip(item, key));
+  };
+  strip(out.packing?.photos, 'ref');
+  for (const field of ['headBindings', 'deviceBindings'] as const)
+    Object.values((out[field] as Record<string, unknown> | undefined) || {}).forEach((b) =>
+      strip(b, 'token'),
+    );
+  return out;
+}
+
 export function captureReadyRecord({
   row,
   at,
@@ -83,5 +142,6 @@ export function captureReadyRecord({
       })),
     document: document || null,
     seal: seal || null,
+    card: cardState(row),
   });
 }

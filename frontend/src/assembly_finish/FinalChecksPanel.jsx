@@ -1,6 +1,10 @@
 import { ScenarioRecipe } from './ScenarioRecipe.jsx';
+import { formatCompactDate } from '../cabinet-dates.ts';
+import { scenarioRecipe } from './workspace-facts.ts';
+import { finishKit } from './projection.ts';
 import React, { useState } from 'react';
-import { BodyS, Button, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
+import { BodyS, Checkbox, TextArea, TextField } from '@salutejs/sdds-serv';
+import { CardButton } from '../card-readonly.jsx';
 import { FINAL_TEXT } from '../scenarios/texts.ts';
 import { Blockers, commandBase, finishView, Reason, Stamp } from './ui-common.jsx';
 import { DangerButton } from '../DangerButton.jsx';
@@ -34,6 +38,7 @@ function sectionHeading(rows, i, view) {
  */
 export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
   const view = finishView(model, apartment, actorId, flow);
+  const kit = finishKit(model.registry, apartment);
   const [count, setCount] = useState(null);
   const [negative, setNegative] = useState(null);
   const [repeat, setRepeat] = useState(false);
@@ -50,7 +55,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
       <div className="finish-row-spread">
         <h2>Проверка комплекта на стенде</h2>
         {tests.done ? (
-          <Button
+          <CardButton
             size="s"
             text="Повторить итоговые проверки"
             view="secondary"
@@ -80,7 +85,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                 run((api) => api.repeatFinalChecks(base()));
               }}
             />
-            <Button size="s" text="Отмена" view="secondary" onClick={() => setRepeat(false)} />
+            <CardButton size="s" text="Отмена" view="secondary" onClick={() => setRepeat(false)} />
           </div>
         </section>
       )}
@@ -90,10 +95,10 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
       )}
       {tests.noScenarios && <p className="muted">{FINAL_TEXT.noScenarios}</p>}
       {tests.rows.map((row, i) => {
-        const recipe = model.workspace.checks.find((c) => c.key === row.key)?.recipe;
+        const recipe = kit && row.scenario ? scenarioRecipe(kit.snapshot, row.scenario) : null;
         const f = row.failure;
         // Отмеченное несоответствие – в стиле опасного действия, иначе обычная вторичная кнопка.
-        const FaultButton = f ? DangerButton : Button;
+        const FaultButton = f ? DangerButton : CardButton;
         const yes = row.checked;
         const canConfirm = row.allowed && row.requirementMet && !f && !model.busy;
         return (
@@ -142,8 +147,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                 {recipe && <ScenarioRecipe recipe={recipe} />}
                 {row.run && (
                   <small className="final-run">
-                    Запуск отмечен {new Date(row.run.at).toLocaleString('ru-RU')}. Подтвердите
-                    результат на стенде.
+                    Запуск отмечен {formatCompactDate(row.run.at)}. Подтвердите результат на стенде.
                   </small>
                 )}
                 {row.kind === 'scenario' && capability === 'unavailable' && !yes && !row.run && (
@@ -152,7 +156,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
               </div>
               <div className="flow-quality-actions">
                 {row.kind === 'scenario' && (
-                  <Button
+                  <CardButton
                     size="s"
                     view="secondary"
                     text={running === row.key ? 'Запускается…' : 'Запустить'}
@@ -193,25 +197,28 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     {yes && <Stamp registry={model.registry} item={row.confirmation} />}
                   </div>
                 ) : (
-                  <Button
-                    size="s"
-                    text={yes ? '✓ Подтверждено' : 'Подтвердить'}
-                    view={
-                      row ===
-                        tests.rows.find(
-                          (r) => !r.checked && r.allowed && r.requirementMet && !r.failure,
-                        ) &&
-                      !negative &&
-                      !repeat
-                        ? 'accent'
-                        : 'secondary'
-                    }
-                    aria-pressed={yes}
-                    disabled={!canConfirm}
-                    onClick={() =>
-                      run((api) => api.setFinalCheck({ ...base(), key: row.key, value: !yes }))
-                    }
-                  />
+                  <div className="scenario-confirm">
+                    <CardButton
+                      size="s"
+                      text={yes ? '✓ Подтверждено' : 'Подтвердить'}
+                      view={
+                        row ===
+                          tests.rows.find(
+                            (r) => !r.checked && r.allowed && r.requirementMet && !r.failure,
+                          ) &&
+                        !negative &&
+                        !repeat
+                          ? 'accent'
+                          : 'secondary'
+                      }
+                      aria-pressed={yes}
+                      disabled={!canConfirm}
+                      onClick={() =>
+                        run((api) => api.setFinalCheck({ ...base(), key: row.key, value: !yes }))
+                      }
+                    />
+                    {yes && <Stamp registry={model.registry} item={row.confirmation} />}
+                  </div>
                 )}
                 <FaultButton
                   size="s"
@@ -230,7 +237,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     <p className="basis-text">{f.detail}</p>
                     <Stamp registry={model.registry} item={f} />
                     <div className="actions">
-                      <Button
+                      <CardButton
                         size="s"
                         view="secondary"
                         text="Причина устранена — повторить"
@@ -240,7 +247,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                           run((api) => api.retryFinalCheck({ ...base(), key: row.key }));
                         }}
                       />
-                      <Button
+                      <CardButton
                         size="s"
                         text="Отмена"
                         view="secondary"
@@ -258,7 +265,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                       onChange={(e) => setNegative({ key: row.key, text: e.target.value })}
                     />
                     <div className="actions">
-                      <Button
+                      <CardButton
                         size="s"
                         view="secondary"
                         text="Зафиксировать"
@@ -269,7 +276,7 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                           run((api) => api.failFinalCheck({ ...base(), key: row.key, detail }));
                         }}
                       />
-                      <Button
+                      <CardButton
                         size="s"
                         text="Отмена"
                         view="secondary"

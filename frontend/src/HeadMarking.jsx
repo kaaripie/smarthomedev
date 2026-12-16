@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { BodyS, Checkbox } from '@salutejs/sdds-serv';
 import { HeadLabelPrint } from './HeadLabelPrint.jsx';
+import { Stamp } from './assembly_finish/ui-common.jsx';
 
 export function HeadMarking({ apartment, model, actorId, role, code, view }) {
   const [marks, setMarks] = useState({ printed: false, deviceLabel: false, slotLabel: false });
@@ -40,6 +41,12 @@ export function HeadMarking({ apartment, model, actorId, role, code, view }) {
         <small>
           {view.reason || 'Напечатайте наклейки и наклейте их на устройство и слот коробки.'}
         </small>
+        {view.marked && apartment.headMarkings?.[code] && (
+          <Stamp
+            registry={model.registry}
+            item={{ by: apartment.headMarkings[code].actorId, at: apartment.headMarkings[code].at }}
+          />
+        )}
       </div>
       <div className="installer-mark-actions">
         <HeadLabelPrint {...{ apartment, model, actorId, code, view }} />

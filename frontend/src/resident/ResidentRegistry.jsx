@@ -256,7 +256,7 @@ export function useResidentRegistry({ api, workspace }) {
   const searchText = (a) => residentSearchText(byRow.get(a.id));
 
   // responsibleStrip прототипа для карточки квартиры. На полученной квартире (архив) не
-  // показывается: там только замороженный «Ответственный при передаче» из архива.
+  // показывается: карточка полученной квартиры только для чтения (Р-05).
   function strip(a) {
     const view = byRow.get(a?.id);
     if (!view || a.resident || view.handoff === 'archive') return null;

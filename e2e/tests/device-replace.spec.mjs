@@ -67,15 +67,13 @@ test('сборка 402: на паузе замена неактивна, под�
   );
 });
 
-test('сборка 402: чужая квартира – замена неактивна с причиной NOT_ASSIGNEE', async ({ page }) => {
+test('сборка 402: чужая квартира – карточка только для чтения, замены нет', async ({ page }) => {
   const dialog = await openApartment(page, 'rp', '402');
   await stage(dialog, '^\\d?\\s*Устройства');
   await choose(dialog, 'S1');
-  await expect(button(dialog, 'Заменить устройство')).toBeDisabled();
-  await expect(dialog.locator('.replace-device-target')).toHaveAttribute(
-    'data-replace-blocker',
-    'NOT_ASSIGNEE',
-  );
+  // Р-05: чужая квартира – карточка только для чтения, кнопок действий нет.
+  await expect(button(dialog, 'Заменить устройство')).toHaveCount(0);
+  await expect(dialog.locator('.replace-device-target')).toHaveCount(0);
 });
 
 test('сборка 402: замена исполнительного – подтверждение в модалке, позиция к поиску, итог сброшен', async ({
