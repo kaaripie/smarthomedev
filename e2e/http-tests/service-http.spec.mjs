@@ -1,4 +1,4 @@
-// UC-18 через страницы HTTP-сборки кабинета: браузер → createHttpApplicationApi → HTTP
+// UC-18 / Р-131 через страницы HTTP-сборки кабинета: браузер → createHttpApplicationApi → HTTP
 // контрактного стенда ЛК (stands/cabinet-http-stand.mjs). Без harness и без демо-логина:
 // личность – только сессия по куке стенда. Интеграция реального УД здесь не заявляется.
 import { test, expect } from '@playwright/test';
@@ -7,8 +7,6 @@ import { pickSelect } from '../helpers/select.mjs';
 const API = '/api/cabinet/v1';
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const modal = (page, name) => page.getByRole('dialog', { name, exact: true });
-const toast = (page, text) =>
-  expect(page.locator('.shipments-toast').filter({ hasText: text })).toBeVisible();
 const standState = async (request) => (await request.get('/stand/state')).json();
 
 async function login(page, actor) {
@@ -30,7 +28,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post('/stand/reset')).ok()).toBe(true);
 });
 
-test('HTTP: передать → отозвать → история → передать → решить → назначить → старт параллельно сборке', async ({
+test('HTTP: «Вернуть в работу» К9 = сервис; занятый наладчик – отказ; застройщик без действий', async ({
   page,
 }, info) => {
   const requests = [];
@@ -38,83 +36,60 @@ test('HTTP: передать → отозвать → история → пер�
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => requests.push(new URL(request.url())));
 
+  // Застройщик сервис не начинает: ни «Вернуть в работу», ни «Передать в сервис».
   await login(page, 'dev');
-  let card = await openApartment(page, '302');
-  await expect(card.locator('.service-history').getByRole('tab')).toHaveText(
-    'История сервисных заявок · 1',
-  );
-  await button(card, 'Передать в сервис').click();
-  let form = modal(page, 'Передать в сервис · квартира 302');
-  await expect(form).toContainText('Автор: Застройщик Демо · Застройщик');
-  await form
-    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
-    .fill('Не работает выключатель в коридоре');
-  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
-  await button(form, 'Передать в сервис').click();
-  await toast(page, 'Заявка передана на подтверждение');
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-105');
-  await page.screenshot({ path: info.outputPath('http-service-created.png') });
-  // Автор отзывает до решения → история, сервис закрыт, можно передать заново.
-  await button(card.getByRole('status', { name: 'Сервис' }), 'Отозвать заявку').click();
-  await button(modal(page, 'Отозвать заявку SRV-105'), 'Отозвать').click();
-  await expect(card.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
-  await expect(card.locator('.service-history').getByRole('tab')).toHaveText(
-    'История сервисных заявок · 2',
-  );
-  await button(card, 'Передать в сервис').click();
-  form = modal(page, 'Передать в сервис · квартира 302');
-  await form
-    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
-    .fill('Повторно: выключатель в коридоре');
-  await pickSelect(form, 'Место выполнения работ (обязательно)', 'Квартира');
-  await button(form, 'Передать в сервис').click();
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('SRV-106');
+  let card = await openApartment(page, '303');
+  await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
+  await expect(button(card, 'Передать в сервис')).toHaveCount(0);
 
-  await login(page, 'rp');
-  card = await openApartment(page, '302');
-  await button(card.getByRole('status', { name: 'Сервис' }), 'Подтвердить').click();
-  form = modal(page, 'Подтвердить заявку SRV-106');
-  await form
-    .getByRole('textbox', { name: 'Комментарий (необязательно)', exact: true })
-    .fill('Наладчик согласует визит');
-  await button(form, 'Подтвердить').click();
-  await toast(page, 'Заявка подтверждена');
-  await button(card, 'Сменить наладчика').click();
-  form = modal(page, 'Сменить наладчика');
-  await pickSelect(form, 'Наладчик', 'Наладчик 1');
-  await button(form, 'Применить (1)').click();
-  await expect(card.getByRole('status', { name: 'Сервис' })).toContainText('Наладчик: Наладчик 1');
-
-  // Начатый сервис не занимает лимит «одна активная квартира» (docs/scenarios.md, UC18):
-  // у наладчика идёт сборка 201, сервис 302 начинается параллельно, 201 не меняется.
-  await login(page, 'w1');
-  card = await openApartment(page, '302');
+  await login(page, 'engineer');
+  card = await openApartment(page, '303');
+  const open = async (worker) => {
+    await button(card, 'Вернуть в работу').click();
+    const form = modal(page, 'Вернуть в работу · квартира 303');
+    await form
+      .getByRole('textbox', { name: 'Описание работ', exact: true })
+      .fill('Не срабатывает датчик протечки');
+    await pickSelect(form, 'Наладчик', worker);
+    await button(form, 'Продолжить').click();
+    const sure = modal(page, 'Вернуть квартиру 303 в работу?');
+    await expect(sure).not.toContainText('упаковать');
+    await button(sure, 'Вернуть в работу').click();
+    return form;
+  };
+  // Р-131: у Наладчика 1 активна сборка 201 – отказ без записи.
   const before = await standState(page.request);
-  await button(card, 'Начать работу по сервису').click();
-  const active = card.getByRole('status', { name: 'Сервис' });
-  await expect(active).toContainText('Исполняется');
-  await expect(active).toContainText('работа начата');
-  await expect(page.getByRole('alert', { name: 'Уведомление' })).toHaveCount(0);
+  const form = await open('Наладчик 1');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Сначала завершите или приостановите квартиру 201' }),
+  ).toBeVisible();
+  expect((await standState(page.request)).revision).toBe(before.revision);
+  await button(form, 'Отмена').click();
+  await open('Наладчик 2');
+  const active = card.getByRole('status', { name: 'Сервис', exact: true });
+  await expect(active).toContainText('В работе');
+  await expect(active).toContainText('Описание работ: Не срабатывает датчик протечки');
   await page.screenshot({ path: info.outputPath('http-service-started.png') });
 
   const saved = await standState(page.request);
-  const first = saved.services.find((item) => item.id === 'SRV-105');
-  const second = saved.services.find((item) => item.id === 'SRV-106');
-  expect([first.status, first.by]).toEqual(['Отозвана', 'dev']);
-  // Эталон: назначение меняет исполнителя квартиры; исполнитель заявки фиксируется при старте.
-  expect([second.status, second.by, second.decision.by, second.startedBy]).toEqual([
-    'Работы начаты',
-    'dev',
-    'rp',
-    'w1',
-  ]);
-  expect(saved.revision).toBeGreaterThan(before.revision);
-  expect(saved.rows.find((row) => row.id === 'a6')).toMatchObject({ service: true, worker: 'w1' });
-  expect(saved.rows.find((row) => row.id === 'a6').workCase.status).toBe('В работе');
-  // Сборка 201 (a3) у того же наладчика не тронута.
-  expect(saved.rows.find((row) => row.id === 'a3')).toEqual(
-    before.rows.find((row) => row.id === 'a3'),
+  const service = saved.services.at(-1);
+  expect([service.id, service.status, service.by]).toEqual(['SRV-104', 'Работы начаты', 'engineer']);
+  expect(service).not.toHaveProperty('place');
+  const row = saved.rows.find((item) => item.id === 'a12');
+  expect([row.worker, row.workCase.kind, row.workCase.status]).toEqual(['w2', 'service', 'В работе']);
+  expect(row.readySnapshot).toEqual(before.rows.find((item) => item.id === 'a12').readySnapshot);
+  expect(saved.rows.find((item) => item.id === 'a3')).toEqual(
+    before.rows.find((item) => item.id === 'a3'),
   );
+
+  // Застройщик видит статус, но действий по сервису нет.
+  await login(page, 'dev');
+  card = await openApartment(page, '303');
+  const devBanner = card.getByRole('status', { name: 'Сервис', exact: true });
+  await expect(devBanner).toContainText('В работе');
+  await expect(devBanner.getByRole('button')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /Отозвать|Отклонить|Завершить сервис/ })).toHaveCount(0);
+
   // Данные страниц – только API ЛК этого origin (вне origin – лишь шрифты темы SDDS); демо-хранилища нет.
   const origin = new URL(page.url()).origin;
   expect(
@@ -130,14 +105,10 @@ test('HTTP: передать → отозвать → история → пер�
     requests.filter((url) => url.origin === origin && url.pathname.startsWith(API)).length,
   ).toBeGreaterThan(10);
   const calls = (await (await page.request.get('/stand/log')).json()).map((item) => item.name);
-  for (const name of [
-    'createServiceRequest',
-    'approveServiceRequest',
-    'assign',
-    'startServiceWork',
-    'withdrawServiceRequest',
-  ])
+  for (const name of ['getReturnToWork', 'returnToWork', 'getApartmentService'])
     expect(calls).toContain(name);
+  for (const name of ['createServiceRequest', 'approveServiceRequest', 'startServiceWork'])
+    expect(calls).not.toContain(name);
   expect(
     await page.evaluate(() =>
       Object.keys(localStorage).filter((key) => key.startsWith('smarthome')),
@@ -146,7 +117,7 @@ test('HTTP: передать → отозвать → история → пер�
   expect(errors).toEqual([]);
 });
 
-test('HTTP: роль только из сессии, CSRF, чужой объект и неотгруженная квартира скрыты', async ({
+test('HTTP: роль только из сессии, CSRF, удалённые команды заявок, чужой объект скрыт', async ({
   page,
 }) => {
   await login(page, 'dev');
@@ -154,60 +125,40 @@ test('HTTP: роль только из сессии, CSRF, чужой объек
   expect(session).toMatchObject({ actorId: 'dev', role: 'dev' });
   const post = (path, data, csrf = session.csrfToken) =>
     page.request.post(API + path, { data, headers: csrf ? { 'X-CSRF-Token': csrf } : {} });
+  const state = await standState(page.request);
+  const command = {
+    objectId: 'o1',
+    rowId: 'a12',
+    reason: 'Проверить датчик',
+    workerId: 'w2',
+    stage: 'tests',
+  };
 
   // Без CSRF – отказ без записи.
-  const noCsrf = await post(
-    '/commands/create-service-request',
-    { objectId: 'o1', apartmentId: 'a6', problem: 'x', place: 'Квартира', idempotencyKey: 'k0' },
-    null,
-  );
-  expect(noCsrf.status()).toBe(403);
-  // Заявка застройщика; «роль администратора» в теле не даёт права решить свою же заявку.
-  const created = await post('/commands/create-service-request', {
-    objectId: 'o1',
-    apartmentId: 'a6',
-    problem: 'Проверить датчик',
-    place: 'Квартира',
-    idempotencyKey: 'k1',
-    role: 'admin',
-    actorId: 'admin',
-  });
-  expect(created.status()).toBe(200);
-  const state = await standState(page.request);
-  const srv = state.services.find((item) => item.apt === 'a6' && item.status !== 'Завершена');
-  expect([srv.by, srv.origin]).toEqual(['dev', 'Застройщик']);
-  const approve = await post('/commands/approve-service-request', {
-    objectId: 'o1',
-    requestId: srv.id,
-    comment: 'сам себе',
-    role: 'admin',
-    actorId: 'admin',
-  });
-  expect([403, 409]).toContain(approve.status());
-  expect((await approve.json()).error.code).toMatch(/FORBIDDEN|CONFLICT/);
+  expect((await post('/commands/return-to-work', command, null)).status()).toBe(403);
+  // «Роль администратора» в теле не даёт застройщику вернуть К9 в работу (Р-131).
+  const forged = await post('/commands/return-to-work', { ...command, role: 'admin', actorId: 'admin' });
+  expect([403, 409, 422]).toContain(forged.status());
+  expect((await forged.json()).error.code).toMatch(/FORBIDDEN|CONFLICT|VALIDATION|BLOCKED/);
   expect((await standState(page.request)).revision).toBe(state.revision);
-  // Повтор той же команды идемпотентен – новая заявка не создаётся.
-  const again = await post('/commands/create-service-request', {
-    objectId: 'o1',
-    apartmentId: 'a6',
-    problem: 'Проверить датчик',
-    place: 'Квартира',
-    idempotencyKey: 'k1',
-  });
-  expect(again.status()).toBe(200);
-  expect((await standState(page.request)).services.length).toBe(state.services.length);
-  // Неотгруженная 201 застройщику не видна; чужой объект не раскрывается.
-  const hidden = await post('/service-requests/apartment', { objectId: 'o1', apartmentId: 'a3' });
-  expect([403, 404]).toContain(hidden.status());
+  // Команд заявок больше нет.
+  for (const path of [
+    '/commands/create-service-request',
+    '/commands/approve-service-request',
+    '/commands/start-service-work',
+  ])
+    expect((await post(path, { objectId: 'o1', apartmentId: 'a12' })).status()).toBe(404);
+  expect((await standState(page.request)).revision).toBe(state.revision);
+  // Чужой объект не раскрывается.
   const foreign = await post('/service-requests/apartment', {
     objectId: 'o-foreign',
-    apartmentId: 'a6',
+    apartmentId: 'a12',
     objectIds: ['o-foreign'],
   });
   expect(foreign.status()).toBe(404);
   // Без сессии – 401.
   const anonymous = await page.request.post(`${API}/service-requests/apartment`, {
-    data: { objectId: 'o1', apartmentId: 'a6' },
+    data: { objectId: 'o1', apartmentId: 'a12' },
     headers: { Cookie: '' },
   });
   expect([401, 403]).toContain(anonymous.status());
