@@ -202,21 +202,22 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   events: Array<{ at: string | null; text: string }>;
   history: Array<{ at: string | null; text: string }>;
   responsible: string;
+  /** Р-130: показать «Вернуть в работу» (К5 до отгрузки, admin/rp/engineer интегратора). */
   returnPanel: boolean;
   pauseOther: { rowId: string; number: string } | null;
   /** Почему приостановленный комплект нельзя продолжить и кто это снимает; null — можно. */
   resumeBlocker: SessionBlocker | null;
-  /** Что блокирует плашка: start — начало доработки или работы по изменению, resume — продолжение. */
+  /** Что блокирует плашка: start — начало работы по изменению, resume — продолжение. */
   resumeBlockerAction: 'start' | 'resume' | null;
-  /** Основание открытой доработки или работы по изменению: кто назначил, когда, что менять. */
+  /** Основание открытой работы по изменению: кто назначил, когда, что менять. */
   workBasis: WorkspaceWorkBasis[];
   nodes: WorkspaceNode[];
 }
 
 export interface WorkspaceWorkBasis {
-  kind: 'rework' | 'change';
+  kind: 'change';
   id: string;
-  /** «Доработка» или «Работа по изменению шаблона» / «Обновление версии». */
+  /** «Обновление версии шаблона». */
   title: string;
   /** Что менять и почему; пустая строка — основания нет (это блокировка WORK_REASON_REQUIRED). */
   reason: string;

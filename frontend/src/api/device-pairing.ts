@@ -181,7 +181,7 @@ export function devicePairingReason(
     : workSessionReason(state, row, actorId, 'work');
   if (session) return row.paused === true && row.started === true ? PAIRING_TEXT.paused : session;
   if (deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
-  // Замена устройства доступна на любом этапе работы (сборка, доработка, сервис).
+  // Замена устройства доступна на любом этапе работы (сборка, сервис).
   if (row.phase !== 'devices' && !reset) {
     return serviceContext
       ? PAIRING_TEXT.serviceReplace

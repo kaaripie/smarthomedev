@@ -116,7 +116,7 @@ export const seed = (
     },
     {
       id: 'a10',
-      // Собран и опломбирован; демо-сид открывает по нему доработку (seedManualRework).
+      // Собран и опломбирован (К5): на нём демонстрируется «Вернуть в работу» (Р-130).
       kitStatus: 'K5',
       number: '502',
       worker: 'w2',
@@ -157,7 +157,7 @@ export const templateOf = (a: Partial<Row>) =>
 export const stage = (a: Partial<Row>) =>
   !templateOf(a)
     ? 'design'
-    : a.resident || a.shipped || a.sealed || a.rework
+    : a.resident || a.shipped || a.sealed
       ? 'packed'
       : a.paused
         ? 'pause'
@@ -169,13 +169,13 @@ export const delivery = (a: Partial<Row>) =>
 export function reason(a: Row, kind: string) {
   if (a.resident) return 'Комплект у жителя';
   if (kind === 'release-worker' || kind === 'clear-template') {
-    if (a.started || a.paused || a.sealed || a.rework || a.shipped || a.service)
+    if (a.started || a.paused || a.sealed || a.shipped || a.service)
       return 'После начала работы наладчика можно только сменить';
     return (kind === 'release-worker' ? a.worker : a.tpl) ? '' : 'Назначение отсутствует';
   }
   if (kind === 'template') {
     if (a.shipped) return 'Отгружен: только через сервис';
-    if (a.sealed || a.rework) return 'Работа начата или комплект упакован: нужна доработка';
+    if (a.sealed) return 'Комплект собран: шаблон не меняется';
     if (a.started) return 'Сборка уже начата: шаблон не меняется';
     return '';
   }
@@ -191,7 +191,7 @@ export function inTab(a: Partial<Row>, tab: string) {
     tab === 'all' ||
     (tab === 'work' && !a.shipped && !a.resident) ||
     (tab === 'handed' && a.shipped && !a.resident) ||
-    (tab === 'service' && (a.service || a.rework)) ||
+    (tab === 'service' && a.service) ||
     (tab === 'archive' && a.resident)
   );
 }

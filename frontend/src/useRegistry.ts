@@ -156,7 +156,7 @@ export function useRegistry(api: CabinetApi = applicationApi) {
     sync,
     readArchive: api.getApartmentArchive,
     readWorkspace: api.getApartmentWorkspace,
-    readManualReturn: api.getManualReturn,
+    readReturnToWork: api.getReturnToWork,
     isDemo: api.mode === 'demo',
     apiMode: api.mode,
     busy,

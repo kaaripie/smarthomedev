@@ -415,7 +415,6 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
           changeWork: { id: 'cw-1', kind: 'update', status: 'В работе', source: row.snapshot },
         }),
     ],
-    ['rework', (s, row) => Object.assign(row, { rework: true })],
     [
       'назначение заявки ≠ текущему наладчику',
       (s, row) => Object.assign(row.workCase, { workerId: 'w2' }),
@@ -629,7 +628,6 @@ test('клиентский контекст замены: только прое�
     ['не отгружена', (x, y) => (y.shipped = false)],
     ['у жителя', (x, y) => (y.resident = true)],
     ['не начата', (x, y) => (y.started = false)],
-    ['rework', (x, y) => (y.rework = true)],
   ];
   for (const [name, mutate] of variants) {
     const x = structuredClone(r);

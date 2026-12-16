@@ -76,7 +76,7 @@ test('versions: apply schedules real work without changing configuration or kit 
   };
   const before = structuredClone(original);
   const next = decide(original, 'apply');
-  assert.equal(project(next).key, 'rework');
+  assert.equal(project(next).key, 'update');
   assert.equal(next.rows[0].version, 1);
   assert.equal(next.rows[0].changeWork.target.version, 2);
   assert.deepEqual(
@@ -149,7 +149,7 @@ test('versions: a planned, physically unstarted work is replaced by the net work
   assert.equal(row.changeHistory.at(-1).supersededBy, 't3');
   assert.equal(row.workCase.workId, row.changeWork.id);
   assert.equal(row.version, 1);
-  assert.equal(project(next).key, 'rework');
+  assert.equal(project(next).key, 'update');
 });
 
 test('versions: started work outranked by a release queues continuation only', () => {
@@ -158,7 +158,7 @@ test('versions: started work outranked by a release queues continuation only', (
   active.templates.push(v(3));
   assert.equal(project(active).key, 'decision');
   const next = decide(active, 'apply');
-  assert.equal(project(next).key, 'rework');
+  assert.equal(project(next).key, 'update');
   assert.equal(project(next).continuation, 3);
   assert.equal(next.rows[0].changeWork.id, active.rows[0].changeWork.id);
   assert.equal(next.rows[0].changeWork.target.version, 2);
@@ -176,17 +176,17 @@ test('versions: an applied version work still asks about a later release (no rep
 test('versions: keeping a later release does not cancel already agreed work', () => {
   const active = decide(state(), 'apply');
   active.templates.push(v(3));
-  const next = decide(active, 'keep', 'Продолжаем согласованную доработку');
-  assert.equal(project(next).key, 'rework');
+  const next = decide(active, 'keep', 'Продолжаем согласованное обновление');
+  assert.equal(project(next).key, 'update');
   assert.equal(project(next).blocksFinalization, true);
 });
 
-test('versions: rework derives from an active job, not from a kit rework flag', () => {
+test('versions: «Назначено обновление» derives from an active job', () => {
   const row = apartment({
     changeWork: { kind: 'update', status: 'Назначена', source: v(1), target: v(2) },
   });
-  assert.equal(project(state(row)).key, 'rework');
-  assert.equal(project(state(apartment({ rework: true }), [v(1)])).key, 'applied');
+  assert.equal(project(state(row)).key, 'update');
+  assert.equal(project(state(apartment(), [v(1)])).key, 'applied');
   for (const status of ['Завершена', 'Отменена']) {
     assert.equal(activeChange({ changeWork: { status } }), false);
   }

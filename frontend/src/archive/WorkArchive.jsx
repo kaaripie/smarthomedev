@@ -16,7 +16,7 @@ import './work-grid.css';
 function query() {
   return new URLSearchParams(location.hash.split('?')[1] || '');
 }
-const labels = { service: 'Сервис', rework: 'Доработка' };
+const labels = { service: 'Сервис' };
 const moscow = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'Europe/Moscow',
   year: 'numeric',

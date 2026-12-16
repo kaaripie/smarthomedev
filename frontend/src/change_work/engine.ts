@@ -20,7 +20,6 @@ import type {
 } from '../types/domain.ts';
 import type { Catalog } from '../template_editor/catalog.ts';
 import { configuration } from '../template-versions.ts';
-import { beginPhysicalRework } from '../returns/episode.ts';
 import { trackStepResets } from '../assembly_finish/step-journal.ts';
 import { openRequestFor } from '../shipments_service/service-rules.ts';
 import { detachPlan, remainingDiff, successor } from './transition.ts';
@@ -59,20 +58,12 @@ export const diffOf = (source: Template | null | undefined, target: Template) =>
 /** proto intervention. */
 export const intervention = (diff: DiffEntry[]) => diff.some((d) => d.type !== 'Описание');
 
-/** Вид контекста (совпадает с api/version-decisions caseKind). */
-export const workCaseKind = (row: Row) =>
-  row.shipped
-    ? 'service'
-    : row.sealed || row.returnToWork?.status === 'Активен'
-      ? 'rework'
-      : 'assembly';
+/** Вид контекста (совпадает с api/version-decisions caseKind). Доработки нет (Р-130). */
+export const workCaseKind = (row: Row) => (row.shipped ? 'service' : 'assembly');
 
+/** Эпизод, внутри которого обновляется отгруженный комплект: открытая сервисная заявка. */
 export const manualVersionEpisode = (state: CabinetState, row: Row) =>
-  row.shipped
-    ? openRequestFor(row, state.services || [])
-    : row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'
-      ? row.returnToWork
-      : null;
+  row.shipped ? openRequestFor(row, state.services || []) : null;
 
 /** Истории этапов, по которым assembly_finish вычисляет stepsDone. */
 const STAGE_HISTORIES: Array<keyof Row> = [
@@ -225,12 +216,13 @@ export function createWork(
   if (row.changeWork) row.changeHistory = [...(row.changeHistory || []), clone(row.changeWork)];
   row.changeWork = work;
   const caseKind = workCaseKind(row);
-  const rework = caseKind === 'rework';
-  // Собранный или отгруженный комплект обновляется только внутри доработки или сервиса с
-  // основанием (Р-31, Р-122): своего эпизода работа по версии не открывает.
+  // Собранный комплект (К5) в решениях не участвует – сначала «Вернуть в работу» (Р-130);
+  // отгруженный обновляется только внутри сервиса с основанием (Р-31, Р-122).
+  if (row.sealed && !row.shipped)
+    throw new ChangeWorkError('CONFLICT', 'Сначала верните комплект в работу');
   const episode = manualVersionEpisode(state, row);
   if (caseKind !== 'assembly' && !episode)
-    throw new ChangeWorkError('CONFLICT', 'Сначала откройте доработку или сервис');
+    throw new ChangeWorkError('CONFLICT', 'Сначала откройте сервис');
   if (episode && caseKind === 'service') {
     episode.workId = id;
     work.serviceId = episode.id;
@@ -243,24 +235,17 @@ export function createWork(
       workId: id,
       kind: caseKind,
       status: 'Ожидает начала',
-      requiresRepack: rework,
     };
-    if (rework) row.rework = true;
   }
-  row.templateDecision = 'rework';
+  row.templateDecision = 'update';
   row.targetTpl = target.id;
-  if (episode && rework) {
-    work.wasSealed = false;
-    episode.workId = id;
-  }
   return work;
 }
 
-/** Закрыть R4-контекст работы (rework/assembly); сервисный закрывает зеркало заявки. */
+/** Закрыть R4-контекст работы сборки; сервисный закрывает зеркало заявки. */
 function closeWorkCase(row: Row, workId: string, status: string, at: string) {
   if (row.workCase?.workId !== workId || row.workCase.kind === 'service') return;
   row.workCaseHistory = [...(row.workCaseHistory || []), { ...row.workCase, status, closedAt: at }];
-  if (row.workCase.kind === 'rework') delete row.rework;
   delete row.workCase;
 }
 
@@ -279,7 +264,6 @@ export function startWork(state: CabinetState, row: Row, { actorId, at }: WorkCo
   work.status = 'Работы начаты';
   work.startedAt = at;
   work.physicalStarted = true;
-  beginPhysicalRework(row, { actorId, at, revision: state.revision + 1 });
   row.worker = actorId;
   row.started = true;
   row.paused = false;
@@ -448,7 +432,6 @@ function relinkService(state: CabinetState, fromId: string, toId: string) {
 function relinkCase(row: Row, fromId: string, toId: string) {
   if (row.workCase?.workId !== fromId || row.workCase.kind === 'service') return;
   row.workCase = { ...row.workCase, id: `wc-${toId}`, workId: toId };
-  if (row.returnToWork?.workId === fromId) row.returnToWork = { ...row.returnToWork, workId: toId };
 }
 
 /** proto continueVersionWork: безопасный переход на nextTarget без промежуточной упаковки. */
@@ -468,7 +451,7 @@ export function continueVersionWork(state: CabinetState, row: Row, { actorId, at
   row.changeHistory = [...(row.changeHistory || []), clone(old)];
   const id = nextWorkId(state);
   row.changeWork = successor(old, {
-    reason: [`Продолжение согласованной доработки до v${target.version}`, target.reason]
+    reason: [`Продолжение согласованного обновления до v${target.version}`, target.reason]
       .filter(Boolean)
       .join(': '),
     id,
@@ -545,7 +528,7 @@ export function replacePlannedVersionWork(
   relinkService(state, old.id, id);
   relinkCase(row, old.id, id);
   row.targetTpl = target.id;
-  row.templateDecision = 'rework';
+  row.templateDecision = 'update';
   return row.changeWork;
 }
 

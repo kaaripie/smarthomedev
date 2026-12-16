@@ -28,7 +28,9 @@ async function openApartment(page, actorId, number) {
   await expect(button(page, 'Открыть')).toHaveCount(1);
   await button(page, 'Открыть').click();
   const dialog = await settledDrawer(page);
-  await expect(dialog.getByRole('heading', { name: 'Квартира ' + number, exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { name: 'Квартира ' + number, exact: true }),
+  ).toBeVisible();
   return dialog;
 }
 
@@ -120,7 +122,9 @@ test('Р-52: причина паузы сборки – из справочни�
   await pickSelect(dialog, 'Причина паузы', 'Неисправность');
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Работа приостановлена.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Работа приостановлена.' }),
+  ).toBeVisible();
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), 'smarthome-sdds-registry-v1'))
     .toContain('Неисправность');

@@ -15,9 +15,6 @@ export const kitStatuses = Object.freeze({
   K3: 'В работе',
   K4: 'Приостановлен',
   K5: 'Собран',
-  K6: 'Доработка – назначена',
-  K7: 'Доработка – в работе',
-  K8: 'Доработка – пауза',
   K9: 'Отгружен',
   K10: 'Сервис – создана',
   K11: 'Сервис – одобрена',
@@ -31,10 +28,8 @@ const edges: Record<KitStatus, KitStatus[]> = {
   K2: ['K1', 'K3'],
   K3: ['K2', 'K4', 'K5'],
   K4: ['K2', 'K3'],
-  K5: ['K6', 'K9'],
-  K6: ['K5', 'K7'],
-  K7: ['K8', 'K5'],
-  K8: ['K7'],
+  // Р-130: «Вернуть в работу» – К5 → К3 на выбранном этапе. Номера К6–К8 (доработка) исключены.
+  K5: ['K3', 'K9'],
   K9: ['K10', 'K14'],
   K10: ['K9', 'K11'],
   K11: ['K12'],
@@ -77,19 +72,6 @@ export function statusAfterCommand(row: Row, services: ServiceRequest[] = []): K
     if (state === 'Работы начаты' || state === 'В работе') return row.paused ? 'K13' : 'K12';
     return state === 'Подтверждена' ? 'K11' : 'K10';
   }
-  if (row.rework || row.workCase?.kind === 'rework' || row.returnToWork?.status === 'Активен') {
-    if (row.changeWork?.status === 'Применена' && !row.assemblyStart && !row.paused) return 'K7';
-    if (
-      !row.started ||
-      (row.paused &&
-        !['K7', 'K8'].includes(row.kitStatus as string) &&
-        !row.returnToWork?.startedAt &&
-        !row.changeWork?.physicalStarted &&
-        row.workCase?.status !== 'В работе')
-    )
-      return 'K6';
-    return row.paused ? 'K8' : 'K7';
-  }
   if (row.sealed) return 'K5';
   if (row.paused) return 'K4';
   if (row.started) return 'K3';
@@ -101,17 +83,13 @@ export interface KitFlags {
   started: boolean;
   paused?: boolean;
   sealed?: boolean;
-  rework?: boolean;
   shipped?: boolean;
   service?: boolean;
   resident?: boolean;
 }
 
 /** Минимум полей строки, нужный для проекции признаков. */
-type KitRowInput = Pick<
-  Row,
-  'kitStatus' | 'returnToWork' | 'changeWork' | 'assemblyStart' | 'packing'
->;
+type KitRowInput = Pick<Row, 'kitStatus'>;
 
 export function projectKitFlags<R extends KitRowInput>(row: R): R & KitFlags {
   const { kitStatus } = row;
@@ -119,22 +97,10 @@ export function projectKitFlags<R extends KitRowInput>(row: R): R & KitFlags {
     invalid('Неизвестный статус комплекта');
   const k = kitStatus as string;
   const flags: KitFlags = { started: false };
-  if (['K3', 'K4', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.started = true;
-  if (k === 'K6') flags.started = Boolean(row.returnToWork?.status === 'Активен' || row.changeWork);
-  if (k === 'K7' && row.changeWork?.status === 'Применена' && !row.assemblyStart)
-    flags.started = false;
-  if (flags.started) flags.paused = ['K4', 'K6', 'K8', 'K13'].includes(k);
-  if (['K6', 'K7', 'K8', 'K12', 'K13'].includes(k)) flags.sealed = false;
-  if (
-    k === 'K6' &&
-    row.returnToWork?.kind === 'manual' &&
-    row.packing?.done &&
-    !row.returnToWork.startedAt
-  )
-    flags.sealed = true;
+  if (['K3', 'K4', 'K12', 'K13'].includes(k)) flags.started = true;
+  if (flags.started) flags.paused = ['K4', 'K13'].includes(k);
+  if (['K12', 'K13'].includes(k)) flags.sealed = false;
   if (['K5', 'K9', 'K10', 'K11', 'K14'].includes(k)) flags.sealed = true;
-  // Ручной возврат проходит через обычную упаковку, без отдельной работы по изменению.
-  if (['K6', 'K7', 'K8'].includes(k) && row.returnToWork?.kind !== 'manual') flags.rework = true;
   if (['K9', 'K10', 'K11', 'K12', 'K13', 'K14'].includes(k)) flags.shipped = true;
   if (['K10', 'K11', 'K12', 'K13'].includes(k)) flags.service = true;
   if (k === 'K14') flags.resident = true;
@@ -152,13 +118,64 @@ export function legacyLongPause(row: Row): Row {
   return next;
 }
 
+const LEGACY_REWORK = ['K6', 'K7', 'K8'];
+
+/**
+ * Р-130: доработки нет. Комплект, сохранённый в доработке (К6–К8 или старые признаки
+ * rework / returnToWork / workCase 'rework'), читается как К3 «В работе» на этапе «Упаковка»
+ * без сброса демо: пломба и фото аннулированы, итоговые проверки сохранены. Работа по версии
+ * внутри доработки отбрасывается; решение по версии остаётся решением начатой сборки (Р-123).
+ */
+export function legacyRework(row: Row): Row {
+  const legacy = row as Row & Record<string, unknown>;
+  const stored = LEGACY_REWORK.includes(row.kitStatus as string);
+  const flagged =
+    !row.shipped &&
+    !LEGACY_SHIPPED.includes(row.kitStatus as string) &&
+    (legacy.rework === true ||
+      (legacy.returnToWork as { status?: string } | undefined)?.status === 'Активен' ||
+      (legacy.workCase as { kind?: string } | undefined)?.kind === 'rework');
+  const leftovers = ['returnToWork', 'returnHistory', 'rework'].filter((k) =>
+    Object.hasOwn(legacy, k),
+  );
+  if (!stored && !flagged && !leftovers.length) return row;
+  const next = { ...legacy } as Row & Record<string, unknown>;
+  // Закрытые эпизоды доработки – не история комплекта (Р-130): не хранятся и не показываются.
+  for (const k of leftovers) delete next[k];
+  if (!stored && !flagged) return next;
+  const work = legacy.workCase as { kind?: string; workId?: string } | undefined;
+  const ret = legacy.returnToWork as { workId?: string } | undefined;
+  const reworkWorkId = work?.kind === 'rework' ? work.workId : ret?.workId;
+  if (row.changeWork && (!reworkWorkId || row.changeWork.id === reworkWorkId)) {
+    delete next.changeWork;
+    if (['rework', 'update'].includes(next.templateDecision as string)) {
+      delete next.templateDecision;
+      delete next.targetTpl;
+    }
+  }
+  if (work?.kind === 'rework') delete next.workCase;
+  delete next.returnToWork;
+  delete next.rework;
+  delete next.packing;
+  next.phase = 'packing';
+  // Схема 3 хранит только статус; в схеме 2 (и в её проекции со статусом) – ещё и признаки.
+  if (Object.hasOwn(next, 'kitStatus')) next.kitStatus = 'K3';
+  if (!stored || oldFields.some((key) => Object.hasOwn(next, key)))
+    Object.assign(next, { started: true, paused: false, sealed: false });
+  return next;
+}
+const LEGACY_SHIPPED = ['K9', 'K10', 'K11', 'K12', 'K13', 'K14'];
+
+/** Чтение старых сохранений: долгая пауза (Р-129) и доработка (Р-130). */
+export const legacyKitRow = (row: Row) => legacyRework(legacyLongPause(row));
+
 export function unpackStoredKitState(state: CabinetState) {
   if (state?.schema !== 3) return state;
   return {
     ...state,
     schema: 2,
     rows: state.rows.map((stored) => {
-      const row = legacyLongPause(stored);
+      const row = legacyKitRow(stored);
       if (oldFields.some((key) => Object.hasOwn(row, key)))
         invalid('Одновременно заданы статус и старые признаки');
       const view = projectKitFlags(row);

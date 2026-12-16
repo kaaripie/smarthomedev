@@ -137,7 +137,6 @@ test('roles, actors, unsafe state and separate contexts cannot mark a head', asy
     { shipped: true },
     { resident: true },
     { service: true },
-    { rework: true },
     { workCase: {} },
     { changeWork: {} },
     { headIdentityChecks: {} },

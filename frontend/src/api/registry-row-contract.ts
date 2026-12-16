@@ -4,7 +4,7 @@
  * v8.12: сторона застройщика (dev/manager) видит только отгруженные квартиры объекта
  * (canReadApartment), без рабочей кухни интегратора; квартира «У жителя» — архивная
  * карточка читает зафиксированный снимок, а не живую сборку. Поэтому:
- *  - external (dev/manager) — внешний реестр: подписи, статусы, признаки сервиса/доработки;
+ *  - external (dev/manager) — внешний реестр: подписи, статусы, признаки сервиса;
  *  - resident (строка «У жителя», любая сторона) — архивная проекция без живого состояния
  *    приборов; номенклатура и серийные номера — только в архивном документе
  *    (отдельный scoped-метод архива), не в реестре;
@@ -150,7 +150,6 @@ const IDENTITY: Record<string, FieldShape> = {
   resident: flag,
   service,
   serviceLabel: label,
-  rework: flag,
   changeWork,
   layoutNotices,
   physicalCount: count,
@@ -171,7 +170,7 @@ const REPORT: Record<string, FieldShape> = {
 
 /**
  * Фильтр «Статус комплекта» застройщика (v8.12 apartments() при managerInvites()): «Собран» —
- * a.sealed && !serviceFor(a); «Сервис и доработки» — serviceOrRework(a), у отгруженной строки
+ * a.sealed && !serviceFor(a); «Сервис» — inService(a), у отгруженной строки
  * это inService: shipped && !resident && открытое обращение. Сервер отдаёт готовое значение,
  * сами sealed/started во внешнюю строку не уходят.
  */

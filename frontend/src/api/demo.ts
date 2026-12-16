@@ -42,7 +42,7 @@ import {
 } from '../shipments_service/service-rules.ts';
 import { engineerCapable, workerAssignCapable } from '../users_object/rules.ts';
 import { createChangeWorkMethods } from '../change_work/methods.ts';
-import { kitKey, reworkState } from './kit-badge-row.ts';
+import { kitKey } from './kit-badge-row.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
 const clone = <T>(value: T): T => structuredClone(value);
@@ -53,8 +53,6 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
-
-export { reworkState };
 
 function assignmentReason(row: Row, kind: string, state: CabinetState) {
   const { templates: catalog, services = [] } = state;
@@ -74,13 +72,12 @@ function assignmentReason(row: Row, kind: string, state: CabinetState) {
     const service = serviceWorkerAssignmentReason(row, services);
     if (service !== null) return service;
     // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
-    if (activeChange(row) && ['K6', 'K8'].includes(statusAfterCommand(row, services))) return '';
     if (row.service || activeChange(row)) return 'Открыт сервис или работа по изменению';
   }
   if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
   if (kind === 'template') {
     if (row.shipped) return 'Отгружен: только через сервис';
-    if (row.sealed) return 'Работа начата или комплект упакован: нужна доработка';
+    if (row.sealed) return 'Комплект собран: шаблон не меняется';
     if (row.started) return 'Сборка уже начата: шаблон не меняется';
     if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии';
     return '';
@@ -91,22 +88,11 @@ function assignmentReason(row: Row, kind: string, state: CabinetState) {
   return '';
 }
 
-// serviceRowLabel прототипа для вкладки «Сервис и доработки».
+// serviceRowLabel прототипа для вкладки «Сервис».
 function serviceRowLabel(row: Row, services: ServiceRequest[] = []) {
   const open = openRequestFor(row, services);
   if (open) return `${open.id} · ${serviceStatusLabel(open.status, row.paused)}`;
   if (row.service) return 'Сервис';
-  if (row.rework || row.workCase?.kind === 'rework' || row.returnToWork?.status === 'Активен') {
-    const work = row.workCase,
-      stage = work?.status
-        ? row.paused
-          ? 'Приостановлена'
-          : row.started
-            ? 'В работе'
-            : 'Ожидает начала'
-        : '';
-    return [work?.workId, 'Доработка', stage].filter(Boolean).join(' · ');
-  }
   return '';
 }
 
@@ -184,9 +170,8 @@ export function createDemoApi(storage: KeyValueStorage) {
     async getRegistry() {
       const state = read();
       const rows = state.rows.map((stored) => {
-        const { returnToWork, ...row } = stored;
+        const row = { ...stored };
         delete row.pending;
-        delete row.returnHistory;
         const kit = kitKey(stored, state.templates);
         const config = configuration(row, state.templates),
           request = openRequestFor(row, state.services);
@@ -196,14 +181,9 @@ export function createDemoApi(storage: KeyValueStorage) {
           ...(config?.family ? { templateFamily: config.family } : {}),
           ...(config?.rev ? { templateLayoutRevision: config.rev } : {}),
           templateState: projectTemplateState(stored, state.templates),
-          manualReturnActive: returnToWork?.kind === 'manual' && returnToWork.status === 'Активен',
-          ...(returnToWork?.status === 'Активен'
-            ? { returnToWork: { status: 'Активен', newBox: returnToWork.newBox === true } }
-            : {}),
           kitKey: kit,
           kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),
           kitLabel: stages[kit],
-          ...(reworkState(stored) ? { reworkState: reworkState(stored) } : {}),
           deliveryLabel: delivery(row),
           workerLabel:
             kit === 'packed'
@@ -331,9 +311,7 @@ export function createDemoApi(storage: KeyValueStorage) {
           if (kind === 'worker') {
             const next: Row = { ...row, worker: target!.id };
             if (row.worker !== target!.id) {
-              const ep =
-                openRequestFor(row, state.services) ||
-                (row.returnToWork?.status === 'Активен' && row.returnToWork);
+              const ep = openRequestFor(row, state.services);
               if (ep) {
                 if (!Object.hasOwn(ep, 'initialWorker'))
                   ep.initialWorker = ep.worker || row.worker || null;
@@ -357,7 +335,7 @@ export function createDemoApi(storage: KeyValueStorage) {
                 },
                 ApiError,
               );
-            if (['service', 'rework'].includes(next.workCase?.kind as string)) {
+            if (next.workCase?.kind === 'service') {
               next.workCase = { ...(next.workCase as WorkCase), workerId: target!.id };
             }
             return next;

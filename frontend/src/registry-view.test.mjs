@@ -32,7 +32,7 @@ const rows = [
     version: 2,
     templateLabel: 'Однокомнатная',
     kitKey: 'packed',
-    rework: true,
+    service: true,
     finalChecks: { results: { failures: { wifi: { detail: 'Колонка не видит сеть' } } } },
   },
   {
@@ -118,7 +118,7 @@ test('family includes old versions and scoped rows; search indexes visible locat
   assert.equal(
     templateCell({
       ...data[0],
-      templateState: { key: 'rework' },
+      templateState: { key: 'update' },
       changeWork: { target: { name: 'Бета', version: 2 } },
     }).version,
     'v1 → v2',
@@ -145,7 +145,7 @@ test('pickedOption: повторный клик SDDS ("") и чужие знач
   const options = [
     { value: 'all', label: 'Все статусы комплекта' },
     { value: 'packed', label: 'Собран' },
-    { value: 'service', label: 'Сервис и доработки' },
+    { value: 'service', label: 'Сервис' },
   ];
   const item = { value: 'all', label: 'Все статусы комплекта' };
   assert.equal(pickedOption(['packed', options[1]], options), 'packed');

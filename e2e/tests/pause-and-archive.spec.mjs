@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 
-
 test('Р-129: долгая пауза остаётся «Приостановлен», отдельного статуса и фильтра «долго» нет', async ({
   page,
 }) => {
@@ -20,7 +19,8 @@ test('Р-129: долгая пауза остаётся «Приостановл�
   await expect(page.getByRole('treeitem', { name: 'Приостановлен', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: /долго/ })).toHaveCount(0);
   const shots = process.env.NOK4D_SHOTS_DIR;
-  if (shots) await page.screenshot({ path: `${shots}/registry-rp-status-filter.png`, fullPage: true });
+  if (shots)
+    await page.screenshot({ path: `${shots}/registry-rp-status-filter.png`, fullPage: true });
   await page.getByRole('treeitem', { name: 'Приостановлен', exact: true }).click();
   for (const number of ['202', '402'])
     await expect(

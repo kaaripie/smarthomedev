@@ -49,10 +49,9 @@ async function setup() {
 }
 
 test('decision preview: reports all work kinds without writes or reserved IDs', async () => {
-  for (const [rowId, kind, requiresRepack] of [
-    ['a3', 'assembly', false],
-    ['a5', 'rework', true],
-    ['a6', 'service', false],
+  for (const [rowId, kind] of [
+    ['a3', 'assembly'],
+    ['a6', 'service'],
   ]) {
     const { api, storage, request } = await setup();
     const raw = storage.raw;
@@ -65,7 +64,7 @@ test('decision preview: reports all work kinds without writes or reserved IDs', 
     assert.equal(preview.changesConfiguration, false);
     assert.equal(preview.work.action, kind === 'assembly' ? 'create' : 'extend');
     assert.equal(preview.work.kind, kind);
-    assert.equal(preview.work.requiresRepack, requiresRepack);
+    assert.equal(Object.hasOwn(preview.work, 'requiresRepack'), false);
     assert.equal(Object.hasOwn(preview.work, 'requiresDeveloperConfirmation'), false);
     assert.equal(preview.work.id, undefined);
     assert.equal(preview.preservesExistingWork, false);
@@ -74,7 +73,7 @@ test('decision preview: reports all work kinds without writes or reserved IDs', 
     const row = state.rows.find((item) => item.id === rowId);
     assert.equal(row.workCase.kind, preview.work.kind);
     assert.equal(row.workCase.status, preview.work.status);
-    assert.equal(row.workCase.requiresRepack, preview.work.requiresRepack);
+    assert.notEqual(row.workCase.requiresRepack, true);
     assert.deepEqual(row.snapshot, preview.source);
     assert.equal(state.workSequence, 1);
   }

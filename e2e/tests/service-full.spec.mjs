@@ -465,30 +465,48 @@ for (const [title, replace] of [
   });
 }
 
-test('квартира из главной: параметры сохраняются; возврат до отгрузки требует новой коробки и пломбы', async ({
+/** Р-130 «Вернуть в работу»: окно → подтверждение. Пустая или пробельная причина не принимается. */
+async function returnToWork(page, card, reason, stage) {
+  await button(card, 'Вернуть в работу').click();
+  const form = page.getByRole('dialog', { name: `Вернуть в работу · квартира ${NUMBER}` });
+  const next = button(form, 'Продолжить');
+  await expect(next).toBeDisabled();
+  await form.getByRole('textbox', { name: 'Причина возврата', exact: true }).fill('   ');
+  await expect(next).toBeDisabled();
+  await form.getByRole('textbox', { name: 'Причина возврата', exact: true }).fill(reason);
+  if (stage) await pickSelect(form, 'Вернуть на этап', stage);
+  await next.click();
+  const confirm = page.getByRole('dialog', { name: `Вернуть квартиру ${NUMBER} в работу?` });
+  await expect(confirm).toContainText('Комплект потребуется упаковать повторно');
+  await button(confirm, 'Вернуть в работу').click();
+  await expect(confirm).toHaveCount(0);
+  await expect.poll(async () => (await apartment(page)).sealed).not.toBe(true);
+}
+
+test('квартира из главной: параметры сохраняются; «Вернуть в работу» до отгрузки – новая упаковка и пломба', async ({
   page,
 }, info) => {
   test.setTimeout(180000);
   const sealed = await assembleAndSeal(page, true);
   expect(sealed.floor).toBe(8);
   const old = sealed.readySnapshot;
+  // Р-130: наладчик не возвращает комплект; возвращает РП интегратора.
   const initial = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await expect(button(initial, 'Перевести в доработку')).toHaveCount(0);
+  await expect(button(initial, 'Вернуть в работу')).toHaveCount(0);
   await closeCard(initial);
   const rp = await openApartment(page, 'РП интегратора');
-  await button(rp, 'Перевести в доработку').click();
-  await expect(button(rp, 'Подтвердить перевод')).toBeDisabled();
-  // Основание обязательно: строка из пробелов – тоже пустое основание.
-  await rp.getByLabel('Основание возврата').fill('   ');
-  await expect(button(rp, 'Подтвердить перевод')).toBeDisabled();
-  await rp.getByLabel('Основание возврата').fill('Учебная повторная упаковка');
-  await button(rp, 'Подтвердить перевод').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText(
-    'Доработка · назначена',
-  );
-  expect((await apartment(page)).packing).toEqual(sealed.packing);
-  expect((await apartment(page)).readySnapshot).toEqual(old);
+  await returnToWork(page, rp, 'Учебная повторная упаковка');
+  const returned = await apartment(page);
+  expect(returned).toMatchObject({ phase: 'packing', bound: sealed.bound, floor: 8 });
+  expect(returned.packing).toBeUndefined();
+  expect(returned.readySnapshot).toBeUndefined();
+  expect(returned.finishJournal.find((e) => e.key === 'return-to-work')).toMatchObject({
+    reason: 'Учебная повторная упаковка',
+    to: 'packing',
+  });
+  await expect(rp.getByRole('group', { name: 'Статус комплекта' })).toHaveText('В работе');
   await closeCard(rp);
+  // К3 не отгружается: в передачу застройщику квартира не попадает.
   await find(page, NUMBER);
   const selectRow = page.getByRole('checkbox', { name: 'Выбрать квартиру ' + NUMBER, exact: true });
   await selectRow.focus();
@@ -496,61 +514,39 @@ test('квартира из главной: параметры сохраняю�
   await button(page, 'Подготовить передачу застройщику').click();
   const blocked = page.getByRole('region', { name: 'Подготовить передачу' });
   await expect(blocked).toContainText('Доступно: 0');
-  await expect(blocked).toContainText('доработке');
   await button(blocked, 'Отмена').click();
+  // Дальше – обычная сборка: наладчик сразу на «Упаковке», привязки и проверки сохранены.
   const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await button(tech, 'Начать доработку').click();
-  await tech.getByLabel('Список выполненных работ').fill('Проверены устройства и размещение');
-  await tech.getByRole('checkbox', { name: 'Сервисные', exact: true }).press('Space');
-  await expect(tech.getByRole('checkbox', { name: 'Сервисные', exact: true })).toBeChecked();
-  await button(tech, 'Сохранить объём работ').click();
-  await expect
-    .poll(async () => (await apartment(page)).returnToWork.workList)
-    .toBe('Проверены устройства и размещение');
+  await expect(stageTab(tech, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
   await stageTab(tech, 'Головные устройства').click();
   const head = tech.getByRole('region', { name: 'Головная позиция H1', exact: true });
   await button(head, 'Заменить устройство').click();
   const confirmHead = page.getByRole('dialog', { name: 'Заменить устройство H1?', exact: true });
-  await expect(button(confirmHead, 'Вернуть и начать заново')).toBeEnabled();
   await button(confirmHead, 'Отмена').click();
-  await stageTab(tech, 'Устройства').click();
-  const sensor = await select(tech, 'Ws1');
-  await button(sensor, 'Заменить устройство').click();
-  const confirmDevice = page.getByRole('dialog', { name: 'Заменить устройство Ws1?', exact: true });
-  await expect(button(confirmDevice, 'Отключить устройство')).toBeEnabled();
-  await button(confirmDevice, 'Отмена').click();
   expect((await apartment(page)).bound).toEqual(sealed.bound);
-  await stageTab(tech, 'Проверка комплекта').click();
-  await passFinalChecks(tech, sealed.snapshot.positions.length);
-  await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
+  await stageTab(tech, 'Упаковка').click();
   await packAndSeal(
     page,
     tech,
     sealed.snapshot.positions.map((p) => p.code),
-    old,
   );
-  await expect.poll(async () => (await apartment(page)).returnToWork?.status).toBe('Завершён');
   const done = await apartment(page);
   expect(done.readySnapshot.at).not.toBe(old.at);
-  expect(done.returnHistory.at(-1).previousReadyAt).toBe(old.at);
+  expect(done.packing.photos.sealed.ref).not.toBe(sealed.packing.photos.sealed.ref);
   await shot(page, info.outputPath('return-new-ready.png'));
   await closeCard(tech);
   await ship(page);
   expect((await apartment(page)).shipped).toBe(true);
 });
 
-test('UC12: новая квартира, обновление версии, повторная наладка, новая пломба и отгрузка', async ({
+test('UC12: возврат в работу, решение по новой версии как у начатой сборки, новая пломба и отгрузка', async ({
   page,
 }, info) => {
   test.setTimeout(240000);
   const sealed = await assembleAndSeal(page);
   const rp = await openApartment(page, 'РП интегратора');
-  await button(rp, 'Перевести в доработку').click();
-  await rp.getByLabel('Основание возврата').fill('Изменить размещение комплекта');
-  await button(rp, 'Подтвердить перевод').click();
-  await expect(rp.getByRole('region', { name: 'Доработка' })).toContainText(
-    'Доработка · назначена',
-  );
+  await returnToWork(page, rp, 'Изменить размещение комплекта', 'Головные устройства');
+  expect((await apartment(page)).phase).toBe('heads');
   await closeCard(rp);
   await actor(page, 'Инженер');
   await page.goto('/#/objects/o1/templates/t1');
@@ -564,6 +560,7 @@ test('UC12: новая квартира, обновление версии, по
   await button(modal, 'Опубликовать').click();
   await expect(page.getByText('v3 · Опубликованная версия')).toBeVisible();
   await page.getByRole('link', { name: 'Квартиры', exact: true }).click();
+  // Р-123: возвращённый комплект – начатая сборка в «Решениях по квартирам».
   const engineer = await openApartment(page, 'Инженер');
   await button(engineer, 'Обновить').click();
   await button(engineer, 'Проверить последствия решения').click();
@@ -574,18 +571,11 @@ test('UC12: новая квартира, обновление версии, по
   await button(tech, 'Начать работу по изменению').click();
   await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Применена');
   const applied = await apartment(page);
-  expect(applied).toMatchObject({ version: 3, sealed: false, bound: sealed.bound, phase: 'heads' });
-  await tech.getByLabel('Список выполненных работ').fill('Применено новое размещение');
-  await expect(tech.getByLabel('По шаблону', { exact: true })).toBeChecked();
-  await button(tech, 'Сохранить объём работ').click();
-  await expect
-    .poll(async () => (await apartment(page)).returnToWork.workList)
-    .toBe('Применено новое размещение');
-  expect(applied.readySnapshot).toEqual(sealed.readySnapshot);
+  expect(applied).toMatchObject({ version: 3, bound: sealed.bound, phase: 'heads' });
+  expect(applied.sealed).not.toBe(true);
   const work = tech.getByRole('region', { name: 'Работа по новой версии шаблона' });
   expect(applied.changeWork.tasks.length).toBeGreaterThan(0);
   for (const task of applied.changeWork.tasks) await packTick(work, task);
-  expect((await apartment(page)).changeWork.technicalComplete).not.toBe(true);
   const heads = applied.snapshot.positions.filter((p) => p.type.startsWith('head-'));
   for (const [i, head] of heads.entries())
     await verifySpeaker(tech, head.code, i === heads.length - 1);
@@ -598,14 +588,9 @@ test('UC12: новая квартира, обновление версии, по
     technicalComplete: true,
     status: 'Применена',
   });
-  await packTick(tech, 'Взята новая коробка; прежняя коробка и пломба выведены из использования');
-  await packAndSeal(page, tech, codes, sealed.readySnapshot);
+  await packAndSeal(page, tech, codes);
   const ready = await apartment(page);
   expect(ready.changeWork).toMatchObject({ kind: 'update', status: 'Завершена' });
-  expect(ready.returnHistory.at(-1)).toMatchObject({
-    status: 'Завершён',
-    previousReadyAt: sealed.readySnapshot.at,
-  });
   expect(ready.readySnapshot.at).not.toBe(sealed.readySnapshot.at);
   expect(ready.packing.photos.sealed.ref).not.toBe(sealed.packing.photos.sealed.ref);
   await shot(page, info.outputPath('uc12-resealed.png'));

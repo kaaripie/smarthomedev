@@ -370,7 +370,7 @@ export function commitTemplateImport(
 /** proto `stageKey` (тот же расчёт, что kitKey реестра). */
 function kitKey(row: Row, templates: Template[]) {
   if (!configuration(row, templates)) return 'design';
-  if (row.resident || row.shipped || row.sealed || row.rework) return 'packed';
+  if (row.resident || row.shipped || row.sealed) return 'packed';
   if (row.paused) return 'pause';
   return row.started ? 'assembly' : 'ready';
 }

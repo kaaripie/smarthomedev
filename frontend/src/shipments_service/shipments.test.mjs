@@ -133,17 +133,13 @@ test('причины недоступности в порядке прототи
   const state = { templates: [t1] };
   const c = ctx(state);
   const all = packedRow('x', '1', {
-    rework: true,
     service: true,
     obj: 'o2',
     resident: true,
     shipped: true,
   });
-  assert.equal(shipmentBlockerCode(all, c), 'KIT_IN_REWORK');
-  assert.equal(shipmentBlockerCode({ ...all, rework: false }, c), 'SERVICE_OR_CHANGE_OPEN');
+  assert.equal(shipmentBlockerCode(all, c), 'SERVICE_OR_CHANGE_OPEN');
   const seq = [
-    [{ returnToWork: { status: 'Активен' } }, 'KIT_IN_REWORK'],
-    [{ returnToWork: { status: 'Завершён' } }, ''],
     [{ service: true }, 'SERVICE_OR_CHANGE_OPEN'],
     [{ obj: 'o2' }, 'OTHER_OBJECT'],
     [{ resident: true, shipped: true }, 'RESIDENT_ACCEPTED'],
@@ -170,10 +166,11 @@ test('причины недоступности в порядке прототи
   assert.equal(shipmentReasons.NOT_SEALED, 'Нет подтверждённой упаковки и пломбы');
 });
 
-test('кандидаты: собранные неотгруженные без доработки, по номеру, с причиной', async () => {
+test('кандидаты: собранные неотгруженные, по номеру, с причиной', async () => {
   const { api } = fixture([
     packedRow('a05', '5', { checkInProgress: 'test-check' }),
-    packedRow('a07', '007', { rework: true }),
+    // Р-130: возвращённый в работу комплект без пломбы не попадает в кандидаты.
+    packedRow('a07', '007', { sealed: false, started: true }),
     packedRow('a11', '011', { obj: 'o2' }),
   ]);
   const list = await api.listShipmentCandidates({ role: 'rp', actorId: 'u1', objectId: 'o1' });

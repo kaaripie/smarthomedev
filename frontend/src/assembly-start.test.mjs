@@ -210,7 +210,6 @@ test('stage, unsafe operation and missing manifest block assembly', async () => 
     { paused: true },
     { checkInProgress: 'test-check' },
     { service: true },
-    { rework: true },
     { workCase: { id: 'legacy' } },
     // Нет состава: снимок без позиций (штатный сид шаблона содержательный, поэтому снимок
     // не удаляется — без него configuration() берёт опубликованную версию с составом).

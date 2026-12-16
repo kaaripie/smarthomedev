@@ -5,7 +5,7 @@
 // поверх activeServiceContext (заявка этой квартиры «Работы начаты», зеркало workCase
 // «В работе», назначенный наладчик с грантом объекта, отгружена, не у жителя, started) и:
 //  - заявка не связана с работой по изменению (request.workId — контекст UC-12);
-//  - нет другой открытой работы (changeWork/rework);
+//  - нет другой открытой работы (changeWork);
 //  - каноническое назначение согласовано: request.worker === row.worker === workCase.workerId
 //    (8c96e86: иначе завершение NOT_ASSIGNED_WORKER) — расхождение fail closed.
 // Клиент — clientServiceAssemblyContext: только навигация/кнопки по проекции реестра
@@ -25,9 +25,7 @@ const text = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim());
 
 function rowAllows(row: Row) {
-  return (
-    !row.rework && !activeChange(row) && text(row.worker) && row.workCase?.workerId === row.worker
-  );
+  return !activeChange(row) && text(row.worker) && row.workCase?.workerId === row.worker;
 }
 
 export function serviceAssemblyContext(

@@ -13,7 +13,7 @@ export const TEMPLATE_STATE_KEYS = [
   'none',
   'applied',
   'decision',
-  'rework',
+  'update',
   'keep',
   'frozen',
 ] as const;

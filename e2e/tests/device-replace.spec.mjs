@@ -3,7 +3,7 @@ import { settledDrawer } from '../helpers/drawer.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
 import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
 
-// «Заменить устройство» в любом контексте работ: сборка (402), доработка (502), сервис (501).
+// «Заменить устройство» в любом контексте работ: сборка (402), возвращённая в работу сборка (502, Р-130), сервис (501).
 // Подтверждение – общий CabinetModal с ConfirmButton(danger); недоступная замена – неактивная
 // кнопка с подсказкой «Заменить устройство нельзя: <причина>. Снимает: <кто>».
 const KEY = 'smarthome-sdds-registry-v1';
@@ -173,15 +173,24 @@ test('сборка 402: головное без подчинённых – об�
   expect((await stored(page, 'a8')).bound.H1).toBeDefined();
 });
 
-test('доработка 502: замена исполнительного по правилам доработки', async ({ page }) => {
-  const dialog = await openApartment(page, 'w2', '502');
-  await button(dialog, 'Начать доработку').click();
-  await expect(dialog.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
+test('возвращённый в работу 502 (Р-130): замена исполнительного – как в обычной сборке', async ({
+  page,
+}) => {
+  let dialog = await openApartment(page, 'engineer', '502');
+  await button(dialog, 'Вернуть в работу').click();
+  const form = page.getByRole('dialog', { name: /Вернуть в работу · квартира 502/ });
+  await form.getByRole('textbox', { name: 'Причина возврата' }).fill('Заменить выключатель S2');
+  await button(form, 'Продолжить').click();
+  await button(
+    page.getByRole('dialog', { name: 'Вернуть квартиру 502 в работу?' }),
+    'Вернуть в работу',
+  ).click();
+  await expect.poll(async () => (await stored(page, 'a10'))?.phase).toBe('packing');
+  dialog = await openApartment(page, 'w2', '502');
   await stage(dialog, '^\\d?\\s*Устройства');
   await choose(dialog, 'S2');
   await button(dialog, 'Заменить устройство').click();
   const confirm = page.getByRole('dialog', { name: 'Заменить устройство S2?', exact: true });
-  await expect(confirm).toContainText('«Проверка комплекта» и «Упаковка»');
   await button(confirm, 'Отключить устройство').click();
   await expect(confirm).toHaveCount(0);
   const row = await stored(page, 'a10');
@@ -189,10 +198,11 @@ test('доработка 502: замена исполнительного по �
   expect(row.phase).toBe('devices');
   expect(row.deviceStageHistory.at(-1)).toMatchObject({
     to: 'devices',
-    reason: 'rework-replace',
+    reason: 'assembly-replace',
     code: 'S2',
   });
   expect(row.finalChecks).toBeUndefined();
+  expect(row.packing).toBeUndefined();
   await expect(
     tree(dialog).getByRole('button', { name: /^S2 · .*Экземпляр не назначен · Не назначено$/ }),
   ).toBeVisible();

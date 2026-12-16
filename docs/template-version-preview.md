@@ -6,7 +6,7 @@
 
 Предпросмотр возвращает текущую revision, rowId, choice, независимые снимки source и target, changesConfiguration=false, preservesExistingWork и work. При keep work=null; обоснование обязательно. preservesExistingWork означает наличие активного changeWork, а не поиск старого сервиса, представленного только флагом.
 
-Для apply work содержит action=create/continue, kind=assembly/rework/service, status, requiresRepack и requiresDeveloperConfirmation. Для сервиса подтверждение застройщика обязательно. Это описание последствия решения, не допуск к исполнению работ.
+Для apply work содержит action=create/continue, kind=assembly/service, status, requiresRepack и requiresDeveloperConfirmation. Для сервиса подтверждение застройщика обязательно. Это описание последствия решения, не допуск к исполнению работ.
 
 Предпросмотр строит и проверяет копию будущего состояния, но не вызывает save/setItem, не меняет хранимую revision/workSequence, не создаёт решение, задание или обращение и не резервирует ID. Предлагаемые ID наружу не возвращаются. Изменение DTO клиентом не меняет данные адаптера.
 

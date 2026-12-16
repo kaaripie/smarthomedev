@@ -1,7 +1,7 @@
 // Структурные блокировки паузы и продолжения: код, текст (прежняя строка) и кто снимает.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshCabinetState, initialRegistryState } from '../demo/initial-state.ts';
+import { initialRegistryState } from '../demo/initial-state.ts';
 import { createDemoApplicationApi } from '../demo/application-api.ts';
 import { attentionReasons } from '../registry-view.ts';
 import { resumeBlockerText, sessionBlockers } from './session-blockers.ts';
@@ -21,9 +21,9 @@ test('каждая блокировка: код, прежний текст и р
   const cases = [
     [sessionBlockers.reassignment(), 'REASSIGNMENT_REQUIRED', 'Требует переназначения', ['admin', 'rp']],
     [sessionBlockers.notAssignee(), 'NOT_ASSIGNEE', 'Действие доступно только назначенному наладчику', ['admin', 'rp']],
-    [sessionBlockers.manualReturn(), 'MANUAL_RETURN_ACTIVE', 'Управляйте доработкой на вкладке «Доработка»', ['tech']],
     [sessionBlockers.serviceContext(), 'SERVICE_CONTEXT', 'Работы по изменению и сервису выполняются в отдельном контексте', ['tech']],
     [sessionBlockers.kitFinished(), 'KIT_FINISHED', 'Обычная сборка уже завершена', []],
+    [sessionBlockers.sealedKit(), 'KIT_FINISHED', 'Сборка завершена: комплект опломбирован', ['admin', 'rp', 'engineer']],
     [sessionBlockers.changeContext(), 'CHANGE_CONTEXT', 'Работы по изменению и сервису выполняются в отдельном контексте', ['tech']],
     [sessionBlockers.noTemplate(), 'NO_PUBLISHED_TEMPLATE', 'Не назначен опубликованный шаблон', ['engineer']],
     [sessionBlockers.pendingDecision(3), 'TEMPLATE_DECISION_REQUIRED', 'Ждём решения инженера по версии шаблона v3', ['engineer']],
@@ -73,9 +73,7 @@ test('правила продолжения: порядок кодов, стро
   };
   assert.equal(run({ needsReassignment: true }), 'REASSIGNMENT_REQUIRED');
   assert.equal(run({}, 'w2'), 'NOT_ASSIGNEE');
-  assert.equal(run({ manualReturnActive: true }), 'MANUAL_RETURN_ACTIVE');
   assert.equal(run({ sealed: true }), 'KIT_FINISHED');
-  assert.equal(run({ rework: true }), 'CHANGE_CONTEXT');
   assert.equal(run({ service: true }), 'SERVICE_CONTEXT');
   assert.equal(run({ checkInProgress: 'test-check' }), 'SAFE_POINT');
   assert.equal(
@@ -163,46 +161,23 @@ test('демо: 402 продолжается без блокировки, 503 ж
   }
 }); // prettier-ignore
 
-test('демо: доработка 502 – основание в DTO, OTHER_ACTIVE_APARTMENT при активной 402, полная карточка', async () => {
+test('демо: 502 (К5) после «Вернуть в работу» – обычная сборка без основания работ, полная карточка', async () => {
   const map = new Map();
   const api = createDemoApplicationApi({
     getItem: (key) => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, value),
   });
-  await api.switchDemoAccount({ actorId: 'rp' });
   let flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
-  assert.deepEqual(flat.workBasis.map(({ kind, id, reason, author, at }) => ({ kind, id, reason, author, at })), [{
-    kind: 'rework',
-    id: 'RET-502-1',
-    reason: 'Заменить выключатель S2 в детской: брак клавиши, обнаружен на приёмке',
-    author: 'РП Демо',
-    at: '2026-11-18T10:30:00.000Z',
-  }]);
-  assert.equal(flat.resumeBlocker, null);
-  // Карточка не урезается: не исполнитель видит панели этапов только для чтения.
-  const row402 = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a8' });
-  assert.ok(row402.headControls, 'headControls для РП');
-  assert.ok(row402.deviceControls, 'deviceControls для РП');
-  await api.switchDemoAccount({ actorId: 'w2' });
+  assert.equal(flat.returnPanel, true);
   const { revision } = await api.getRegistry();
-  await api.changeWorkSession({ role: 'tech', actorId: 'w2', rowId: 'a8', action: 'resume', expectedRevision: revision });
+  await api.returnToWork({ objectId: 'o1', rowId: 'a10', expectedRevision: revision, reason: 'Перепроверить упаковку', workerId: 'w2' });
+  await api.switchDemoAccount({ actorId: 'rp' });
   flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
-  assert.equal(flat.resumeBlocker?.code, 'OTHER_ACTIVE_APARTMENT');
-  assert.equal(
-    resumeBlockerText(flat.resumeBlocker),
-    'Продолжить нельзя: сначала завершите или приостановите квартиру 402. Снимает: наладчик: приостановите или завершите квартиру 402.',
-  );
-}); // prettier-ignore
-
-test('демо: доработка без основания – WORK_REASON_REQUIRED проходит контракт рабочего пространства', async () => {
-  const state = freshCabinetState();
-  state.rows.find((r) => r.id === 'a10').returnToWork.basis = '   ';
-  const map = new Map([['smarthome-sdds-registry-v1', JSON.stringify(state)]]);
-  const api = createDemoApplicationApi({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) });
-  await api.switchDemoAccount({ actorId: 'w2' });
-  const flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
-  assert.equal(flat.resumeBlocker?.code, 'WORK_REASON_REQUIRED');
-  assert.equal(resumeBlockerText(flat.resumeBlocker), 'Продолжить нельзя: не указано основание работ: что и почему менять. Снимает: администратор или РП.');
-  assert.equal(flat.workBasis[0].reason, '');
-  assert.equal(workspaceMatches(flat, { objectId: 'o1', rowId: 'a10' }, { actorId: 'w2', role: 'tech' }), true);
+  assert.deepEqual(flat.workBasis, []);
+  assert.equal(flat.resumeBlocker, null);
+  assert.equal(flat.returnPanel, false);
+  // Карточка не урезается: не исполнитель видит панели этапов только для чтения.
+  assert.ok(flat.headControls, 'headControls для РП');
+  assert.ok(flat.deviceControls, 'deviceControls для РП');
+  assert.equal(workspaceMatches(flat, { objectId: 'o1', rowId: 'a10' }, { actorId: 'rp', role: 'rp' }), true);
 }); // prettier-ignore

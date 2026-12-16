@@ -292,7 +292,7 @@ test('отзыв автором → история; приглашение жи�
   expect([row.service, row.workCase]).toEqual([undefined, undefined]);
   expect(serviceInviteBlocker(row, saved)).toBeNull();
   await closeApartment(card);
-  await page.getByRole('tab', { name: /^Сервис и доработки/ }).click();
+  await page.getByRole('tab', { name: /^Сервис \(/ }).click();
   await expect(page.getByRole('region', { name: 'Реестр квартир' })).not.toContainText('302');
   expect(errors).toEqual([]);
 });

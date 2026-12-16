@@ -3,11 +3,11 @@
 // сервер (getObjectInfo.lifecycle.actions), команда повторяет проверку в момент записи.
 // Архив: объект и его квартиры остаются для чтения, работ и сервиса; реквизиты объекта не
 // меняются, новые квартиры не заводятся. Р-128: удаление без отгрузок запрещено при активной
-// наладке или работах (квартира вне К1/К2, открытая доработка или сервис); администратор может
+// наладке или работах (квартира вне К1/К2 или открытый сервис); администратор может
 // вернуть объект из архива.
 import type { CabinetObject, CabinetState, Row } from '../types/domain.ts';
 import { statusAfterCommand } from '../api/kit-lifecycle.ts';
-import { reworkActive, serviceOpen } from '../shipments_service/shipment-rules.ts';
+import { serviceOpen } from '../shipments_service/shipment-rules.ts';
 
 /** Предметные причины отказа 409. */
 export const OBJECT_HAS_SHIPPED = 'OBJECT_HAS_SHIPPED';
@@ -88,14 +88,10 @@ export interface ObjectLifecycle {
   blockers: Partial<Record<ObjectLifecycleAction, ObjectLifecycleBlocker>>;
 }
 
-/** Р-128: идёт ли по квартире наладка или работа – статус вне К1/К2, доработка или сервис. */
+/** Р-128: идёт ли по квартире наладка или работа – статус вне К1/К2 или открытый сервис. */
 export function apartmentInWork(row: Row, services: CabinetState['services'] = []) {
   const list = Array.isArray(services) ? services : [];
-  return (
-    !['K1', 'K2'].includes(statusAfterCommand(row, list)) ||
-    reworkActive(row) ||
-    serviceOpen(row, list)
-  );
+  return !['K1', 'K2'].includes(statusAfterCommand(row, list)) || serviceOpen(row, list);
 }
 
 /** Р-128: квартиры объекта с активной наладкой или работами (номера по порядку реестра). */

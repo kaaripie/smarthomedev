@@ -56,9 +56,8 @@ export const applicationRoutes = Object.freeze({
   recordHeadCheck: '/commands/record-head-check',
   suggestApartmentExternalId: '/previews/apartment-external-id',
   previewApartmentImport: '/previews/apartment-import',
-  getManualReturn: '/previews/manual-return',
-  startManualReturn: '/commands/start-manual-return',
-  updateManualReturn: '/commands/update-manual-return',
+  getReturnToWork: '/previews/return-to-work',
+  returnToWork: '/commands/return-to-work',
   createApartment: '/commands/create-apartment',
   commitApartmentImport: '/commands/import-apartments',
   updateApartmentParams: '/commands/update-apartment-params',
@@ -581,10 +580,10 @@ export function createHttpApplicationApi({
           throw contractError();
         // Назначение применено (revision есть), но поля не по контракту – результат неизвестен.
         if (name === 'assign' && !assignmentResultMatches(result, payload)) throw unknownOutcome();
-        if (name === 'getManualReturn' && !returnViewMatches(result, payload, session!))
+        if (name === 'getReturnToWork' && !returnViewMatches(result, payload, session!))
           throw contractError();
         if (
-          ['startManualReturn', 'updateManualReturn'].includes(name) &&
+          name === 'returnToWork' &&
           (!text(payload.rowId) ||
             result.rowId !== payload.rowId ||
             result.revision !== (payload.expectedRevision as number) + 1 ||

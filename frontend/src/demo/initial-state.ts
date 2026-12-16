@@ -27,7 +27,7 @@ export function initialRegistryState() {
   state.demoSeedVersion = demoSeedVersion;
   state.codeLedger = clone(demoCodeLedger);
   for (const row of state.rows) {
-    const alreadyAssembled = row.sealed || row.kitStatus === 'K6';
+    const alreadyAssembled = row.sealed;
     if (!row.worker || !(row.started || row.paused || alreadyAssembled)) continue;
     row.assignmentHistory = [
       {

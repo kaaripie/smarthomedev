@@ -1,4 +1,4 @@
-import type { CabinetState, Person, Position, Row, Session, Template } from '../types/domain.ts';
+import type { CabinetState, Position, Row, Session, Template } from '../types/domain.ts';
 import type {
   ApartmentWorkspace,
   WorkspaceAccess,
@@ -38,12 +38,11 @@ import { headControls, finishControls, deviceControls } from './workspace-contro
 import { serviceAssemblyContext } from './service-assembly.ts';
 import { canEditApartmentParams } from '../registry/apartment-params.ts';
 import { canDeleteApartment } from '../registry/apartment-delete.ts';
-import { workerAssignCapable } from '../users_object/rules.ts';
-import { returnEligible, reworkAuthor, reworkBlocker } from '../returns/manual-return.ts';
+import { side, workerAssignCapable } from '../users_object/rules.ts';
+import { RETURN_ROLES, returnable } from '../returns/return-to-work.ts';
 import { startBlocker } from '../change_work/rules.ts';
 import { hasWorkReason, sessionBlockers } from './session-blockers.ts';
 import type { SessionBlocker } from './session-blockers.ts';
-import { packingProof } from '../returns/packing-proof.ts';
 import { replaceBlocker, replaceDependents } from './device-replace.ts';
 
 /** Признаки обеих веток deviceCheckView, которые читает карточка. */
@@ -95,7 +94,7 @@ export function assemblyWorkspace(
   // Плашка блокировки уже называет причину и того, кто её снимает: заметка о доступе
   // («назначена другому наладчику», «приостановлена») её не дублирует.
   if (dto.resumeBlocker) dto.accessNote = '';
-  // Карточка всегда целиком: если команд у зрителя нет (не исполнитель, пауза, доработка,
+  // Карточка всегда целиком: если команд у зрителя нет (не исполнитель, пауза,
   // сервис, этап ещё не открыт), этапы всё равно показывают своё состояние только для чтения.
   if (
     dto.source === 'live' &&
@@ -130,10 +129,9 @@ function readOnlyControls(state: CabinetState, row: Row, dto: ApartmentWorkspace
 }
 
 /**
- * Плашка карточки: одна блокировка на контекст — доработка (начать или продолжить), работа по
- * изменению (начать), сервис (продолжить) или обычная сборка. action: «start» — доработка или
- * работа по изменению ещё не начаты («Начать нельзя»), «resume» — возобновление паузы
- * («Продолжить нельзя»).
+ * Плашка карточки: одна блокировка на контекст — работа по изменению (начать), сервис
+ * (продолжить) или обычная сборка. action: «start» — работа по изменению ещё не начата
+ * («Начать нельзя»), «resume» — возобновление паузы («Продолжить нельзя»).
  */
 function cardBlocker(
   state: CabinetState,
@@ -145,9 +143,6 @@ function cardBlocker(
   const out = (blocker: SessionBlocker | null, action: 'start' | 'resume') =>
     blocker ? { blocker, action } : none;
   if (row.resident || ['dev', 'manager'].includes(session.role)) return none;
-  const r = row.returnToWork;
-  if (r?.kind === 'manual' && r.status === 'Активен')
-    return out(reworkBlocker(state, row, r), r.startedAt ? 'resume' : 'start');
   if (activeChange(row)) {
     const start = row.changeWork.status === 'Назначена';
     if (!hasWorkReason(row.changeWork.reason))
@@ -167,19 +162,9 @@ function cardBlocker(
   );
 }
 
-/** Основание доработки и работы по изменению для шапки карточки (кто, когда, что менять). */
+/** Основание работы по изменению для шапки карточки (кто, когда, что менять). */
 function workBasis(state: CabinetState, row: Row): ApartmentWorkspace['workBasis'] {
   const out: ApartmentWorkspace['workBasis'] = [];
-  const r = row.returnToWork;
-  if (r?.kind === 'manual' && r.status === 'Активен')
-    out.push({
-      kind: 'rework',
-      id: r.id || '',
-      title: 'Доработка',
-      reason: r.basis?.trim() || '',
-      author: reworkAuthor(state, r),
-      at: r.at || '',
-    });
   const work = activeChange(row) ? row.changeWork : null;
   if (work)
     out.push({
@@ -237,13 +222,14 @@ function buildWorkspace(
     events: frozen ? archive.events : [],
     history: frozen ? saved?.productionHistory || [] : [],
     responsible: frozen ? archive.responsible || '' : '',
+    // Р-130: «Вернуть в работу» – К5 до отгрузки, администратор, РП интегратора, инженер.
     returnPanel:
-      !row.resident &&
-      !row.shipped &&
-      !['dev', 'manager'].includes(role) &&
-      (row.returnToWork?.status === 'Активен' ||
-        // Как в исходном коде: без сотрудника в справочнике returnEligible бросает.
-        returnEligible(state, row, person as Person, (s, r) => packingProof(s, r, flow))),
+      returnable(row) &&
+      Boolean(
+        person?.active &&
+          side(person) === 'integrator' &&
+          person.roles.some((r) => RETURN_ROLES.includes(r)),
+      ),
     pauseOther: null,
     ...(() => {
       const card = cardBlocker(state, row, session, { frozen: Boolean(frozen), service });

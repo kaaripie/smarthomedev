@@ -13,7 +13,7 @@ export const templateStates: Record<string, string> = {
   none: 'Не назначен',
   applied: 'Применён',
   decision: 'Требуется решение инженера',
-  rework: 'Назначена доработка',
+  update: 'Назначено обновление',
   keep: 'Оставлена прежняя версия',
   frozen: 'Зафиксирован у жителя',
 };
@@ -59,18 +59,13 @@ function keptDecision(row: Row, target: Template) {
     );
 }
 
-// К5/К9 не участвуют в публикации. У открытого эпизода пломба или отгрузка
-// могут сохраняться: именно эпизод, а не эти признаки, возвращает квартиру в очередь.
+// К5/К9 не участвуют в публикации. У отгруженного комплекта в очередь возвращает только
+// открытый сервис; К5 – только «Вернуть в работу» (Р-130), после которого это К3.
 export function outsideVersionQueue(row: Row) {
   if (!row.sealed && !row.shipped && !['K5', 'K9'].includes(row.kitStatus as string)) return false;
   return (
     !serviceOpenFor(row) &&
-    !row.rework &&
-    row.returnToWork?.status !== 'Активен' &&
-    !(
-      ['rework', 'service'].includes(row.workCase?.kind as string) &&
-      !closedService.includes(row.workCase!.status as string)
-    )
+    !(row.workCase?.kind === 'service' && !closedService.includes(row.workCase.status as string))
   );
 }
 
@@ -105,7 +100,7 @@ export function projectTemplateState(row: Row, templates: Template[]) {
   if (!current) key = 'none';
   else if (row.resident) key = 'frozen';
   else if (pending) key = 'decision';
-  else if (work) key = 'rework';
+  else if (work) key = 'update';
   else if (latest!.version > current.version && kept?.choice === 'keep' && kept.reason?.trim())
     key = 'keep';
   return {
@@ -115,7 +110,7 @@ export function projectTemplateState(row: Row, templates: Template[]) {
     pendingVersion: pending?.version ?? null,
     continuation: work?.nextTarget?.template.version ?? null,
     reason: key === 'keep' ? kept!.reason : '',
-    blocksFinalization: ['decision', 'rework'].includes(key),
+    blocksFinalization: ['decision', 'update'].includes(key),
   };
 }
 
@@ -147,11 +142,10 @@ export function serviceOpenFor(row: Row, services: ServiceRequest[] = []) {
   return Boolean(row.service);
 }
 
-/** proto `activeChange(a)`; row.rework и открытый row.workCase – её представление в кабинете. */
+/** proto `activeChange(a)`; открытый row.workCase – её представление в кабинете. */
 function changeOpen(row: Row) {
   return (
     activeChange(row) ||
-    Boolean(row.rework) ||
     Boolean(row.workCase && !closedService.includes(row.workCase.status as string))
   );
 }
@@ -241,7 +235,7 @@ export function publishVersion(
  *    не меняется до безопасной точки;
  *  – нет работы и разница без вмешательства наладчика → «Применить без работ»
  *    (assignConfig keep=true: результаты и физические привязки сохраняются);
- *  – иначе — работа kind 'update' с разницей configDiff и контекстом (сервис/доработка/сборка).
+ *  – иначе — работа kind 'update' с разницей configDiff и контекстом (сервис/сборка).
  * keep: обоснование обязательно; снимает совпадающее согласованное продолжение.
  */
 export function decideVersion(
@@ -295,14 +289,6 @@ export function decideVersion(
     if (request) {
       entry.episodeId = request.id;
       if (choice === 'apply') request.byTemplate = true;
-    }
-  }
-  if (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен') {
-    const r = row.returnToWork;
-    entry.episodeId = r.id as string;
-    if (choice === 'apply') {
-      r.byTemplate = true;
-      r.workTypes = [...new Set([...(r.workTypes || []), 'По шаблону'])];
     }
   }
   if (choice === 'keep') {

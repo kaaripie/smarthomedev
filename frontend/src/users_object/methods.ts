@@ -236,7 +236,7 @@ export function createUsersObjectMethods({
       if (row.worker !== personId || !objectIds.includes(row.obj)) continue;
       const status = statusAfterCommand(row, state.services);
       const early = status === 'K1' || status === 'K2';
-      if (!early && !['K3', 'K4', 'K6', 'K7', 'K8', 'K11', 'K12', 'K13'].includes(status)) continue;
+      if (!early && !['K3', 'K4', 'K11', 'K12', 'K13'].includes(status)) continue;
       if (early) row.worker = null;
       else {
         row.needsReassignment = true;

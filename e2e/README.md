@@ -34,8 +34,8 @@ reports from a completed test run. A local run has an unrecorded source SHA.
 
 ## Scope
 
-Ten tests cover keep validation and persistence; apply for assembly, rework
-and service; unchanged actual configuration; editing, cancellation, closing
+Ten tests cover keep validation and persistence; apply for assembly and service
+(no rework, Р-130); unchanged actual configuration; editing, cancellation, closing
 details and choice-switch invalidation; stale revision; storage failure;
 and no engineer decision actions for a resident apartment.
 

@@ -8,7 +8,7 @@ for (const width of [768, 1280, 1440]) {
     const work = tabs.getByRole('tab', { name: /^В работе \(/ });
     const all = tabs.getByRole('tab', { name: /^Все \(/ });
     const archive = tabs.getByRole('tab', { name: /^Архив \(/ });
-    const service = tabs.getByRole('tab', { name: /^Сервис и доработки \(/ });
+    const service = tabs.getByRole('tab', { name: /^Сервис \(/ });
     await expect(work).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.getByRole('tab')).toHaveCount(5);
     const before = await page.evaluate(() => localStorage.getItem('smarthome-sdds-registry-v1'));

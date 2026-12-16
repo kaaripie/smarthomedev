@@ -40,7 +40,7 @@ test('worker assignment can precede the template; reassignment of an active kit 
   assert.equal(reason(seed[3], 'worker'), '');
   assert.ok(reason(seed[4], 'worker'));
 });
-test('смена шаблона: К3 – «Сборка уже начата», упакованный – через доработку (Р-122)', () => {
+test('смена шаблона: К3 – «Сборка уже начата», собранный – шаблон не меняется (Р-122)', () => {
   const base = { ...seed[0], tpl: 't1' };
   assert.equal(
     reason({ ...base, started: true }, 'template'),
@@ -48,11 +48,11 @@ test('смена шаблона: К3 – «Сборка уже начата», �
   );
   assert.equal(
     reason({ ...base, started: true, sealed: true }, 'template'),
-    'Работа начата или комплект упакован: нужна доработка',
+    'Комплект собран: шаблон не меняется',
   );
   assert.equal(
-    reason({ ...base, rework: true }, 'template'),
-    'Работа начата или комплект упакован: нужна доработка',
+    reason({ ...base, sealed: true, shipped: true }, 'template'),
+    'Отгружен: только через сервис',
   );
 });
 test('operation revalidates current data and current role', () => {

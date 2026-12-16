@@ -8,7 +8,7 @@ import { safePointReason } from '../api/pairing-pause.ts';
  * applySelectiveUpdate, confirmChangeReturn, changeTask, changeNewBox, finishChangeWork,
  * continueVersionWork, cancelChangeWork, finalizeVersionWorks.
  * Разукомплектования и замены шаблона после начала сборки нет: устройства освобождает
- * «Заменить устройство», собранный комплект обновляется через доработку с основанием.
+ * «Заменить устройство», собранный комплект сначала возвращают в работу (Р-130).
  *
  * Стыки (не копируются): configDiff/reportRows — templates/report.ts; finishGate —
  * assembly_finish/projection.ts; сервисная заявка — shipments_service/service-linked.ts.
@@ -16,7 +16,6 @@ import { safePointReason } from '../api/pairing-pause.ts';
 import { engineerCapable } from '../users_object/rules.ts';
 import { activeChange, hasBegun } from '../templates/read-model.ts';
 import { pendingVersionDecision } from '../template-versions.ts';
-import { manualRework } from '../returns/episode.ts';
 import { reportRows } from '../templates/report.ts';
 import { diffOf, intervention, isHeadPosition, workCaseKind } from './engine.ts';
 import { activeApartment } from '../api/work-session.ts';
@@ -36,7 +35,7 @@ export const STATUS = Object.freeze({
 
 /** Тексты эталона дословно (changeConfigDialog / changePanel / toast). */
 export const TEXT = Object.freeze({
-  updateTitle: 'Доработки по новой версии',
+  updateTitle: 'Обновление по новой версии',
   updateNote:
     'Сводное задание: разница между конфигурацией квартиры и целевой версией. Промежуточные невыполненные версии не нужно проходить по очереди.',
   sealedWarn:
@@ -73,7 +72,7 @@ export const TEXT = Object.freeze({
   startBlocked: 'Проверьте исполнителя и безопасную остановку',
   serviceNotConfirmed: 'Сервис ещё не подтверждён второй стороной: начать работу нельзя',
   cancelAfterStart: 'После начала изменений доступно только восстановление отдельной работой',
-  tasksOpen: 'Выполните все задания доработки',
+  tasksOpen: 'Выполните все задания обновления',
   checksOpen: 'Завершите проверки устройств и комплекта; промежуточная упаковка не требуется',
   waitDecision: 'Техническая часть готова. Ожидается решение инженера по новой версии',
 });
@@ -94,7 +93,6 @@ export function changeActorReason(state: CabinetState, row: Row, role: Role, act
   if (activeChange(row) && !hasWorkReason(row.changeWork!.reason))
     return sessionBlockers.reasonRequired().message;
   if (row.needsReassignment) return 'Требует переназначения';
-  if (manualRework(row) && row.returnToWork!.startedAt && row.paused) return 'Доработка на паузе';
   if (row.worker !== actorId) return 'Действие доступно только назначенному наладчику';
   if (safePointReason(state, row)) return safePointReason(state, row);
   if (state.workers && !state.workers.some((w) => w.id === actorId))
@@ -181,7 +179,7 @@ export function startBlocker(
   if (!work || work.status !== STATUS.assigned)
     return { ...sessionBlockers.invalidState(), message: TEXT.startBlocked };
   if (!hasWorkReason(work.reason)) return sessionBlockers.reasonRequired();
-  if (manualRework(row) || row.workCase?.kind === 'service') {
+  if (row.workCase?.kind === 'service') {
     const pending = pendingVersionDecision(row, state.templates);
     if (pending) return sessionBlockers.pendingDecision(pending.version);
   }

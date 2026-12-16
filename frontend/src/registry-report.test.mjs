@@ -49,7 +49,7 @@ const rows = [
     deviceFailures: { H1: { observed: 'Нет головного устройства' } },
     needsReassignment: true,
   },
-  { id: 'a9', number: '9', floor: 3, section: 1, rework: true, resident: true, shipped: true },
+  { id: 'a9', number: '9', floor: 3, section: 1, service: true, resident: true, shipped: true },
 ];
 
 test('метка времени как toLocaleString ru-RU + UTC±HH:MM', () => {
@@ -100,7 +100,7 @@ test('лист «Квартиры»: 25 колонок v8.12 и значения
   assert.deepEqual(r2.slice(16), [
     '', '', '', '', '', 'Да', 'Требует переназначения; Не пройдена проверка H1: Нет головного устройства', 0, 0,
   ]); // prettier-ignore
-  assert.equal(r9[9], 'Доработка');
+  assert.equal(r9[9], 'Сервис');
   assert.equal(r9[10], 'У жителя');
   assert.equal(r9[18], '');
 });

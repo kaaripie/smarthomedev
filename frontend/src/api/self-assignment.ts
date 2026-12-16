@@ -16,7 +16,7 @@ export function selfAssignmentReason(
   if (row.shipped) return 'После отгрузки назначение выполняется через сервис';
   if (row.worker) return 'Квартира уже назначена исполнителю';
   if (row.sealed) return 'Комплект уже собран';
-  if (row.service || row.rework || row.workCase || activeChange(row)) {
+  if (row.service || row.workCase || activeChange(row)) {
     return 'Исполнитель назначается в контексте сервиса или изменения';
   }
   if (safePointReason(null, row)) return safePointReason(null, row);

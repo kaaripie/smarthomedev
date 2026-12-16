@@ -16,7 +16,7 @@ export const RECEIPT_TTL_MS = 10 * 60 * 1000;
 
 export const invitationReasons: Readonly<Record<string, string>> = Object.freeze({
   VERSION_DECISION_PENDING: 'Требуется решение инженера по новой версии',
-  CHANGE_WORK_ACTIVE: 'Завершите доработки по новой версии',
+  CHANGE_WORK_ACTIVE: 'Завершите работы по новой версии',
   NO_INVITE_RIGHTS: 'Нет права выдавать приглашения в этом объекте',
   TAKE_APARTMENT_FIRST: 'Сначала возьмите квартиру себе (кнопка «Взять себе»)',
   NO_RESPONSIBLE: 'Сначала назначьте ответственного менеджера',
@@ -152,7 +152,7 @@ export function usableInvitation(
 
 // Идут работы (NP-20): сервис, применение обновления, решение инженера, возврат в работу.
 export const worksInProgress = (row: Row, catalog: Template[] | undefined) =>
-  Boolean(row.service || changeActive(row) || row.rework || decisionPending(row, catalog));
+  Boolean(row.service || changeActive(row) || decisionPending(row, catalog));
 
 const kitNotReady = (row: Row) =>
   Boolean(!row.sealed || safePointReason(null, row) || (row.started && !row.paused));

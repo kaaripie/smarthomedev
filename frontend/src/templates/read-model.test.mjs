@@ -157,14 +157,17 @@ test('решения по квартирам: keep по v2 не требует �
   const apartment = (id) => view.apartments.find((item) => item.id === id);
   assert.equal(versionDecisionRequired(view, apartment('a06'), tA2), false);
   assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), true);
-  for (const flags of [{ sealed: true }, { sealed: true, shipped: true }]) {
-    const ready = { ...apartment('a09'), ...flags };
-    assert.equal(versionDecisionRequired(view, ready, tA2), false);
-    ready.workCase = { kind: flags.shipped ? 'service' : 'rework', status: 'Завершена' };
-    assert.equal(versionDecisionRequired(view, ready, tA2), false);
-    ready.workCase.status = 'В работе';
-    assert.equal(versionDecisionRequired(view, ready, tA2), true);
-  }
+  // К5 в решениях не участвует (Р-31); возвращённый в работу – как любая начатая сборка (Р-123).
+  const packed = { ...apartment('a09'), sealed: true };
+  assert.equal(versionDecisionRequired(view, packed, tA2), false);
+  const returned = { ...packed, sealed: false, started: true, phase: 'packing' };
+  assert.equal(versionDecisionRequired(view, returned, tA2), true);
+  const shipped = { ...apartment('a09'), sealed: true, shipped: true };
+  assert.equal(versionDecisionRequired(view, shipped, tA2), false);
+  shipped.workCase = { kind: 'service', status: 'Завершена' };
+  assert.equal(versionDecisionRequired(view, shipped, tA2), false);
+  shipped.workCase.status = 'В работе';
+  assert.equal(versionDecisionRequired(view, shipped, tA2), true);
   assert.equal(
     hasVersionDecisions(
       view,

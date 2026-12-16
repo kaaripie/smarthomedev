@@ -37,16 +37,13 @@ export function activeApartment(state: CabinetState, actorId: string, exceptId?:
   if (outsideLimit(state.rows.find((row) => row.id === exceptId))) return undefined;
   return state.rows.find((item) => {
     if (item.id === exceptId || outsideLimit(item)) return false;
-    const ordinary =
+    return (
       item.worker === actorId &&
-      (safePointReason(state, item) ||
-        (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident));
-    const rework =
-      item.workCase?.kind === 'rework' &&
-      (item.workCase?.workerId || item.worker) === actorId &&
-      item.workCase?.status === 'В работе' &&
-      !item.paused;
-    return ordinary || rework;
+      Boolean(
+        safePointReason(state, item) ||
+          (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident),
+      )
+    );
   });
 }
 
@@ -64,12 +61,6 @@ export function workSessionBlocker(
   if (!row) return sessionBlockers.notFound();
   if (row.needsReassignment) return sessionBlockers.reassignment();
   if (row.worker !== actorId) return sessionBlockers.notAssignee();
-  if (
-    action !== 'work' &&
-    (row.manualReturnActive ||
-      (row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен'))
-  )
-    return sessionBlockers.manualReturn();
   if (!['pause', 'resume', 'work'].includes(action as string))
     return sessionBlockers.unknownAction();
   // UC-18: пауза/возобновление после отгрузки – только в активном сервисном контексте.
@@ -77,8 +68,7 @@ export function workSessionBlocker(
     return serviceSessionBlocker(state, row, actorId, action);
   if (row.resident || row.shipped || row.sealed) return sessionBlockers.kitFinished();
   if (changeContextBlocksAssembly(row)) {
-    const change =
-      activeChange(row) || row.rework || (row.workCase && row.workCase.kind !== 'service');
+    const change = activeChange(row) || (row.workCase && row.workCase.kind !== 'service');
     return change ? sessionBlockers.changeContext() : sessionBlockers.serviceContext();
   }
   if (row.started !== true) return sessionBlockers.notStarted();
@@ -278,7 +268,7 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
           ? serviceSessionBlocker(state, row, actorId, action)
           : workSessionBlocker(state, row, actorId, action);
       if (blocker) throw new ApiError('BLOCKED', blocker.message);
-      // Р-52: причина паузы сборки и сервиса – из общего справочника (как у доработки).
+      // Р-52: причина паузы сборки и сервиса – из общего справочника (как у сервиса).
       if (action === 'pause' && !pauseReasons.includes(pauseReason as string))
         throw new ApiError('VALIDATION', 'Выберите причину паузы');
       if (row.workSessionHistory !== undefined && !Array.isArray(row.workSessionHistory)) {
@@ -299,12 +289,6 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
         else if (service.pauses?.at(-1) && !service.pauses.at(-1)!.until)
           service.pauses.at(-1)!.until = new Date().toISOString();
       }
-      if (
-        !row.paused &&
-        row.returnToWork?.kind === 'manual' &&
-        row.returnToWork.status === 'Активен'
-      )
-        row.returnToWork.startedAt ||= new Date().toISOString();
       row.workSessionHistory = [
         ...(row.workSessionHistory || []),
         {

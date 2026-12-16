@@ -1,6 +1,6 @@
 // «Заменить устройство» у любой привязанной позиции квартиры в работе: каскад сброса для
-// исполнительного и головного устройства, структурные причины недоступности, бейджи доработки
-// и плашка «Начать нельзя» для ещё не начатой доработки.
+// исполнительного и головного устройства, структурные причины недоступности; у собранного
+// комплекта замена – только после «Вернуть в работу» (Р-130).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemoStore } from './demo.ts';
@@ -165,64 +165,32 @@ test('каскад головного: отвязываются головное
   );
 });
 
-test('доработка 502: до начала – «Начать нельзя», замена недоступна; после начала – rework-replace', async () => {
+test('собранный 502 (К5): замена недоступна до «Вернуть в работу»; после возврата – обычная замена сборки', async () => {
   const t = setup();
   await t.enter('w2');
-  // Наладчик 2 держит 402 в работе: доработку 502 начать нельзя.
-  await t.resume('a8');
-  const blocked = await t.workspace('a10');
-  assert.equal(blocked.resumeBlocker.code, 'OTHER_ACTIVE_APARTMENT');
-  assert.equal(blocked.resumeBlockerAction, 'start');
-  assert.match(
-    resumeBlockerText(blocked.resumeBlocker, blocked.resumeBlockerAction),
-    /^Начать нельзя: /,
-  );
-  assert.equal(blocked.accessNote, '');
-  await t.api.changeWorkSession({
-    role: 'tech',
-    actorId: 'w2',
-    rowId: 'a8',
-    action: 'pause',
-    pauseReason: 'Решение инженера',
-    expectedRevision: await t.revision(),
-  });
+  const sealed = await t.position('a10', 'S2');
+  // Карточка К5 – последнее готовое состояние: кнопки замены нет.
+  assert.equal(sealed.replace, null);
   const registry = async () => (await t.api.getRegistry()).rows.find((r) => r.id === 'a10');
-  assert.deepEqual(
-    kitBadges(await registry()).map((b) => b.text),
-    ['Собран', 'Нужна доработка'],
-  );
-  await t.api.updateManualReturn({
+  assert.deepEqual(kitBadges(await registry()).map((b) => b.text), ['Собран']);
+  await t.enter('engineer');
+  await t.api.returnToWork({
+    objectId: 'o1',
     rowId: 'a10',
     expectedRevision: await t.revision(),
-    action: 'begin',
+    reason: 'Заменить выключатель S2 в детской: брак клавиши',
+    workerId: 'w2',
   });
-  assert.deepEqual(
-    kitBadges(await registry()).map((b) => b.text),
-    ['Доработка'],
-  );
+  await t.enter('w2');
+  assert.deepEqual(kitBadges(await registry()).map((b) => b.text), ['В работе']);
   const live = await t.position('a10', 'S2');
   assert.equal(live.replace.blocker, null);
   await t.reject('a10', 'S2');
   const row = t.row('a10');
   assert.equal(row.bound.S2, undefined);
   assert.equal(row.phase, 'devices');
-  assert.equal(row.deviceStageHistory.at(-1).reason, 'rework-replace');
-  await t.api.updateManualReturn({
-    rowId: 'a10',
-    expectedRevision: await t.revision(),
-    action: 'pause',
-    reason: 'Нет оборудования',
-  });
-  assert.deepEqual(
-    kitBadges(await registry()).map((b) => b.text),
-    ['Доработка · пауза'],
-  );
-  const view = await t.api.getManualReturn({ rowId: 'a10' });
-  assert.equal(view.active.state, 'Пауза');
-  assert.equal(view.active.pauseReason, 'Нет оборудования');
-  const paused = await t.workspace('a10');
-  assert.equal(paused.resumeBlockerAction, null);
-});
+  assert.equal(row.deviceStageHistory.at(-1).reason, 'assembly-replace');
+}); // prettier-ignore
 
 test('продолжение приостановленного комплекта – «Продолжить нельзя»', () => {
   const blocker = { message: 'Работа приостановлена', resolver: { label: 'наладчик' } };

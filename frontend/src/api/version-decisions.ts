@@ -32,7 +32,7 @@ function workPreview(row: Row, proposed: Row) {
   // Кроме веток «без работ» решение создаёт или продолжает работу: changeWork задан.
   const work = proposed.changeWork!;
   if (action === 'without-works' || action === 'replace-without-works') {
-    return { action, kind: null, status: null, requiresRepack: false };
+    return { action, kind: null, status: null };
   }
   const item = proposed.workCase?.workId === work.id ? proposed.workCase : null;
   const kind = item?.kind || workCaseKind(row);
@@ -42,7 +42,6 @@ function workPreview(row: Row, proposed: Row) {
     status: action === 'continue' ? work.status : item?.status || work.status,
     workStatus: work.status,
     continuation: action === 'continue' ? work.nextTarget!.template.version : null,
-    requiresRepack: kind === 'rework',
   };
 }
 
@@ -54,11 +53,7 @@ function applyAction(row: Row, proposed: Row) {
       return proposed.changeWork!.status === 'Завершена' ? 'replace-without-works' : 'replace';
     return 'continue';
   }
-  if (
-    proposed.changeWork?.id !== row.changeWork?.id &&
-    (row.service || row.returnToWork?.status === 'Активен')
-  )
-    return 'extend';
+  if (proposed.changeWork?.id !== row.changeWork?.id && row.service) return 'extend';
   return proposed.changeWork?.id && proposed.changeWork.id !== row.changeWork?.id
     ? 'create'
     : 'without-works';
@@ -123,8 +118,8 @@ export function createVersionDecisionMethods({
       }
     }
     if (choice === 'apply' && !activeChange(row)) {
-      if ((row.service || row.rework || row.workCase) && !manualVersionEpisode(state, row)) {
-        throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис или доработку');
+      if ((row.service || row.workCase) && !manualVersionEpisode(state, row)) {
+        throw new ApiError('UNSUPPORTED', 'Нельзя подменить существующий сервис');
       } else if (!(row.started || row.paused || row.sealed || row.shipped)) {
         throw new ApiError('CONFLICT', 'Неначатая квартира требует синхронизации при публикации');
       }

@@ -28,15 +28,12 @@ export const workColumns = {
 };
 /** Итог открытой работы; любой другой итог означает, что работа завершена. */
 export const OPEN_WORK = 'Открыта';
-const reworkLabels: Record<string, string> = { Завершён: 'Завершена', Отозвано: 'Отозвана' };
-// Статус работы так, как его показывает карточка квартиры: заявка – serviceStatusLabel, доработка –
-// «Назначена / В работе / Пауза» (getManualReturn). Закрытая запись хранит последний статус.
-function statusOf(e: WorkEpisode, row: Row, service: boolean) {
-  const status = e.status || '';
-  if (service) return serviceStatusLabel(status, Boolean(row.paused));
-  if (status !== 'Активен') return reworkLabels[status] || status;
-  return !e.startedAt ? 'Назначена' : row.paused ? 'Пауза' : 'В работе';
+// Статус работы так, как его показывает карточка квартиры (serviceStatusLabel). Закрытая запись
+// хранит последний статус. Работ типа «Доработка» нет (Р-130).
+function statusOf(e: WorkEpisode, row: Row) {
+  return serviceStatusLabel(e.status || '', Boolean(row.paused));
 }
+export const WORK_MODE = 'Сервис';
 export const isWorkClosed = (r: Pick<WorkRecord, 'outcome'>) => r.outcome !== OPEN_WORK;
 const outcomes: Record<string, string> = {
   Завершён: 'Выполнена',
@@ -58,7 +55,7 @@ export type WorkRecord = { objectId: string; rowId: string } & Record<
   string
 >;
 
-/** Эпизод возврата в работу или сервисной заявки: поля, которые читает архив. */
+/** Эпизод сервисной заявки: поля, которые читает архив. */
 interface WorkEpisode {
   id?: string;
   by?: string;
@@ -89,23 +86,23 @@ interface WorkEpisode {
 // One entry per episode. A terminal snapshot is never reconstructed from a later apartment,
 // assignment or user profile. Existing stores are projected without a write on first read.
 export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] = []): WorkRecord[] {
-  const records = new Map(previous.map((r) => [keyOf(r), r]));
+  // Записи «Доработка» старых сохранений не переносятся: доработки нет (Р-130).
+  const records = new Map(previous.filter((r) => r.mode === WORK_MODE).map((r) => [keyOf(r), r]));
   const person = (id: string | null | undefined) => state.people?.find((p) => p.id === id);
   const name = (id: string | null | undefined) => person(id)?.name || id || '';
-  function upsert(row: Row, e: WorkEpisode, service: boolean) {
+  function upsert(row: Row, e: WorkEpisode) {
     if (!e?.id) return;
     const scope = {
       objectId: row.obj,
       rowId: row.id,
-      mode: service ? 'Сервис' : 'Доработка',
+      mode: WORK_MODE,
       id: e.id,
     };
     const key = keyOf(scope),
       prior = records.get(key);
     if (prior && isWorkClosed(prior)) {
       // Записи до появления столбца «Статус»: статус берётся из того же эпизода, факты не меняются.
-      if (prior.status === undefined)
-        records.set(key, { ...prior, status: statusOf(e, row, service) });
+      if (prior.status === undefined) records.set(key, { ...prior, status: statusOf(e, row) });
       return;
     }
     const author = person(e.by);
@@ -148,7 +145,7 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       roleName: prior?.roleName || ROLE_LABELS[role as Role] || '',
       organization: prior?.organization || org,
       at: e.at || '',
-      status: statusOf(e, row, service),
+      status: statusOf(e, row),
       basis: e.problem || e.basis || '',
       place: e.place || '',
       decision: e.decision
@@ -197,14 +194,10 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       outcome: result,
     });
   }
-  for (const row of state.rows) {
-    for (const r of row.returnHistory || []) upsert(row, r as WorkEpisode, false);
-    if (row.returnToWork) upsert(row, row.returnToWork as WorkEpisode, false);
-  }
   for (const s of state.services || []) {
     if (s.kind !== 'request') continue;
     const row = state.rows.find((r) => r.id === s.apt);
-    if (row) upsert(row, s as WorkEpisode, true);
+    if (row) upsert(row, s as WorkEpisode);
   }
   // Закрытые записи без эпизода в состоянии и без статуса (сохранены до столбца) – по итогу.
   return [...records.values()].map((r) =>
@@ -233,7 +226,7 @@ export function workArchiveView(
         r.objectId === objectId &&
         ids.has(r.rowId) &&
         (!rowId || r.rowId === rowId) &&
-        (session.role !== 'dev' || r.mode === 'Сервис'),
+        (session.role !== 'dev' || r.mode === WORK_MODE),
     )
     .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   return { objectId, rowId: rowId ?? null, actorId: session.actorId, role: session.role, records };
@@ -267,8 +260,7 @@ export function archiveResponseMatches(
       !r.rowId ||
       !r.id ||
       (dto.rowId && dto.rowId !== r.rowId) ||
-      !['Доработка', 'Сервис'].includes(r.mode as string) ||
-      (dto.role === 'dev' && r.mode !== 'Сервис') ||
+      r.mode !== WORK_MODE ||
       seen.has(keyOf(r))
     )
       return false;

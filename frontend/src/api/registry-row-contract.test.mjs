@@ -469,7 +469,7 @@ test('mixed duty + archive response: telemetry maps only for duty rows', async (
 });
 
 // v8.12 apartments() при managerInvites(): фильтр «Статус комплекта» застройщика —
-// «Собран» = sealed && нет открытого сервиса; «Сервис и доработки» = inService
+// «Собран» = sealed && нет открытого сервиса; «Сервис» = inService
 // (shipped && !resident && открытое обращение). Значение готовит сервер (kitFilter).
 test('external kit filter: v8.12 developer semantics without sealed/service internals', async () => {
   const base = { shipped: true, sealed: true };
@@ -479,11 +479,6 @@ test('external kit filter: v8.12 developer semantics without sealed/service inte
   assert.equal(externalKitFilter({ ...base, workCase: { kind: 'service' } }), 'service');
   assert.equal(externalKitFilter({ ...base, resident: true, service: true }), 'none');
   assert.equal(externalKitFilter({ ...base, sealed: false }), 'none');
-  assert.equal(
-    externalKitFilter({ ...base, rework: true }),
-    'packed',
-    'inRework — только до отгрузки',
-  );
 
   const state = initialRegistryState();
   const data = new Map([[KEY, JSON.stringify(state)]]);

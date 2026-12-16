@@ -162,11 +162,11 @@ test('UC-12 полный путь «Обновить»: назначение →
   );
 }); // prettier-ignore
 
-test('собранный и отгруженный комплект: «Обновить» не создаёт работу без доработки или сервиса', () => {
+test('собранный и отгруженный комплект: «Обновить» не создаёт работу без возврата в работу или сервиса', () => {
   const s = publishV3(headStageDemoState(5));
   for (const rowId of ['a5', 'a6']) {
     const before = JSON.stringify(s);
-    // К5/К9 не в очереди решений (Р-31): обновляют через доработку с основанием (Р-122).
+    // К5/К9 не в очереди решений (Р-31): К5 сначала возвращают в работу (Р-130), К9 – сервис.
     assert.throws(
       () => decideVersion(s, { role: 'engineer', actorId: 'engineer', rowId, choice: 'apply' }),
       /Нет актуального решения/,
@@ -182,7 +182,9 @@ test('собранный и отгруженный комплект: «Обно�
           actorId: 'engineer',
           at: 'T',
         }),
-      (e) => e instanceof ChangeWorkError && /доработку или сервис/.test(e.message),
+      (e) =>
+        e instanceof ChangeWorkError &&
+        (rowId === 'a5' ? /верните комплект в работу/ : /откройте сервис/).test(e.message),
     );
     assert.equal(JSON.stringify(s), before);
   }
@@ -216,7 +218,7 @@ test('отмена до начала: только инженер; workCase сн
   assert.equal(changeWorkBlocksAssembly(r), false);
 });
 
-test('доработка по версии (update): выборочное применение сохраняет незатронутые привязки', async () => {
+test('обновление по версии (update): выборочное применение сохраняет незатронутые привязки', async () => {
   const ctx = setup((s) => {
     const r = s.rows.find((x) => x.id === 'a3');
     r.bound = { H1: 'demo-head-201', S1: 'dev-s1' };

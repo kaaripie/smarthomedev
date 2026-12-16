@@ -236,23 +236,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
       {!(model.browsingStep && view.reason?.startsWith('Сначала подтвердите шаг')) && (
         <Reason text={view.reason} />
       )}
-      {rb.active && (
-        <section className="finish-card return-box" aria-label="Возврат в работу">
-          <h2>Возврат в работу</h2>
-          <p className="muted">
-            Прежняя упаковка и пломба сброшены. Используйте новую коробку; старую пломбу не
-            заклеивайте.
-          </p>
-          <Checkbox
-            label="Взята новая коробка; прежняя коробка и пломба выведены из использования"
-            checked={rb.newBox}
-            disabled={model.busy || !active}
-            onChange={() =>
-              model.runApi((api) => api.setReturnNewBox({ ...base(), value: !rb.newBox }))
-            }
-          />
-        </section>
-      )}
       <div className="two packing-layout">
         <section className="finish-card" aria-label="Перенос со стенда и вложения">
           <h2>Перенос со стенда и вложения</h2>

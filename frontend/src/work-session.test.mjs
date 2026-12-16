@@ -137,7 +137,6 @@ test('invalid stages and contexts block ordinary pause', async () => {
     { shipped: true },
     { resident: true },
     { service: true },
-    { rework: true },
     { workCase: {} },
   ]) {
     const { api, store, request } = setup(patch);
@@ -167,11 +166,10 @@ test('a legacy pending flag does not require a supervisor to allow pause or resu
   }
 });
 
-test('resume enforces one active assembly or rework', async () => {
+test('resume enforces one active assembly (Р-19)', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
     { worker: 'w1', checkInProgress: 'test-check' },
-    { paused: false, workCase: { kind: 'rework', workerId: 'w1', status: 'В работе' } },
   ]) {
     const { api, store, request } = setup({ paused: true }, other);
     const before = store.value;

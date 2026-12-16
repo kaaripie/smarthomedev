@@ -11,7 +11,6 @@ export const assemblyFinishRoutes = Object.freeze({
   setPackingCheck: '/commands/set-packing-check',
   buildKitDocument: '/commands/build-kit-document',
   downloadSealPdf: '/commands/download-seal-pdf',
-  setReturnNewBox: '/commands/set-return-new-box',
 });
 
 /** Файловые операции: POST multipart (stage) и GET бинаря (только привязанные к квартире). */

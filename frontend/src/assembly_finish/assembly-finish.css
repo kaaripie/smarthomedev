@@ -175,16 +175,11 @@
   gap: var(--cab-group-space);
   align-items: start;
 }
-.return-box {
-  margin-block-end: var(--cab-group-space);
-}
-.packing-layout,
-.return-box {
+.packing-layout {
   word-break: normal;
   overflow-wrap: normal;
 }
-.packing-layout .finish-card,
-.return-box {
+.packing-layout .finish-card {
   padding: var(--cab-group-space);
   border-color: var(--surface-transparent-tertiary);
   background: var(--surface-solid-card);

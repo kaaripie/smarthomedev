@@ -19,7 +19,7 @@ export type {
   ArchiveSeal,
   ArchiveEvent,
 } from '../../archive/contract.ts';
-export type { ReturnView, ReturnActiveWork } from '../../returns/contract.ts';
+export type { ReturnView } from '../../returns/contract.ts';
 export type {
   ApartmentServiceView,
   ServiceCommandResult,

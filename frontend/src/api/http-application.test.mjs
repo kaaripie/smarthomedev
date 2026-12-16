@@ -88,9 +88,8 @@ test('all routes use cookies and CSRF without trusting client identity', async (
     const scope = [
       'getApartmentArchive',
       'getApartmentWorkspace',
-      'getManualReturn',
-      'startManualReturn',
-      'updateManualReturn',
+      'getReturnToWork',
+      'returnToWork',
     ].includes(name)
       ? { objectId: 'object', rowId: 'row' }
       : service
@@ -116,9 +115,16 @@ test('all routes use cookies and CSRF without trusting client identity', async (
                     ready: null,
                     events: [],
                   }
-                : name === 'getManualReturn'
-                  ? { ...scope, revision: 8, canReturn: false, active: null }
-                  : ['startManualReturn', 'updateManualReturn'].includes(name)
+                : name === 'getReturnToWork'
+                  ? {
+                      ...scope,
+                      revision: 8,
+                      canReturn: false,
+                      defaultWorker: null,
+                      defaultStage: 'packing',
+                      stages: [{ value: 'packing', label: 'Упаковка' }],
+                    }
+                  : name === 'returnToWork'
                     ? { rowId: scope.rowId, revision: 8 }
                     : { revision: 8 },
       ),

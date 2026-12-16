@@ -93,7 +93,6 @@ test('unsafe, assigned and unready apartments cannot be claimed; a pending versi
     { shipped: true },
     { resident: true },
     { service: true },
-    { rework: true },
     { workCase: { id: 'existing' } },
   ]) {
     const state = fixture();

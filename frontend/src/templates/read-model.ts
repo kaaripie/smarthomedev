@@ -109,7 +109,6 @@ export const hasBegun = (apartment: Row) =>
   Boolean(
     apartment.started ||
       apartment.sealed ||
-      apartment.rework ||
       apartment.shipped ||
       Object.keys(apartment.bound || {}).length ||
       Object.keys(apartment.workflow?.steps || {}).length,

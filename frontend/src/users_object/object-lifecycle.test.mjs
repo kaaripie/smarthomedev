@@ -227,14 +227,6 @@ test('Р-128: без отгрузок, но с наладкой или рабо�
   const cases = [
     ['квартира вне К1/К2', withWork, ['201']],
     [
-      'открытая доработка в К2',
-      (state) => {
-        idle(state);
-        state.rows.find((row) => row.id === 'a2').returnToWork = { status: 'Активен' };
-      },
-      ['102'],
-    ],
-    [
       'открытый сервис в К1',
       (state) => {
         idle(state);

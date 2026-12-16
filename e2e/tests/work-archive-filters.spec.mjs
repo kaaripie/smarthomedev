@@ -51,7 +51,7 @@ for (const width of [1280, 1440]) {
     });
     expect(layout).toEqual({ rows: 1, fields: 5, overflow: 0, headerGap: 16, tableGap: 12 });
     // Один счётчик – под заголовком, как в реестре квартир.
-    await expect(archive.locator('header').getByText(/^Работ: \d+$/)).toHaveText('Работ: 5');
+    await expect(archive.locator('header').getByText(/^Работ: \d+$/)).toHaveText('Работ: 4');
     await expect(archive.getByText(/^Записей:/)).toHaveCount(0);
   });
 }
@@ -71,8 +71,8 @@ test('Работы: диапазон дат перевода и «Инициат
   await pickSelect(archive, 'Инициатор', 'РП Демо');
   await expect(page).toHaveURL(/author=/);
   await expect(item('SRV-101')).toBeVisible();
-  await expect(item('RET-502-1')).toBeVisible();
-  for (const id of ['SRV-102', 'SRV-103', 'SRV-104']) await expect(item(id)).toHaveCount(0);
+  // Записи доработки RET-502-1 нет: доработка удалена (Р-130).
+  for (const id of ['RET-502-1', 'SRV-102', 'SRV-103', 'SRV-104']) await expect(item(id)).toHaveCount(0);
 });
 
 test('Работы: K11 – подтверждённая незапущенная заявка SRV-104 по отгруженной квартире 303', async ({

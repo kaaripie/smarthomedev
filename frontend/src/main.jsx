@@ -69,7 +69,7 @@ const tabs = {
   work: 'В работе',
   all: 'Все',
   handed: 'Переданы застройщику',
-  service: 'Сервис и доработки',
+  service: 'Сервис',
   archive: 'Архив',
 };
 const items = (dict) => Object.entries(dict).map(([value, label]) => ({ value, label }));
@@ -77,7 +77,7 @@ const matches = (a, t) =>
   t === 'all' ||
   (t === 'work' && !a.shipped && !a.resident) ||
   (t === 'handed' && a.shipped && !a.resident) ||
-  (t === 'service' && (a.service || a.rework || a.manualReturnActive)) ||
+  (t === 'service' && a.service) ||
   (t === 'archive' && a.resident);
 
 function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh, ...detailRoute }) {
@@ -368,7 +368,7 @@ function RegistryScreen({
       : [
           tab === 'service'
             ? {
-                // Эталон serviceRowLabel: «SRV-… · статус» или доработка, ниже исполнитель.
+                // Эталон serviceRowLabel: «SRV-… · статус», ниже исполнитель.
                 id: 'workerLabel',
                 label: 'Обращение / исполнитель',
                 renderCell: (_, a) => (
@@ -510,17 +510,17 @@ function RegistryScreen({
                 label: 'Статус комплекта',
                 value: status,
                 options: items(
-                  // v8.12: у застройщика/менеджера только «Собран» и «Сервис и доработки».
+                  // v8.12: у застройщика/менеджера только «Собран» и «Сервис».
                   developer
                     ? {
                         all: 'Все статусы комплекта',
                         packed: 'Собран',
-                        service: 'Сервис и доработки',
+                        service: 'Сервис',
                       }
                     : {
                         all: 'Все статусы комплекта',
                         ...stages,
-                        service: 'Сервис и доработки',
+                        service: 'Сервис',
                         attention: 'Требует внимания',
                         reassign: 'Требует переназначения',
                       },

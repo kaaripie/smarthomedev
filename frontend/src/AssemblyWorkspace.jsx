@@ -122,7 +122,7 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
   }
   return (
     <section className="installer-workspace" aria-label="Карточка наладки">
-      {/* В сервисе и доработке шаги до начала работ — текущая карточка, а не отдельный
+      {/* В сервисе шаги до начала работ — текущая карточка, а не отдельный
           просмотр «Последнего готового состояния»: заголовок снимка не выводится. */}
       {frozen &&
         (apartment.resident || w.source === 'missing' || !registryService(apartment).type) && (

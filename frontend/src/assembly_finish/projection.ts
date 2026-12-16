@@ -178,19 +178,19 @@ export function finalStageBlock(state: CabinetState, row: Row) {
       );
     }
     if (work.status !== 'Применена')
-      return 'Сначала начните и примените согласованную доработку или замену конфигурации';
+      return 'Сначала начните и примените согласованное обновление конфигурации';
   }
   return '';
 }
 
 /**
  * serviceWork прототипа: начатая сервисная заявка (в IC6 — workCase kind 'service' «В работе»).
- * Доработка/замена у неотгруженной квартиры (UC-12, workCase assembly|rework) сервисом не
+ * Обновление у неотгруженной квартиры (UC-12, workCase assembly) сервисом не
  * считается: фото, сверка актуальности и сброс упаковки работают как в обычной сборке.
  */
 export function serviceWork(row: Row) {
   const work = row?.workCase;
-  return Boolean(work?.status === 'В работе' && !['assembly', 'rework'].includes(work.kind));
+  return Boolean(work?.status === 'В работе' && work.kind !== 'assembly');
 }
 
 /** versionSealBlock прототипа. */
@@ -202,7 +202,7 @@ export function versionSealBlock(state: CabinetState, row: Row) {
     const w = row.changeWork;
     if (w.nextTarget) return 'Есть согласованное продолжение до v' + w.nextTarget.template.version;
     if (w.status !== 'Применена' || !w.technicalComplete)
-      return 'Сначала выполните техническую часть доработок';
+      return 'Сначала выполните техническую часть обновления';
     if (w.wasSealed && !w.newBox) return 'Требуется новая коробка';
   }
   return '';
@@ -213,17 +213,7 @@ export function returnBoxBlock(row: Row) {
   const w = row.changeWork;
   if (!row.shipped && activeChange(row) && w!.kind === 'update' && !w!.technicalComplete)
     return 'Сначала завершите работы по обновлению шаблона';
-  const r = row.returnToWork;
-  if (
-    r?.kind === 'manual' &&
-    r.status === 'Активен' &&
-    r.newBox &&
-    !(r.workList?.trim() && r.workTypes?.length)
-  )
-    return 'Заполните список выполненных работ и вид работ';
-  return r?.status === 'Активен' && !r.newBox
-    ? 'Подтвердите новую коробку: прежняя коробка и пломба не используются'
-    : '';
+  return '';
 }
 
 /** Блокеры шага «Проверка комплекта» (flowBlockersV64 i===3 + flowBlockers), порядок эталона. */
@@ -247,12 +237,9 @@ export function testsBlockers(gate: PackingGate) {
   return reasons;
 }
 
-/** Блок «Возврат в работу» и предупреждение о новой коробке на этапе упаковки (flowPackingPanel). */
+/** Предупреждение о новой коробке на этапе упаковки (flowPackingPanel). */
 export function returnBoxView(row: Row) {
-  const r = row?.returnToWork;
   return {
-    active: r?.status === 'Активен',
-    newBox: Boolean(r?.newBox),
     changeWarning: Boolean(row && activeChange(row) && row.changeWork?.wasSealed),
   };
 }
@@ -262,7 +249,7 @@ function changeReasons(row: Row) {
   const w = row.changeWork;
   const out = [];
   if (w.status !== 'Применена' || !w.technicalComplete)
-    out.push('Завершите техническую часть доработок');
+    out.push('Завершите техническую часть обновления');
   if (w.wasSealed && !row.shipped && !w.newBox)
     out.push('Для вскрытого комплекта нужна новая коробка');
   return out;

@@ -63,7 +63,7 @@ export type DeclaredRequests = FieldMap<typeof usersObjectRequestFields> &
     deleteApartment: FieldsRequest<typeof deleteApartmentRequestFields>;
     getApartmentWorkspace: ApartmentWorkspaceRequest;
     getApartmentArchive: { objectId?: string; rowId?: string };
-    getManualReturn: { objectId?: string; rowId?: string };
+    getReturnToWork: { objectId?: string; rowId?: string };
   };
 
 /** Произвольное тело JSON-запроса (поля полномочий клиент вырезает). */
@@ -86,9 +86,8 @@ export interface CheckedResponses {
   withdrawServiceRequest: ServiceCommandResult;
   startServiceWork: ServiceCommandResult;
   completeServiceWork: ServiceCommandResult;
-  getManualReturn: ReturnView;
-  startManualReturn: { rowId: string; revision: number };
-  updateManualReturn: { rowId: string; revision: number };
+  getReturnToWork: ReturnView;
+  returnToWork: { rowId: string; revision: number };
   getInvitationOverview: InvitationOverview;
   getApartmentInvitation: ApartmentInvitationView;
 }

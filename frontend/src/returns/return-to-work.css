@@ -1,0 +1,17 @@
+.return-modal {
+  width: min(560px, calc(100vw - 32px));
+}
+.return-modal-body {
+  display: grid;
+  gap: var(--cab-group-space, 16px);
+  margin-block: 16px;
+}
+.return-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.return-summary {
+  margin-block-start: 8px;
+  overflow-wrap: anywhere;
+}

@@ -239,7 +239,6 @@ test('автообновление при выпуске: матрица усл�
     'q-previous-service': { service: { id: 'old', status: 'Закрыто' } },
     'q-service-flag': { service: true },
     'q-active-change': { changeWork: { id: 'W4', kind: 'update', status: 'Назначена' } },
-    'q-rework': { rework: true },
     'q-open-case': { workCase: { id: 'wc-W5', kind: 'service', status: 'На подтверждении' } },
     'q-other-object': { obj: 'o2' },
     'q-other-family': { snapshot: { ...structuredClone(published), family: 'other' } },

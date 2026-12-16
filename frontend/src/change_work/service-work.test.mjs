@@ -8,7 +8,6 @@ test('UC-12: unshipped change work case is not service work for packing', () => 
   assert.equal(serviceWork(at('service')), true);
   assert.equal(serviceWork(at('service', 'Ожидает начала')), false);
   assert.equal(serviceWork(at('assembly')), false);
-  assert.equal(serviceWork(at('rework')), false);
   assert.equal(serviceWork({}), false);
   // Отгруженный update (proto: shipped && update && Работы начаты|Применена): в IC6 это всегда
   // связанная сервисная заявка → workCase kind 'service'.
@@ -16,7 +15,7 @@ test('UC-12: unshipped change work case is not service work for packing', () => 
     const shipped = { shipped: true, ...at('service'), changeWork: { kind: 'update', status } };
     assert.equal(serviceWork(shipped), true);
   }
-  const unshipped = { ...at('rework'), changeWork: { kind: 'update', status: 'Применена' } };
+  const unshipped = { ...at('assembly'), changeWork: { kind: 'update', status: 'Применена' } };
   assert.equal(serviceWork(unshipped), false);
   const row = { ...at('assembly'), finalChecks: {}, packing: { checks: { pack0: {} } } };
   invalidateFinish(row);

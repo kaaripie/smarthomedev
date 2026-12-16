@@ -136,8 +136,7 @@ for (const kind of ['pause', 'identity']) {
     await (kind === 'pause'
       ? button(dialog, 'Приостановить').click()
       : dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space'));
-    if (kind === 'pause')
-      await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
+    if (kind === 'pause') await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
     await page.evaluate((key) => {
       const state = JSON.parse(localStorage.getItem(key));
       state.revision++;

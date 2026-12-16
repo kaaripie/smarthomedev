@@ -17,16 +17,8 @@ test('Бейджи статуса комплекта: зелёные тольк�
       ['Собран', 'positive'],
     ],
   );
-  assert.deepEqual(views(stage('packed', { rework: true })), [
-    ['Собран', 'positive'],
-    ['Нужна доработка', 'warning'],
-  ]);
-  assert.deepEqual(views(stage('packed', { rework: true, reworkState: 'active' })), [
-    ['Доработка', 'warning'],
-  ]);
-  assert.deepEqual(views(stage('packed', { rework: true, reworkState: 'paused' })), [
-    ['Доработка · пауза', 'warning'],
-  ]);
+  // Р-130: бейджей доработки нет; старый признак не добавляет второй бейдж.
+  assert.deepEqual(views(stage('packed', { rework: true })), [['Собран', 'positive']]);
   assert.deepEqual(views(stage('packed', { shipped: true, service: true })), [
     ['Собран', 'positive'],
     ['Сервис', 'warning'],

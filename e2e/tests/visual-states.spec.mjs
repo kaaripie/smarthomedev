@@ -6,22 +6,12 @@ import { versionWithWork } from '../helpers/version-with-work.mjs';
 import { seedVersionEpisodes } from '../../frontend/src/templates/fixtures/version-episodes.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
-for (const [number, kind] of [
-  ['301', 'rework'],
-  ['302', 'service'],
-]) {
+// Р-130: собранный комплект (К5) по новой версии не обновляется – доработки нет, остаётся сервис.
+for (const [number, kind] of [['302', 'service']]) {
   test(`visual evidence: ${kind} before, preview and confirmed`, async ({ page }, info) => {
     const state = initialRegistryState();
     const current = state.templates.find((item) => item.id === 't1');
     state.templates.push(versionWithWork(current, 't1-visual-v3'));
-    Object.assign(
-      state.rows.find((row) => row.id === 'a5'),
-      {
-        tpl: current.id,
-        version: current.version,
-        snapshot: structuredClone(current),
-      },
-    );
     const valid = migrateRegistryState(seedVersionEpisodes(state));
     await page.addInitScript(
       ({ key, value }) => {
@@ -63,9 +53,7 @@ for (const [number, kind] of [
     await expect(
       panel.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab'),
     ).toHaveCount(5);
-    await expect(panel).toContainText(
-      kind === 'service' ? 'Назначен сервис' : 'Назначена доработка',
-    );
+    await expect(panel).toContainText('Назначен сервис');
     await expect(panel).toContainText('v3');
     await capture('confirmed');
   });

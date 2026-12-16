@@ -105,9 +105,20 @@ test('keep: validation, read-only preview, confirmation and reload', async ({ pa
   await expect(button(page, 'Оставить как было')).toHaveCount(0);
 });
 
+// Р-130: доработки нет – собранный, не отгруженный комплект (К5) по новой версии не обновляется.
+test('К5 301: решения по версии нет, доступен только «Вернуть в работу»', async ({ page }) => {
+  await openApartment(page, '301');
+  const before = await raw(page);
+  await expect(button(page, 'Обновить')).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Решение по версии шаблона', exact: true }),
+  ).toHaveCount(0);
+  await expect(button(page, 'Вернуть в работу')).toBeVisible();
+  expect(await raw(page)).toBe(before);
+});
+
 for (const [id, number, kind, status] of [
   ['a3', '201', 'assembly', 'Ожидает начала'],
-  ['a5', '301', 'rework', 'Ожидает начала'],
   ['a6', '302', 'service', 'Подтверждена'],
 ]) {
   test(`apply: ${kind} preserves actual configuration and persists`, async ({ page }) => {
@@ -118,11 +129,6 @@ for (const [id, number, kind, status] of [
     if (kind === 'service') {
       await expect(confirmation(page)).toContainText('Новый эпизод не создаётся');
     }
-    if (kind === 'rework') {
-      await expect(confirmation(page)).toContainText(
-        'Обязательны повторная упаковка и новая коробка.',
-      );
-    }
     await button(page, 'Подтвердить решение').click();
     await expect(page.getByRole('status').filter({ hasText: 'Решение сохранено.' })).toBeVisible();
     const after = await saved(page);
@@ -130,24 +136,11 @@ for (const [id, number, kind, status] of [
     expect(after.revision).toBe(before.revision + 1);
     expect(after.workSequence).toBe(before.workSequence + 1);
     const previous = findRow(before, id);
-    expect(actual(row)).toEqual({
-      ...actual(previous),
-      sealed: kind === 'rework' ? false : previous.sealed,
-    });
-    if (kind === 'rework') {
-      expect(previous.returnToWork.id).toBe(row.returnToWork.id);
-      expect(row.readySnapshot).toEqual(previous.readySnapshot);
-      expect(row.returnToWork).toMatchObject({
-        kind: 'manual',
-        status: 'Активен',
-        workId: row.changeWork.id,
-      });
-    }
+    expect(actual(row)).toEqual(actual(previous));
     expect(row.workCase.kind).toBe(kind);
     expect(row.workCase.status).toBe(status);
     expect(row.workCase.workId).toBe(row.changeWork.id);
     expect(row.changeWork.target.id).toBe('t1-e2e-v3');
-    if (kind === 'rework') expect(row.workCase.requiresRepack).toBe(true);
     if (kind === 'service') expect(row.service).toBe(true);
     await page.reload();
     await expect(

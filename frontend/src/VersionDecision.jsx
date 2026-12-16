@@ -3,8 +3,7 @@ import { Button, H5, TextField } from '@salutejs/sdds-serv';
 import { decisionTarget } from './decision-view.ts';
 import { serviceDecisionWait, approvalWaitText } from './template-versions.ts';
 
-const workLabel = (kind) =>
-  kind === 'service' ? 'Сервис' : kind === 'rework' ? 'Доработка' : 'Работы по сборке';
+const workLabel = (kind) => (kind === 'service' ? 'Сервис' : 'Работы по сборке');
 
 // Тексты по фактическому исходу applyVersionDecision v8.12 (commitChange,
 // replacePlannedVersionWork, nextTarget) и по статусу текущей работы (changePanel).
@@ -157,12 +156,7 @@ export function VersionDecision({ model, apartment, role }) {
                 {preview.target.name} · v{preview.target.version}.
               </p>
               {preview.work ? (
-                <>
-                  <p>{workText(preview.work, preview.target)}</p>
-                  {preview.work.requiresRepack && (
-                    <p>Обязательны повторная упаковка и новая коробка.</p>
-                  )}
-                </>
+                <p>{workText(preview.work, preview.target)}</p>
               ) : (
                 <p>Будет сохранена прежняя версия с указанным обоснованием.</p>
               )}

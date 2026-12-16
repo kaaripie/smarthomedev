@@ -14,23 +14,7 @@ import { createApplicationApi } from '../api/application.ts';
 import { freshCabinetState, initialRegistryState } from '../demo/initial-state.ts';
 import { storeKitState } from '../api/kit-lifecycle.ts';
 
-const make = () => {
-  const state = initialRegistryState();
-  state.rows.find((r) => r.id === 'a6').returnHistory = [
-    {
-      id: 'RET-demo',
-      by: 'engineer',
-      at: '2026-11-01T09:00:00Z',
-      basis: 'Проверить состав',
-      status: 'Завершён',
-      worker: 'w1',
-      workList: 'Проверка выполнена',
-      workTypes: ['По шаблону'],
-      finishedAt: '2026-11-02T09:00:00Z',
-    },
-  ];
-  return state;
-};
+const make = () => initialRegistryState();
 const session = (role) => ({ role, actorId: role, objectIds: ['o1'] });
 test('архив работ: границы роли, объекта и квартиры одинаковы для списка и экспорта', async () => {
   const s = make();
@@ -38,10 +22,8 @@ test('архив работ: границы роли, объекта и квар
     const actor = session(role),
       d = workArchiveView(s, actor, 'o1', 'a6', Error);
     assert.equal(archiveResponseMatches(d, { objectId: 'o1', rowId: 'a6' }, actor), true);
-    assert.equal(
-      d.records.some((r) => r.mode === 'Доработка'),
-      role !== 'dev',
-    );
+    // Р-130: в «Работах» только сервис.
+    assert.ok(d.records.every((r) => r.mode === 'Сервис'));
     assert.ok(d.records.every((r) => r.rowId === 'a6' && r.objectId === 'o1'));
     const selected = filterWorkRecords(d.records, {
       from: '2026-11-15',
@@ -56,7 +38,7 @@ test('архив работ: границы роли, объекта и квар
     );
     const xml = (await readXlsxZip(workArchiveBytes(selected))).get('xl/worksheets/sheet1.xml');
     assert.match(xml, /SRV-101/);
-    assert.doesNotMatch(xml, /RET-demo|SRV-102/);
+    assert.doesNotMatch(xml, /SRV-102/);
   }
   for (const role of ['tech', 'manager'])
     assert.throws(() => workArchiveView(s, session(role), 'o1', undefined, Error));
@@ -67,17 +49,14 @@ test('архив работ: границы роли, объекта и квар
     { ...all, actorId: 'other' },
     { ...all, records: [...all.records, ...all.records] },
     { ...all, records: [{ ...all.records[0], hidden: true }] },
-    { ...all, role: 'dev', actorId: 'dev' },
+    { ...all, records: [{ ...all.records[0], mode: 'Доработка' }] },
   ])
     assert.equal(archiveResponseMatches(bad, { objectId: 'o1' }, session(bad.role)), false);
 });
 test('одна строка на эпизод; пауза, смена исполнителя и решение по версии; после итога снимок неизменен', () => {
-  const s = make(),
-    r = s.rows.find((x) => x.id === 'a6'),
-    initial = r.returnHistory[0];
-  r.returnToWork = { ...initial };
+  const s = make();
   let saved = collectWorkRecords(s);
-  assert.equal(saved.filter((x) => x.id === initial.id).length, 1);
+  assert.equal(saved.filter((x) => x.id === 'SRV-103').length, 1);
   const service = s.services.find((x) => x.id === 'SRV-103');
   service.workerChanges = [{ from: 'w1', to: 'w2', by: 'rp', at: '2026-12-01T10:00:00Z' }];
   service.pauses = [
@@ -147,7 +126,7 @@ test('статус работы: открыта только «Открыта»,
   const records = collectWorkRecords(make());
   const byId = Object.fromEntries(records.map((r) => [r.id, r]));
   assert.equal(isWorkClosed(byId['SRV-103']), false);
-  for (const id of ['SRV-101', 'SRV-102', 'RET-demo']) assert.equal(isWorkClosed(byId[id]), true);
+  for (const id of ['SRV-101', 'SRV-102']) assert.equal(isWorkClosed(byId[id]), true);
   assert.equal(
     byId['SRV-101'].workList,
     'Сценарий перенастроен, связанные проверки пройдены повторно.',
@@ -168,15 +147,11 @@ test('статус работы – как в карточке, без норм�
   const byId = () => Object.fromEntries(collectWorkRecords(s).map((r) => [r.id, r]));
   let records = byId();
   assert.deepEqual(
-    ['SRV-101', 'SRV-102', 'SRV-103', 'RET-502-1'].map((id) => [
-      records[id].status,
-      records[id].outcome,
-    ]),
+    ['SRV-101', 'SRV-102', 'SRV-103'].map((id) => [records[id].status, records[id].outcome]),
     [
       ['Завершена', 'Выполнена'],
       ['Отклонена', 'Отклонена'],
       ['Исполняется', 'Открыта'],
-      ['Назначена', 'Открыта'],
     ],
   );
   assert.equal(records['SRV-103'].started, '2026-11-26T07:40:00.000Z');
@@ -185,11 +160,6 @@ test('статус работы – как в карточке, без норм�
   a9.paused = true;
   assert.equal(byId()['SRV-103'].status, 'Пауза');
   a9.paused = false;
-  const a10 = s.rows.find((r) => r.id === 'a10');
-  a10.returnToWork.startedAt = '2026-11-19T08:00:00.000Z';
-  assert.equal(byId()['RET-502-1'].status, 'Пауза');
-  a10.paused = false;
-  assert.equal(byId()['RET-502-1'].status, 'В работе');
   assert.deepEqual(
     filterWorkRecords(collectWorkRecords(s), { status: 'Исполняется' }).map((r) => r.id),
     ['SRV-103'],
@@ -201,7 +171,12 @@ test('статус работы – как в карточке, без норм�
     return copy;
   });
   const legacy = { ...saved.find((r) => r.id === 'SRV-101'), id: 'SRV-090' };
-  records = Object.fromEntries(collectWorkRecords(s, [...saved, legacy]).map((r) => [r.id, r]));
+  // Записи типа «Доработка» из старых сохранений в «Работы» не переносятся (Р-130).
+  const rework = { ...legacy, id: 'RET-502-1', mode: 'Доработка' };
+  records = Object.fromEntries(
+    collectWorkRecords(s, [...saved, legacy, rework]).map((r) => [r.id, r]),
+  );
+  assert.equal(records['RET-502-1'], undefined);
   assert.equal(records['SRV-101'].status, 'Завершена');
   assert.deepEqual(records['SRV-090'], { ...legacy, status: 'Выполнена' });
 });

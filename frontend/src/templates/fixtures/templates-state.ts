@@ -165,7 +165,7 @@ export function templatesState() {
       row('a08', 'tA2', { sealed: true }),
       row('a09', 'tA1', {
         started: true,
-        templateDecision: 'rework',
+        templateDecision: 'update',
         templateDecisionVersion: 2,
         targetTpl: 'tA2',
       }),

@@ -20,7 +20,6 @@ import { workspaceFacts } from './workspace-facts.ts';
 import { serviceAssemblyContext } from '../api/service-assembly.ts';
 import { workers } from '../domain.ts';
 import { AssemblyFinishError } from './errors.ts';
-import { finalizeManualReturn } from '../returns/manual-return.ts';
 import {
   failFinalCheck,
   recordScenarioRun,
@@ -30,7 +29,6 @@ import {
   setFinalCount,
 } from './final-checks.ts';
 import {
-  MESSAGES as MESSAGES_PACK,
   completePacking,
   invalidatePacking,
   packingBlockers,
@@ -305,7 +303,7 @@ export function createAssemblyFinishMethods({
           ApiError,
         );
         journal(row, out.record, state.revision);
-        // UC-12 (proto finalizeVersionWorks/finalizeReturnWorks): закрыть применённую работу
+        // UC-12 (proto finalizeVersionWorks): закрыть применённую работу
         // по изменению и связанную заявку в той же транзакции, что и пломба,
         // до снимка готовности.
         finalizeChangeWork(state, row, {
@@ -314,7 +312,6 @@ export function createAssemblyFinishMethods({
           pending: Boolean(pendingVersionDecision(row, state.templates)),
         });
         // Снимок готовности (archive_handoff) — в той же транзакции, что и пломба.
-        finalizeManualReturn(row, actorId, at, state.revision);
         row.readySnapshot = captureReadyRecord({
           row,
           facts: workspaceFacts(state, row),
@@ -635,31 +632,6 @@ export function createAssemblyFinishMethods({
       return packingCommand(request, (p, gate, c, row) => {
         if (gate.active && !gate.sealed) requireSignature(request, gate);
         return recordSealPdf(p, gate, c, row.number);
-      });
-    },
-
-    /** «Взята новая коробка…» при возврате в работу (returnNewBox). */
-    async setReturnNewBox(request: AssemblyFinishRequest = {}) {
-      if (typeof request.value !== 'boolean')
-        throw fail('VALIDATION', 'Некорректная команда', 'VALUE');
-      const ctx = packingContext(request);
-      const { row, g } = ctx;
-      if (row.returnToWork?.status !== 'Активен')
-        throw fail('BLOCKED', 'Комплект не возвращён в работу', 'RETURN_NOT_ACTIVE');
-      if (!g.gate.active) throw fail('BLOCKED', MESSAGES_PACK.STEP_NOT_ACTIVE, 'STEP_NOT_ACTIVE');
-      return commit(ctx, (c) => {
-        row.returnToWork = { ...row.returnToWork, newBox: request.value as boolean };
-        return {
-          key: 'return-new-box',
-          text:
-            'Квартира ' +
-            row.number +
-            ': ' +
-            (request.value ? 'подтверждена новая коробка' : 'подтверждение новой коробки снято'),
-          detail: '',
-          by: c.actor,
-          at: c.now,
-        };
       });
     },
   };

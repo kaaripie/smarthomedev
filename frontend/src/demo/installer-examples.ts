@@ -11,6 +11,14 @@ import { captureReadyRecord } from '../archive/ready-record.ts';
 import { serviceStatuses } from '../shipments_service/service-status.ts';
 import { syncServiceMirror } from '../shipments_service/service-rules.ts';
 import { kitDocumentModel, sealModel } from '../assembly_finish/kit-document.ts';
+import { finishKit } from '../assembly_finish/projection.ts';
+import {
+  emptyFinalResults,
+  finalCheckRows,
+  recordScenarioRun,
+  setFinalCheck,
+  setFinalCount,
+} from '../assembly_finish/final-checks.ts';
 
 // Синтетические экземпляры нового демо. Не миграция: существующий storage не дополняется.
 export function seedInstallerExamples(state: CabinetState) {
@@ -128,6 +136,7 @@ export function seedInstallerExamples(state: CabinetState) {
     if (ready) {
       row.headStageHistory = [{ from: 'heads', to: 'devices', actorId: worker, at }];
       row.deviceStageHistory = [{ from: 'devices', to: 'tests', actorId: worker, at }];
+      seedPassedFinalChecks(state, row, worker, at);
       row.finishJournal = [
         { at, text: 'Итоговые проверки завершены на учебном стенде' },
         { at, text: 'Учебный комплект опломбирован' },
@@ -143,12 +152,36 @@ export function seedInstallerExamples(state: CabinetState) {
   }
   seedFailedChannelCheck(state);
   seedPendingVersionDecision(state);
-  seedManualRework(state);
   seedStartedService(state);
   return state;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
+
+/**
+ * Собранный учебный комплект прошёл «Проверку комплекта» штатными функциями проверок: после
+ * «Вернуть в работу» на «Упаковку» (Р-130) этап проверки остаётся подтверждённым.
+ */
+function seedPassedFinalChecks(state: CabinetState, row: Row, worker: string, at: string) {
+  const kit = finishKit(state, row);
+  if (!kit) return;
+  const c = { active: true, actor: worker, now: at };
+  let r = setFinalCount(kit, emptyFinalResults(), String((kit.positions || []).length), c).results;
+  for (const check of finalCheckRows(kit)) {
+    if (check.kind === 'scenario')
+      r = recordScenarioRun(kit, r, check.key, c, {
+        accepted: true,
+        operationId: 'training-' + row.number + '-' + check.key,
+        emulated: true,
+      }).results;
+    r = setFinalCheck(kit, r, check.key, true, c).results;
+  }
+  row.finalChecks = { contextToken: kit.contextToken, results: r };
+  row.finishHistory = [
+    { from: 'tests', to: 'packing', actorId: worker, at, revision: 0 },
+    { from: 'packing', to: 'sealed', actorId: worker, at, revision: 0 },
+  ];
+}
 
 /** Начало работ, как его записывает startAssembly: манифест, подтверждения, план головных. */
 function startedBy(state: CabinetState, row: Row, at: string) {
@@ -339,39 +372,4 @@ function seedStartedService(state: CabinetState) {
   // K12 – сервис отгруженного комплекта в работе (statusAfterCommand для этой строки).
   Object.assign(row, { sealed: false, started: true, paused: false, phase: '', kitStatus: 'K12' });
   syncServiceMirror(state, row.id);
-}
-
-/** Основание демо-доработки 502: что менять, где и почему. */
-export const DEMO_REWORK_BASIS =
-  'Заменить выключатель S2 в детской: брак клавиши, обнаружен на приёмке';
-
-/**
- * Квартира 502 (Наладчик 2): комплект собран и опломбирован, РП вернул его в работу
- * (как startManualReturn) с конкретным основанием. Доработка назначена, но не начата.
- */
-function seedManualRework(state: CabinetState) {
-  const row = state.rows.find((item) => item.id === 'a10');
-  if (!row?.sealed || !row.readySnapshot || row.returnToWork) return;
-  const at = '2026-11-18T10:30:00.000Z';
-  row.returnToWork = {
-    id: 'RET-502-1',
-    kind: 'manual',
-    byRole: 'rp',
-    initialWorker: row.worker as string,
-    status: 'Активен',
-    basis: DEMO_REWORK_BASIS,
-    place: 'Стенд',
-    worker: row.worker as string,
-    previousConfig: { tpl: row.tpl, version: row.version, snapshot: clone(row.snapshot) },
-    by: 'rp',
-    byName: 'РП Демо',
-    at,
-    newBox: false,
-    previousReadyAt: row.readySnapshot.at,
-  };
-  Object.assign(row, { started: true, paused: true, kitStatus: 'K6' });
-  row.finishJournal = [
-    ...(row.finishJournal || []),
-    { key: 'return-start', text: 'Назначена доработка комплекта', by: 'rp', at, revision: 0 },
-  ];
 }

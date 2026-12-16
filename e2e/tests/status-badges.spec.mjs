@@ -3,7 +3,6 @@ import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
 import { devicePairingDemoState } from '../../frontend/src/demo/device-pairing-demo.ts';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
-import { pickSelect } from '../helpers/select.mjs';
 
 // Бейджи статуса комплекта и отгрузки: одна таблица цветов (kitViews) и один размер — основной
 // бейдж таблиц, 24 px. Маркер устройства наладчика: три состояния из модели.
@@ -41,16 +40,13 @@ async function openApartment(page, actorId, number) {
   return dialog;
 }
 
-/** Цвета групп: зелёный — итог, серый — не начат, синий — в работе, оранжевый — пауза/доработка/сервис. */
+/** Цвета групп: зелёный — итог, серый — не начат, синий — в работе, оранжевый — пауза/сервис. */
 const GROUPS = {
   'Не готов к сборке': 'default',
   'Не начат': 'default',
   'В работе': 'info',
   Приостановлен: 'warning',
   Собран: 'positive',
-  'Нужна доработка': 'warning',
-  Доработка: 'warning',
-  'Доработка · пауза': 'warning',
   Сервис: 'warning',
   'Не отгружен': 'default',
   'У застройщика': 'info',
@@ -120,40 +116,33 @@ test('Реестр: все бейджи статусов в строке одн�
     }
   };
 
-  // Исходное демо: все этапы, «Сервис» (303, 501) и «Собран» + «Нужна доработка» (502).
+  // Исходное демо: все этапы, «Сервис» (303, 501) и «Собран» (301, 502).
   await check();
   await shot(page, 'registry-all-statuses.png');
-  let dialog = await openApartment(page, 'w2', '502');
-  await expect(dialog.getByRole('heading', { name: 'Доработка · назначена' })).toBeVisible();
+  const dialog = await openApartment(page, 'engineer', '502');
   const card = dialog.getByRole('group', { name: 'Статус комплекта' });
-  await expect(card).toHaveText('Собран' + 'Нужна доработка');
+  await expect(card).toHaveText('Собран');
   const heights = () =>
     dialog
       .locator('.installer-status [data-status-badge]')
       .evaluateAll((list) => list.map((node) => Math.round(node.getBoundingClientRect().height)));
-  expect(await heights()).toEqual([24, 24, 24]);
-  await shot(page, 'card-rework-assigned.png');
-
-  // Наладчик начинает доработку: один бейдж «Доработка» (оранжевый, Р-112).
-  await button(dialog, 'Начать доработку').click();
-  const rework = dialog.getByRole('region', { name: 'Доработка' });
-  await expect(rework.getByRole('heading', { name: 'Доработка · в работе' })).toBeVisible();
-  await expect(card).toHaveText('Доработка');
-  await closeCard(dialog);
-  await check();
-  await shot(page, 'registry-rework-active.png');
-
-  // Пауза доработки: «Доработка · пауза» в карточке, заголовке блока и реестре.
-  dialog = await openApartment(page, 'w2', '502');
-  await pickSelect(rework, 'Причина паузы', 'Нет оборудования');
-  await button(rework, 'Приостановить доработку').click();
-  await expect(rework.getByRole('heading', { name: 'Доработка · пауза' })).toBeVisible();
-  await expect(card).toHaveText('Доработка · пауза');
   expect(await heights()).toEqual([24, 24]);
-  await shot(page, 'card-rework-paused.png');
+
+  // Р-130 «Вернуть в работу»: один бейдж «В работе» (синий), отдельного статуса доработки нет.
+  await button(dialog, 'Вернуть в работу').click();
+  const form = page.getByRole('dialog', { name: /Вернуть в работу · квартира 502/ });
+  await form.getByRole('textbox', { name: 'Причина возврата' }).fill('Повторная упаковка');
+  await button(form, 'Продолжить').click();
+  await button(
+    page.getByRole('dialog', { name: 'Вернуть квартиру 502 в работу?' }),
+    'Вернуть в работу',
+  ).click();
+  await expect(card).toHaveText('В работе');
+  expect(await heights()).toEqual([24, 24]);
+  await shot(page, 'card-returned.png');
   await closeCard(dialog);
   await check();
-  await shot(page, 'registry-rework-paused.png');
+  await shot(page, 'registry-returned.png');
 
   // Вместе — все виды статусов комплекта и отгрузки.
   expect([...seen].sort()).toEqual(Object.keys(GROUPS).sort());

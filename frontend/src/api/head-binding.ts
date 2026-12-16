@@ -54,7 +54,7 @@ import { trackStepResets } from '../assembly_finish/step-journal.ts';
 // Результат — тот же формат, что читают headIdentityState (сверка), headReady (UC-07) и финиш:
 // row.headBindings[Hn] = { status: 'confirmed', deviceId, sn, model, ... }, row.bound[Hn] = deviceId.
 import { configuration } from '../template-versions.ts';
-import { replaceReason, reworkInProgress } from '../returns/episode.ts';
+import { replaceReason } from '../returns/episode.ts';
 import { activeApartment, assemblySessionReason } from './work-session.ts';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.ts';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
@@ -200,7 +200,7 @@ export function headBindingReason(
   if (!row) return 'Квартира не найдена';
   const reason = assemblySessionReason(state, row, actorId);
   if (reason) return reason;
-  // Замена доступна на любом этапе работы (сборка, доработка, сервис), но не во время операции
+  // Замена доступна на любом этапе работы (сборка, сервис), но не во время операции
   // на устройстве и не при активном поиске этой квартиры.
   if (reset && deviceOperationRunning(row)) return DEVICE_OPERATION_WAIT;
   const search = searchView(state.pairingSearches?.[row.obj]);
@@ -658,7 +658,7 @@ export function createHeadBindingMethods({
       const position = workable(state, row, actorId, code, undefined, { reset: true });
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
-      const episode = row.workCase?.kind === 'service' || reworkInProgress(row);
+      const episode = row.workCase?.kind === 'service';
       // Сборка после этапа «Головные»: замена возвращает мастер на «Головные» так же, как сервис.
       const back = episode || Boolean(row.phase && row.phase !== 'heads');
       if (

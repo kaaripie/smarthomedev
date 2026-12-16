@@ -12,7 +12,7 @@ import type {
 import type { StandDeps } from './stand-events.ts';
 import type { AssemblyCompletionBlocker } from '../shipments_service/service-rules.ts';
 import type { InvitationDeps } from '../resident/invitation-methods.ts';
-import type { ManualReturnInput } from '../returns/manual-return.ts';
+import type { ReturnToWorkInput } from '../returns/return-to-work.ts';
 import { createRegistryApi } from '../api/registry.ts';
 import { workArchiveView } from '../archive/work-records.ts';
 import { createHeadStageApi } from './head-stage-api.ts';
@@ -48,8 +48,7 @@ import { createHeadBindingDemoMethods } from './head-binding-demo.ts';
 import { standEvents } from './stand-events.ts';
 import { OWNER_REQUIRED, ownerRequiredText } from '../api/assembly-owner.ts';
 import { resetDeviceResults, filterDeviceTelemetry } from '../api/device-checks.ts';
-import { createManualReturns } from '../returns/manual-return.ts';
-import { packingProof } from '../returns/packing-proof.ts';
+import { createReturnToWork } from '../returns/return-to-work.ts';
 import { publicServiceContexts } from '../api/service-assembly.ts';
 import { assemblyCompletionBlocker } from '../assembly_finish/completion.ts';
 
@@ -271,12 +270,10 @@ export function createDemoApplicationApi(
   }
   if (options.tabSession?.getItem('cabinet-demo-actor')) stand.resume(actorId);
   const api = {
-    ...createManualReturns({
-      resolve: (input: ManualReturnInput) => resolve({ ...input }),
+    ...createReturnToWork({
+      resolve: (input: ReturnToWorkInput) => resolve({ ...input }),
       save: store.save,
       ApiError,
-      proven: (state: CabinetState, row: Row) =>
-        packingProof(state, row, finishFlowAdapterFrom(finishFlowAdapter)),
     }),
     mode: 'demo',
     async getWorkArchive(input: DemoInput = {}) {

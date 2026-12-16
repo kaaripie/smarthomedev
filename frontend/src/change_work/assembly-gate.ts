@@ -15,7 +15,7 @@ export function appliedChangeWork(row: Row) {
   return activeChange(row) && row.changeWork.status === 'Применена' ? row.changeWork : null;
 }
 
-/** Контекст сервиса/доработки/изменения, который не пропускает обычный мастер. */
+/** Контекст сервиса или изменения, который не пропускает обычный мастер. */
 export function changeContextBlocksAssembly(row: Row) {
   const work = activeChange(row) ? row.changeWork : null;
   const applied = work?.status === 'Применена' ? work : null;
@@ -23,17 +23,16 @@ export function changeContextBlocksAssembly(row: Row) {
   const own = Boolean(applied && row.workCase?.workId === applied.id);
   if (row.workCase && !own) return true;
   if (row.service && !(own && row.workCase!.kind === 'service')) return true;
-  if (row.rework && !(own && row.workCase!.kind === 'rework')) return true;
   return false;
 }
 
 /**
- * До применения согласованной доработки мастер не работает с новой конфигурацией.
+ * До применения согласованного обновления мастер не работает с новой конфигурацией.
  * Само ожидание решения по версии блокирует идущую сборку только на упаковке; продолжение
  * приостановленной сборки ждёт решения (workSessionBlocker: TEMPLATE_DECISION_REQUIRED).
  */
 export function templateBlocksAssembly(row: Row, templates: Template[]) {
   const state = projectTemplateState(row, templates);
   // A new version alone leaves the current snapshot usable all the way through checks.
-  return state.key === 'rework' && !appliedChangeWork(row);
+  return state.key === 'update' && !appliedChangeWork(row);
 }

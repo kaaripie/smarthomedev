@@ -6,7 +6,7 @@ import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 import { emptyCompositionText } from './api/assembly-start.ts';
 import { useApartmentWorkspace } from './useApartmentWorkspace.ts';
 import { NegativeNotice } from './notify.jsx';
-import { ReturnPanel } from './returns/ReturnPanel.jsx';
+import { ReturnToWork } from './returns/ReturnToWork.jsx';
 import { templateStateLabel } from './presentation.ts';
 import { LayoutNotices } from './templates/LayoutNotices.jsx';
 import './templates/layout-notices.css';
@@ -61,8 +61,6 @@ export function ApartmentPanel({
   // Р-03: кнопку удаления выдаёт только сервер (К1, К2, право инженера).
   const deletable = workspace?.allowedActions.includes('deleteApartment');
   const sessionAction = apartment.paused ? 'resume' : 'pause';
-  // В доработке паузой и продолжением управляет блок «Доработка» (свои кнопки и причина).
-  const manualRework = workspace?.workBasis?.some((item) => item.kind === 'rework');
   const canPause =
     workspace &&
     (workspace.allowedActions.includes(sessionAction) || workspace.blockers[sessionAction]);
@@ -85,16 +83,12 @@ export function ApartmentPanel({
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
   const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
-  // Основание доработки показывает объединённый блок «Доработка» (ReturnPanel): статус,
-  // основание, кнопки и правило коробки. Отдельно остаётся только основание изменения.
   const serviceBlock =
     Boolean(service) &&
     apartment.shipped &&
     !apartment.resident &&
     kitBadges(apartment).some((badge) => badge.text === 'Сервис');
-  const basis = (workspace?.workBasis || []).filter(
-    (item) => !(item.kind === 'rework' && workspace.returnPanel),
-  );
+  const basis = workspace?.workBasis || [];
   return (
     <section aria-labelledby="apartment-heading" className="installer-dialog">
       <div
@@ -148,7 +142,7 @@ export function ApartmentPanel({
                 </small>
               )}
             </div>
-            {canPause && !manualRework && (
+            {canPause && (
               <StageSessionControls
                 key={actorId + apartment.id}
                 apartment={apartment}
@@ -157,6 +151,13 @@ export function ApartmentPanel({
                 reason={workspace.blockers[sessionAction] || ''}
                 showReason={!workspace.resumeBlocker}
                 actorId={actorId}
+              />
+            )}
+            {workspace?.returnPanel && (
+              <ReturnToWork
+                key={apartment.id + ':' + actorId}
+                apartment={apartment}
+                model={model}
               />
             )}
             {editable && (
@@ -216,9 +217,6 @@ export function ApartmentPanel({
           <>
             {/* Живая полоса ответственного не выводится в архиве и замороженном снимке. */}
             {!apartment.resident && responsibleStrip}
-            {workspace?.returnPanel && (
-              <ReturnPanel key={apartment.id + ':' + actorId} apartment={apartment} model={model} />
-            )}
             {!apartment.resident && (
               <>
                 <LayoutNotices

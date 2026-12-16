@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { freshCabinetState } from '../demo/initial-state.ts';
 import {
   kitStatuses,
+  legacyKitRow,
   mayTransition,
   packKitState,
   projectKitFlags,
@@ -21,7 +22,7 @@ test('every canonical status round-trips; storage contains no independent status
   assert.equal(demo.schema, 3);
   for (const row of demo.rows) {
     assert.ok(Object.hasOwn(kitStatuses, row.kitStatus));
-    for (const field of ['started', 'paused', 'sealed', 'rework', 'shipped', 'service', 'resident'])
+    for (const field of ['started', 'paused', 'sealed', 'shipped', 'service', 'resident'])
       assert.equal(Object.hasOwn(row, field), false);
     if (!['K1', 'K2'].includes(row.kitStatus)) assert.ok(row.worker);
   }
@@ -98,38 +99,62 @@ test('наладчик обязателен для изменённой квар
   }
 });
 
-test('manual return keeps its own workflow across waiting, resuming, pausing and resealing', () => {
+test('Р-130: К5 возвращается в К3 и упаковывается заново; статусов доработки нет', () => {
+  for (const k of ['K6', 'K7', 'K8']) assert.ok(!Object.hasOwn(kitStatuses, k), k);
+  assert.ok(mayTransition('K5', 'K3'));
+  assert.ok(!mayTransition('K5', 'K4'));
   let state = { schema: 3, rows: [{ id: 'a', tpl: 't', worker: 'w', kitStatus: 'K5' }] };
   function write(update, target) {
     const view = unpackStoredKitState(state);
-    const row = view.rows[0];
-    assert.notEqual(row.rework, true);
-    update(row);
+    update(view.rows[0]);
     state = packKitState(view, state);
     assert.equal(state.rows[0].kitStatus, target);
   }
-  write(
-    (row) =>
-      Object.assign(row, {
-        sealed: false,
-        started: true,
-        paused: true,
-        returnToWork: { kind: 'manual', status: 'Активен' },
-      }),
-    'K6',
-  );
-  write((row) => {
-    row.returnToWork.startedAt = 'now';
-    row.paused = false;
-  }, 'K7');
-  write((row) => {
-    row.paused = true;
-  }, 'K8');
-  write((row) => {
-    row.paused = false;
-  }, 'K7');
-  write((row) => {
-    row.sealed = true;
-    row.returnToWork.status = 'Завершён';
-  }, 'K5');
+  write((row) => Object.assign(row, { sealed: false, started: true, paused: false }), 'K3');
+  write((row) => (row.paused = true), 'K4');
+  write((row) => (row.paused = false), 'K3');
+  write((row) => (row.sealed = true), 'K5');
 });
+
+test('Р-130: доработка из старых сохранений читается как К3 на «Упаковке» без сброса', () => {
+  const packed = { done: { by: 'w', at: 'old' }, seal: 'S-1' };
+  for (const stored of [
+    { kitStatus: 'K6' },
+    { kitStatus: 'K7' },
+    { kitStatus: 'K8' },
+  ]) {
+    const row = unpackStoredKitState({
+      schema: 3,
+      rows: [{ id: 'a', tpl: 't', worker: 'w', packing: packed, finalChecks: { x: 1 }, ...stored }],
+    }).rows[0];
+    assert.equal(row.kitStatus, 'K3', stored.kitStatus);
+    assert.equal(row.started, true);
+    assert.notEqual(row.paused, true);
+    assert.notEqual(row.sealed, true);
+    assert.equal(row.phase, 'packing');
+    assert.equal(row.packing, undefined);
+    assert.deepEqual(row.finalChecks, { x: 1 }, 'итоговые проверки сохранены');
+  }
+  // Схема 2: признаки доработки и работа по версии внутри неё отбрасываются.
+  const row = legacyKitRow({
+    id: 'a',
+    tpl: 't',
+    worker: 'w',
+    started: true,
+    paused: true,
+    sealed: false,
+    rework: true,
+    returnToWork: { status: 'Активен', workId: 'W1' },
+    returnHistory: [{}],
+    changeWork: { id: 'W1' },
+    templateDecision: 'rework',
+    targetTpl: 't2',
+  });
+  assert.equal(row.phase, 'packing');
+  assert.equal(row.paused, false);
+  for (const key of ['rework', 'returnToWork', 'returnHistory', 'changeWork', 'templateDecision', 'targetTpl'])
+    assert.equal(Object.hasOwn(row, key), false, key);
+  // Отгруженный комплект с закрытой историей доработки – только чистка ключей.
+  const shipped = legacyKitRow({ id: 'b', kitStatus: 'K9', worker: 'w', returnHistory: [{}] });
+  assert.deepEqual(shipped, { id: 'b', kitStatus: 'K9', worker: 'w' });
+}); // prettier-ignore

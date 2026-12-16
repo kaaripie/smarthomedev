@@ -79,12 +79,28 @@ test('decision API: keep needs reason and preserves snapshot without creating wo
 });
 
 test('decision API: creates work and required context in exactly one write', async () => {
-  for (const [rowId, kind, requiresRepack] of [
-    ['a3', 'assembly', false],
-    ['a5', 'rework', true],
-    ['a6', 'service', false],
+  for (const [rowId, kind] of [
+    ['a3', 'assembly'],
+    // Р-130/Р-123: К5, возвращённый в работу, – обычная начатая сборка.
+    ['a10', 'assembly'],
+    ['a6', 'service'],
   ]) {
     const { api, storage, request, state } = await setup();
+    if (rowId === 'a10') {
+      const returned = unpackStoredKitState(JSON.parse(storage.raw));
+      Object.assign(
+        returned.rows.find((row) => row.id === 'a10'),
+        {
+          kitStatus: 'K3',
+          sealed: false,
+          started: true,
+          paused: false,
+          phase: 'packing',
+        },
+      );
+      storage.raw = JSON.stringify(returned);
+      state.rows = returned.rows;
+    }
     const writes = storage.writes;
     const before = state.rows.find((row) => row.id === rowId);
     const result = await api.decideTemplateVersion({ ...request, rowId });
@@ -94,7 +110,7 @@ test('decision API: creates work and required context in exactly one write', asy
     assert.equal(saved.revision, request.expectedRevision + 1);
     assert.deepEqual(saved.note, state.note);
     assert.equal(row.workCase.kind, kind);
-    assert.equal(row.workCase.requiresRepack, requiresRepack);
+    assert.notEqual(row.workCase.requiresRepack, true);
     assert.equal(row.workCase.workId, row.changeWork.id);
     assert.equal(row.workCase.rowId, rowId);
     assert.equal(row.workCase.obj, row.obj);
@@ -103,15 +119,8 @@ test('decision API: creates work and required context in exactly one write', asy
     assert.deepEqual(row.snapshot, before.snapshot);
     assert.equal(row.tpl, before.tpl);
     assert.equal(row.version, before.version);
-    assert.equal(row.sealed, before.sealed);
+    assert.equal(Boolean(row.sealed), Boolean(before.sealed));
     assert.equal(row.shipped, before.shipped);
-    if (kind === 'rework') {
-      assert.equal(row.returnToWork.status, 'Активен');
-      assert.equal(row.returnToWork.id, before.returnToWork.id);
-      assert.equal(row.returnToWork.workId, row.changeWork.id);
-      assert.equal(row.changeWork.wasSealed, false);
-      assert.equal(row.paused, true);
-    }
     assert.equal(result.templateState.blocksFinalization, true);
     if (kind === 'service') {
       assert.equal(row.service, true);
@@ -121,7 +130,7 @@ test('decision API: creates work and required context in exactly one write', asy
     }
     if (kind === 'service') assert.equal(saved.services.length, state.services.length);
     const loaded = await createDemoApi(storage).getRegistry();
-    assert.equal(loaded.rows.find((item) => item.id === rowId).templateState.key, 'rework');
+    assert.equal(loaded.rows.find((item) => item.id === rowId).templateState.key, 'update');
   }
 });
 
@@ -219,24 +228,18 @@ test('decision API: invalid roles, targets, resident and choice never write', as
   assert.equal(storage.raw, raw);
 });
 
-test('decision API: legacy rework without its own episode is not silently replaced', async () => {
+test('decision API: доработка из старого сохранения – начатая сборка на «Упаковке» (Р-130)', async () => {
   const { api, storage, request } = await setup();
-  const legacy = unpackStoredKitState(JSON.parse(storage.raw));
+  const legacy = JSON.parse(storage.raw);
   const a10 = legacy.rows.find((row) => row.id === 'a10');
-  delete a10.returnToWork;
-  Object.assign(a10, {
-    kitStatus: 'K6',
-    rework: true,
-    started: false,
-    paused: false,
-    sealed: false,
-  });
+  a10.kitStatus = 'K7';
   storage.raw = JSON.stringify(legacy);
-  const raw = storage.raw;
-  for (const rowId of ['a10']) {
-    await assert.rejects(api.decideTemplateVersion({ ...request, rowId }), { code: 'UNSUPPORTED' });
-  }
-  assert.equal(storage.raw, raw);
+  const result = await api.decideTemplateVersion({ ...request, rowId: 'a10' });
+  assert.equal(result.templateState.key, 'update');
+  const row = unpackStoredKitState(JSON.parse(storage.raw)).rows.find((item) => item.id === 'a10');
+  assert.equal(row.kitStatus, 'K3');
+  assert.equal(row.phase, 'packing');
+  assert.equal(row.workCase.kind, 'assembly');
 });
 
 test('К5/К9: preview, apply и keep не открывают эпизод и ничего не сохраняют', async () => {

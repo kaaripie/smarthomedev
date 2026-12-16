@@ -10,6 +10,8 @@ export async function selectDemoActor(page, actorId, items) {
   const first = accounts.find((account) => account.role === wanted.role) === wanted;
   const label = first ? roles[wanted.role] || wanted.label : wanted.label;
   const picker = page.locator('.role').getByRole('combobox');
+  // Уже выбранный актёр (например, инженер по умолчанию): SDDS radio не шлёт повторный выбор.
+  if ((await picker.inputValue()) === label) return;
   await picker.click();
   const target = page.getByRole('tree').getByText(label, { exact: true });
   await expect(target).toHaveCount(1);

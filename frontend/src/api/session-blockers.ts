@@ -9,7 +9,6 @@ export type SessionBlockerCode =
   | 'NOT_FOUND'
   | 'REASSIGNMENT_REQUIRED'
   | 'NOT_ASSIGNEE'
-  | 'MANUAL_RETURN_ACTIVE'
   | 'UNKNOWN_ACTION'
   | 'SERVICE_CONTEXT'
   | 'KIT_FINISHED'
@@ -82,11 +81,6 @@ export const sessionBlockers = {
       'rp',
     ]),
   }),
-  manualReturn: (): SessionBlocker => ({
-    code: 'MANUAL_RETURN_ACTIVE',
-    message: 'Управляйте доработкой на вкладке «Доработка»',
-    resolver: resolver('наладчик на вкладке «Доработка»', ['tech']),
-  }),
   unknownAction: (): SessionBlocker => ({
     code: 'UNKNOWN_ACTION',
     message: 'Неизвестное действие',
@@ -147,7 +141,7 @@ export const sessionBlockers = {
     message: `Ждём решения инженера по версии шаблона v${version}`,
     resolver: resolver('инженер', ['engineer'], { kind: 'templateDecision', version }),
   }),
-  /** Решение принято (доработка или замена), но работа по нему ещё не применена. */
+  /** Решение «Обновить» принято, но работа по нему ещё не применена. */
   unappliedDecision: (version: number): SessionBlocker => ({
     code: 'TEMPLATE_DECISION_REQUIRED',
     message: 'Сначала решение инженера по версии шаблона',
@@ -168,11 +162,15 @@ export const sessionBlockers = {
     message: 'Работа приостановлена',
     resolver: resolver('назначенный наладчик кнопкой «Продолжить работу»', ['tech']),
   }),
-  /** Опломбированный комплект: менять устройства можно только после возврата в доработку. */
+  /** Опломбированный комплект: менять устройства можно только после «Вернуть в работу» (Р-130). */
   sealedKit: (): SessionBlocker => ({
     code: 'KIT_FINISHED',
     message: 'Сборка завершена: комплект опломбирован',
-    resolver: resolver('РП или администратор: вернуть комплект в доработку', ['rp', 'admin']),
+    resolver: resolver('администратор, РП или инженер: «Вернуть в работу»', [
+      'admin',
+      'rp',
+      'engineer',
+    ]),
   }),
   /** Отгруженный комплект без начатого сервиса. */
   shippedNoService: (): SessionBlocker => ({
@@ -191,7 +189,7 @@ export const sessionBlockers = {
     message,
     resolver: PROCESS,
   }),
-  /** У доработки или работы по изменению нет основания: что менять и почему. */
+  /** У работы по изменению нет основания: что менять и почему. */
   reasonRequired: (): SessionBlocker => ({
     code: 'WORK_REASON_REQUIRED',
     message: 'Не указано основание работ: что и почему менять',
@@ -199,7 +197,7 @@ export const sessionBlockers = {
   }),
 };
 
-/** Основание доработки или работы по изменению задано непустым текстом. */
+/** Основание работы по изменению задано непустым текстом. */
 export const hasWorkReason = (value: unknown) =>
   typeof value === 'string' && value.trim().length > 0;
 
@@ -209,8 +207,8 @@ export function blockerHint(action: string, blocker: Pick<SessionBlocker, 'messa
 }
 
 /**
- * Текст плашки карточки: «Продолжить нельзя: <причина>. Снимает: <кто>»; для ещё не начатых
- * доработки и работы по изменению (action 'start') — «Начать нельзя: …».
+ * Текст плашки карточки: «Продолжить нельзя: <причина>. Снимает: <кто>»; для ещё не начатой
+ * работы по изменению (action 'start') — «Начать нельзя: …».
  */
 export function resumeBlockerText(
   blocker: Pick<SessionBlocker, 'message' | 'resolver'>,

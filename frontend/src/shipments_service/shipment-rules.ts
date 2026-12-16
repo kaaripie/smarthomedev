@@ -31,7 +31,6 @@ export const shipmentTexts = Object.freeze({
 
 // Причины недоступности в порядке прототипа reason(a,'shipment'): первая сработавшая побеждает.
 export const shipmentReasons = Object.freeze({
-  KIT_IN_REWORK: 'Комплект на доработке: после неё нужно заново упаковать комплект',
   VERSION_DECISION_PENDING: 'Требуется решение инженера по новой версии',
   SERVICE_OR_CHANGE_OPEN: 'Открыт сервис или работа по изменению',
   OTHER_OBJECT: 'Другой объект',
@@ -59,10 +58,6 @@ export const canCreateShipment = (role: Role) => shipmentAccessLevel(role) === '
 const closedServiceStatuses = ['Закрыто', 'Отозвано', 'Завершена', 'Отклонена', 'Отозвана'];
 export const isOpenService = (service: { status?: unknown } | null | undefined) =>
   Boolean(service) && !closedServiceStatuses.includes(service!.status as string);
-
-// Активная доработка: модель репозитория (rework:true) или прототипа (returnToWork.status).
-export const reworkActive = (row: Row) =>
-  Boolean(row?.rework) || row?.returnToWork?.status === 'Активен';
 
 // Открытый сервис: флаг строки или открытая заявка в state.services.
 export function serviceOpen(row: Row, services: ServiceRequest[] = []) {
@@ -97,7 +92,6 @@ export function shipmentBlockerCode(
   row: Row,
   { objectId, templates = [], services = [], pairingSearches }: ShipmentContext,
 ): ShipmentReason | '' {
-  if (reworkActive(row)) return 'KIT_IN_REWORK';
   if (safePendingDecision(row, templates)) return 'VERSION_DECISION_PENDING';
   if (serviceOpen(row, services) || activeChange(row)) return 'SERVICE_OR_CHANGE_OPEN';
   if (row.obj !== objectId) return 'OTHER_OBJECT';
@@ -115,9 +109,9 @@ export function shipmentBlocker(row: Row, context: ShipmentContext) {
   return code ? { reason: code, message: shipmentReasons[code] } : null;
 }
 
-// stageKey(a)==='packed' для неотгруженного и не у жителя: валидный шаблон и (пломба | доработка).
+// stageKey(a)==='packed' для неотгруженного и не у жителя: валидный шаблон и пломба.
 const packed = (row: Row, templates: Template[]) =>
-  Boolean(configuration(row, templates)) && Boolean(row.sealed || reworkActive(row));
+  Boolean(configuration(row, templates)) && Boolean(row.sealed);
 
 // shippingReady(a)
 export function shippingReady(row: Row, context: ShipmentContext) {
@@ -140,11 +134,7 @@ export function shipmentCandidateRows(rows: Row[], context: ShipmentContext) {
   return rows
     .filter(
       (row) =>
-        row.obj === context.objectId &&
-        !row.shipped &&
-        !row.resident &&
-        packed(row, templates) &&
-        !reworkActive(row),
+        row.obj === context.objectId && !row.shipped && !row.resident && packed(row, templates),
     )
     .sort(naturalNumber)
     .map((row) => {

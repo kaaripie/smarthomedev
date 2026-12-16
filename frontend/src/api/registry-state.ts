@@ -1,6 +1,6 @@
 import type { CabinetState, Row, Template } from '../types/domain.ts';
 import { seed, templates } from '../domain.ts';
-import { legacyLongPause, unpackStoredKitState } from './kit-lifecycle.ts';
+import { legacyKitRow, unpackStoredKitState } from './kit-lifecycle.ts';
 import { configuration, projectTemplateState } from '../template-versions.ts';
 import { isCreatedApartment } from '../registry/apartment-rules.ts';
 import { checkServiceState } from '../shipments_service/service-seed.ts';
@@ -108,9 +108,9 @@ export function migrateRegistryState(
   { templateContent }: { templateContent?: Record<string, Partial<Template>> } = {},
 ): CabinetState {
   const raw = clone(input) as CabinetState;
-  // Р-129: K4d из старых сохранений любой схемы – обычная пауза K4.
+  // Р-129/Р-130: K4d – пауза K4, доработка – К3 на «Упаковке» (любая схема).
   if (record(raw) && Array.isArray(raw.rows))
-    raw.rows = raw.rows.map((row) => (record(row) ? legacyLongPause(row) : row));
+    raw.rows = raw.rows.map((row) => (record(row) ? legacyKitRow(row) : row));
   const state = unpackStoredKitState(raw);
   if (
     !record(state) ||

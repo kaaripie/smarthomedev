@@ -21,9 +21,6 @@ export type KitStatus =
   | 'K3'
   | 'K4'
   | 'K5'
-  | 'K6'
-  | 'K7'
-  | 'K8'
   | 'K9'
   | 'K10'
   | 'K11'
@@ -409,9 +406,9 @@ export interface ChangeWork {
   [extra: string]: unknown;
 }
 
-/** Контекст работы по квартире (сборка, доработка, сервис). */
+/** Контекст работы по квартире (сборка или сервис). */
 export interface WorkCase {
-  kind: 'assembly' | 'rework' | 'service' | string;
+  kind: 'assembly' | 'service' | string;
   status?: string;
   workId?: string | null;
   workerId?: string | null;
@@ -422,39 +419,12 @@ export interface WorkCase {
   [extra: string]: unknown;
 }
 
-/** Смена исполнителя открытого эпизода (сервис или возврат в работу). */
+/** Смена исполнителя открытого эпизода сервиса. */
 export interface WorkerChange {
   from?: string | null;
   to?: string;
   by?: string;
   at?: string;
-}
-
-/** Эпизод возврата в работу (ручной или по изменению). */
-export interface ReturnToWork {
-  kind?: 'manual' | string;
-  status?: string;
-  startedAt?: string;
-  workId?: string;
-  newBox?: boolean;
-  id?: string;
-  byTemplate?: boolean;
-  workList?: string;
-  workTypes?: string[];
-  basis?: string;
-  by?: string;
-  byName?: string;
-  byRole?: Role;
-  at?: string;
-  worker?: string;
-  initialWorker?: string | null;
-  previousConfig?: Partial<Row>;
-  previousReadyAt?: string | null;
-  pauses?: Array<{ at: string; by: string; reason: string; until?: string }>;
-  finishedAt?: string;
-  finishedBy?: string | null;
-  workerChanges?: WorkerChange[];
-  [extra: string]: unknown;
 }
 
 /** Сервисная заявка (state.services). */
@@ -775,7 +745,6 @@ export interface Row {
   started?: boolean;
   paused?: boolean;
   sealed?: boolean;
-  rework?: boolean;
   shipped?: boolean;
   /** Зеркало сервисного обращения в строке (сид или проекция реестра). */
   service?: boolean | ServiceMirror;
@@ -784,7 +753,6 @@ export interface Row {
   basis?: string;
   changeWork?: ChangeWork | null;
   workCase?: WorkCase | null;
-  returnToWork?: ReturnToWork | null;
   bound?: Record<string, string>;
   headBindings?: Record<string, DeviceBinding>;
   headBindingFlow?: Record<string, HeadBindingFlow>;
@@ -815,7 +783,6 @@ export interface Row {
   checks?: UnknownRecord;
   phase?: string | null;
   needsReassignment?: boolean;
-  manualReturnActive?: boolean;
   /** Проекция реестра: можно ли править параметры квартиры (UC-02). */
   paramsEditable?: boolean;
   workflow?: {
@@ -844,11 +811,6 @@ export interface Row {
   versionDecisions?: VersionDecision[];
   kitKey?: string;
   kitLabel?: string;
-  /**
-   * DTO реестра: состояние доработки до отгрузки (ручной возврат или работа по изменению на
-   * собранном комплекте): assigned — назначена, не начата; active — в работе; paused — пауза.
-   */
-  reworkState?: 'assigned' | 'active' | 'paused';
   kitFilter?: string;
   deliveryLabel?: string;
   workerLabel?: string;
@@ -872,7 +834,6 @@ export interface Row {
   workSessionHistory?: HistoryEntry[];
   changeHistory?: ChangeWork[];
   changeWorkHistory?: HistoryEntry[];
-  returnHistory?: ReturnToWork[];
   workCaseHistory?: WorkCase[];
 }
 

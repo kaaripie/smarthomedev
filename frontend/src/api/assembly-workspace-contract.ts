@@ -44,7 +44,6 @@ const blockerCodes = [
   'NOT_FOUND',
   'REASSIGNMENT_REQUIRED',
   'NOT_ASSIGNEE',
-  'MANUAL_RETURN_ACTIVE',
   'UNKNOWN_ACTION',
   'SERVICE_CONTEXT',
   'KIT_FINISHED',
@@ -219,7 +218,7 @@ const envelope = shape({
   resumeBlockerAction: (v) => v === null || v === 'start' || v === 'resume',
   workBasis: array(
     shape({
-      kind: (v) => ['rework', 'change'].includes(v as string),
+      kind: (v) => v === 'change',
       id: string,
       title: string,
       reason: (v) => typeof v === 'string',

@@ -121,9 +121,8 @@ export function registryForWorkspace(api: CabinetApi, workspace: WorkspaceScope)
     'withdrawServiceRequest',
     'startServiceWork',
     'completeServiceWork',
-    'getManualReturn',
-    'startManualReturn',
-    'updateManualReturn',
+    'getReturnToWork',
+    'returnToWork',
     ...changeWorkMethodNames,
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.

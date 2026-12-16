@@ -190,9 +190,6 @@ const blockedCases = {
   workCase: (s, r) => {
     r.workCase = {};
   },
-  rework: (s, r) => {
-    r.rework = true;
-  },
   wrongPhase: (s, r) => {
     r.phase = 'tests';
   },

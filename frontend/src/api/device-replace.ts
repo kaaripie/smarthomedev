@@ -1,4 +1,4 @@
-// «Заменить устройство» в любом контексте работ: обычная сборка, доработка, сервис.
+// «Заменить устройство» в любом контексте работ: обычная сборка или сервис.
 // Одна структурная причина недоступности {code, message, resolver} для кнопки и подсказки;
 // сами команды (rejectPairedDevice, returnHeadDevice) проверяют те же правила на сервере.
 import type { CabinetState, Row } from '../types/domain.ts';
@@ -21,9 +21,6 @@ export function replaceDependents(state: CabinetState, row: Row, code: string) {
 /** Резолвер «снимает наладчик» с подписью конкретного действия. */
 const byTech = (label: string) => ({ roles: ['tech' as const], label, action: null });
 
-const manualRework = (row: Row) =>
-  row.returnToWork?.kind === 'manual' && row.returnToWork.status === 'Активен';
-
 /**
  * Почему зритель не может заменить устройство позиции; null — замена доступна.
  * head — головная позиция (returnHeadDevice), иначе исполнительная (rejectPairedDevice).
@@ -42,12 +39,6 @@ export function replaceBlocker(
   if (!row.worker) return sessionBlockers.notAssignee('Наладчик не назначен');
   if (viewer.actorId !== row.worker || viewer.role !== 'tech')
     return sessionBlockers.notAssignee('Заменить устройство может только назначенный наладчик');
-  // Доработка назначена, но не начата: комплект ещё опломбирован.
-  if (manualRework(row) && !row.returnToWork!.startedAt)
-    return sessionBlockers.notStarted(
-      'Доработка ещё не начата',
-      byTech('назначенный наладчик кнопкой «Начать доработку»'),
-    );
   if (service && row.workCase?.status !== 'В работе')
     return sessionBlockers.notStarted(
       'Сервисные работы ещё не начаты',

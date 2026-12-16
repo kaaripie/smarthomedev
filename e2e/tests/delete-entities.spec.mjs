@@ -45,7 +45,9 @@ test('Р-03: инженер удаляет квартиру в К1 и К2 с п�
     ['a1', '101'],
     ['a2', '102'],
   ]) {
-    const row = registry(page).getByRole('row').filter({ hasText: new RegExp(`^\\s*${number}\\b`) });
+    const row = registry(page)
+      .getByRole('row')
+      .filter({ hasText: new RegExp(`^\\s*${number}\\b`) });
     await page.goto('/#/objects/o1/apartments');
     await expect(row).toHaveCount(1);
     await page.goto('/#/objects/o1/apartments/' + id);
@@ -134,9 +136,7 @@ test('Р-04: объект с отгруженными квартирами – �
   await expect(button(section, 'Перевести в архив')).toHaveCount(0);
   await expect(page.getByText('В архиве', { exact: true })).toBeVisible();
   await expect(page.getByText(/Объект в архиве: реквизиты не меняются/)).toBeVisible();
-  await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue(
-    'Объект 1 · архив',
-  );
+  await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue('Объект 1 · архив');
   // Р-128: «Вернуть из архива» – вторичная кнопка SDDS, с подтверждением.
   const restoreSection = page.getByRole('region', { name: 'Удаление и архив' });
   const restore = button(restoreSection, 'Вернуть из архива');
@@ -183,7 +183,9 @@ test('Р-128: без отгрузок, но с наладкой – «Удали
   await expect(remove).toHaveClass(/cab-danger-button/);
   await expect(button(section, 'Перевести в архив')).toHaveCount(0);
   const note = section.locator('#uo-lifecycle-blocker');
-  await expect(note).toHaveText(/^Удалить нельзя: на объекте идут наладка или работы – квартиры 201, /);
+  await expect(note).toHaveText(
+    /^Удалить нельзя: на объекте идут наладка или работы – квартиры 201, /,
+  );
   await expect(remove).toHaveAttribute('aria-describedby', 'uo-lifecycle-blocker');
   await expect(section).not.toContainText('объект можно удалить');
   await expect(page.getByRole('dialog')).toHaveCount(0);

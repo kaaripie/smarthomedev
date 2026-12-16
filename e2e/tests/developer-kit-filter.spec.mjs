@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 // v8.12 apartments() при managerInvites(): у застройщика/менеджера «Статус комплекта» —
-// только «Все / Собран / Сервис и доработки»; «Собран» = упакован без открытого сервиса.
+// только «Все / Собран / Сервис» (Р-130: доработки нет); «Собран» = упакован без открытого сервиса.
 async function pick(page, selector, name) {
   await selector.getByRole('combobox').first().click();
   await page.getByRole('tree').getByText(name, { exact: true }).click();
@@ -29,11 +29,11 @@ test('developer and manager kit status filter matches the reference options and 
     await expect(page.getByRole('tree').getByRole('treeitem')).toHaveText([
       'Все статусы комплекта',
       'Собран',
-      'Сервис и доработки',
+      'Сервис',
     ]);
     await page.getByRole('tree').getByText('Собран', { exact: true }).click();
     await expect.poll(numbers).toEqual(['302', '401']);
-    await pick(page, filters, 'Сервис и доработки');
+    await pick(page, filters, 'Сервис');
     await expect.poll(numbers).toEqual(['303', '501']);
     await pick(page, filters, 'Все статусы комплекта');
     await expect.poll(numbers).toEqual(['302', '303', '401', '501']);
@@ -45,7 +45,7 @@ test('developer and manager kit status filter matches the reference options and 
     await expect.poll(numbers).toEqual(['302', '401']);
     // Пустая выдача → явный «Все статусы комплекта» возвращает строки вкладки.
     await tab('У жителя').click();
-    await pick(page, filters, 'Сервис и доработки');
+    await pick(page, filters, 'Сервис');
     await expect.poll(numbers).toEqual([]);
     await expect(page.getByText('Квартиры не найдены. Измените фильтры.')).toBeVisible();
     await pick(page, filters, 'Все статусы комплекта');

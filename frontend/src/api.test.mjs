@@ -172,7 +172,7 @@ test('schema 2: API projects all six states and view consumes that projection', 
   const raw = store.getItem();
   const registry = await createDemoApi(store).getRegistry();
   // Состояния «Назначена замена шаблона» нет: разукомплектование убрано (Р-122).
-  const keys = ['none', 'applied', 'decision', 'rework', 'keep', 'frozen'];
+  const keys = ['none', 'applied', 'decision', 'update', 'keep', 'frozen'];
   const rows = [0, 1, 2, 3, 4, 6].map((index) => registry.rows[index]);
   assert.deepEqual(
     rows.map((row) => row.templateState.key),
@@ -185,7 +185,7 @@ test('schema 2: API projects all six states and view consumes that projection', 
   assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 1);
   assert.equal(store.getItem(), raw);
   registry.rows[3].templateState.key = 'fake';
-  assert.equal((await createDemoApi(store).getRegistry()).rows[3].templateState.key, 'rework');
+  assert.equal((await createDemoApi(store).getRegistry()).rows[3].templateState.key, 'update');
 });
 
 test('schema 2: new assignment updates snapshot and kit projection', async () => {

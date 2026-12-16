@@ -319,22 +319,21 @@ test('speaker return goes to B2C and the flow starts again from step 1', async (
   assert.equal(f.gateway.calls.at(-1)[0], 'returnSpeaker');
 });
 
-test('в активной доработке можно вернуть хаб с этапа проверок и выбрать этот экземпляр снова', async () => {
+test('комплект, возвращённый в работу на этап проверок (Р-130): хаб можно вернуть и выбрать этот экземпляр снова', async () => {
   const f = fixture();
   const hub = { code: 'H2', deviceId: 'HUB-STAND-201' };
   await f.api.useServiceHub(req(f, hub));
   const state = f.get();
   Object.assign(rowOf(f), {
-    kitStatus: 'K8',
+    kitStatus: 'K4',
     started: true,
     paused: true,
     phase: 'tests',
-    returnToWork: { kind: 'manual', status: 'Активен' },
   });
   f.save(state);
   await assert.rejects(f.api.returnHeadDevice(req(f, hub)), { code: 'BLOCKED' });
   const next = f.get();
-  Object.assign(rowOf(f), { kitStatus: 'K7', paused: false });
+  Object.assign(rowOf(f), { kitStatus: 'K3', paused: false });
   f.save(next);
   await assert.rejects(f.api.returnHeadDevice(req(f, { ...hub, disposition: 'unsupported' })), {
     code: 'VALIDATION',
@@ -342,7 +341,7 @@ test('в активной доработке можно вернуть хаб с
   assert.equal(rowOf(f).bound.H2, hub.deviceId);
   await f.api.returnHeadDevice(req(f, hub));
   assert.equal(rowOf(f).phase, 'heads');
-  assert.equal(rowOf(f).headStageHistory.at(-1).reason, 'rework-replace');
+  assert.equal(rowOf(f).headStageHistory.at(-1).reason, 'assembly-replace');
   await f.api.useServiceHub(req(f, hub));
   assert.equal(rowOf(f).bound.H2, hub.deviceId);
 });

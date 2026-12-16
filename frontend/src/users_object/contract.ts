@@ -169,7 +169,7 @@ const spec = {
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT'],
     rules: [
       'Отгруженная квартира (К9–К14) есть – 409, reason OBJECT_HAS_SHIPPED, details { shipped }; ничего не удаляется.',
-      'Р-128: квартира вне К1/К2, открытая доработка или сервис – 409 CONFLICT, reason OBJECT_HAS_ACTIVE_WORK, details { apartments: номера }; ничего не удаляется. Та же причина – в lifecycle.blockers.deleteObject.',
+      'Р-128: квартира вне К1/К2 или открытый сервис – 409 CONFLICT, reason OBJECT_HAS_ACTIVE_WORK, details { apartments: номера }; ничего не удаляется. Та же причина – в lifecycle.blockers.deleteObject.',
       'Удаляются квартиры объекта, их заявки и приглашения, шаблоны, отгрузки, доступ сотрудников к объекту. Журналы аудита и архив работ сохраняются.',
       'Аудит: «Удалён объект <имя> (квартир: N)». После удаления оболочка переходит на первый доступный объект.',
     ],
