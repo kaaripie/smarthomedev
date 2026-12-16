@@ -81,15 +81,6 @@ export function pendingVersionDecision(row: Row, templates: Template[]) {
   return kept?.choice === 'keep' && kept.reason?.trim() ? null : latest;
 }
 
-export const serviceDecisionWait = (row: Row, services: ServiceRequest[] = []) =>
-  services.some(
-    (s) => s.apt === row?.id && s.kind === 'request' && s.status === 'На подтверждении',
-  ) ||
-  (row?.workCase?.kind === 'service'
-    ? row.workCase.status === 'На подтверждении'
-    : row?.kitStatus === 'K10');
-export const approvalWaitText = 'Решение по версии доступно после одобрения сервисной заявки';
-
 export function projectTemplateState(row: Row, templates: Template[]) {
   const current = configuration(row, templates);
   const work = activeChange(row) ? row.changeWork : null;
@@ -266,7 +257,6 @@ export function decideVersion(
   if (!row) throw new Error('Квартира не найдена');
   const target = pendingVersionDecision(row, next.templates);
   if (!target) throw new Error('Нет актуального решения по версии');
-  if (serviceDecisionWait(row, next.services)) throw new Error(approvalWaitText);
   if (!['apply', 'keep'].includes(choice)) throw new Error('Неизвестное решение');
   if (typeof reason !== 'string') throw new Error('Обоснование должно быть строкой');
   if (choice === 'keep' && !(reason as string).trim())

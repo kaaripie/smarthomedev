@@ -126,13 +126,35 @@ export function assemblyCompletionBlocker(
     s.devices &&
     testsWitnessed(row, g) &&
     g.gate.positionsComplete &&
-    (Boolean(row.sealed) || packingEvidence(row, packing));
+    (Boolean(row.sealed) || packingEvidence(row, packing) || serviceSealEvidence(row, options));
   if (!steps) return 'STEPS_NOT_CONFIRMED';
   // Проверки до finalReady: markFinalFailure (clearFrom) снимает подтверждения от строки провала.
   if (g.gate.failuresCount > 0) return 'CHECKS_FAILED';
   if (!g.gate.finalReady) return 'STEPS_NOT_CONFIRMED';
   if (g.gate.extras > 0) return 'EXTRA_DEVICES';
   return '';
+}
+
+/**
+ * Р-131: в сервисе отгруженный комплект не переупаковывается – пломбу подтверждает снимок
+ * готовности (readySnapshot) этой квартиры, записанный при опломбировании. Только для
+ * начатого сервиса этой строки (request – запись сервиса, workCase – её зеркало).
+ */
+function serviceSealEvidence(row: Row, options: unknown) {
+  const request = (options as { request?: { id?: unknown } } | undefined)?.request;
+  const ready = row.readySnapshot;
+  return Boolean(
+    request &&
+      typeof request.id === 'string' &&
+      row.shipped &&
+      !row.resident &&
+      row.workCase?.kind === 'service' &&
+      row.workCase.serviceId === request.id &&
+      ready &&
+      ready.schema === 1 &&
+      ready.rowId === row.id &&
+      ready.objectId === row.obj,
+  );
 }
 
 /**

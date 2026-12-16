@@ -1,6 +1,6 @@
 import { Breadcrumbs } from '@salutejs/sdds-serv';
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, H5 } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Button, H4, H5, Note } from '@salutejs/sdds-serv';
 import { VersionDecision } from './VersionDecision.jsx';
 import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 import { emptyCompositionText } from './api/assembly-start.ts';
@@ -18,6 +18,7 @@ import { DangerButton } from './DangerButton.jsx';
 import { deleteApartmentTexts } from './registry/apartment-delete.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
+
 import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
 import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
@@ -27,6 +28,9 @@ import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import { AssigneeName } from './ui/Unassigned.jsx';
 import { AssignTemplate } from './registry/AssignTemplate.jsx';
 import { ASSIGN_TEMPLATE_TEXTS, withoutTemplate } from './templates/assignment.ts';
+
+// Ответ по Р-130/Р-131: причина возврата видна наладчику, пока этап не пройден заново.
+const RETURN_NOTICE_LABEL = Object.freeze({ assembly: 'Возврат в работу', service: 'Сервис' });
 
 // Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
 // это не работа по изменению версии: её показывает блок «Сервис».
@@ -183,6 +187,20 @@ export function ApartmentPanel({
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
         {basis.length > 0 && <WorkBasis items={basis} />}
+        {workspace?.returnNotice && (
+          <Note
+            className="return-notice"
+            role="status"
+            size="xs"
+            view="info"
+            aria-label={'Уведомление: ' + RETURN_NOTICE_LABEL[workspace.returnNotice.kind]}
+            text={
+              RETURN_NOTICE_LABEL[workspace.returnNotice.kind] +
+              ': ' +
+              workspace.returnNotice.reason
+            }
+          />
+        )}
         {workspace?.resumeBlocker && (
           <ResumeBlockerNotice
             blocker={workspace.resumeBlocker}
@@ -230,7 +248,6 @@ export function ApartmentPanel({
                     api={service.api}
                     role={role}
                     actorId={service.actorId}
-                    displayName={service.displayName}
                     objectId={service.objectId}
                     apartmentId={apartment.id}
                     revision={model.registry.revision}

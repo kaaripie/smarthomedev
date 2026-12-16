@@ -120,12 +120,13 @@ test('all routes use cookies and CSRF without trusting client identity', async (
                       ...scope,
                       revision: 8,
                       canReturn: false,
+                      mode: null,
                       defaultWorker: null,
                       defaultStage: 'packing',
                       stages: [{ value: 'packing', label: 'Упаковка' }],
                     }
                   : name === 'returnToWork'
-                    ? { rowId: scope.rowId, revision: 8 }
+                    ? { rowId: scope.rowId, revision: 8, mode: 'assembly', serviceId: null }
                     : { revision: 8 },
       ),
     );

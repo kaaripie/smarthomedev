@@ -1,16 +1,16 @@
 import { notifyFailure } from '../notice-channel.ts';
 import { NegativeNotice } from '../notify.jsx';
-// Сервисная заявка в карточке квартиры (UC-18). Эталон – прототип v8.12: serviceBannerHTML,
-// serviceHistory, requestService, decideService, withdrawServiceRequest, startServiceWork,
-// completeServicePrompt. Права, блокеры и доступные действия вычисляет сервер ЛК
-// (getApartmentService → allowedActions/blockers); компонент их только показывает.
+// Сервис в карточке квартиры (UC-18, Р-131): начатый «Вернуть в работу» К9 сервис, пауза,
+// «Завершить сервис» с комментарием и история. Заявок и согласования нет. Права, блокеры и
+// доступные действия вычисляет сервер ЛК (getApartmentService → allowedActions/blockers).
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BodyS, Button, Checkbox, TextArea } from '@salutejs/sdds-serv';
-import { pauseReasons, workTypes } from '../returns/episode.ts';
-import { SERVICE_TEXT_MAX, serviceTexts, servicePlaces } from './service-rules.ts';
+import { BodyS, Button, TextArea } from '@salutejs/sdds-serv';
+import { pauseReasons } from '../returns/episode.ts';
+import { SERVICE_TEXT_MAX, serviceTexts } from './service-rules.ts';
+import { SERVICE_STAGES } from '../returns/return-to-work.ts';
 import { ConfirmButton, DangerButton } from '../DangerButton.jsx';
 import { StatusBadge } from '../KitStatusBadges.jsx';
 import { kitViews } from '../registry-view.ts';
@@ -34,15 +34,10 @@ export function attributionDate(value) {
       })} МСК`;
 }
 
-let keySequence = 0;
-const newKey = () => globalThis.crypto?.randomUUID?.() || `srv-${Date.now()}-${++keySequence}`;
+const stageLabel = (stage) => SERVICE_STAGES.find((s) => s.value === stage)?.label || '';
 
-// Цвета прототипа: синий – «В работе», зелёный – «Подтверждена», янтарный – иначе.
-function statusTone(request) {
-  if (request.status === 'Работы начаты') return 'blue';
-  if (request.status === 'Подтверждена') return 'green';
-  return 'amber';
-}
+// Цвета прототипа: синий – «В работе», янтарный – иначе.
+const statusTone = (request) => (request.status === 'Работы начаты' ? 'blue' : 'amber');
 
 function ServiceModal({ id, title, children, submit, busy, danger, onSubmit, onClose }) {
   return (
@@ -77,13 +72,7 @@ function ServiceTextArea({ label, ...props }) {
 
 function ServiceBanner({ request, view, actions, renderAssignWorker }) {
   const allowed = new Set(request.allowedActions);
-  const approved = request.status === 'Подтверждена';
   const active = request.status === 'Работы начаты';
-  const linked = Boolean(request.linkedWorkId);
-  const approver =
-    request.origin === 'Застройщик'
-      ? serviceTexts.awaitingIntegrator
-      : serviceTexts.awaitingDeveloper;
   const complete = request.blockers?.complete;
   return (
     <section className="service-banner" role="status" aria-label="Сервис">
@@ -98,25 +87,12 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
             badge={{ key: 'pause', text: 'Работа приостановлена', view: kitViews.pause }}
           />
         )}
-        <span className="shipments-muted">
-          Место: <b>{request.place}</b>
-        </span>
       </div>
       <div className="service-banner-line">
-        Передал: <b>{request.author?.name}</b> · {request.origin} · {attributionDate(request.at)}
+        Вернул в работу: <b>{request.author?.name}</b> · {attributionDate(request.at)}
+        {request.stage ? ` · с этапа «${stageLabel(request.stage)}»` : ''}
       </div>
-      <div className="service-banner-line">Причина: {request.problem}</div>
-      {request.decision ? (
-        <div className="service-banner-line">
-          {request.decision.result === 'Подтверждена' ? 'Подтвердил' : 'Отклонил'}:{' '}
-          <b>{request.decision.by?.name}</b> · {attributionDate(request.decision.at)}
-          {request.decision.comment ? ` · ${request.decision.comment}` : ''}
-        </div>
-      ) : (
-        <div className="service-banner-line shipments-muted">
-          Ожидается решение: {approver}. До подтверждения работы начать нельзя.
-        </div>
-      )}
+      <div className="service-banner-line">Описание работ: {request.problem}</div>
       <div className="service-banner-line">
         Наладчик: <AssigneeName name={request.worker?.name} />
         {active && request.startedAt
@@ -124,43 +100,11 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           : ''}
       </div>
       <div className="service-banner-line shipments-muted">
-        Комплект у застройщика: повторная упаковка не требуется. Пройденные проверки сохраняются,
-        пока не заменено затронутое устройство.
+        Комплект у застройщика: повторная упаковка не требуется, пломба и фото прежние.
       </div>
       <div className="service-banner-actions">
-        {allowed.has('approve') && (
-          <Button
-            size="s"
-            view="accent"
-            text="Подтвердить"
-            onClick={() => actions.decide('approve')}
-          />
-        )}
-        {allowed.has('reject') && (
-          <DangerButton size="s" text="Отклонить" onClick={() => actions.decide('reject')} />
-        )}
-        {allowed.has('withdraw') && (
-          <DangerButton size="s" text="Отозвать заявку" onClick={actions.withdraw} />
-        )}
         {allowed.has('assignWorker') &&
           renderAssignWorker?.({ apartmentId: view.apartmentId, worker: request.worker })}
-        {approved && allowed.has('start') && (
-          <Button
-            size="s"
-            view="accent"
-            text="Начать работу по сервису"
-            disabled={actions.busy}
-            onClick={actions.start}
-          />
-        )}
-        {approved && linked && (
-          <span className="shipments-muted">
-            Работы начинаются кнопкой «Начать работу по обновлению» ниже.
-          </span>
-        )}
-        {approved && !allowed.has('start') && !request.worker && (
-          <span className="shipments-muted">Назначьте наладчика.</span>
-        )}
         {active && allowed.has('complete') && (
           <span title={complete?.message || undefined}>
             <Button
@@ -194,11 +138,6 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
           </span>
         )}
         {/* Причину продолжения показывает плашка карточки «Продолжить нельзя» (resumeBlocker). */}
-        {active && linked && (
-          <span className="shipments-muted">
-            Сервис завершится автоматически после всех работ по обновлению шаблона.
-          </span>
-        )}
       </div>
     </section>
   );
@@ -207,22 +146,14 @@ function ServiceBanner({ request, view, actions, renderAssignWorker }) {
 export function ServiceHistory({ history }) {
   if (!history?.length) return null;
   return (
-    <CabinetDisclosure
-      className="service-history"
-      title={`История сервисных заявок · ${history.length}`}
-    >
+    <CabinetDisclosure className="service-history" title={`История сервиса · ${history.length}`}>
       {history.map((item) => (
         <div className="service-history-row" key={item.id}>
           <b>{item.id}</b> · {item.statusLabel} · {attributionDate(item.at)}
           <br />
           <span>{item.problem}</span>
           <small>
-            Место: {item.place || '—'} · Передал: {item.author?.name}
-            {item.decision
-              ? ` · ${item.decision.result === 'Подтверждена' ? 'Подтвердил' : 'Отклонил'}: ${
-                  item.decision.by?.name
-                }, ${attributionDate(item.decision.at)}${item.decision.comment ? ` · ${item.decision.comment}` : ''}`
-              : ''}
+            Вернул в работу: {item.author?.name}
             {item.completion ? ` · Выполнено: ${item.completion}` : ''}
           </small>
         </div>
@@ -235,10 +166,8 @@ export function ServicePanel({
   api,
   role,
   actorId,
-  displayName,
   objectId,
   apartmentId,
-  showRequestButton = true,
   renderAssignWorker,
   onChanged,
   revision,
@@ -311,36 +240,10 @@ export function ServicePanel({
   }
   if (!view) return null;
   const open = view.open;
-  const request = view.actions.requestService;
-
-  const openCreate = () => {
-    if (!request.allowed) return notifyFailure(request.blocker?.message);
-    setDialog({ kind: 'create', problem: '', place: '', key: newKey() });
-  };
-  const submitCreate = () => {
-    const problem = dialog.problem.trim();
-    if (!problem) return notifyFailure(serviceTexts.noProblem);
-    if (!servicePlaces.includes(dialog.place)) return notifyFailure(serviceTexts.noPlace);
-    run('createServiceRequest', {
-      apartmentId,
-      problem,
-      place: dialog.place,
-      idempotencyKey: dialog.key,
-    });
-  };
-  const submitDecision = () => {
-    const comment = dialog.comment.trim();
-    if (dialog.kind === 'reject' && !comment) return notifyFailure(serviceTexts.noRejectReason);
-    run(dialog.kind === 'reject' ? 'rejectServiceRequest' : 'approveServiceRequest', {
-      requestId: open.id,
-      comment,
-    });
-  };
   const submitComplete = () => {
     const completion = dialog.completion.trim();
     if (!completion) return notifyFailure(serviceTexts.noCompletion);
-    if (!dialog.workTypes.length) return notifyFailure('Укажите вид выполненных работ');
-    run('completeServiceWork', { requestId: open.id, completion, workTypes: dialog.workTypes });
+    run('completeServiceWork', { requestId: open.id, completion });
   };
   // Пауза/возобновление – рабочая команда сессии наладчика (changeWorkSession) с ревизией
   // реестра: устаревшая вкладка получает отказ без записи.
@@ -356,20 +259,17 @@ export function ServicePanel({
   };
   const actions = {
     busy,
-    decide: (kind) => setDialog({ kind, comment: '' }),
-    withdraw: () => setDialog({ kind: 'withdraw' }),
-    start: () => run('startServiceWork', { requestId: open.id }, { close: false }),
     pause: () => setDialog({ kind: 'pause', reason: '' }),
     resume: () => session('resume'),
     complete: () => {
       if (open.blockers?.complete) return notifyFailure(open.blockers.complete.message);
-      setDialog({ kind: 'complete', completion: '', workTypes: open.workTypes || [] });
+      setDialog({ kind: 'complete', completion: '' });
     },
   };
   const close = () => !busy && setDialog(null);
 
   return (
-    <section className="service-panel" aria-label="Сервисные заявки">
+    <section className="service-panel" aria-label="Сервис комплекта">
       {open && (
         <ServiceBanner
           request={open}
@@ -387,93 +287,8 @@ export function ServicePanel({
           <div className="service-banner-line shipments-muted">{serviceTexts.legacyOpen}</div>
         </section>
       )}
-      {showRequestButton && request.allowed && (
-        <div className="service-request-action" role="group" aria-label="Действия с комплектом">
-          <Button size="s" view="accent" text="Передать в сервис" onClick={openCreate} />
-        </div>
-      )}
       <ServiceHistory history={view.history} />
 
-      {dialog?.kind === 'create' && (
-        <ServiceModal
-          id="service-create"
-          title={`Передать в сервис · квартира ${view.apartmentNumber}`}
-          submit="Передать в сервис"
-          busy={busy}
-          onSubmit={submitCreate}
-          onClose={close}
-        >
-          <BodyS className="shipments-muted">
-            Автор: {view.author.name || displayName || actorId} · {view.author.origin}. Заявку
-            подтверждает или отклоняет {view.author.decidedBy}.
-          </BodyS>
-          <ServiceTextArea
-            label="Что нужно сделать (обязательно)"
-            id="serviceReason"
-            autoFocus
-            rows={5}
-            maxLength={SERVICE_TEXT_MAX}
-            placeholder="Например: заменить выключатель S1 или перепроверить сценарии"
-            value={dialog.problem}
-            onChange={(event) => setDialog({ ...dialog, problem: event.target.value })}
-          />
-          <RegistrySelect
-            label="Место выполнения работ (обязательно)"
-            placeholder="Выберите место"
-            value={dialog.place}
-            options={[
-              { value: '', label: 'Выберите место' },
-              ...servicePlaces.map((place) => ({ value: place, label: place })),
-            ]}
-            onChange={(place) => setDialog({ ...dialog, place })}
-          />
-          <BodyS className="shipments-muted">
-            До подтверждения заявки наладчик не сможет начать работу. Повторная упаковка не
-            требуется.
-          </BodyS>
-        </ServiceModal>
-      )}
-      {(dialog?.kind === 'approve' || dialog?.kind === 'reject') && open && (
-        <ServiceModal
-          id="service-decision"
-          title={`${dialog.kind === 'reject' ? 'Отклонить' : 'Подтвердить'} заявку ${open.id}`}
-          submit={dialog.kind === 'reject' ? 'Отклонить' : 'Подтвердить'}
-          danger={dialog.kind === 'reject'}
-          busy={busy}
-          onSubmit={submitDecision}
-          onClose={close}
-        >
-          <BodyS>
-            Квартира {view.apartmentNumber} · место: {open.place}
-          </BodyS>
-          <BodyS className="basis-text">{open.problem}</BodyS>
-          <ServiceTextArea
-            label={
-              dialog.kind === 'reject'
-                ? 'Обоснование отклонения (обязательно)'
-                : 'Комментарий (необязательно)'
-            }
-            id="serviceDecisionComment"
-            rows={4}
-            maxLength={SERVICE_TEXT_MAX}
-            value={dialog.comment}
-            onChange={(event) => setDialog({ ...dialog, comment: event.target.value })}
-          />
-        </ServiceModal>
-      )}
-      {dialog?.kind === 'withdraw' && open && (
-        <ServiceModal
-          id="service-withdraw"
-          title={`Отозвать заявку ${open.id}`}
-          submit="Отозвать"
-          danger
-          busy={busy}
-          onSubmit={() => run('withdrawServiceRequest', { requestId: open.id })}
-          onClose={close}
-        >
-          <BodyS>Заявка будет закрыта без выполнения работ. История сохранится.</BodyS>
-        </ServiceModal>
-      )}
       {dialog?.kind === 'pause' && open && (
         <ServiceModal
           id="service-pause"
@@ -502,33 +317,17 @@ export function ServicePanel({
           onClose={close}
         >
           <BodyS>
-            Квартира {view.apartmentNumber} снова станет готовой. Повторная упаковка не требуется.
+            Квартира {view.apartmentNumber} вернётся в «Отгружен». Пломба и фото не меняются,
+            повторная упаковка не требуется.
           </BodyS>
           <ServiceTextArea
-            label="Что выполнено (обязательно)"
+            label="Комментарий: что выполнено (обязательно)"
             id="serviceCompletion"
             rows={4}
             maxLength={SERVICE_TEXT_MAX}
             value={dialog.completion}
             onChange={(event) => setDialog({ ...dialog, completion: event.target.value })}
           />
-          {workTypes.map((type) => (
-            <Checkbox
-              key={type}
-              label={type}
-              aria-label={type}
-              checked={dialog.workTypes.includes(type)}
-              disabled={open.workTypes?.includes(type)}
-              onChange={() =>
-                setDialog({
-                  ...dialog,
-                  workTypes: dialog.workTypes.includes(type)
-                    ? dialog.workTypes.filter((t) => t !== type)
-                    : [...dialog.workTypes, type],
-                })
-              }
-            />
-          ))}
         </ServiceModal>
       )}
       <div role="status" aria-live="polite" className={toast ? 'shipments-toast' : undefined}>

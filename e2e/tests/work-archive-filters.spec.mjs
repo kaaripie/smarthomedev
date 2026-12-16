@@ -51,7 +51,7 @@ for (const width of [1280, 1440]) {
     });
     expect(layout).toEqual({ rows: 1, fields: 5, overflow: 0, headerGap: 16, tableGap: 12 });
     // Один счётчик – под заголовком, как в реестре квартир.
-    await expect(archive.locator('header').getByText(/^Работ: \d+$/)).toHaveText('Работ: 4');
+    await expect(archive.locator('header').getByText(/^Работ: \d+$/)).toHaveText('Работ: 2');
     await expect(archive.getByText(/^Записей:/)).toHaveCount(0);
   });
 }
@@ -64,37 +64,14 @@ test('Работы: диапазон дат перевода и «Инициат
   await expect(page).toHaveURL(/from=2026-11-25/);
   await expect(page).toHaveURL(/to=2026-11-30/);
   await expect(item('SRV-103')).toBeVisible();
-  for (const id of ['SRV-101', 'SRV-102', 'SRV-104']) await expect(item(id)).toHaveCount(0);
+  await expect(item('SRV-101')).toHaveCount(0);
   await page.goBack();
   await page.goBack();
-  await expect(item('SRV-104')).toBeVisible();
+  await expect(item('SRV-101')).toBeVisible();
+  // Р-131: сервис начинает только интегратор – в демо оба сервиса от РП интегратора.
   await pickSelect(archive, 'Инициатор', 'РП Демо');
   await expect(page).toHaveURL(/author=/);
-  await expect(item('SRV-101')).toBeVisible();
+  for (const id of ['SRV-101', 'SRV-103']) await expect(item(id)).toBeVisible();
   // Записи доработки RET-502-1 нет: доработка удалена (Р-130).
-  for (const id of ['RET-502-1', 'SRV-102', 'SRV-103', 'SRV-104']) await expect(item(id)).toHaveCount(0);
-});
-
-test('Работы: K11 – подтверждённая незапущенная заявка SRV-104 по отгруженной квартире 303', async ({
-  page,
-}) => {
-  const archive = await openWorks(page, 1440);
-  const row = archive.getByRole('row').filter({
-    has: page.getByRole('button', { name: /^Раскрыть SRV-104 ·/ }),
-  });
-  const cells = row.getByRole('cell');
-  await expect(cells.first().getByRole('link', { name: 'Открыть квартиру 303' })).toBeVisible();
-  await expect(cells.nth(2)).toHaveText('Сервис');
-  await expect(cells.nth(3)).toHaveText('Одобрена');
-  await expect(cells.nth(4)).toContainText('Инициатор: Застройщик Демо');
-  await expect(cells.nth(4)).toContainText('Исполнитель: Наладчик 2');
-  await expect(cells.nth(5).locator('.work-stamp')).toHaveText([
-    'Начало: не начата',
-    'Конец: не завершена',
-  ]);
-  await expect(row.getByRole('group', { name: 'Фактический объём' })).toHaveCount(0);
-  await row.getByRole('button', { name: /^Раскрыть SRV-104 ·/ }).click();
-  await expect(archive.getByRole('region', { name: 'Подробности SRV-104' })).toContainText(
-    'Открыта',
-  );
+  await expect(item('RET-502-1')).toHaveCount(0);
 });

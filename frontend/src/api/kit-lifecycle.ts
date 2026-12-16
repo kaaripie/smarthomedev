@@ -16,10 +16,9 @@ export const kitStatuses = Object.freeze({
   K4: 'Приостановлен',
   K5: 'Собран',
   K9: 'Отгружен',
-  K10: 'Сервис – создана',
-  K11: 'Сервис – одобрена',
-  K12: 'Сервис – исполняется',
-  K13: 'Сервис – пауза',
+  // Р-131: сервис – «Вернуть в работу» отгруженного комплекта; К10/К11 (заявки) исключены.
+  K12: 'Сервис – в работе',
+  K13: 'Сервис – приостановлен',
   K14: 'Передан жителю',
 });
 
@@ -30,9 +29,7 @@ const edges: Record<KitStatus, KitStatus[]> = {
   K4: ['K2', 'K3'],
   // Р-130: «Вернуть в работу» – К5 → К3 на выбранном этапе. Номера К6–К8 (доработка) исключены.
   K5: ['K3', 'K9'],
-  K9: ['K10', 'K14'],
-  K10: ['K9', 'K11'],
-  K11: ['K12'],
+  K9: ['K12', 'K14'],
   K12: ['K9', 'K13'],
   K13: ['K12'],
   K14: [],
@@ -57,20 +54,15 @@ const invalid = (message: string, reason?: string): never => {
 export function statusAfterCommand(row: Row, services: ServiceRequest[] = []): KitStatus {
   if (row.resident) return 'K14';
   if (row.shipped) {
-    const active = services.find(
-      (s) =>
-        s.apt === row.id &&
-        ['На подтверждении', 'Подтверждена', 'Работы начаты'].includes(s.status),
-    );
+    const active = services.find((s) => s.apt === row.id && s.status === 'Работы начаты');
+    // Завершённый сервис снимает флаг и зеркало: устаревший kitStatus К12/К13 не держит сервис.
     if (!active && !row.service && row.workCase?.kind !== 'service') return 'K9';
     const state =
       active?.status ||
-      row.workCase?.status ||
-      ({ K11: 'Подтверждена', K12: 'В работе', K13: 'В работе' } as Record<string, string>)[
-        row.kitStatus as string
-      ];
+      (row.workCase?.kind === 'service' ? row.workCase.status : '') ||
+      ({ K12: 'В работе', K13: 'В работе' } as Record<string, string>)[row.kitStatus as string];
     if (state === 'Работы начаты' || state === 'В работе') return row.paused ? 'K13' : 'K12';
-    return state === 'Подтверждена' ? 'K11' : 'K10';
+    return 'K9';
   }
   if (row.sealed) return 'K5';
   if (row.paused) return 'K4';
@@ -100,9 +92,9 @@ export function projectKitFlags<R extends KitRowInput>(row: R): R & KitFlags {
   if (['K3', 'K4', 'K12', 'K13'].includes(k)) flags.started = true;
   if (flags.started) flags.paused = ['K4', 'K13'].includes(k);
   if (['K12', 'K13'].includes(k)) flags.sealed = false;
-  if (['K5', 'K9', 'K10', 'K11', 'K14'].includes(k)) flags.sealed = true;
-  if (['K9', 'K10', 'K11', 'K12', 'K13', 'K14'].includes(k)) flags.shipped = true;
-  if (['K10', 'K11', 'K12', 'K13'].includes(k)) flags.service = true;
+  if (['K5', 'K9', 'K14'].includes(k)) flags.sealed = true;
+  if (['K9', 'K12', 'K13', 'K14'].includes(k)) flags.shipped = true;
+  if (['K12', 'K13'].includes(k)) flags.service = true;
   if (k === 'K14') flags.resident = true;
   return { ...row, ...flags };
 }
@@ -165,9 +157,18 @@ export function legacyRework(row: Row): Row {
   return next;
 }
 const LEGACY_SHIPPED = ['K9', 'K10', 'K11', 'K12', 'K13', 'K14'];
+const LEGACY_REQUEST = ['K10', 'K11'];
 
-/** Чтение старых сохранений: долгая пауза (Р-129) и доработка (Р-130). */
-export const legacyKitRow = (row: Row) => legacyRework(legacyLongPause(row));
+/** Р-131: заявок сервиса нет. Сохранённые К10/К11 читаются как К9 «Отгружен». */
+export function legacyServiceRequest(row: Row): Row {
+  if (!LEGACY_REQUEST.includes(row.kitStatus as string)) return row;
+  const next = { ...row, kitStatus: 'K9' as KitStatus };
+  if (next.workCase?.kind === 'service') delete next.workCase;
+  return next;
+}
+
+/** Чтение старых сохранений: долгая пауза (Р-129), доработка (Р-130), заявки сервиса (Р-131). */
+export const legacyKitRow = (row: Row) => legacyServiceRequest(legacyRework(legacyLongPause(row)));
 
 export function unpackStoredKitState(state: CabinetState) {
   if (state?.schema !== 3) return state;
@@ -208,7 +209,10 @@ export function packKitState(state: CabinetState, previous: CabinetState | null)
   const rows = state.rows.map((row) => {
     const old = before.get(row.id);
     const prior =
-      old && (previous!.schema === 3 ? old.kitStatus : statusAfterCommand(old, previous!.services));
+      old &&
+      (previous!.schema === 3
+        ? legacyKitRow(old).kitStatus
+        : statusAfterCommand(old, previous!.services));
     if (previous?.schema === 3 && row.kitStatus && prior && row.kitStatus !== prior)
       invalid('Прямая запись статуса комплекта запрещена');
     const kitStatus = statusAfterCommand(row, state.services);

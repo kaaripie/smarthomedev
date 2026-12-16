@@ -119,7 +119,7 @@ test('К5 301: решения по версии нет, доступен тол�
 
 for (const [id, number, kind, status] of [
   ['a3', '201', 'assembly', 'Ожидает начала'],
-  ['a6', '302', 'service', 'Подтверждена'],
+  ['a6', '302', 'service', 'В работе'],
 ]) {
   test(`apply: ${kind} preserves actual configuration and persists`, async ({ page }) => {
     await openApartment(page, number);

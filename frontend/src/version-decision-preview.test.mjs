@@ -149,6 +149,7 @@ test('decision preview: planned service work is replaced without works when noth
   assert.equal(row.workCase.workId, null);
   assert.equal(
     saved.services.find((x) => x.id === state.rows[5].workCase.serviceId).status,
-    'Подтверждена',
+    // Р-131: сервис начат «Вернуть в работу» – статусов заявки нет.
+    'Работы начаты',
   );
 });

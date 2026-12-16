@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { settledDrawer } from '../helpers/drawer.mjs';
 import { selectDemoActor } from '../helpers/demo-actor.mjs';
-import { freshCabinetState } from '../../frontend/src/demo/initial-state.ts';
+import { pickSelect } from '../helpers/select.mjs';
 
-// «Заменить устройство» в любом контексте работ: сборка (402), возвращённая в работу сборка (502, Р-130), сервис (501).
+// «Заменить устройство» в любом контексте работ: сборка (402), возвращённая в работу сборка (502, Р-130), сервис (303, Р-131).
 // Подтверждение – общий CabinetModal с ConfirmButton(danger); недоступная замена – неактивная
 // кнопка с подсказкой «Заменить устройство нельзя: <причина>. Снимает: <кто>».
 const KEY = 'smarthome-sdds-registry-v1';
@@ -108,7 +108,8 @@ test('сборка 402: замена исполнительного – подт
   expect(row.packing).toBeUndefined();
 });
 
-test('сборка 402: замена головного с подчинёнными – предупреждение со списком кодов, каскад', async ({
+// Р-132: головное не заменяется, пока привязаны подчинённые; автопереноса и каскада нет.
+test('сборка 402: головное с подчинёнными – «Заменить устройство» недоступно; после отвязки работает', async ({
   page,
 }) => {
   const dialog = await openApartment(page, 'w2', '402');
@@ -120,27 +121,37 @@ test('сборка 402: замена головного с подчинённы�
   expect(dependents.length).toBeGreaterThan(1);
   await choose(dialog, 'H2');
   const head = dialog.getByRole('region', { name: 'Головная позиция H2', exact: true });
+  await expect(button(head, 'Заменить устройство')).toBeDisabled();
+  const reason = head.locator('[data-replace-blocker="HEAD_HAS_DEPENDENTS"]');
+  await expect(reason).toHaveAttribute('aria-label', /сначала отвяжите подчинённые устройства/i);
+  await reason.hover();
+  await expect(page.getByText(/сначала отвяжите подчинённые устройства/i).first()).toBeVisible();
+  await shot(page, 'replace-head-blocked.png');
+  expect(await stored(page, 'a8')).toEqual(before);
+
+  // Подчинённые отвязываются по одному через их «Заменить устройство».
+  await stage(dialog, 'Устройства');
+  for (const code of dependents) {
+    await choose(dialog, code);
+    await button(dialog, 'Заменить устройство').click();
+    const one = page.getByRole('dialog', { name: `Заменить устройство ${code}?`, exact: true });
+    await button(one, 'Отключить устройство').click();
+    await expect(one).toHaveCount(0);
+  }
+  await stage(dialog, 'Головные устройства');
+  await choose(dialog, 'H2');
+  await expect(head.locator('[data-replace-blocker]')).toHaveCount(0);
   await button(head, 'Заменить устройство').click();
   const confirm = page.getByRole('dialog', { name: 'Заменить устройство H2?', exact: true });
-  const warning = confirm.getByRole('alert', { name: 'Зависимые устройства' });
-  await expect(warning).toContainText(
-    `Вместе с H2 отвяжутся все его исполнительные устройства: ${dependents.join(', ')}.`,
-  );
-  await expect(warning).toContainText('сбросятся шаги сборки');
+  await expect(confirm.getByRole('alert', { name: 'Зависимые устройства' })).toHaveCount(0);
   await expect(button(confirm, 'Вернуть и начать заново')).toHaveClass(/cab-danger-button/);
-  await shot(page, 'replace-head-confirm.png');
   await button(confirm, 'Вернуть и начать заново').click();
   await expect(confirm).toHaveCount(0);
   const row = await stored(page, 'a8');
-  for (const code of ['H2', ...dependents]) expect(row.bound[code]).toBeUndefined();
-  for (const code of dependents) expect(row.deviceBindings[code]).toBeUndefined();
+  expect(row.bound.H2).toBeUndefined();
   expect(row.bound.H1).toBeDefined();
   expect(row.bound.S1).toBeDefined();
   expect(row.phase).toBe('heads');
-  expect(row.headStageHistory.at(-1)).toMatchObject({ to: 'heads', reason: 'assembly-replace' });
-  await expect(
-    tree(dialog).getByRole('button', { name: /^H2 · .*Экземпляр не назначен · Не назначено$/ }),
-  ).toBeVisible();
   await expect(
     dialog.getByRole('tab', { name: /Головные устройства/, selected: true }),
   ).toBeVisible();
@@ -208,17 +219,25 @@ test('возвращённый в работу 502 (Р-130): замена исп
   ).toBeVisible();
 });
 
-test('сервис 501: замена сбрасывает проверки только заменённого устройства, упаковка сохраняется', async ({
+test('сервис 303: замена сбрасывает проверки только заменённого устройства, упаковка сохраняется', async ({
   page,
 }) => {
-  const dialog = await openApartment(page, 'w1', '501');
-  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1); до первой команды демо ничего не
-  // записывает в storage, поэтому исходная строка – из того же сида.
+  // Р-131: инженер возвращает отгруженный 303 (К9) в работу – это сервис, этап по умолчанию
+  // «Проверка комплекта»; замена возвращает мастер на «Устройства».
+  const card = await openApartment(page, 'engineer', '303');
+  await button(card, 'Вернуть в работу').click();
+  const form = page.getByRole('dialog', { name: 'Вернуть в работу · квартира 303' });
+  await form.getByRole('textbox', { name: 'Описание работ', exact: true }).fill('Заменить датчик');
+  await pickSelect(form, 'Наладчик', 'Наладчик 2');
+  await button(form, 'Продолжить').click();
+  const sure = page.getByRole('dialog', { name: 'Вернуть квартиру 303 в работу?' });
+  await button(sure, 'Вернуть в работу').click();
+  await expect(sure).toHaveCount(0);
+  const before = await stored(page, 'a12');
+  expect(before.phase).toBe('tests');
+
+  const dialog = await openApartment(page, 'w2', '303');
   await expect(button(dialog, 'Приостановить работу')).toBeVisible();
-  const before =
-    (await page.evaluate((key) => localStorage.getItem(key), KEY)) === null
-      ? freshCabinetState().rows.find((r) => r.id === 'a9')
-      : await stored(page, 'a9');
   const devices = before.snapshot.positions.filter((p) => !p.type.startsWith('head-'));
   const [target, other] = devices.filter((p) => before.bound[p.code]);
   const otherKeys = Object.keys(before.deviceChecks || {}).filter(
@@ -231,13 +250,13 @@ test('сервис 501: замена сбрасывает проверки то�
   await expect(confirm).toContainText('Пройденные проверки других устройств сохраняются');
   await button(confirm, 'Отключить устройство').click();
   await expect(confirm).toHaveCount(0);
-  const row = await stored(page, 'a9');
+  const row = await stored(page, 'a12');
   expect(row.bound[target.code]).toBeUndefined();
   expect(Object.keys(row.deviceChecks || {}).some((k) => k.split('~')[0] === target.code)).toBe(
     false,
   );
   for (const key of otherKeys) expect(row.deviceChecks[key]).toEqual(before.deviceChecks[key]);
-  expect(row.packing).toEqual(before.packing);
+  expect(row.readySnapshot).toEqual(before.readySnapshot);
   expect(row.deviceStageHistory.at(-1)).toMatchObject({
     reason: 'service-reset',
     code: target.code,

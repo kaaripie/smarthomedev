@@ -186,7 +186,6 @@ export function HeadBindingPanel({ apartment, model, actorId, role, code }) {
           id="head-wrong-device"
           code={code}
           service={apartment.workCase?.kind === 'service'}
-          dependents={replace?.dependents ?? view.dependents}
           note={view.kind === 'hub' ? T.wrongHub : T.wrongSpeaker}
           confirmText={T.wrongConfirm}
           stale={wrong.expectedRevision !== revision}

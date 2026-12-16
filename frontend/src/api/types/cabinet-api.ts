@@ -80,14 +80,14 @@ export interface CheckedResponses {
   getApartmentArchive: ArchiveRecordEnvelope;
   getApartmentWorkspace: ApartmentWorkspace;
   getApartmentService: ApartmentServiceView;
-  createServiceRequest: ServiceCommandResult;
-  approveServiceRequest: ServiceCommandResult;
-  rejectServiceRequest: ServiceCommandResult;
-  withdrawServiceRequest: ServiceCommandResult;
-  startServiceWork: ServiceCommandResult;
   completeServiceWork: ServiceCommandResult;
   getReturnToWork: ReturnView;
-  returnToWork: { rowId: string; revision: number };
+  returnToWork: {
+    rowId: string;
+    revision: number;
+    mode: 'assembly' | 'service';
+    serviceId: string | null;
+  };
   getInvitationOverview: InvitationOverview;
   getApartmentInvitation: ApartmentInvitationView;
 }

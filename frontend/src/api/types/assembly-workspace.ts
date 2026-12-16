@@ -142,7 +142,7 @@ export interface WorkspacePosition extends WorkspaceAccess<WorkspacePositionActi
 }
 
 export interface WorkspaceReplace {
-  /** Головное: исполнительные устройства, которые отвяжутся вместе с ним (коды). */
+  /** Головное: привязанные подчинённые устройства (коды); пока они есть, замена недоступна (Р-132). */
   dependents: string[];
   /** Почему заменить нельзя и кто это снимает; null — замена доступна. */
   blocker: SessionBlocker | null;
@@ -211,6 +211,8 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   resumeBlockerAction: 'start' | 'resume' | null;
   /** Основание открытой работы по изменению: кто назначил, когда, что менять. */
   workBasis: WorkspaceWorkBasis[];
+  /** «Возврат в работу» / «Сервис»: причина для назначенного наладчика; null — уведомления нет. */
+  returnNotice: { kind: 'assembly' | 'service'; reason: string; stage: string } | null;
   nodes: WorkspaceNode[];
 }
 

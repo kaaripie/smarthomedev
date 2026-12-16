@@ -1,14 +1,13 @@
-// Связанная с работой по обновлению шаблона сервисная заявка (эталон v8.12: commitChange,
-// startChangeWork; отзыв и автозавершение удалены вместе с разукомплектованием). Чистые функции над черновиком
+// Связанная с работой по обновлению шаблона запись сервиса (решение «Обновить» внутри
+// начатого сервиса, как у начатой сборки – Р-123, Р-131). Чистые функции над черновиком
 // состояния внутри команды вызывающего модуля (scenarios/version-decisions): сами не сохраняют
 // и не увеличивают revision. Единственный источник статуса сервиса – запись в state.services;
 // row.workCase.status – только зеркало для отображения.
 import type { CabinetState, ServiceRequest } from '../types/domain.ts';
-import { serviceOpenFor, serviceStatuses, syncServiceMirror } from './service-rules.ts';
+import { serviceStatuses, syncServiceMirror } from './service-rules.ts';
 
 export const linkedServiceTexts = Object.freeze({
-  notApproved: 'Сервис ещё не подтверждён второй стороной: начать работу нельзя',
-  notApprovedTitle: 'Сначала сервис должна подтвердить вторая сторона',
+  notApproved: 'Сервис не в работе: начать работу по обновлению нельзя',
 });
 
 export class LinkedServiceError extends Error {
@@ -34,7 +33,7 @@ export const linkedServiceFor = (state: CabinetState, workId: string) =>
 export function linkedServiceStartBlocker(state: CabinetState, workId: string) {
   const request = linkedServiceFor(state, workId);
   if (!request) return null; // работа не требует сервиса (комплект не отгружен)
-  return [serviceStatuses.approved, serviceStatuses.started].includes(request.status)
+  return request.status === serviceStatuses.started
     ? null
     : { reason: 'SERVICE_NOT_APPROVED', message: linkedServiceTexts.notApproved };
 }
@@ -43,57 +42,7 @@ export function linkedServiceStartBlocker(state: CabinetState, workId: string) {
 export const mirrorLinkedService = (state: CabinetState, request: Pick<ServiceRequest, 'apt'>) =>
   syncServiceMirror(state, request.apt);
 
-// commitChange для отгруженного комплекта: заявка origin «Интегратор», место «Стенд».
-export function openLinkedServiceRequest(
-  state: CabinetState,
-  {
-    rowId,
-    workId,
-    problem,
-    actorId,
-    actorName,
-    at,
-  }: {
-    rowId: string;
-    workId: string | null;
-    problem?: string;
-    actorId: string;
-    actorName?: string;
-    at: string;
-  },
-) {
-  const row = state.rows.find((item) => item.id === rowId);
-  if (!row?.shipped)
-    throw new LinkedServiceError(
-      'NOT_SHIPPED',
-      'Сервис доступен только для отгруженного комплекта',
-    );
-  if (serviceOpenFor(row, state.services || [])) {
-    throw new LinkedServiceError('SERVICE_ALREADY_OPEN', 'По квартире уже есть открытый сервис');
-  }
-  const sequence = Number.isSafeInteger(state.serviceSequence) ? state.serviceSequence! + 1 : 101;
-  const request: ServiceRequest = {
-    id: `SRV-${sequence}`,
-    kind: 'request',
-    apt: rowId,
-    status: serviceStatuses.pending,
-    origin: 'Интегратор',
-    by: actorId,
-    byName: actorName || actorId,
-    at,
-    problem,
-    place: 'Стенд',
-    worker: row.worker || null,
-    managed: false,
-    workId,
-  };
-  state.services = [...(state.services || []), request];
-  state.serviceSequence = sequence;
-  mirrorLinkedService(state, request);
-  return request;
-}
-
-// startChangeWork: «Подтверждена» → «Работы начаты», исполнитель – стартующий наладчик.
+// startChangeWork внутри начатого сервиса (Р-131: сервис сразу «Работы начаты»).
 export function startLinkedService(
   state: CabinetState,
   { workId, actorId, at }: { workId: string; actorId: string; at: string },

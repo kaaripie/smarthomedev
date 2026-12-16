@@ -10,14 +10,8 @@ const request = (
   apt: string,
   fields: Partial<ServiceRequest> & { status: string },
 ): ServiceRequest => ({ id, kind: 'request', apt, managed: false, ...fields });
-const decision = (result: string, by: string, byName: string, at: string, comment: string) => ({
-  result,
-  by,
-  byName,
-  at,
-  comment,
-});
-
+// Р-131: заявок нет – только завершённый (SRV-101) и начатый (SRV-103) сервис, оба начаты
+// интегратором «Вернуть в работу» отгруженного комплекта.
 export function demoServiceRequests() {
   return [
     request('SRV-101', 'a6', {
@@ -25,73 +19,29 @@ export function demoServiceRequests() {
       origin: 'Интегратор',
       by: 'rp',
       byName: 'РП Демо',
-      at: '2026-11-18T07:20:00.000Z',
+      at: '2026-11-19T06:30:00.000Z',
       problem: 'Перенастроить сценарий «Ухожу» после замены датчика двери.',
-      place: 'Стенд',
+      stage: 'tests',
       worker: 'w2',
-      decision: decision(
-        serviceStatuses.approved,
-        'dev',
-        'Застройщик Демо',
-        '2026-11-18T09:05:00.000Z',
-        'Подтверждаем, комплект доступен на стенде.',
-      ),
+      initialWorker: 'w2',
       startedAt: '2026-11-19T06:30:00.000Z',
-      startedBy: 'w2',
+      startedBy: 'rp',
       completion: 'Сценарий перенастроен, связанные проверки пройдены повторно.',
       completedAt: '2026-11-19T10:10:00.000Z',
       completedBy: 'w2',
     }),
-    request('SRV-102', 'a9', {
-      status: serviceStatuses.rejected,
-      origin: 'Застройщик',
-      by: 'dev',
-      byName: 'Застройщик Демо',
-      at: '2026-11-24T06:45:00.000Z',
-      problem: 'Перенести колонку на кухне ближе к окну: житель просит другое место.',
-      place: 'Квартира',
-      worker: null,
-      decision: decision(
-        serviceStatuses.rejected,
-        'rp',
-        'РП Демо',
-        '2026-11-24T09:00:00.000Z',
-        'Место колонки выбирает житель, к составу комплекта это не относится.',
-      ),
-    }),
     request('SRV-103', 'a9', {
-      status: serviceStatuses.approved,
-      origin: 'Застройщик',
-      by: 'dev',
-      byName: 'Застройщик Демо',
-      at: '2026-11-25T08:10:00.000Z',
+      status: serviceStatuses.started,
+      origin: 'Интегратор',
+      by: 'rp',
+      byName: 'РП Демо',
+      at: '2026-11-26T07:40:00.000Z',
       problem: 'Не срабатывает датчик протечки в ванной.',
-      place: 'Квартира',
+      stage: 'devices',
       worker: 'w1',
-      decision: decision(
-        serviceStatuses.approved,
-        'rp',
-        'РП Демо',
-        '2026-11-25T11:30:00.000Z',
-        'Подтверждаем, наладчик согласует визит.',
-      ),
-    }),
-    request('SRV-104', 'a12', {
-      status: serviceStatuses.approved,
-      origin: 'Застройщик',
-      by: 'dev',
-      byName: 'Застройщик Демо',
-      at: '2026-12-08T07:15:00.000Z',
-      problem: 'Свет в прихожей включается от выключателя S1 с задержкой 3–4 секунды.',
-      place: 'Квартира',
-      worker: 'w2',
-      decision: decision(
-        serviceStatuses.approved,
-        'rp',
-        'РП Демо',
-        '2026-12-08T10:20:00.000Z',
-        'Подтверждаем, наладчик проверит выключатель и сценарий освещения на объекте.',
-      ),
+      initialWorker: 'w1',
+      startedAt: '2026-11-26T07:40:00.000Z',
+      startedBy: 'rp',
     }),
   ];
 }
@@ -99,13 +49,43 @@ export function demoServiceRequests() {
 // Применяется только к свежему состоянию эмулятора.
 export function seedDemoServices(state: CabinetState) {
   state.services = demoServiceRequests();
-  state.serviceSequence = 104;
+  state.serviceSequence = 103;
   for (const row of state.rows) syncServiceMirror(state, row.id);
   return state;
 }
 
 const text = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim());
+
+const LEGACY_REQUESTS = ['На подтверждении', 'Подтверждена', 'Отклонена', 'Отозвана', 'Отозвано'];
+
+/**
+ * Р-131: старые сохранения. Заявки «На подтверждении» и «Подтверждена» (К10/К11) – не начатый
+ * сервис: комплект остаётся К9. Отклонённые и отозванные – не итог «Работ». Такие записи
+ * удаляются; начатый и завершённый сервис сохраняются, «Место» и «Вид работ» отбрасываются.
+ */
+export function legacyServiceState(state: CabinetState) {
+  if (!Array.isArray(state?.services)) return state;
+  const dropped = new Set<string>();
+  state.services = state.services.filter((item) => {
+    if (!LEGACY_REQUESTS.includes(item?.status)) return true;
+    dropped.add(item.apt);
+    return false;
+  });
+  for (const item of state.services) {
+    if (!item || typeof item !== 'object') continue;
+    for (const key of ['place', 'workTypes', 'decision', 'withdrawnAt', 'revokeComment'])
+      delete (item as Record<string, unknown>)[key];
+  }
+  for (const id of dropped) {
+    const row = state.rows?.find((item) => item?.id === id);
+    if (!row || state.services.some((item) => item.apt === id && isOpenServiceRequest(item)))
+      continue;
+    if (row.workCase?.kind === 'service') delete row.workCase;
+    delete row.service;
+  }
+  return state;
+}
 
 // Схема state.services для migrateRegistryState: при нарушении – повреждённые демоданные.
 export function checkServiceState(state: CabinetState) {

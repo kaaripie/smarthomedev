@@ -25,7 +25,8 @@ export type SessionBlockerCode =
   | 'WORK_PAUSED'
   | 'SHIPPED_NO_SERVICE'
   | 'RESIDENT'
-  | 'REPLACE_UNAVAILABLE';
+  | 'REPLACE_UNAVAILABLE'
+  | 'HEAD_HAS_DEPENDENTS';
 
 /** Действие кабинета, которое снимает блокировку (кнопка или ссылка в плашке карточки). */
 export type SessionResolverAction =
@@ -55,6 +56,9 @@ const resolver = (
 
 const ASSIGN = resolver('администратор или РП', ['admin', 'rp'], { kind: 'assignWorker' });
 const PROCESS = resolver('не снимается вручную');
+
+/** Р-132: причина под кнопкой «Заменить устройство» головного с подчинёнными. */
+export const HEAD_DEPENDENTS_TEXT = 'Сначала отвяжите подчинённые устройства';
 
 /** Конструкторы блокировок: единственное место, где код связан с текстом и резолвером. */
 export const sessionBlockers = {
@@ -86,11 +90,11 @@ export const sessionBlockers = {
     message: 'Неизвестное действие',
     resolver: PROCESS,
   }),
-  /** Открыт сервис квартиры: обычный мастер ждёт, работа идёт в контексте сервисной заявки. */
+  /** Сервис вне единого контекста (связь с изменением, расхождение назначения). */
   serviceContext: (): SessionBlocker => ({
     code: 'SERVICE_CONTEXT',
     message: 'Работы по изменению и сервису выполняются в отдельном контексте',
-    resolver: resolver('исполнитель сервисной заявки на панели «Назначенные работы»', ['tech']),
+    resolver: resolver('назначенный наладчик сервиса', ['tech']),
   }),
   kitFinished: (): SessionBlocker => ({
     code: 'KIT_FINISHED',
@@ -176,7 +180,11 @@ export const sessionBlockers = {
   shippedNoService: (): SessionBlocker => ({
     code: 'SHIPPED_NO_SERVICE',
     message: 'Квартира отгружена: замена доступна только в начатом сервисе',
-    resolver: resolver('РП: подтвердить сервисную заявку и назначить наладчика', ['rp', 'admin']),
+    resolver: resolver('администратор, РП, инженер: «Вернуть в работу»', [
+      'rp',
+      'admin',
+      'engineer',
+    ]),
   }),
   resident: (): SessionBlocker => ({
     code: 'RESIDENT',
@@ -184,6 +192,12 @@ export const sessionBlockers = {
     resolver: resolver('не снимается: комплект передан жителю'),
   }),
   /** Прочая причина недоступности замены (контекст работ, операция стенда). */
+  /** Р-132: головное заменяется только без привязанных подчинённых устройств. */
+  headHasDependents: (): SessionBlocker => ({
+    code: 'HEAD_HAS_DEPENDENTS',
+    message: HEAD_DEPENDENTS_TEXT,
+    resolver: resolver('назначенный наладчик: «Заменить устройство» у подчинённых', ['tech']),
+  }),
   replaceUnavailable: (message: string): SessionBlocker => ({
     code: 'REPLACE_UNAVAILABLE',
     message,

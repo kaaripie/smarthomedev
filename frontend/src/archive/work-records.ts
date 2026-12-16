@@ -14,8 +14,6 @@ export const workColumns = {
   organization: 'Организация',
   at: 'Дата перевода',
   basis: 'Основание',
-  place: 'Место проведения',
-  decision: 'Решение второй стороны',
   workers: 'Исполнители и смены',
   currentWorker: 'Исполнитель',
   versions: 'Решения по версии',
@@ -23,7 +21,6 @@ export const workColumns = {
   finished: 'Завершение',
   pauses: 'Паузы и длительность',
   workList: 'Фактический объём',
-  types: 'Вид работ',
   outcome: 'Итог',
 };
 /** Итог открытой работы; любой другой итог означает, что работа завершена. */
@@ -35,15 +32,14 @@ function statusOf(e: WorkEpisode, row: Row) {
 }
 export const WORK_MODE = 'Сервис';
 export const isWorkClosed = (r: Pick<WorkRecord, 'outcome'>) => r.outcome !== OPEN_WORK;
+// Р-131: итог сервиса один – «Выполнена»; отклонения, отзыва и отмены нет.
+export const DONE_WORK = 'Выполнена';
 const outcomes: Record<string, string> = {
-  Завершён: 'Выполнена',
-  Завершена: 'Выполнена',
-  Закрыто: 'Выполнена',
-  Отменена: 'Отменена',
-  Отозвана: 'Отозвана',
-  Отозвано: 'Отозвана',
-  Отклонена: 'Отклонена',
+  Завершён: DONE_WORK,
+  Завершена: DONE_WORK,
+  Закрыто: DONE_WORK,
 };
+const DROPPED_COLUMNS = ['place', 'decision', 'types'];
 const asText = (value: unknown) => (value == null ? '' : String(value));
 const line = (...pieces: unknown[]) => pieces.filter(Boolean).join(' · ');
 const keyOf = (r: { objectId?: unknown; rowId?: unknown; mode?: unknown; id?: unknown }) =>
@@ -65,9 +61,7 @@ interface WorkEpisode {
   at?: string;
   completedAt?: string;
   finishedAt?: string;
-  withdrawnAt?: string;
   startedAt?: string;
-  decision?: { at?: string; result?: string; by?: string; byName?: string; comment?: string };
   initialWorker?: string | null;
   worker?: string | null;
   workerChanges?: Array<{ at?: string; from?: string; to?: string; by?: string }>;
@@ -75,19 +69,27 @@ interface WorkEpisode {
   organization?: string;
   problem?: string;
   basis?: string;
-  place?: string;
   pauses?: Array<{ at: string; until?: string; reason?: string; by?: string }>;
   completion?: string;
   workList?: string;
-  workTypes?: string[];
-  byTemplate?: boolean;
 }
 
 // One entry per episode. A terminal snapshot is never reconstructed from a later apartment,
 // assignment or user profile. Existing stores are projected without a write on first read.
 export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] = []): WorkRecord[] {
-  // Записи «Доработка» старых сохранений не переносятся: доработки нет (Р-130).
-  const records = new Map(previous.filter((r) => r.mode === WORK_MODE).map((r) => [keyOf(r), r]));
+  // Записи «Доработка» старых сохранений не переносятся: доработки нет (Р-130). Из сервиса
+  // сохраняются только выполненные: заявок, отклонения и отзыва нет (Р-131); открытые
+  // записи строятся заново из состояния. Столбцы «Место», «Решение второй стороны» и
+  // «Вид работ» удалены.
+  const records = new Map(
+    previous
+      .filter((r) => r.mode === WORK_MODE && r.outcome === DONE_WORK)
+      .map((r) => {
+        const kept = { ...r } as Record<string, string>;
+        for (const k of DROPPED_COLUMNS) delete kept[k];
+        return [keyOf(r), kept as WorkRecord];
+      }),
+  );
   const person = (id: string | null | undefined) => state.people?.find((p) => p.id === id);
   const name = (id: string | null | undefined) => person(id)?.name || id || '';
   function upsert(row: Row, e: WorkEpisode) {
@@ -108,12 +110,7 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
     const author = person(e.by);
     const role = e.byRole || author?.roles?.[0];
     const result = outcomes[e.status as string] || OPEN_WORK;
-    const finished =
-      e.completedAt ||
-      e.finishedAt ||
-      e.withdrawnAt ||
-      (result === 'Отклонена' ? e.decision?.at : '') ||
-      '';
+    const finished = e.completedAt || e.finishedAt || '';
     const decisions = (row.versionDecisions || []).filter((v) => v.episodeId === e.id);
     const firstWorker = Object.hasOwn(e, 'initialWorker') ? e.initialWorker : e.worker;
     const workers = [
@@ -147,15 +144,6 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       at: e.at || '',
       status: statusOf(e, row),
       basis: e.problem || e.basis || '',
-      place: e.place || '',
-      decision: e.decision
-        ? line(
-            e.decision.result,
-            e.decision.byName || name(e.decision.by),
-            e.decision.at,
-            e.decision.comment,
-          )
-        : '',
       workers,
       currentWorker: name(e.workerChanges?.at(-1)?.to || e.worker || firstWorker),
       versions: decisions
@@ -190,7 +178,6 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
         })
         .join('\n'),
       workList: e.completion || e.workList || '',
-      types: (e.workTypes || (e.byTemplate ? ['По шаблону'] : [])).join(', '),
       outcome: result,
     });
   }

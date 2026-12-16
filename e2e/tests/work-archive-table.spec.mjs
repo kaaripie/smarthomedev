@@ -67,9 +67,10 @@ test('Работы: начатая работа – исходный стату�
   const table = await openWorks(page, 1440);
   const row = rowOf(table, 'SRV-103');
   const cells = row.getByRole('cell');
-  await expect(cells.nth(1)).toContainText('Место: Квартира');
+  // Поля «Место» и «Вид работ» удалены (Р-131, ВОП-23 закрыт).
+  await expect(cells.nth(1)).not.toContainText('Место');
   await expect(cells.nth(2)).toHaveText('Сервис');
-  await expect(cells.nth(3)).toHaveText('Исполняется');
+  await expect(cells.nth(3)).toHaveText('Приостановлен');
   const period = cells.nth(5).locator('.work-stamp');
   await expect(period).toHaveText(['Начало: 26.11.2026, 10:40', 'Конец: не завершена']);
   const [first, second] = await period.evaluateAll((els) =>
@@ -110,10 +111,6 @@ test('Работы: завершённая работа – номер квар�
     exact: true,
   });
   expect((await fact.boundingBox()).y).toBeGreaterThan((await reason.boundingBox()).y);
-  // Отклонённая работа тоже завершена: квартира не ссылка, фактического объёма нет.
-  const rejected = rowOf(table, 'SRV-102');
-  await expect(rejected.getByRole('link')).toHaveCount(0);
-  await expect(rejected.getByRole('group', { name: 'Фактический объём' })).toHaveCount(0);
   await row.getByRole('button', { name: /^Раскрыть SRV-101/ }).click();
   await expect(table.page().getByRole('region', { name: 'Подробности SRV-101' })).toContainText(
     'Фактический объём',

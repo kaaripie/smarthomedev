@@ -306,7 +306,7 @@ test('работы по квартире: NP-20 на странице и в PWA,
   assert.equal((await resident.getResidentPage(token)).state, 'NP-31');
 });
 
-test('сервис UC-18: открытая заявка из state.services блокирует выдачу и приостанавливает ссылку', async () => {
+test('сервис UC-18: начатый сервис из state.services блокирует выдачу и приостанавливает ссылку', async () => {
   // Без подстановок: правило владельца сервиса serviceOpenInState (shipments_service).
   const w = world();
   const token = tokenOf(await issued(w));
@@ -318,13 +318,14 @@ test('сервис UC-18: открытая заявка из state.services бл
     ];
     w.storage.setItem(LK_DEMO_STORAGE_KEY, JSON.stringify(state));
   };
-  const request = { id: 'SRV-900', apt: 'a6', kind: 'request', status: 'На подтверждении' };
+  // Р-131: заявок нет – сервис сразу «Работы начаты».
+  const request = { id: 'SRV-900', apt: 'a6', kind: 'request', status: 'Работы начаты' };
   setServices([request]);
   const resident = await w.resident();
   assert.equal((await resident.getResidentPage(token)).state, 'NP-20');
   let view = await w.lk.getApartmentInvitation({ ...MANAGER, rowId: 'a6' });
   assert.equal(view.status.label, 'Приостановлено · сервис');
-  assert.equal(view.blocker.message, 'Сначала закройте или отзовите сервисное обращение');
+  assert.equal(view.blocker.message, 'Сначала завершите сервис');
   assert.equal(view.serviceOpen, true);
   // developerHandoffState: вкладка «Сервис» реестра застройщика.
   assert.equal(view.handoff, 'service');
@@ -337,7 +338,7 @@ test('сервис UC-18: открытая заявка из state.services бл
     }),
     (error) => error.code === 'BLOCKED' && error.reason === 'SERVICE_OPEN',
   );
-  setServices([{ ...request, status: 'Отозвана' }]);
+  setServices([{ ...request, status: 'Завершена' }]);
   view = await w.lk.getApartmentInvitation({ ...MANAGER, rowId: 'a6' });
   assert.equal(view.blocker, null);
   assert.equal(view.status.key, 'active');

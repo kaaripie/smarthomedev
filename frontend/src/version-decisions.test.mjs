@@ -124,7 +124,8 @@ test('decision API: creates work and required context in exactly one write', asy
     assert.equal(result.templateState.blocksFinalization, true);
     if (kind === 'service') {
       assert.equal(row.service, true);
-      assert.equal(row.workCase.status, 'Подтверждена');
+      // Р-131: решение внутри начатого сервиса.
+      assert.equal(row.workCase.status, 'В работе');
     } else {
       assert.equal(row.workCase.status, 'Ожидает начала');
     }

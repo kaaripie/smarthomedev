@@ -174,7 +174,7 @@ test('проверки API: причина, наладчик, этап, реви
   assert.equal(returnable({ sealed: false }), false);
 });
 
-test('Р-19: наладчик с другой активной сборкой – BLOCKED со ссылкой на квартиру', async () => {
+test('Р-131: наладчик с другой активной сборкой – BLOCKED со ссылкой на квартиру', async () => {
   const { api, row } = demo(w1Free);
   await api.switchDemoAccount({ actorId: 'w2' });
   const { revision } = await api.getRegistry();

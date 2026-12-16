@@ -1,5 +1,6 @@
-// UC-18 поверх опубликованного R4: application API ЛК (доверенная сессия демо-логина),
-// сид нового демо, наследие сохранённых данных, назначение, связь с решением по версии.
+// UC-18 (Р-131) поверх application API ЛК (доверенная сессия демо-логина): сервис – это
+// «Вернуть в работу» отгруженного комплекта (К9) без повторной упаковки; сид, наследие
+// сохранённых заявок, назначение, решение по версии, приглашение жителя.
 import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -37,33 +38,47 @@ async function setup(initial) {
 }
 const view = (api, apartmentId) => api.getApartmentService({ ...o1, apartmentId });
 
-test('сид нового демо: явная история SRV-101…104, зеркало строки, сессия решает роль', async () => {
+const registryRevision = async (api) => (await api.getRegistry(o1)).revision;
+// «Вернуть в работу» К9 – единственный способ начать сервис (Р-131).
+const serviceBack = async (api, rowId, workerId, extra = {}) =>
+  api.returnToWork({
+    ...o1,
+    rowId,
+    reason: 'Не работает выключатель в коридоре',
+    workerId,
+    stage: 'tests',
+    expectedRevision: await registryRevision(api),
+    ...extra,
+  });
+
+test('сид нового демо: завершённый SRV-101 и начатый SRV-103, зеркало строки, сессия решает роль', async () => {
   const state = initialRegistryState();
   assert.deepEqual(
     state.services.map((item) => [item.id, item.apt, item.status]),
     [
       ['SRV-101', 'a6', 'Завершена'],
-      ['SRV-102', 'a9', 'Отклонена'],
-      ['SRV-103', 'a9', 'Подтверждена'],
-      ['SRV-104', 'a12', 'Подтверждена'],
+      ['SRV-103', 'a9', 'Работы начаты'],
     ],
   );
   const a9 = state.rows.find((row) => row.id === 'a9');
   assert.deepEqual(
-    [a9.service, a9.workCase.serviceId, a9.workCase.status],
-    [true, 'SRV-103', 'Подтверждена'],
+    [a9.service, a9.workCase.serviceId, a9.workCase.status, a9.paused, a9.kitStatus],
+    [true, 'SRV-103', 'В работе', true, 'K13'],
   );
-  assert.equal(state.rows.find((row) => row.id === 'a6').service, undefined);
+  for (const id of ['a6', 'a12'])
+    assert.equal(state.rows.find((row) => row.id === id).service, undefined);
+  for (const item of state.services)
+    for (const key of ['place', 'decision', 'workTypes', 'withdrawnAt'])
+      assert.equal(Object.hasOwn(item, key), false, item.id + ' ' + key);
   const { api, as } = await setup();
   await as('dev');
   const dev = await view(api, 'a9');
   assert.equal(dev.open.id, 'SRV-103');
-  assert.equal(dev.open.author.name, 'Застройщик Демо');
+  assert.equal(dev.open.author.name, 'РП Демо');
+  assert.equal(dev.open.statusLabel, 'Приостановлен');
   assert.deepEqual(dev.open.allowedActions, []);
-  assert.deepEqual(
-    dev.history.map((item) => item.id),
-    ['SRV-102'],
-  );
+  assert.equal(dev.actions.returnToService.allowed, false);
+  assert.deepEqual(dev.history, []);
   // Роль и актор – только из сессии: подмена в теле отклоняется.
   await assert.rejects(api.getApartmentService({ ...o1, apartmentId: 'a9', role: 'admin' }), {
     code: 'FORBIDDEN',
@@ -72,124 +87,148 @@ test('сид нового демо: явная история SRV-101…104, з�
   await assert.rejects(api.getApartmentService({ objectId: 'o3', apartmentId: 'a9' }), {
     code: 'NOT_FOUND',
   });
+  // Заявочных команд нет: застройщик сервис не инициирует.
+  for (const command of [
+    'createServiceRequest',
+    'approveServiceRequest',
+    'rejectServiceRequest',
+    'withdrawServiceRequest',
+    'startServiceWork',
+  ])
+    assert.equal(api[command], undefined, command);
 });
 
-test('передать → решить → назначить → начать → закрыть (fail closed) → история', async () => {
+test('«Вернуть в работу» К9 → сервис сразу в работе, без «Упаковки»; Р-131 (общий лимит); закрытие fail closed', async () => {
   const { api, as, storage } = await setup();
-  await as('dev');
-  const before = await view(api, 'a6');
-  assert.equal(before.actions.requestService.allowed, true);
-  assert.equal(before.history[0].id, 'SRV-101');
-  const created = await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a6',
-    problem: '  Не работает выключатель в коридоре  ',
-    place: 'Квартира',
-    idempotencyKey: 'k1',
-  });
-  assert.equal(created.request.id, 'SRV-105');
-  assert.equal(created.request.origin, 'Застройщик');
-  const replay = await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a6',
-    problem: 'Не работает выключатель в коридоре',
-    place: 'Квартира',
-    idempotencyKey: 'k1',
-  });
-  assert.equal(replay.replayed, true);
-  assert.equal(storage.state().services.length, 5);
-  assert.equal(serviceInviteBlocker({ id: 'a6' }, storage.state()).reason, 'SERVICE_OPEN');
-  // Застройщик не решает свою заявку; решает РП интегратора.
-  await assert.rejects(api.approveServiceRequest({ ...o1, requestId: 'SRV-105' }), {
-    code: 'FORBIDDEN',
-  });
+  const a6 = () => storage.state().rows.find((row) => row.id === 'a6');
+  const seeded = initialRegistryState().rows.find((row) => row.id === 'a6');
+  const packing = JSON.stringify(seeded.packing);
+  const ready = JSON.stringify(seeded.readySnapshot);
+  // Застройщик и наладчик не начинают сервис.
+  for (const who of ['dev', 'manager', 'w2']) {
+    await as(who);
+    await assert.rejects(serviceBack(api, 'a6', 'w2'), { code: 'FORBIDDEN' }, who);
+  }
   await as('rp');
-  const pending = await view(api, 'a6');
-  assert.deepEqual(pending.open.allowedActions, ['approve', 'reject', 'assignWorker']);
-  await api.approveServiceRequest({ ...o1, requestId: 'SRV-105', comment: 'Принято' });
-  // Назначение наладчика по правилу прототипа для открытой заявки.
-  const preview = await api.previewAssignment({ kind: 'worker', ids: ['a6', 'a9', 'a7'] });
+  const before = await view(api, 'a6');
+  assert.equal(before.actions.returnToService.allowed, true);
+  assert.equal(before.history[0].id, 'SRV-101');
+  const card = await api.getReturnToWork({ ...o1, rowId: 'a6' });
+  assert.equal(card.mode, 'service');
   assert.deepEqual(
-    preview.items.map((item) => [item.id, item.reason]),
-    [
-      ['a6', ''],
-      // SRV-103 по 501 в демо начата: смена наладчика – только после безопасной паузы.
-      ['a9', 'Сначала безопасная пауза'],
-      ['a7', 'Комплект у жителя'],
-    ],
+    card.stages.map((s) => s.value),
+    ['heads', 'devices', 'tests'],
   );
-  await api.assign({
-    kind: 'worker',
-    ids: ['a6'],
-    targetId: 'w1',
-    expectedRevision: preview.revision,
+  const at = await registryRevision(api);
+  await assert.rejects(serviceBack(api, 'a6', 'w2', { stage: 'packing' }), { code: 'VALIDATION' });
+  await assert.rejects(serviceBack(api, 'a6', 'w2', { reason: '  ' }), {
+    code: 'VALIDATION',
+    message: 'Опишите работы',
   });
-  assert.equal(storage.state().rows.find((row) => row.id === 'a6').workCase.workerId, 'w1');
-  await as('w1');
-  const approved = await view(api, 'a6');
-  assert.deepEqual(approved.open.allowedActions, ['start']);
-  assert.equal(approved.open.blockers.start, undefined);
-  const active = storage.state().rows.find((row) => row.id === 'a3');
-  const started = await api.startServiceWork({ ...o1, requestId: 'SRV-105' });
+  // Р-131: у Наладчика 1 активна сборка квартиры 201 – сервис ему не назначается.
+  await assert.rejects(serviceBack(api, 'a6', 'w1'), {
+    code: 'BLOCKED',
+    message: 'Сначала завершите или приостановите квартиру 201',
+  });
+  assert.equal(await registryRevision(api), at);
+  const back = await serviceBack(api, 'a6', 'w2');
+  assert.deepEqual([back.mode, back.serviceId], ['service', 'SRV-104']);
+  const request = storage.state().services.find((item) => item.id === 'SRV-104');
   assert.deepEqual(
-    storage.state().rows.find((row) => row.id === 'a3'),
-    active,
+    [request.status, request.by, request.worker, request.stage, request.problem],
+    ['Работы начаты', 'rp', 'w2', 'tests', 'Не работает выключатель в коридоре'],
   );
-  assert.equal(started.request.statusLabel, 'Исполняется');
-  const row = storage.state().rows.find((item) => item.id === 'a6');
   assert.deepEqual(
-    [row.sealed, row.started, row.paused, row.workCase.status],
-    [false, true, false, 'В работе'],
+    [a6().kitStatus, a6().started, a6().paused, a6().workCase.status, a6().worker],
+    ['K12', true, false, 'В работе', 'w2'],
   );
+  assert.equal(JSON.stringify(a6().packing), packing, 'упаковка и пломба прежние');
+  assert.equal(JSON.stringify(a6().readySnapshot), ready, 'снимок готовности прежний');
+  assert.equal(serviceInviteBlocker({ id: 'a6' }, storage.state()).reason, 'SERVICE_OPEN');
+  // Повторно вернуть нельзя: сервис уже открыт.
+  await assert.rejects(serviceBack(api, 'a6', 'w2'), { code: 'BLOCKED' });
+  // Застройщик видит статус без действий.
+  await as('dev');
+  const dev = await view(api, 'a6');
+  assert.deepEqual([dev.open.statusLabel, dev.open.allowedActions], ['В работе', []]);
   // Закрытие: проверки мастера наладки не подключены – fail closed, без записи.
+  await as('w2');
   const inWork = await view(api, 'a6');
+  assert.ok(inWork.open.allowedActions.includes('pause'));
   assert.equal(inWork.open.blockers.complete.reason, 'STEPS_NOT_CONFIRMED');
-  const at = storage.state().revision;
+  const frozen = storage.state().revision;
   await assert.rejects(
-    api.completeServiceWork({ ...o1, requestId: 'SRV-105', completion: 'Заменён' }),
+    api.completeServiceWork({ ...o1, requestId: 'SRV-104', completion: 'Заменён' }),
     {
       code: 'CONFLICT',
       reason: 'STEPS_NOT_CONFIRMED',
       message: 'Сначала повторно подтвердите затронутые шаги наладки',
     },
   );
-  assert.equal(storage.state().revision, at);
+  assert.equal(storage.state().revision, frozen);
   assert.equal(
-    storage.state().services.find((item) => item.id === 'SRV-105').status,
+    storage.state().services.find((item) => item.id === 'SRV-104').status,
     'Работы начаты',
   );
 });
 
-test('отзыв автором закрывает заявку: история, флаг снят, приглашение не блокируется', async () => {
-  const { api, as, storage } = await setup();
+test('наследие Р-131: заявки К10/К11 старых сохранений читаются как К9, завершённые остаются', async () => {
+  const legacy = initialRegistryState();
+  const a12 = legacy.rows.find((row) => row.id === 'a12');
+  legacy.services.push(
+    {
+      id: 'SRV-090',
+      kind: 'request',
+      apt: 'a12',
+      status: 'Подтверждена',
+      origin: 'Застройщик',
+      by: 'dev',
+      at: '2026-12-08T07:15:00.000Z',
+      problem: 'Старая заявка',
+      place: 'Квартира',
+      worker: 'w2',
+      decision: { result: 'Подтверждена', by: 'rp', at: '2026-12-08T10:20:00.000Z' },
+    },
+    {
+      id: 'SRV-091',
+      kind: 'request',
+      apt: 'a6',
+      status: 'Отклонена',
+      origin: 'Застройщик',
+      by: 'dev',
+      at: '2026-11-17T06:45:00.000Z',
+      problem: 'Отклонённая заявка',
+      place: 'Квартира',
+    },
+  );
+  a12.service = true;
+  a12.workCase = { kind: 'service', serviceId: 'SRV-090', status: 'Подтверждена' };
+  a12.kitStatus = 'K11';
+  legacy.services.find((item) => item.id === 'SRV-101').workTypes = ['Сервисные'];
+  const { api, as, storage } = await setup(legacy);
   await as('rp');
-  await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a6',
-    problem: 'Проверить хаб',
-    place: 'Стенд',
-  });
-  await as('dev');
-  await assert.rejects(api.withdrawServiceRequest({ ...o1, requestId: 'SRV-105' }), {
-    code: 'FORBIDDEN',
-  });
-  await as('rp');
-  await api.withdrawServiceRequest({ ...o1, requestId: 'SRV-105' });
-  const state = storage.state();
-  const a6 = state.rows.find((row) => row.id === 'a6');
-  assert.deepEqual([a6.service, a6.workCase], [undefined, undefined]);
-  assert.equal(serviceInviteBlocker(a6, state), null);
-  const after = await view(api, 'a6');
-  assert.equal(after.open, null);
+  const old = await view(api, 'a12');
+  assert.deepEqual([old.open, old.legacyServiceOpen], [null, false]);
+  assert.equal(old.actions.returnToService.allowed, true);
+  assert.equal((await api.getRegistry(o1)).rows.find((r) => r.id === 'a12').kitStatus, 'K9');
   assert.deepEqual(
-    after.history.map((item) => [item.id, item.status]),
+    (await view(api, 'a6')).history.map((item) => item.id),
+    ['SRV-101'],
+  );
+  // Первая запись сохраняет уже перенесённое состояние.
+  await serviceBack(api, 'a12', 'w2');
+  const state = storage.state();
+  assert.deepEqual(
+    state.services.map((item) => [item.id, item.status]),
     [
-      ['SRV-105', 'Отозвана'],
       ['SRV-101', 'Завершена'],
+      ['SRV-103', 'Работы начаты'],
+      ['SRV-104', 'Работы начаты'],
     ],
   );
-  const registry = await api.getRegistry(o1);
-  assert.equal(registry.rows.find((row) => row.id === 'a6').service, undefined);
+  assert.equal(Object.hasOwn(state.services[0], 'workTypes'), false);
+  const row = state.rows.find((item) => item.id === 'a12');
+  assert.deepEqual([row.workCase.serviceId, row.kitStatus], ['SRV-104', 'K12']);
 });
 
 test('наследие: сохранённый boolean без заявки не выдаётся за факт и блокирует действия', async () => {
@@ -197,17 +236,20 @@ test('наследие: сохранённый boolean без заявки не 
   delete legacy.services;
   delete legacy.serviceSequence;
   for (const row of legacy.rows) delete row.workCase;
-  legacy.rows.find((row) => row.id === 'a9').service = true;
+  Object.assign(
+    legacy.rows.find((row) => row.id === 'a12'),
+    { service: true },
+  );
   const { api, as } = await setup(legacy);
   await as('rp');
-  const old = await view(api, 'a9');
+  const old = await view(api, 'a12');
   assert.deepEqual([old.open, old.legacyServiceOpen, old.history.length], [null, true, 0]);
-  assert.equal(old.actions.requestService.blocker.reason, 'SERVICE_ALREADY_OPEN');
-  const preview = await api.previewAssignment({ kind: 'worker', ids: ['a9'] });
+  assert.equal(old.actions.returnToService.blocker.reason, 'SERVICE_ALREADY_OPEN');
+  const preview = await api.previewAssignment({ kind: 'worker', ids: ['a12'] });
   assert.equal(preview.items[0].reason, 'Открыт сервис или работа по изменению');
   assert.ok(
     serviceInviteBlocker(
-      legacy.rows.find((row) => row.id === 'a9'),
+      legacy.rows.find((row) => row.id === 'a12'),
       legacy,
     ),
   );
@@ -215,12 +257,12 @@ test('наследие: сохранённый boolean без заявки не 
 
 test('повреждённая схема state.services – демоданные отклоняются целиком', () => {
   const state = initialRegistryState();
-  state.services.push({ ...state.services[2], id: 'SRV-999' });
+  state.services.push({ ...state.services[1], id: 'SRV-999' });
   const store = createDemoStore(memory(state));
   assert.throws(() => store.read(), { code: 'CORRUPT' });
 });
 
-test('К10 ожидает одобрения без записи решения; в К11 инженер дополняет эту же заявку', async () => {
+test('решение по версии в сервисе – как в сборке: блокирует только завершение', async () => {
   const state = initialRegistryState();
   state.templates.push({
     ...extraWs(state.templates.find((t) => t.id === 't1')),
@@ -229,66 +271,32 @@ test('К10 ожидает одобрения без записи решения;
   });
   const { api, as, storage } = await setup(state);
   await as('engineer');
-  await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a6',
-    place: 'Стенд',
-    problem: 'Проверка комплекта',
-    idempotencyKey: 'manual-service',
-  });
-  await as('engineer');
+  const back = await serviceBack(api, 'a6', 'w2');
   const pending = await api.getRegistry(o1);
   assert.equal(pending.rows.find((r) => r.id === 'a6').templateState.key, 'decision');
-  const raw = storage.state();
-  for (const choice of ['apply', 'keep'])
-    for (const command of ['previewTemplateVersionDecision', 'decideTemplateVersion'])
-      await assert.rejects(
-        api[command]({
-          ...o1,
-          rowId: 'a6',
-          targetId: 't1-v3',
-          choice,
-          reason: 'Согласовано',
-          expectedRevision: pending.revision,
-        }),
-        { code: 'BLOCKED' },
-      );
-  assert.deepEqual(storage.state(), raw);
-  await as('dev');
-  await api.approveServiceRequest({ ...o1, requestId: 'SRV-105' });
-  await as(storage.state().rows.find((r) => r.id === 'a6').worker);
-  await assert.rejects(api.startServiceWork({ ...o1, requestId: 'SRV-105' }), {
-    code: 'CONFLICT',
-    reason: 'VERSION_PENDING',
-    details: { check: 'versionDecision' },
-  });
+  // Работа в сервисе не заблокирована: пауза доступна; закрыть нельзя до решения.
+  await as('w2');
+  const inWork = await view(api, 'a6');
+  assert.ok(inWork.open.allowedActions.includes('pause'));
+  assert.equal(inWork.open.blockers.complete.reason, 'VERSION_PENDING');
   await as('engineer');
-  const registry = await api.getRegistry(o1);
-  await api.previewTemplateVersionDecision({
-    ...o1,
-    rowId: 'a6',
-    targetId: 't1-v3',
-    choice: 'keep',
-    reason: 'Согласовано',
-    expectedRevision: registry.revision,
-  });
   const result = await api.decideTemplateVersion({
     ...o1,
     rowId: 'a6',
     targetId: 't1-v3',
     choice: 'apply',
-    expectedRevision: registry.revision,
+    expectedRevision: pending.revision,
   });
   const saved = storage.state();
-  const request = saved.services.find((item) => item.workId === result.workId);
+  const request = saved.services.find((item) => item.id === back.serviceId);
   assert.deepEqual(
-    [request.id, request.origin, request.place, request.status, request.by, request.problem],
-    ['SRV-105', 'Интегратор', 'Стенд', 'Подтверждена', 'engineer', 'Проверка комплекта'],
+    [request.workId, request.status, request.by, request.problem],
+    [result.workId, 'Работы начаты', 'engineer', 'Не работает выключатель в коридоре'],
   );
   const a6 = saved.rows.find((row) => row.id === 'a6');
   assert.deepEqual(
-    [a6.workCase.serviceId, a6.workCase.status, a6.service, result.workCaseId],
-    ['SRV-105', 'Подтверждена', true, a6.workCase.id],
+    [a6.workCase.serviceId, a6.service, result.workCaseId],
+    [back.serviceId, true, a6.workCase.id],
   );
   await as('dev');
   const linked = await view(api, 'a6');
@@ -296,101 +304,37 @@ test('К10 ожидает одобрения без записи решения;
   assert.deepEqual(linked.open.allowedActions, []);
 });
 
-for (const command of ['rejectServiceRequest', 'withdrawServiceRequest']) {
-  test(`К10: ${command} снимает ожидание, сохраняя конфигурацию и срок приглашения`, async () => {
-    const state = initialRegistryState();
-    state.templates.push({
-      ...extraWs(state.templates.find((t) => t.id === 't1')),
-      id: 't1-v3',
-      version: 3,
-    });
-    state.residentInvitations = [
-      {
-        id: 'inv-service',
-        rowId: 'a6',
-        navToken: 'demo-inv-service',
-        lifetime: 'month',
-        expiresAt: Date.UTC(2027, 0, 1),
-        revokedAt: null,
-        replacedAt: null,
-      },
-    ];
-    const { api, as, storage } = await setup(state);
-    await as('engineer');
-    const card = async () => (await api.getRegistry(o1)).rows.find((r) => r.id === 'a6');
-    const original = await card();
-    const request = await api.createServiceRequest({
-      ...o1,
-      apartmentId: 'a6',
-      place: 'Стенд',
-      problem: 'Проверить связь',
-    });
-    assert.equal((await card()).templateState.key, 'decision');
-    if (command === 'rejectServiceRequest') await as('dev');
-    await api[command]({
-      ...o1,
-      requestId: request.request.id,
-      ...(command === 'rejectServiceRequest' ? { comment: 'Связь восстановлена' } : {}),
-    });
-    await as('engineer');
-    assert.deepEqual((await card()).templateState, original.templateState);
-    const row = storage.state().rows.find((r) => r.id === 'a6');
-    const initial = state.rows.find((r) => r.id === 'a6');
-    for (const key of ['tpl', 'version', 'snapshot', 'packing', 'versionDecisions'])
-      assert.deepEqual(row[key], initial[key]);
-    assert.deepEqual(storage.state().residentInvitations, state.residentInvitations);
-  });
-}
-
-test('проекция приглашений застройщика: заявка → «Сервис» сразу после ACK, отзыв/отклонение → обратно', async () => {
-  const { api, as } = await setup();
+test('приглашение жителя на время сервиса приостановлено, срок не продлевается', async () => {
+  const state = initialRegistryState();
+  state.residentInvitations = [
+    {
+      id: 'inv-service',
+      rowId: 'a6',
+      navToken: 'demo-inv-service',
+      lifetime: 'month',
+      expiresAt: Date.UTC(2027, 0, 1),
+      revokedAt: null,
+      replacedAt: null,
+    },
+  ];
+  const { api, as, storage } = await setup(state);
   const handoff = async () => {
     const overview = await api.getInvitationOverview(o1);
     return Object.fromEntries(overview.rows.map((row) => [row.rowId, row.handoff]));
   };
   await as('dev');
-  assert.deepEqual(await handoff(), {
-    a6: 'blocked',
-    a7: 'archive',
-    a9: 'service',
-    a12: 'service',
-  });
-  const create = (key) =>
-    api.createServiceRequest({
-      ...o1,
-      apartmentId: 'a6',
-      problem: 'Не работает выключатель',
-      place: 'Квартира',
-      idempotencyKey: key,
-    });
-  const first = await create('ov-1');
-  assert.equal((await handoff()).a6, 'service');
-  // Не автор (менеджер застройщика) отозвать не может: отказ не меняет проекцию.
-  await as('manager');
-  await assert.rejects(api.withdrawServiceRequest({ ...o1, requestId: first.request.id }), {
-    code: 'FORBIDDEN',
-  });
-  assert.equal((await handoff()).a6, 'service');
-  await as('dev');
-  await api.withdrawServiceRequest({ ...o1, requestId: first.request.id });
-  assert.equal((await handoff()).a6, 'blocked');
-  const second = await create('ov-2');
-  assert.equal((await handoff()).a6, 'service');
+  const initial = await handoff();
+  assert.equal(initial.a9, 'service');
+  assert.notEqual(initial.a6, 'service');
   await as('rp');
-  await api.rejectServiceRequest({ ...o1, requestId: second.request.id, comment: 'Не требуется' });
-  await as('dev');
-  assert.deepEqual(await handoff(), {
-    a6: 'blocked',
-    a7: 'archive',
-    a9: 'service',
-    a12: 'service',
-  });
-  // Подтверждённая (открытая) заявка остаётся «Сервис» до завершения.
-  const third = await create('ov-3');
-  await as('rp');
-  await api.approveServiceRequest({ ...o1, requestId: third.request.id, comment: '' });
+  await serviceBack(api, 'a6', 'w2');
   await as('dev');
   assert.equal((await handoff()).a6, 'service');
+  assert.equal(
+    serviceInviteBlocker({ id: 'a6' }, storage.state()).message,
+    'Сначала завершите сервис',
+  );
+  assert.deepEqual(storage.state().residentInvitations, state.residentInvitations);
 });
 
 // Пломба настоящим писателем assembly_finish (reconcile → completePacking), без подстановки полей.
@@ -455,6 +399,52 @@ async function sealedA3() {
   return current;
 }
 
+// Сервис вернул комплект на «Проверку комплекта»: наладчик проходит её заново тем же писателем
+// assembly_finish поверх хранилища кабинета (упаковку и пломбу сервис не требует).
+async function retest(storage, actorId) {
+  const { createAssemblyFinishMethods, demoScenarioRunner } = await import(
+    '../assembly_finish/methods.ts'
+  );
+  const { assemblyFinishView } = await import('../assembly_finish/projection.ts');
+  const { createMemoryPhotoBlobs } = await import('../assembly_finish/photo-blobs.ts');
+  const KEY = 'smarthome-sdds-registry-v1';
+  const read = () => unpackStoredKitState(JSON.parse(storage.getItem(KEY)));
+  const finish = createAssemblyFinishMethods({
+    photos: createMemoryPhotoBlobs(),
+    newId: () => 'retest-' + Math.random(),
+    read,
+    save: (next) => storage.setItem(KEY, JSON.stringify(next)),
+    ApiError: class extends Error {
+      constructor(code, message) {
+        super(message);
+        this.code = code;
+      }
+    },
+    scenarioRunner: demoScenarioRunner,
+  });
+  const view = () => {
+    const state = read();
+    return assemblyFinishView(
+      state,
+      state.rows.find((r) => r.id === 'a3'),
+      actorId,
+    );
+  };
+  const base = (extra = {}) => ({
+    role: 'tech',
+    actorId,
+    rowId: 'a3',
+    expectedRevision: read().revision,
+    contextToken: view().contextToken,
+    ...extra,
+  });
+  await finish.setFinalCount(base({ value: '3' }));
+  for (const r of view().tests.rows) {
+    if (r.kind === 'scenario') await finish.runFinalScenario(base({ key: r.key }));
+    await finish.setFinalCheck(base({ key: r.key, value: true }));
+  }
+}
+
 test('пломба → отгрузка → сервис: исходная упаковка засчитывается, снимок не меняется', async () => {
   const { api, as, storage } = await setup(await sealedA3());
   const KEY = 'smarthome-sdds-registry-v1';
@@ -469,19 +459,12 @@ test('пломба → отгрузка → сервис: исходная уп�
     idempotencyKey: 'ship-a3',
   });
   assert.equal(a3().shipped, true);
-  await as('dev');
-  const created = await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a3',
-    problem: 'Не срабатывает датчик протечки',
-    place: 'Квартира',
-  });
-  const requestId = created.request.id;
-  await as('rp');
-  await api.approveServiceRequest({ ...o1, requestId, comment: 'Выезд' });
-  await as('w1');
-  await api.startServiceWork({ ...o1, requestId });
+  const seal = JSON.stringify(a3().packing);
+  const back = await serviceBack(api, 'a3', 'w1', { reason: 'Не срабатывает датчик протечки' });
+  const requestId = back.serviceId;
   assert.deepEqual([a3().sealed, a3().started, a3().workCase.status], [false, true, 'В работе']);
+  await as('w1');
+  await retest(storage, 'w1');
   // Демо-адаптер позиций UC-08 требует фактов этапа «Устройства», которых нет в fixture
   // assembly_finish (она начинается с phase 'tests'): шаг «Упаковка» проверяем тем же
   // service-api поверх того же хранилища с адаптером позиций fixture (как methods.test).
@@ -513,19 +496,23 @@ test('пломба → отгрузка → сервис: исходная уп�
   });
   const conflict = await splitService.getApartmentService(w1, { ...o1, apartmentId: 'a3' });
   assert.equal(conflict.open.blockers.complete.reason, 'NOT_ASSIGNED_WORKER');
-  await service.completeServiceWork(w1, {
-    ...o1,
-    requestId,
-    completion: 'Датчик проверен',
-    workTypes: ['Сервисные'],
+  // Комментарий обязателен; отменить сервис нельзя.
+  await assert.rejects(service.completeServiceWork(w1, { ...o1, requestId, completion: ' ' }), {
+    code: 'VALIDATION',
   });
+  await service.completeServiceWork(w1, { ...o1, requestId, completion: 'Датчик проверен' });
   const done = storage.state().services.find((item) => item.id === requestId);
-  assert.equal(done.status, 'Завершена');
-  assert.deepEqual([a3().sealed, a3().started], [true, false]);
+  assert.deepEqual([done.status, done.completion], ['Завершена', 'Датчик проверен']);
+  // «Завершить сервис» → К9, пломба и фото прежние.
+  assert.deepEqual(
+    [a3().shipped, a3().sealed, a3().started, a3().service],
+    [true, true, false, undefined],
+  );
+  assert.equal(JSON.stringify(a3().packing), seal, 'та же пломба');
   assert.equal(JSON.stringify(a3().readySnapshot), ready, 'исходный снимок готовности неизменен');
 });
 
-test('исполнитель заявки: упаковщик A, переназначение на B до старта, B завершает; A и расхождение — отказ', async () => {
+test('исполнитель сервиса: упаковщик A, сервис назначен B, B завершает; A и расхождение — отказ', async () => {
   const { api, as, storage } = await setup(await sealedA3());
   const KEY = 'smarthome-sdds-registry-v1';
   const a3 = () => storage.state().rows.find((row) => row.id === 'a3');
@@ -539,36 +526,15 @@ test('исполнитель заявки: упаковщик A, переназ�
     basis: 'Акт № 8',
     idempotencyKey: 'ship-a3-b',
   });
-  await as('dev');
-  const created = await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a3',
-    problem: 'Проверить выключатель',
-    place: 'Квартира',
-  });
-  const requestId = created.request.id;
+  // Р-131: исполнителя выбирают в окне «Вернуть в работу»; сервис сразу начат.
+  const back = await serviceBack(api, 'a3', 'w2', { reason: 'Проверить выключатель' });
+  const requestId = back.serviceId;
   const request = () => storage.state().services.find((item) => item.id === requestId);
-  assert.equal(request().worker, 'w1', 'заявка создана при назначенном A');
-  await as('rp');
-  await api.approveServiceRequest({ ...o1, requestId, comment: 'Выезд' });
-  const preview = await api.previewAssignment({ kind: 'worker', ids: ['a3'] });
-  assert.equal(preview.items[0].reason, '');
-  await api.assign({
-    kind: 'worker',
-    ids: ['a3'],
-    targetId: 'w2',
-    expectedRevision: preview.revision,
-  });
-  assert.deepEqual([a3().worker, a3().workCase.workerId, request().worker], ['w2', 'w2', 'w2']);
-  // Данные до синхронизации назначения (исполнитель заявки отстал от строки): старт
-  // назначенного B выравнивает его и отражает в журнале.
-  const stale = storage.state();
-  stale.services.find((item) => item.id === requestId).worker = 'w1';
-  storage.setItem(KEY, JSON.stringify(stale));
-  await as('w2');
-  await api.startServiceWork({ ...o1, requestId });
-  assert.match(storage.state().audit[0].text, /^Начат сервис .+; исполнитель заявки: /);
-  assert.deepEqual([request().worker, request().startedBy], ['w2', 'w2']);
+  assert.deepEqual(
+    [a3().worker, a3().workCase.workerId, request().worker, request().startedBy],
+    ['w2', 'w2', 'w2', 'rp'],
+  );
+  await retest(storage, 'w2');
   const ApiError = class extends Error {
     constructor(code, message, extra) {
       super(message);
@@ -597,7 +563,6 @@ test('исполнитель заявки: упаковщик A, переназ�
       ...o1,
       requestId,
       completion: 'Готово',
-      workTypes: ['Сервисные'],
     }),
     {
       code: 'CONFLICT',
@@ -627,7 +592,6 @@ test('исполнитель заявки: упаковщик A, переназ�
         ...o1,
         requestId,
         completion: 'Готово',
-        workTypes: ['Сервисные'],
       }),
       { code: 'CONFLICT', reason: 'NOT_ASSIGNED_WORKER' },
       label,
@@ -684,7 +648,6 @@ test('исполнитель заявки: упаковщик A, переназ�
       ...o1,
       requestId,
       completion: 'Готово',
-      workTypes: ['Сервисные'],
     });
     assert.equal(
       fixed.storage.state().services.find((item) => item.id === requestId).status,
@@ -727,7 +690,6 @@ test('исполнитель заявки: упаковщик A, переназ�
       ...o1,
       requestId,
       completion: 'Готово',
-      workTypes: ['Сервисные'],
     }),
     { code: 'CONFLICT', reason: 'NOT_ASSIGNED_WORKER' },
   );
@@ -742,7 +704,6 @@ test('исполнитель заявки: упаковщик A, переназ�
     ...o1,
     requestId,
     completion: 'Готово',
-    workTypes: ['Сервисные'],
   });
   assert.equal(
     fork.storage.state().services.find((item) => item.id === requestId).status,
@@ -755,7 +716,6 @@ test('исполнитель заявки: упаковщик A, переназ�
     ...o1,
     requestId,
     completion: 'Выключатель проверен',
-    workTypes: ['Сервисные'],
   });
   assert.equal(request().status, 'Завершена');
   assert.equal(JSON.stringify(a3().readySnapshot), ready);

@@ -87,7 +87,7 @@ test('замена: на паузе кнопка неактивна с WORK_PAUS
   const live = await t.position('a8', 'S2');
   assert.equal(live.replace.blocker, null);
   assert.ok(live.allowedActions.includes('rejectPairedDevice'));
-  // Головное с подчинёнными: зависимые коды — привязанные исполнительные этого головного.
+  // Р-132: головное с привязанными подчинёнными не заменяется – причина и закрытая кнопка.
   const head = await t.position('a8', 'H2');
   const expected = t
     .row('a8')
@@ -95,8 +95,9 @@ test('замена: на паузе кнопка неактивна с WORK_PAUS
     .map((p) => p.code);
   assert.ok(expected.length > 1);
   assert.deepEqual(head.replace.dependents, expected);
-  assert.equal(head.replace.blocker, null);
-  assert.ok(head.allowedActions.includes('returnHeadDevice'));
+  assert.equal(head.replace.blocker.code, 'HEAD_HAS_DEPENDENTS');
+  assert.equal(head.replace.blocker.message, 'Сначала отвяжите подчинённые устройства');
+  assert.equal(head.allowedActions.includes('returnHeadDevice'), false);
 });
 
 test('замена: отгруженная без сервиса и у жителя – структурная причина', async () => {
@@ -138,7 +139,7 @@ test('каскад исполнительного: позиция к поиск�
   assert.equal(after.bound.H2, before.bound.H2);
 });
 
-test('каскад головного: отвязываются головное и все его исполнительные, мастер на «Головных»', async () => {
+test('Р-132 головное: замена закрыта в API, пока привязаны подчинённые; после отвязки – только головное', async () => {
   const t = setup();
   await t.enter('w2');
   await t.resume('a8');
@@ -146,13 +147,22 @@ test('каскад головного: отвязываются головное
   const dependents = before.snapshot.positions
     .filter((p) => p.parent === 'H2' && before.bound[p.code])
     .map((p) => p.code);
+  const stored = t.store.read().revision;
+  await assert.rejects(t.returnHead('a8', 'H2'), {
+    code: 'BLOCKED',
+    message: 'Сначала отвяжите подчинённые устройства',
+  });
+  assert.equal(t.store.read().revision, stored, 'отказ без записи');
+  assert.equal(t.row('a8').bound.H2, before.bound.H2);
+  // Автопереноса нет: подчинённые отвязывает наладчик «Заменить устройство».
+  for (const code of dependents) await t.reject('a8', code);
+  const head = await t.position('a8', 'H2');
+  assert.deepEqual(head.replace.dependents, []);
+  assert.equal(head.replace.blocker, null);
+  assert.ok(head.allowedActions.includes('returnHeadDevice'));
   await t.returnHead('a8', 'H2');
   const after = t.row('a8');
-  for (const code of ['H2', ...dependents]) assert.equal(after.bound[code], undefined, code);
-  for (const code of dependents) {
-    assert.equal(after.deviceBindings[code], undefined, code);
-    assert.deepEqual(checksOf(after, code), [], code);
-  }
+  assert.equal(after.bound.H2, undefined);
   // Чужие ветки не трогаются.
   assert.equal(after.bound.H1, before.bound.H1);
   assert.equal(after.bound.S1, before.bound.S1);

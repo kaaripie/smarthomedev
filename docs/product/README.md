@@ -35,8 +35,8 @@
 | docs/api-contract.md                             | актуален                            | технический контракт                                                    |
 | docs/code-quality.md                             | устарел частично                    | первый запуск и блокировка bootstrap                                    |
 | docs/registry-filters.md                         | устарел частично  | «Требует внимания» уточнён по коду; fallback и fixtures – история    |
-| docs/roles-and-locks.md                          | дублирует product | роли назначения и сервиса сверены с Р-14, Р-69                       |
-| docs/scenarios.md                                | устарел частично  | срез ecc09c4; UC11 и UC12 сверены с Р-52, Р-130                       |
+| docs/roles-and-locks.md                          | дублирует product | роли назначения и сервиса сверены с Р-14, Р-131                       |
+| docs/scenarios.md                                | устарел частично  | срез ecc09c4; UC11 и UC12 сверены с Р-52, Р-130; UC15а, UC18 – с Р-131, Р-132                     |
 | docs/sdds-stage-1.md                             | устарел                             | исторический этап                                                       |
 | docs/template-version-model.md                   | устарел           | доработка убрана (Р-130), применение версии – в начатой сборке или сервисе; эталон – Р-123       |
 | docs/template-version-preview.md                 | устарел                             | то же                                                                   |

@@ -22,7 +22,7 @@ export const invitationReasons: Readonly<Record<string, string>> = Object.freeze
   NO_RESPONSIBLE: 'Сначала назначьте ответственного менеджера',
   ALREADY_RECEIVED: 'Квартира уже передана жителю',
   NOT_SHIPPED: 'Приглашение доступно после отгрузки застройщику',
-  SERVICE_OPEN: 'Сначала закройте или отзовите сервисное обращение',
+  SERVICE_OPEN: 'Сначала завершите сервис',
   KIT_NOT_READY: 'Комплект не готов к передаче жителю',
 });
 

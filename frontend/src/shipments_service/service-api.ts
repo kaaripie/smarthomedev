@@ -1,7 +1,6 @@
-// Сервис сервисных заявок (UC-18). Методы (session, input): session – только серверная
-// (actorId, role, objectIds, displayName); role/actorId/objectIds из input не читаются.
-// Конкурентность: каждый переход проверяет текущий статус при фиксации – из гонки
-// проходит один совместимый переход, второй получает CONFLICT STATUS_CHANGED без записи.
+// Сервис отгруженного комплекта (UC-18, Р-131): чтение для карточки и «Завершить сервис».
+// Начало сервиса – «Вернуть в работу» К9 (returns/return-to-work.ts). Методы (session, input):
+// session – только серверная (actorId, role, objectIds, displayName).
 import type {
   ApiErrorClass,
   CabinetState,
@@ -12,10 +11,7 @@ import type {
 } from '../types/domain.ts';
 import type { AssemblyCompletionBlocker } from './service-rules.ts';
 import {
-  awaitingDecisionFrom,
-  canDecideService,
   canReadServiceRole,
-  canWithdrawService,
   completionBlocker,
   completionBlockerTexts,
   createBlockerTexts,
@@ -23,13 +19,9 @@ import {
   defaultAssemblyCompletionBlocker,
   developerRoles,
   isOpenServiceRequest,
-  originOf,
   serviceStatusLabel,
   serviceStatuses,
   serviceTexts,
-  sideOf,
-  startServiceBlocker,
-  validateServiceRequest,
   validateText,
   assignedWorker,
   legacyServiceOpen,
@@ -38,7 +30,6 @@ import {
   serviceWorkerAssignmentReason,
 } from './service-rules.ts';
 import { workSessionReason, serviceSessionReason } from '../api/work-session.ts';
-import { workTypes } from '../returns/episode.ts';
 import { captureReadyRecord } from '../archive/ready-record.ts';
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -57,12 +48,7 @@ export interface ServiceInput {
   objectId?: unknown;
   apartmentId?: unknown;
   requestId?: unknown;
-  place?: unknown;
-  problem?: unknown;
-  idempotencyKey?: unknown;
-  comment?: unknown;
   completion?: unknown;
-  workTypes?: unknown;
 }
 
 export interface ServiceDeps extends StoreDeps {
@@ -149,14 +135,6 @@ export function createServiceRequestService({
   function dto(state: CabinetState, item: ServiceRequest, row: Row, session: ServiceSession) {
     const allowed: string[] = [];
     const locked = Boolean(row.resident);
-    if (!locked && canDecideService(item, session.role)) allowed.push('approve', 'reject');
-    if (!locked && canWithdrawService(item, session.actorId)) allowed.push('withdraw');
-    const start = startServiceBlocker(item, row, session, context(state));
-    const startVisible =
-      !locked &&
-      item.status === serviceStatuses.approved &&
-      assignedWorker(row, session) &&
-      !item.workId;
     if (
       !locked &&
       canAssignServiceWorkerRole(session.role) &&
@@ -165,7 +143,6 @@ export function createServiceRequestService({
     ) {
       allowed.push('assignWorker');
     }
-    if (startVisible) allowed.push('start');
     const completeVisible =
       !locked && item.status === serviceStatuses.started && assignedWorker(row, session);
     const complete = completeVisible
@@ -191,33 +168,18 @@ export function createServiceRequestService({
         item.status,
         row.paused && item.status === serviceStatuses.started,
       ),
-      origin: item.origin,
       author: personDto(state, item.by, item.byName),
       at: item.at,
       problem: item.problem,
-      place: item.place,
+      stage: item.stage || null,
       worker: personDto(state, row.worker || null),
       linkedWorkId: item.workId || null,
-      decision: item.decision
-        ? {
-            result: item.decision.result,
-            by: personDto(state, item.decision.by, item.decision.byName),
-            at: item.decision.at,
-            comment: item.decision.comment || '',
-          }
-        : null,
       startedAt: item.startedAt || null,
       completion: item.completion || null,
-      ...(item.byTemplate || item.workTypes?.length
-        ? { workTypes: item.workTypes || ['По шаблону'] }
-        : {}),
       completedAt: item.completedAt || null,
-      withdrawnAt: item.withdrawnAt || null,
       paused: item.status === serviceStatuses.started && Boolean(row.paused),
-      awaitingDecisionFrom: awaitingDecisionFrom(item),
       allowedActions: allowed,
       blockers: {
-        ...(startVisible && start ? { start } : {}),
         ...(complete
           ? {
               complete: {
@@ -242,26 +204,6 @@ export function createServiceRequestService({
     }
     state.revision++;
     save(state);
-  }
-  function expectStatus(item: ServiceRequest, status: string) {
-    if (item.status !== status) {
-      throw fail(ApiError, 'CONFLICT', serviceTexts.statusChanged, {
-        reason: 'STATUS_CHANGED',
-        details: { status: item.status },
-      });
-    }
-  }
-  // Связанная работа по обновлению отменяется, только пока она не начата.
-  function cancelLinkedWork(state: CabinetState, item: ServiceRequest, row: Row, why: string) {
-    const work = row.changeWork;
-    if (!item.workId || !work || work.id !== item.workId || work.status !== 'Назначена') return;
-    work.status = 'Отменена';
-    work.cancelReason = why;
-    audit(
-      state,
-      { actorId: 'system' },
-      `Работа ${work.id} по квартире ${row.number} отменена: ${why}`,
-    );
   }
   function result(
     state: CabinetState,
@@ -304,7 +246,7 @@ export function createServiceRequestService({
         legacyServiceOpen: legacyServiceOpen(row, state.services || []),
         history: history.map((item) => dto(state, item, row, session)),
         actions: {
-          requestService: blocker
+          returnToService: blocker
             ? {
                 allowed: false,
                 blocker: {
@@ -314,199 +256,7 @@ export function createServiceRequestService({
               }
             : { allowed: true, blocker: null },
         },
-        author: {
-          name: session.displayName || person(state, session.actorId)?.name || session.actorId,
-          side: sideOf(session.role),
-          origin: originOf(session.role),
-          decidedBy:
-            originOf(session.role) === 'Застройщик'
-              ? serviceTexts.awaitingIntegrator
-              : serviceTexts.awaitingDeveloper,
-        },
       };
-    },
-
-    async createServiceRequest(session: ServiceSession, input: ServiceInput = {}) {
-      actor(session);
-      const state = clone(read());
-      const row = apartment(state, session, input);
-      const { place, idempotencyKey } = input;
-      const problem = typeof input.problem === 'string' ? input.problem.trim() : input.problem;
-      state.services ||= [];
-      const keys = state.serviceIdempotency || {};
-      const key = idempotencyKey != null ? `${session.actorId}:${idempotencyKey}` : null;
-      if (idempotencyKey != null && (typeof idempotencyKey !== 'string' || !idempotencyKey)) {
-        throw fail(ApiError, 'VALIDATION', 'Некорректный ключ идемпотентности');
-      }
-      if (key && keys[key]) {
-        const previous = state.services.find((item) => item.id === keys[key]);
-        if (
-          previous &&
-          previous.apt === row.id &&
-          previous.problem === problem &&
-          previous.place === place
-        ) {
-          return { ...result(state, previous, row, session, serviceTexts.created), replayed: true };
-        }
-        throw fail(ApiError, 'CONFLICT', 'Ключ идемпотентности уже использован');
-      }
-      const blocker = createServiceBlocker(row, session.role, context(state));
-      if (blocker === 'FORBIDDEN') throw fail(ApiError, 'FORBIDDEN', createBlockerTexts.FORBIDDEN);
-      if (blocker)
-        throw fail(
-          ApiError,
-          'CONFLICT',
-          createBlockerTexts[blocker as keyof typeof createBlockerTexts],
-          { reason: blocker },
-        );
-      const invalid = validateServiceRequest({ problem, place });
-      if (invalid)
-        throw fail(ApiError, 'VALIDATION', invalid.message, { details: { field: invalid.field } });
-      const sequence = Number.isSafeInteger(state.serviceSequence)
-        ? (state.serviceSequence as number) + 1
-        : 101;
-      const item: ServiceRequest = {
-        id: `SRV-${sequence}`,
-        kind: 'request',
-        apt: row.id,
-        status: serviceStatuses.pending,
-        origin: originOf(session.role),
-        byRole: session.role,
-        initialWorker: row.worker || null,
-        by: session.actorId,
-        byName: session.displayName || person(state, session.actorId)?.name || session.actorId,
-        at: now(),
-        problem: problem as string,
-        place: place as string,
-        worker: row.worker || null,
-        managed: false,
-      };
-      state.services.push(item);
-      state.serviceSequence = sequence;
-      syncServiceMirror(state, row.id);
-      if (key) state.serviceIdempotency = { ...keys, [key]: item.id };
-      audit(
-        state,
-        session,
-        `Квартира ${row.number}: сервисная заявка ${item.id} передана на подтверждение. Место: ${place}. ${problem}`,
-      );
-      commit(state);
-      return result(state, item, row, session, serviceTexts.created);
-    },
-
-    async approveServiceRequest(session: ServiceSession, input: ServiceInput = {}) {
-      actor(session);
-      const state = clone(read());
-      const { found, row } = request(state, session, input);
-      expectStatus(found, serviceStatuses.pending);
-      if (!canDecideService(found, session.role)) {
-        throw fail(ApiError, 'FORBIDDEN', serviceTexts.decisionForbidden, {
-          reason: 'DECISION_NOT_ALLOWED',
-        });
-      }
-      const comment = typeof input.comment === 'string' ? input.comment.trim() : '';
-      if (comment.length > 4000) throw fail(ApiError, 'VALIDATION', serviceTexts.tooLong);
-      if (!row.worker || row.needsReassignment)
-        throw fail(ApiError, 'VALIDATION', 'Укажите исполнителя');
-      found.worker = row.worker;
-      found.decision = {
-        result: serviceStatuses.approved,
-        by: session.actorId,
-        byName: session.displayName || person(state, session.actorId)?.name || session.actorId,
-        at: now(),
-        comment,
-      };
-      found.status = serviceStatuses.approved;
-      syncServiceMirror(state, row.id);
-      audit(
-        state,
-        session,
-        `Квартира ${row.number}: заявка ${found.id} подтверждена${comment.trim() ? `. ${comment}` : ''}`,
-      );
-      commit(state);
-      return result(state, found, row, session, serviceTexts.approved);
-    },
-
-    async rejectServiceRequest(session: ServiceSession, input: ServiceInput = {}) {
-      actor(session);
-      const state = clone(read());
-      const { found, row } = request(state, session, input);
-      expectStatus(found, serviceStatuses.pending);
-      if (!canDecideService(found, session.role)) {
-        throw fail(ApiError, 'FORBIDDEN', serviceTexts.decisionForbidden, {
-          reason: 'DECISION_NOT_ALLOWED',
-        });
-      }
-      const invalid = validateText(input.comment, serviceTexts.noRejectReason);
-      if (invalid) throw fail(ApiError, 'VALIDATION', invalid, { details: { field: 'comment' } });
-      const comment = (input.comment as string).trim();
-      found.decision = {
-        result: serviceStatuses.rejected,
-        by: session.actorId,
-        byName: session.displayName || person(state, session.actorId)?.name || session.actorId,
-        at: now(),
-        comment,
-      };
-      found.status = serviceStatuses.rejected;
-      syncServiceMirror(state, row.id);
-      audit(state, session, `Квартира ${row.number}: заявка ${found.id} отклонена. ${comment}`);
-      cancelLinkedWork(state, found, row, 'сервис отклонён второй стороной');
-      syncServiceMirror(state, row.id);
-      commit(state);
-      return result(state, found, row, session, serviceTexts.rejected);
-    },
-
-    async withdrawServiceRequest(session: ServiceSession, input: ServiceInput = {}) {
-      actor(session);
-      const state = clone(read());
-      const { found, row } = request(state, session, input);
-      expectStatus(found, serviceStatuses.pending);
-      if (!canWithdrawService(found, session.actorId)) {
-        throw fail(ApiError, 'FORBIDDEN', serviceTexts.withdrawForbidden, { reason: 'NOT_AUTHOR' });
-      }
-      found.status = serviceStatuses.withdrawn;
-      found.withdrawnAt = now();
-      syncServiceMirror(state, row.id);
-      audit(state, session, `Отозвана сервисная заявка ${found.id}`);
-      cancelLinkedWork(state, found, row, 'сервис отозван автором');
-      syncServiceMirror(state, row.id);
-      commit(state);
-      return result(state, found, row, session, '');
-    },
-
-    async startServiceWork(session: ServiceSession, input: ServiceInput = {}) {
-      actor(session);
-      const state = clone(read());
-      const { found, row } = request(state, session, input);
-      const blocker = startServiceBlocker(found, row, session, context(state));
-      if (blocker) {
-        throw fail(ApiError, 'CONFLICT', blocker.message, {
-          reason: blocker.reason,
-          details: blocker.details,
-        });
-      }
-      // Исполнитель заявки = назначенный наладчик, начавший работу (startServiceBlocker уже
-      // проверил row.worker === session.actorId).
-      const previousWorker = found.worker ?? null;
-      found.worker = session.actorId;
-      found.status = serviceStatuses.started;
-      found.startedAt = now();
-      found.startedBy = session.actorId;
-      row.sealed = false;
-      row.started = true;
-      row.paused = false;
-      row.phase = '';
-      syncServiceMirror(state, row.id);
-      audit(
-        state,
-        session,
-        `Начат сервис ${found.id} по квартире ${row.number}` +
-          (previousWorker === session.actorId
-            ? ''
-            : `; исполнитель заявки: ${session.displayName || person(state, session.actorId)?.name || session.actorId}`),
-      );
-      commit(state);
-      return result(state, found, row, session, '');
     },
 
     async completeServiceWork(session: ServiceSession, input: ServiceInput = {}) {
@@ -525,15 +275,6 @@ export function createServiceRequestService({
       const invalid = validateText(input.completion, serviceTexts.noCompletion);
       if (invalid)
         throw fail(ApiError, 'VALIDATION', invalid, { details: { field: 'completion' } });
-      if (
-        !Array.isArray(input.workTypes) ||
-        !input.workTypes.length ||
-        input.workTypes.some((t: unknown) => !workTypes.includes(t as string))
-      )
-        throw fail(ApiError, 'VALIDATION', 'Укажите вид выполненных работ');
-      found.workTypes = [
-        ...new Set([...(found.byTemplate ? ['По шаблону'] : []), ...(input.workTypes as string[])]),
-      ];
       if (found.workId && row.changeWork?.id === found.workId) {
         row.changeWork!.status = 'Завершена';
         row.changeWork!.finishedAt = now();

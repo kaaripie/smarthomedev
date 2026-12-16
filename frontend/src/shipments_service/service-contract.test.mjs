@@ -81,7 +81,7 @@ test('контракт: после UC-20 (у жителя) чтение серв
     const payload = { objectId: 'o1', apartmentId: 'a017' };
     const view = await service.getApartmentService(who, payload);
     assert.equal(serviceViewMatches(view, payload, who), true, who.actorId);
-    assert.equal(view.actions.requestService.allowed, false);
+    assert.equal(view.actions.returnToService.allowed, false);
     for (const item of [view.open, ...view.history].filter(Boolean)) {
       assert.deepEqual(item.allowedActions, []);
     }
@@ -89,18 +89,17 @@ test('контракт: после UC-20 (у жителя) чтение серв
 });
 
 test('контракт: чужая область, лишние и вложенные поля отклоняются', async () => {
-  // Отзыв и повторная передача: открытая заявка и история в одном ответе (разные записи).
-  const { service } = producer();
-  const dev = session('dev', 'dev1');
-  await service.withdrawServiceRequest(dev, { objectId: 'o1', requestId: 'SRV-103' });
-  await service.createServiceRequest(dev, {
-    objectId: 'o1',
-    apartmentId: 'a033',
-    problem: 'Тестовая заявка: повторная передача (демо).',
-    place: 'Квартира',
+  // Открытый сервис и история в одном ответе (разные записи).
+  const { service } = producer((s) => {
+    s.services.push({
+      ...s.services.find((item) => item.id === 'SRV-102'),
+      id: 'SRV-090',
+      apt: 'a034',
+      at: '2026-11-01T07:00:00.000Z',
+    });
   });
   const who = session('rp', 'rp1');
-  const payload = { objectId: 'o1', apartmentId: 'a033' };
+  const payload = { objectId: 'o1', apartmentId: 'a034' };
   const view = await service.getApartmentService(who, payload);
   assert.ok(view.open && view.history.length);
   assert.notEqual(view.open.id, view.history[0].id);
@@ -125,63 +124,66 @@ test('контракт: чужая область, лишние и вложен�
   reject((v) => (v.actorId = 'rp2'), 'ответ другого пользователя той же роли');
   reject((v) => (v.role = 'admin'), 'роль ответа не из сессии');
   reject((v) => delete v.actorId, 'без actorId');
-  reject((v) => (v.open.apartmentId = 'other'), 'заявка другой квартиры');
+  reject((v) => (v.open.apartmentId = 'other'), 'сервис другой квартиры');
   reject((v) => (v.history[0].objectId = 'o2'), 'история другого объекта');
   reject((v) => (v.open.apartmentNumber = '999'), 'номер не совпадает');
   reject((v) => (v.deviceBindings = []), 'лишний ключ верхнего уровня');
-  reject((v) => (v.open.deviceChecks = {}), 'лишний ключ заявки');
+  reject((v) => (v.open.deviceChecks = {}), 'лишний ключ сервиса');
+  reject((v) => (v.open.place = 'Квартира'), 'поле «Место» удалено (Р-131)');
   reject((v) => (v.open.author.phone = '+70000000000'), 'лишнее поле персоны');
-  reject((v) => (v.actions.requestService.token = 'x'), 'лишнее поле действия');
-  reject((v) => (v.actions.bulkClose = { allowed: true }), 'неизвестное действие');
-  reject((v) => (v.author.side = 'developer'), 'сторона не по роли сессии');
+  reject((v) => (v.actions.returnToService.token = 'x'), 'лишнее поле действия');
+  reject((v) => (v.actions.requestService = { allowed: true, blocker: null }), 'заявок нет');
+  reject((v) => (v.open.stage = 'packing'), 'сервис без «Упаковки»');
   reject((v) => delete v.legacyServiceOpen, 'нет обязательного ключа');
-  reject((v) => (v.history = [v.open]), 'открытая заявка в истории');
+  reject((v) => (v.history = [v.open]), 'открытый сервис в истории');
   reject((v) => v.history.push(clone(v.history[0])), 'дубль id');
-  reject((v) => (v.open = clone(v.history[0])), 'закрытая как открытая');
+  reject((v) => (v.open = clone(v.history[0])), 'завершённый как открытый');
   reject((v) => (v.revision = -1), 'ревизия');
   reject((v) => (v.open.statusLabel = 'Готово'), 'подпись статуса');
+  reject((v) => (v.open.status = 'На подтверждении'), 'статуса заявки нет');
   reject((v) => (v.open.blockers.unknown = { reason: 'X', message: 'x' }), 'неизвестный блокер');
-  reject((v) => (v.history[0].allowedActions = ['approve', 'reject']), 'действия у закрытой');
+  reject((v) => (v.history[0].allowedActions = ['complete']), 'действия у завершённого');
+  reject((v) => (v.open.allowedActions = ['approve']), 'решения второй стороны нет');
   // Массив вместо объекта и null там, где нужен объект.
   reject((v) => (v.actions = []), 'actions массив');
-  reject((v) => (v.author = null), 'author null');
+  reject((v) => (v.open.author = { id: 'x' }), 'author без имени');
 });
 
 test('контракт: действия только по роли и личности сессии', async () => {
   const all = await views();
   const pick = (predicate) => all.find(predicate);
-  // Заявка застройщика на подтверждении: решает интегратор (admin/rp), не dev/manager/tech.
-  const pendingDev = pick(
-    ({ who, view }) =>
-      who.role === 'rp' &&
-      view.open?.status === 'На подтверждении' &&
-      view.open.origin === 'Застройщик',
-  );
-  assert.ok(pendingDev);
-  for (const role of ['dev', 'manager', 'tech', 'engineer']) {
-    assert.equal(
-      serviceViewMatches(pendingDev.view, pendingDev.payload, session(role, 'x')),
-      false,
-      `approve для ${role}`,
-    );
-  }
-  // Назначенный наладчик: start/complete не принимаются для другого наладчика.
+  // Назначенный наладчик: complete/pause не принимаются для другого наладчика и застройщика.
   const assigned = pick(
-    ({ who, view }) => who.actorId === 'tech' && view.open?.allowedActions.length,
+    ({ who, view }) => who.actorId === 'tech2' && view.open?.allowedActions.includes('complete'),
   );
   assert.ok(assigned);
-  assert.equal(
-    serviceViewMatches(assigned.view, assigned.payload, session('tech', 'tech2')),
-    false,
+  assert.equal(serviceViewMatches(assigned.view, assigned.payload, session('tech', 'tech')), false);
+  assert.equal(serviceViewMatches(assigned.view, assigned.payload, session('dev', 'tech2')), false);
+  // «Вернуть в работу» К9 (Р-131): разрешение для tech/dev/manager не принимается.
+  const returnable = pick(
+    ({ who, view }) => who.role === 'rp' && view.actions.returnToService.allowed,
   );
-  assert.equal(serviceViewMatches(assigned.view, assigned.payload, session('dev', 'tech')), false);
-  // Создание: разрешение для engineer/tech/manager не принимается.
-  const creatable = pick(
-    ({ who, view }) => who.role === 'rp' && view.actions.requestService.allowed,
-  );
-  assert.ok(creatable);
-  for (const role of ['engineer', 'tech', 'manager']) {
-    assert.equal(serviceViewMatches(creatable.view, creatable.payload, session(role, 'x')), false);
+  assert.ok(returnable);
+  for (const role of ['tech', 'dev', 'manager']) {
+    assert.equal(
+      serviceViewMatches(returnable.view, returnable.payload, session(role, 'x')),
+      false,
+      role,
+    );
+  }
+  for (const role of ['admin', 'engineer'])
+    assert.equal(
+      serviceViewMatches(returnable.view, returnable.payload, session(role, 'rp1')),
+      false,
+      'ответ другой роли',
+    );
+  // Застройщик видит сервис без действий и без кнопки «Вернуть в работу».
+  const developer = all.filter(({ who }) => who.role === 'dev');
+  assert.ok(developer.length);
+  for (const { view } of developer) {
+    assert.equal(view.actions.returnToService.allowed, false);
+    for (const item of [view.open, ...view.history].filter(Boolean))
+      assert.deepEqual(item.allowedActions, []);
   }
   // Внешняя сторона не принимает неотгруженную квартиру.
   const unshipped = pick(({ view }) => view.shipped === false);
@@ -190,49 +192,43 @@ test('контракт: действия только по роли и личн�
     serviceViewMatches(unshipped.view, unshipped.payload, session('dev', 'dev1')),
     false,
   );
-  // Отозвать — только автор.
-  const own = pick(({ view }) => view.open?.allowedActions.includes('withdraw'));
-  assert.ok(own);
-  assert.equal(
-    serviceViewMatches(own.view, own.payload, session(own.who.role, 'someone-else')),
-    false,
-  );
 });
 
 test('контракт команд: тот же requestId и объект, строгий конверт', async () => {
-  const { service } = producer((s) => {
-    s.rows.find((row) => row.id === 'a045').paused = true;
-  });
-  const tech = session('tech', 'tech');
+  const { service } = producer();
+  const tech = session('tech', 'tech2');
   const payload = { objectId: 'o1', requestId: 'SRV-104' };
-  const started = await service.startServiceWork(tech, payload);
-  assert.equal(serviceCommandMatches('startServiceWork', started, payload, tech), true);
+  const done = await service.completeServiceWork(tech, {
+    ...payload,
+    completion: 'Сценарии загружены повторно.',
+  });
+  assert.equal(serviceCommandMatches('completeServiceWork', done, payload, tech), true);
   assert.equal(
-    serviceCommandMatches('startServiceWork', started, { ...payload, requestId: 'SRV-999' }, tech),
+    serviceCommandMatches('completeServiceWork', done, { ...payload, requestId: 'SRV-999' }, tech),
     false,
   );
   assert.equal(
-    serviceCommandMatches('startServiceWork', started, { ...payload, objectId: 'o2' }, tech),
+    serviceCommandMatches('completeServiceWork', done, { ...payload, objectId: 'o2' }, tech),
     false,
   );
   assert.equal(
-    serviceCommandMatches('startServiceWork', { ...started, extra: 1 }, payload, tech),
+    serviceCommandMatches('completeServiceWork', { ...done, extra: 1 }, payload, tech),
     false,
   );
   assert.equal(
     serviceCommandMatches(
-      'startServiceWork',
-      { ...started, request: { ...started.request, bound: [] } },
+      'completeServiceWork',
+      { ...done, request: { ...done.request, bound: [] } },
       payload,
       tech,
     ),
     false,
   );
   assert.equal(
-    serviceCommandMatches('startServiceWork', started, payload, session('tech', 'tech2')),
+    serviceCommandMatches('completeServiceWork', done, payload, session('tech', 'tech')),
     false,
   );
-  assert.equal(serviceRequestMatches(started.request, { objectId: 'o1' }, tech), true);
+  assert.equal(serviceRequestMatches(done.request, { objectId: 'o1' }, tech), true);
 });
 
 test('HTTP-транспорт: чужой/внедрённый ответ getApartmentService → CONTRACT; команда → OUTCOME_UNKNOWN', async () => {
@@ -265,12 +261,16 @@ test('HTTP-транспорт: чужой/внедрённый ответ getApa
     fixtures.serviceViewDto('tech', {
       open: fixtures.serviceRequestDto({ allowedActions: ['approve', 'reject'] }),
     }),
+    fixtures.serviceViewDto('tech', {
+      open: fixtures.serviceRequestDto({ place: 'Квартира' }),
+    }),
   ]) {
     await assert.rejects(api(() => body).getApartmentService(scope), { code: 'CONTRACT' });
   }
   const client = api(() => fixtures.serviceCommandDto({ id: 'SRV-other' }));
-  await assert.rejects(client.withdrawServiceRequest({ objectId: 'object', requestId: 'SRV-1' }), {
-    code: 'OUTCOME_UNKNOWN',
-  });
+  await assert.rejects(
+    client.completeServiceWork({ objectId: 'object', requestId: 'SRV-1', completion: 'готово' }),
+    { code: 'OUTCOME_UNKNOWN' },
+  );
   await assert.rejects(client.getApartmentService(scope), { code: 'REFRESH_REQUIRED' });
 });

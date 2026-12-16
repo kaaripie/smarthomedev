@@ -11,7 +11,7 @@ test('Архив работ: фильтр по статусу, выгрузка 
   const modal = page.getByRole('region', { name: 'Архив работ' });
   const item = (id) => modal.getByRole('button', { name: new RegExp('Раскрыть ' + id) });
   await expect(item('SRV-101')).toBeVisible();
-  await expect(item('SRV-102')).toBeVisible();
+  await expect(item('SRV-103')).toBeVisible();
   const date = modal.getByRole('textbox', { name: 'Дата перевода с', exact: true });
   await date.fill('20.11.2026');
   await expect(page).toHaveURL(/from=2026-11-20/);
@@ -20,18 +20,18 @@ test('Архив работ: фильтр по статусу, выгрузка 
   await expect(date).toHaveValue('');
   await expect(item('SRV-101')).toBeVisible();
   await expect(modal.getByRole('combobox', { name: 'Тип', exact: true })).toBeDisabled();
-  await pickSelect(modal, 'Статус', 'Отклонена');
+  await pickSelect(modal, 'Статус', 'Приостановлен');
   await expect(item('SRV-101')).toHaveCount(0);
-  await item('SRV-102').click();
-  await expect(modal.getByRole('region', { name: 'Подробности SRV-102' })).toContainText(
-    'Отклонена',
+  await item('SRV-103').click();
+  await expect(modal.getByRole('region', { name: 'Подробности SRV-103' })).toContainText(
+    'Приостановлен',
   );
   await expect(page).toHaveURL(/status=/);
   const download = page.waitForEvent('download');
   await modal.getByRole('button', { name: 'Скачать XLSX' }).click();
   const book = await readXlsxZip(await readFile(await (await download).path()));
   const sheet = book.get('xl/worksheets/sheet1.xml');
-  expect(sheet).toContain('SRV-102');
+  expect(sheet).toContain('SRV-103');
   expect(sheet).not.toContain('SRV-101');
   await page.goBack();
   await expect(item('SRV-101')).toBeVisible();
@@ -43,7 +43,7 @@ test('Архив работ: фильтр по статусу, выгрузка 
     .filter({ has: page.getByRole('button', { name: /Открыть|Сведения/ }) })
     .first();
   await row.getByRole('button', { name: /Открыть|Сведения/ }).click();
-  await page.getByRole('link', { name: 'Работы: 2' }).click();
+  await page.getByRole('link', { name: /^Работы: \d+$/ }).click();
   await expect(page).toHaveURL(/works\?apartment=/);
   await expect(item('SRV-103')).toBeVisible();
   await expect(item('SRV-101')).toHaveCount(0);

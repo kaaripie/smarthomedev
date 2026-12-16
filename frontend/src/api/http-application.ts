@@ -587,7 +587,12 @@ export function createHttpApplicationApi({
           (!text(payload.rowId) ||
             result.rowId !== payload.rowId ||
             result.revision !== (payload.expectedRevision as number) + 1 ||
-            Object.keys(result).some((k) => !['rowId', 'revision'].includes(k)))
+            !['assembly', 'service'].includes(result.mode as string) ||
+            (result.serviceId !== null && !text(result.serviceId)) ||
+            (result.mode === 'service') !== (result.serviceId !== null) ||
+            Object.keys(result).some(
+              (k) => !['rowId', 'revision', 'mode', 'serviceId'].includes(k),
+            ))
         )
           throw unknownOutcome();
         if (name === 'getWorkspace') {

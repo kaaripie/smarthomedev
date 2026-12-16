@@ -6,12 +6,16 @@ const shape = (v: unknown, keys: string[]): v is Rec =>
     !Array.isArray(v) &&
     Object.keys(v).every((key) => keys.includes(key))) as boolean;
 
-/** Ответ getReturnToWork (Р-130): можно ли вернуть К5 в работу и значения по умолчанию. */
+/**
+ * Ответ getReturnToWork: можно ли вернуть комплект в работу и значения по умолчанию.
+ * mode: assembly – К5 до отгрузки (Р-130), service – К9, сервис без «Упаковки» (Р-131).
+ */
 export interface ReturnView {
   objectId: string;
   rowId: string;
   revision: number;
   canReturn: boolean;
+  mode: 'assembly' | 'service' | null;
   defaultWorker: string | null;
   defaultStage: string;
   stages: Array<{ value: string; label: string }>;
@@ -28,6 +32,7 @@ export function returnViewMatches(
       'rowId',
       'revision',
       'canReturn',
+      'mode',
       'defaultWorker',
       'defaultStage',
       'stages',
@@ -39,12 +44,15 @@ export function returnViewMatches(
     !Number.isSafeInteger(v.revision) ||
     (v.revision as number) < 0 ||
     typeof v.canReturn !== 'boolean' ||
+    ![null, 'assembly', 'service'].includes(v.mode as string | null) ||
+    v.canReturn !== (v.mode !== null) ||
     (v.defaultWorker !== null && !text(v.defaultWorker)) ||
     !Array.isArray(v.stages) ||
     !v.stages.every(
       (s: unknown) => shape(s, ['value', 'label']) && text(s.value) && text(s.label),
     ) ||
-    !v.stages.some((s: Rec) => s.value === v.defaultStage)
+    !v.stages.some((s: Rec) => s.value === v.defaultStage) ||
+    (v.mode === 'service' && v.stages.some((s: Rec) => s.value === 'packing'))
   )
     return false;
   return !v.canReturn || ['admin', 'rp', 'engineer'].includes(session.role as string);

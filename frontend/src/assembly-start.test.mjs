@@ -157,9 +157,12 @@ test('смена наладчика К5 не снимает назначение
   assert.equal(changed.worker, 'w2');
   assert.equal(changed.workerLabel, ready.workerLabel);
   assert.deepEqual(changed.readySnapshot, ready.readySnapshot);
+  const assembled = (await api.getRegistry()).rows.find((r) => r.id === 'a9').workerLabel;
+  assert.equal(assembled, 'Наладчик 1');
+  // Сервис 501 на паузе (Р-131): смена исполнителя не переписывает того, кто собрал комплект.
   await api.assign({ ...req, expectedRevision: 1, ids: ['a9'], targetId: 'w2' });
   const row = (await api.getRegistry()).rows.find((r) => r.id === 'a9');
-  assert.equal(row.workerLabel, old.at(-1).workerName);
+  assert.equal(row.workerLabel, assembled);
   assert.equal(row.serviceWorkerId, 'w2');
   assert.deepEqual(row.assignmentHistory, old);
 });
@@ -236,7 +239,7 @@ test('a newer undecided version leaves the assigned snapshot available for assem
   await api.startAssembly(request);
 });
 
-test('активная сборка и незавершённая операция блокируют вторую квартиру, сервис не блокирует', async () => {
+test('активная сборка, начатый сервис и незавершённая операция блокируют вторую квартиру (Р-131 (общий лимит))', async () => {
   for (const patch of [{ paused: false }, { paused: true, checkInProgress: 'test-check' }]) {
     const state = fixture();
     Object.assign(
@@ -248,17 +251,29 @@ test('активная сборка и незавершённая операци
     await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
     assert.equal(store.value, before);
   }
-  const state = fixture();
-  Object.assign(
-    state.rows.find((row) => row.id === 'a3'),
-    {
-      paused: false,
-      shipped: true,
-      workCase: { kind: 'service', workerId: 'w1', status: 'В работе' },
-    },
-  );
-  const { api, request } = setup(state);
-  await api.startAssembly(request);
+  // Р-131: сервис в работе – активная квартира наладчика; приостановленный – нет.
+  for (const paused of [false, true]) {
+    const state = fixture();
+    Object.assign(
+      state.rows.find((row) => row.id === 'a3'),
+      {
+        paused,
+        shipped: true,
+        workCase: { kind: 'service', workerId: 'w1', status: 'В работе' },
+      },
+    );
+    const { api, store, request } = setup(state);
+    if (paused) {
+      await api.startAssembly(request);
+      continue;
+    }
+    const before = store.value;
+    await assert.rejects(api.startAssembly(request), {
+      code: 'BLOCKED',
+      message: 'Сначала завершите или приостановите квартиру 201',
+    });
+    assert.equal(store.value, before);
+  }
 });
 
 test('stale revision, changed manifest and repeat start do not overwrite state', async () => {

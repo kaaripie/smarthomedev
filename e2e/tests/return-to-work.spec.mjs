@@ -133,7 +133,7 @@ test('Р-130: инженер возвращает К5 в работу, нала�
   await expect(registryRow).toContainText('Собран');
 });
 
-test('Р-130: наладчик кнопку не видит; Р-19 – занятый наладчик даёт ошибку API', async ({
+test('Р-130: наладчик кнопку не видит; Р-131 – занятый наладчик даёт ошибку API', async ({
   page,
 }) => {
   let dialog = await openApartment(page, 'w2', '502');

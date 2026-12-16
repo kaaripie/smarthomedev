@@ -32,9 +32,9 @@ test('developer and manager kit status filter matches the reference options and 
       'Сервис',
     ]);
     await page.getByRole('tree').getByText('Собран', { exact: true }).click();
-    await expect.poll(numbers).toEqual(['302', '401']);
+    await expect.poll(numbers).toEqual(['302', '303', '401']);
     await pick(page, filters, 'Сервис');
-    await expect.poll(numbers).toEqual(['303', '501']);
+    await expect.poll(numbers).toEqual(['501']);
     await pick(page, filters, 'Все статусы комплекта');
     await expect.poll(numbers).toEqual(['302', '303', '401', '501']);
     // Повторный выбор уже выбранного пункта не снимает фильтр (SDDS mode="radio").
@@ -42,7 +42,7 @@ test('developer and manager kit status filter matches the reference options and 
     await expect.poll(numbers).toEqual(['302', '303', '401', '501']);
     await pick(page, filters, 'Собран');
     await pick(page, filters, 'Собран');
-    await expect.poll(numbers).toEqual(['302', '401']);
+    await expect.poll(numbers).toEqual(['302', '303', '401']);
     // Пустая выдача → явный «Все статусы комплекта» возвращает строки вкладки.
     await tab('У жителя').click();
     await pick(page, filters, 'Сервис');

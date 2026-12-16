@@ -41,7 +41,7 @@ function stamp(label, value, missing) {
   );
 }
 // Цвет – по итогу работы (статус показывается исходный): открытая — «в работе» (синий, как бейджи комплекта), размер — StatusBadge.
-const statusView = { Открыта: 'info', Выполнена: 'positive', Отклонена: 'negative' };
+const statusView = { Открыта: 'info', Выполнена: 'positive' };
 export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
   const [params, setParams] = useState(query),
     [data, setData] = useState(null),
@@ -141,18 +141,15 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
       id: 'id',
       label: 'Работа',
       renderCell: (_, r) => (
-        <div className="work-stack">
-          <Button
-            size="xxs"
-            view="clear"
-            text={r.id}
-            aria-label={'Раскрыть ' + r.id + ' · квартира ' + r.number}
-            aria-expanded={expanded === key(r)}
-            aria-controls={expanded === key(r) ? details : undefined}
-            onClick={() => setExpanded(expanded === key(r) ? '' : key(r))}
-          />
-          <BodyXS className="work-secondary work-nowrap">Место: {r.place || 'не указано'}</BodyXS>
-        </div>
+        <Button
+          size="xxs"
+          view="clear"
+          text={r.id}
+          aria-label={'Раскрыть ' + r.id + ' · квартира ' + r.number}
+          aria-expanded={expanded === key(r)}
+          aria-controls={expanded === key(r) ? details : undefined}
+          onClick={() => setExpanded(expanded === key(r) ? '' : key(r))}
+        />
       ),
     },
     {

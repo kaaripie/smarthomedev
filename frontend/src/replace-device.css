@@ -11,12 +11,3 @@
 .replace-device-target > button:disabled {
   pointer-events: none;
 }
-.replace-device-dependents {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2x);
-  padding: var(--spacing-4x) var(--spacing-6x);
-  border: 1px solid var(--outline-warning);
-  border-radius: 12px;
-  background: var(--surface-transparent-warning);
-}

@@ -181,15 +181,34 @@ test('Р-130 возврат в работу: пломба аннулирован
   assert.notDeepEqual(f.row().packing, firstSeal);
   assert.equal((await ship.checkShipment(session, dispatch)).ok, true);
   assert.ok((await ship.createShipment(session, dispatch)).shipment);
+  // Р-131: после отгрузки «Вернуть в работу» – сервис без «Упаковки»; пломба и фото прежние.
+  const shippedSeal = structuredClone(f.row().packing);
+  const view = await ret.getReturnToWork({ rowId });
+  assert.equal(view.mode, 'service');
+  assert.equal(
+    view.stages.some((s) => s.value === 'packing'),
+    false,
+  );
   await assert.rejects(
     ret.returnToWork({
       rowId,
       expectedRevision: f.state.revision,
       reason: 'После отгрузки',
       workerId: 'w1',
+      stage: 'packing',
     }),
-    { code: 'BLOCKED' },
+    { code: 'VALIDATION' },
   );
+  const back = await ret.returnToWork({
+    rowId,
+    expectedRevision: f.state.revision,
+    reason: 'После отгрузки',
+    workerId: 'w1',
+    stage: 'tests',
+  });
+  assert.equal(back.mode, 'service');
+  assert.deepEqual(f.row().packing, shippedSeal);
+  assert.equal(f.row().phase, 'tests');
 });
 
 test('итоговые проверки → упаковка → пломба: полный путь через API', async () => {

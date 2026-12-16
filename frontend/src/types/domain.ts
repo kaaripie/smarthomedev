@@ -15,18 +15,7 @@ export type UnknownRecord = Record<string, unknown>;
 export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'dev' | 'manager';
 
 /** Статус комплекта схемы хранения 3. */
-export type KitStatus =
-  | 'K1'
-  | 'K2'
-  | 'K3'
-  | 'K4'
-  | 'K5'
-  | 'K9'
-  | 'K10'
-  | 'K11'
-  | 'K12'
-  | 'K13'
-  | 'K14';
+export type KitStatus = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K9' | 'K12' | 'K13' | 'K14';
 
 /** Сотрудник в сессии (подтверждённый сервером или учебный аккаунт эмулятора). */
 export interface Actor {
@@ -432,35 +421,29 @@ export interface ServiceRequest {
   id: string;
   kind?: string;
   apt: string;
+  /** Р-131: только «Работы начаты» или «Завершена»; заявок и согласования нет. */
   status: string;
   origin?: string;
   managed?: boolean;
+  /** Инициатор «Вернуть в работу» (администратор, РП интегратора, инженер). */
   by?: string;
   byName?: string;
   at?: string;
+  /** Описание работ – обязательное поле окна. */
   problem?: string;
-  place?: string;
+  /** Этап, с которого начат сервис: головные устройства, устройства или проверка комплекта. */
+  stage?: string;
   worker?: string | null;
   workId?: string | null;
   linkedWorkId?: string;
-  decision?: {
-    result?: string;
-    by?: string;
-    byName?: string;
-    at?: string;
-    comment?: string;
-  } | null;
   startedAt?: string;
   startedBy?: string;
   completion?: string;
   completedAt?: string;
   completedBy?: string | null;
-  withdrawnAt?: string;
-  revokeComment?: string;
   byTemplate?: boolean;
   paused?: boolean;
   pauses?: ServicePause[];
-  workTypes?: string[];
   initialWorker?: string | null;
   workerChanges?: WorkerChange[];
   [extra: string]: unknown;

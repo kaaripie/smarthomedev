@@ -175,7 +175,14 @@ async function packAndSeal(h) {
 
 // Новая квартира a2 штатного демо (назначен w1, шаблон t1) до начатого сервиса.
 async function serviceStarted() {
-  const h = await harness();
+  // Сид: начатый сервис 501 (Р-131 у w1) переносим к w2 – проекция w1 содержит только
+  // квартиру теста.
+  const initial = initialRegistryState();
+  const seeded = initial.rows.find((r) => r.id === 'a9');
+  seeded.worker = 'w2';
+  seeded.workCase.workerId = 'w2';
+  for (const item of initial.services) if (item.apt === 'a9') item.worker = 'w2';
+  const h = await harness(initial);
   await h.enter('w1');
   // У w1 в демо активна a3 — сначала штатная пауза (одна активная квартира).
   await h.bound.changeWorkSession({
@@ -229,27 +236,19 @@ async function serviceStarted() {
   await h.enter('rp');
   await h.svc('createShipment', { apartmentIds: [ID], date: '2026-12-09', basis: 'Акт № 7' });
   assert.equal(h.row().shipped, true);
-  await h.enter('dev');
-  const { request } = await h.svc('createServiceRequest', {
-    apartmentId: ID,
-    problem: 'Не работает датчик протечки',
-    place: 'Квартира',
-    idempotencyKey: 'replace-1',
-  });
-  h.requestId = request.id;
-  await h.enter('rp');
-  await h.svc('approveServiceRequest', { requestId: h.requestId, comment: 'Принято' });
+  // Р-131: сервис – «Вернуть в работу» отгруженного комплекта интегратором, без упаковки.
+  // У w1 a3 на паузе (выше) – Р-131 (общий лимит), другой активной квартиры нет.
   h.beforeAssign = h.state();
-  const preview = await h.bound.previewAssignment({ kind: 'worker', ids: [ID] });
-  await h.bound.assign({
-    kind: 'worker',
-    ids: [ID],
-    targetId: 'w1',
-    expectedRevision: preview.revision,
-  });
-  await h.enter('w1');
   h.beforeStart = h.state();
-  await h.svc('startServiceWork', { requestId: h.requestId });
+  const back = await h.bound.returnToWork({
+    rowId: ID,
+    reason: 'Не работает датчик протечки',
+    workerId: 'w1',
+    stage: 'devices',
+    expectedRevision: (await h.registry()).revision,
+  });
+  h.requestId = back.serviceId;
+  await h.enter('w1');
   return h;
 }
 
@@ -271,7 +270,7 @@ async function fork(mutate) {
   await h.enter('w1');
   return h;
 }
-const completion = { completion: 'Заменён датчик протечки', workTypes: ['Сервисные'] };
+const completion = { completion: 'Заменён датчик протечки' };
 
 test('сервис в работе: UI ведёт к «Заменить устройство» на любом этапе, прочие команды закрыты', async () => {
   const h = await fork();
@@ -286,10 +285,26 @@ test('сервис в работе: UI ведёт к «Заменить устр
   const view = await h.pairing();
   assert.equal(view.service, true);
   assert.equal(view.resetReason, '');
-  assert.match(view.reason, /^Сервис: для замены/);
-  assert.ok(view.positions.every((p) => p.binding && p.status === 'Готово'));
-  // Остальные команды этапа закрыты сервером (тот же предикат).
+  // Р-131: возврат на «Устройства» – этап открыт как в сборке, привязки сохранены.
+  assert.equal(view.reason, '');
+  assert.ok(view.positions.every((p) => p.binding));
   await assert.rejects(h.call('startDevicePairing', { code: 'Ws1' }), { code: 'BLOCKED' });
+  // Возврат на «Итоговые проверки»: «Устройства» закрыты, «Заменить устройство» доступна.
+  const t = await harness((await started()).beforeStart);
+  await t.enter('rp');
+  await t.bound.returnToWork({
+    rowId: ID,
+    reason: 'Проверить сценарии',
+    workerId: 'w1',
+    stage: 'tests',
+    expectedRevision: (await t.registry()).revision,
+  });
+  await t.enter('w1');
+  const late = await t.pairing();
+  assert.match(late.reason, /^Сервис: для замены/);
+  assert.equal(late.resetReason, '');
+  assert.ok(late.positions.every((p) => p.binding && p.status === 'Готово'));
+  await assert.rejects(t.call('startDevicePairing', { code: 'Ws1' }), { code: 'BLOCKED' });
   // HTTP-ветка принимает проекцию (контракт fail closed).
   assert.doesNotThrow(() =>
     validateRegistry(
@@ -307,13 +322,13 @@ test('замена прибора: инвалидация, негатив до �
   let row = h.row();
   assert.equal(row.phase, 'devices');
   assert.equal(row.bound.Ws1, undefined);
+  // Р-131: этап «Устройства» выбран при возврате в работу – запись перехода одна, от РП.
   assert.deepEqual(row.deviceStageHistory.at(-1), {
     ...row.deviceStageHistory.at(-1),
-    from: 'service',
+    from: 'shipped',
     to: 'devices',
-    reason: 'service-reset',
-    code: 'Ws1',
-    actorId: 'w1',
+    reason: 'service',
+    actorId: 'rp',
   });
   assert.equal(row.finalChecks, undefined);
   assert.deepEqual(row.packing, before.packing, 'упаковка и пломба сохраняются');
@@ -324,7 +339,7 @@ test('замена прибора: инвалидация, негатив до �
     reason: 'STEPS_NOT_CONFIRMED',
   });
   assert.equal(h.state().revision, revision);
-  // Мастер ведёт на «Устройства»: новая привязка и проверки только этой позиции.
+  // Мастер ведёт на «Устройства»: новая привязка Ws1; проверки этапа заново (Р-59).
   const r = await h.registry();
   assert.equal(
     assemblyStage(
@@ -336,6 +351,9 @@ test('замена прибора: инвалидация, негатив до �
   );
   assert.equal((await h.pairing()).reason, '');
   assert.equal(await completePosition(h, 'Ws1'), 'Готово');
+  assert.equal(h.row().phase, 'devices', 'остальные позиции этапа ещё не проверены');
+  for (const p of (await h.pairing()).positions)
+    if (p.code !== 'Ws1') assert.equal(await completePosition(h, p.code), 'Готово', p.code);
   row = h.row();
   assert.notEqual(row.bound.Ws1, oldDevice);
   assert.equal(row.phase, 'tests');
@@ -354,7 +372,7 @@ test('замена прибора: инвалидация, негатив до �
   assert.deepEqual(row.readySnapshot, before.readySnapshot);
   assert.deepEqual(
     row.finishHistory.map((x) => x.to),
-    ['packing', 'sealed', 'packing'],
+    ['packing', 'sealed', 'tests', 'packing'],
   );
   const done = await h.svc('completeServiceWork', { requestId: h.requestId, ...completion });
   assert.equal(done.request.statusLabel, 'Завершена');
@@ -546,7 +564,9 @@ test('проекция serviceContexts: только своя рабочая с�
   const h = await fork();
   for (const actor of ['w2', 'rp', 'dev']) {
     await h.enter(actor);
-    assert.deepEqual((await h.registry()).serviceContexts, {}, actor);
+    const own = (await h.registry()).serviceContexts;
+    // У w2 – свой сервис сида (501), строки теста нет.
+    assert.deepEqual(own, actor === 'w2' ? { a9: { active: true } } : {}, actor);
   }
   await h.enter('w1');
   const r = await h.registry();
@@ -666,21 +686,22 @@ test('обычная сборка: шаг «Устройства» по посл
 
 test('совмещённый РП+наладчик: capability и замена по гранту; обычный РП — пусто и CONTRACT', async () => {
   const source = await started();
-  const h = await harness(source.beforeAssign);
+  const h = await harness(source.beforeStart);
   await h.enter('rp');
-  const preview = await h.bound.previewAssignment({ kind: 'worker', ids: [ID] });
-  await h.bound.assign({
-    kind: 'worker',
-    ids: [ID],
-    targetId: 'rp2',
-    expectedRevision: preview.revision,
+  // Р-131: наладчика выбирают в окне «Вернуть в работу» – здесь совмещённый РП+наладчик.
+  await h.bound.returnToWork({
+    rowId: ID,
+    reason: 'Не работает датчик протечки',
+    workerId: 'rp2',
+    stage: 'devices',
+    expectedRevision: (await h.registry()).revision,
   });
   // Обычный РП (не наладчик): ни capability, ни этапа мастера.
   let r = await h.registry();
   assert.deepEqual(r.serviceContexts, {});
   await h.enter('rp2');
+  // Р-131 (общий лимит): у rp2 других активных квартир нет.
   assert.equal(h.bound.role ?? (await h.api.getWorkspace({ objectId: 'o1' })).role, 'rp');
-  await h.svc('startServiceWork', { requestId: h.requestId ?? source.requestId });
   r = await h.registry();
   const row = r.rows.find((x) => x.id === ID);
   assert.equal(r.session.role, 'rp');
@@ -738,12 +759,16 @@ async function rebindSpeaker(h, code, sn) {
 const prefix = (after, before, name) =>
   assert.deepEqual((after || []).slice(0, (before || []).length), before || [], name);
 
-test('Hn в сервисе: «Заменить устройство» колонки → сброс зависимых, повторная привязка и наладка, завершение без повторной упаковки', async () => {
+// Р-132: «Заменить устройство» подчинённых по одному (rejectPairedDevice).
+async function unbindDependents(h, dependents) {
+  for (const code of dependents) await h.call('rejectPairedDevice', { code });
+}
+
+test('Hn в сервисе (Р-132): замена колонки закрыта, пока привязаны подчинённые; после отвязки – повторная привязка, без повторной упаковки', async () => {
   const h = await fork();
   const before = h.row();
   const oldHead = before.bound.H1;
   const dependents = ['S1', 'Ws1', 'Ms1', 'S2'];
-  // UI: панель Hn (getHeadBinding — серверная проекция) открывает «Заменить устройство» в сервисе.
   let r = await h.registry();
   assert.equal(
     assemblyStage(
@@ -753,9 +778,24 @@ test('Hn в сервисе: «Заменить устройство» колон
     ),
     'devices',
   );
-  const { view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' });
-  assert.equal(view.returnReason, '');
+  let { view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' });
   assert.deepEqual(view.dependents, dependents);
+  assert.equal(view.returnReason, 'Сначала отвяжите подчинённые устройства');
+  const blockedAt = h.state().revision;
+  await assert.rejects(h.call('returnHeadDevice', { code: 'H1' }), {
+    code: 'BLOCKED',
+    message: 'Сначала отвяжите подчинённые устройства',
+  });
+  assert.equal(h.state().revision, blockedAt, 'отказ без записи');
+  // Автопереноса нет: подчинённые отвязывает наладчик.
+  await unbindDependents(h, dependents.slice(0, 3));
+  ({ view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' }));
+  assert.deepEqual(view.dependents, ['S2']);
+  assert.equal(view.returnReason, 'Сначала отвяжите подчинённые устройства');
+  await unbindDependents(h, ['S2']);
+  ({ view } = await h.bound.getHeadBinding({ rowId: ID, code: 'H1' }));
+  assert.deepEqual(view.dependents, []);
+  assert.equal(view.returnReason, '');
   await h.call('returnHeadDevice', { code: 'H1' });
   let row = h.row();
   assert.equal(row.phase, 'heads');
@@ -859,7 +899,11 @@ test('Hn в сервисе fail closed: без начатого сервиса, 
     await assert.rejects(h.call('returnHeadDevice', { code: 'H1' }), { code: 'BLOCKED' });
     assert.equal(h.state().revision, revision);
     await h.call('changeWorkSession', { action: 'resume' });
-    assert.equal((await h.bound.getHeadBinding({ rowId: ID, code: 'H1' })).view.returnReason, '');
+    // После паузы остаётся только Р-132: подчинённые привязаны.
+    assert.equal(
+      (await h.bound.getHeadBinding({ rowId: ID, code: 'H1' })).view.returnReason,
+      'Сначала отвяжите подчинённые устройства',
+    );
   }
   // Активный поиск этой квартиры — сначала штатная остановка (отмену в УД не заявляем).
   {
@@ -889,6 +933,7 @@ test('Hn в сервисе fail closed: без начатого сервиса, 
 
 test('Hn-сверка в сервисе: пауза и pending закрывают сверку; клиентский флаг сервер не принимает', async () => {
   const h = await fork();
+  await unbindDependents(h, ['S1', 'Ws1', 'Ms1', 'S2']);
   await h.call('returnHeadDevice', { code: 'H1' });
   await h.call('confirmSpeakerApp', { code: 'H1' });
   await h.call('confirmSpeakerSerial', { code: 'H1', sn: 'SN-H1-NEW' });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Badge, BodyS, Card, Checkbox } from '@salutejs/sdds-serv';
+import { Badge, BodyS, Card, Checkbox, Note } from '@salutejs/sdds-serv';
 import { PhotoThumb } from './assembly_finish/PackingPanel.jsx';
 import { StagePicker, PositionTree } from './InstallerNavigation.jsx';
 import { CabinetSegments } from './CabinetSegments.jsx';
@@ -74,6 +74,9 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
   }, [scope, selected, code, channel]);
   const index = assemblyStages.findIndex((s) => s.key === selected),
     stage = assemblyStages[index];
+  // Р-131: в сервисе отгруженного комплекта упаковка не повторяется – пломба и фото прежние.
+  const serviceNoPack =
+    !frozen && apartment.workCase?.kind === 'service' && apartment.workCase.status === 'В работе';
   const confirmed = assemblyStages.map((s) => stages[s.key].complete);
   const groups = new Map();
   for (const node of nodes) {
@@ -151,6 +154,7 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
         index={index}
         openKey={frozen ? null : current}
         confirmed={confirmed}
+        notes={serviceNoPack ? { packing: 'Не требуется' } : null}
         busy={model.busy}
         onSelect={select}
       />
@@ -170,6 +174,7 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
           !write &&
           !w.resumeBlocker &&
           selected !== 'preparation' &&
+          !(serviceNoPack && selected === 'packing') &&
           (confirmed[index] || selected === current) && (
             <BodyS role="note" aria-label="Только просмотр" className="installer-readonly">
               Только просмотр: {readOnlyReason(w, policy, selected, confirmed[index])}
@@ -239,7 +244,16 @@ export function AssemblyWorkspace({ workspace: w, apartment, model, actorId, rol
             </Card>
           </div>
         )}
+        {serviceNoPack && selected === 'packing' && (
+          <Note
+            className="installer-service-pack"
+            size="xs"
+            view="info"
+            text="Сервис: повторная упаковка не требуется, пломба и фото прежние. После проверки комплекта завершите сервис в блоке «Сервис»."
+          />
+        )}
         {['tests', 'packing'].includes(selected) &&
+          !(serviceNoPack && selected === 'packing') &&
           (editing ? (
             <AssemblyFinishStage {...shared} stage={selected} flow={flow} />
           ) : selected === 'tests' ? (

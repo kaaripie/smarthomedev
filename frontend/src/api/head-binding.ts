@@ -58,6 +58,7 @@ import { replaceReason } from '../returns/episode.ts';
 import { activeApartment, assemblySessionReason } from './work-session.ts';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.ts';
 import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
+import { HEAD_DEPENDENTS_TEXT } from './session-blockers.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   (value && typeof value === 'object' && !Array.isArray(value)) as boolean;
@@ -286,8 +287,10 @@ export function headBindingView(
     status: binding ? 'bound' : 'unbound',
     dependents,
     // «Заменить устройство» после привязки: v8.12 разрешает, пока квартира в работе и не опечатана.
+    // Р-132: пока привязаны подчинённые, головное не заменяется (та же причина в команде).
     returnReason: binding
-      ? headBindingReason(state, row, actorId, { reset: true })
+      ? headBindingReason(state, row, actorId, { reset: true }) ||
+        (dependents.length ? HEAD_DEPENDENTS_TEXT : '')
       : 'Устройство не привязано',
   };
   if (kind === 'speaker') {
@@ -370,8 +373,8 @@ function resetHead(
     invalidateFinish,
   }: { resetDependent: (row: Row, code: string) => void; invalidateFinish: (row: Row) => void },
 ) {
-  const positions = headPositions(row, state.templates);
-  const affected = positions.filter((p) => p.code === code || p.parent === code).map((p) => p.code);
+  // Р-132: подчинённые к этому моменту отвязаны; сбрасывается только сама головная позиция.
+  const affected = [code];
   const checkIds = new Set(
     (configuration(row, state.templates)?.headCheckPlan?.checks || [])
       .filter((check) => affected.includes(check?.code as string))
@@ -658,6 +661,9 @@ export function createHeadBindingMethods({
       const position = workable(state, row, actorId, code, undefined, { reset: true });
       const binding = bindingOf(row, code);
       if (!binding) throw new ApiError('BLOCKED', 'Устройство не привязано');
+      // Р-132: головное с привязанными подчинёнными не заменяется; подчинённые не отвязываются сами.
+      if (headPositions(row, state.templates).some((p) => p.parent === code && row.bound?.[p.code]))
+        throw new ApiError('BLOCKED', HEAD_DEPENDENTS_TEXT);
       const episode = row.workCase?.kind === 'service';
       // Сборка после этапа «Головные»: замена возвращает мастер на «Головные» так же, как сервис.
       const back = episode || Boolean(row.phase && row.phase !== 'heads');

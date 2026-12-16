@@ -356,20 +356,39 @@ function seedPendingVersionDecision(state: CabinetState) {
 }
 
 /**
- * Квартира 501 (Наладчик 1): по подтверждённой заявке SRV-103 работы начаты и не завершены –
- * как после startServiceWork: исполнитель заявки, время начала, квартира снята с пломбы.
+ * Квартира 501 (Наладчик 1): сервис SRV-103 начат «Вернуть в работу» (Р-131) с этапа
+ * «Устройства» и приостановлен – комплект К13, упаковка и пломба прежние. Пауза держит
+ * общий лимит Р-131: у Наладчика 1 активна сборка квартиры 201.
  */
 function seedStartedService(state: CabinetState) {
   const request = state.services?.find((item) => item.id === 'SRV-103');
   const row = state.rows.find((item) => item.id === request?.apt);
-  if (!request || !row || request.status !== serviceStatuses.approved || !row.worker) return;
-  Object.assign(request, {
-    worker: row.worker,
-    status: serviceStatuses.started,
-    startedAt: '2026-11-26T07:40:00.000Z',
-    startedBy: row.worker,
+  if (!request || !row || request.status !== serviceStatuses.started || !row.worker) return;
+  request.worker = row.worker;
+  const pausedAt = '2026-11-26T09:15:00.000Z';
+  request.pauses = [{ at: pausedAt, by: row.worker, reason: 'Нет оборудования' }];
+  // K13 – сервис отгруженного комплекта приостановлен (statusAfterCommand для этой строки).
+  Object.assign(row, {
+    sealed: false,
+    started: true,
+    paused: true,
+    phase: 'devices',
+    kitStatus: 'K13',
   });
-  // K12 – сервис отгруженного комплекта в работе (statusAfterCommand для этой строки).
-  Object.assign(row, { sealed: false, started: true, paused: false, phase: '', kitStatus: 'K12' });
+  pausedBy(row, pausedAt, 'Нет оборудования');
+  row.finishJournal = [
+    ...(row.finishJournal || []),
+    {
+      key: 'return-to-work',
+      text: `Сервис ${request.id} начат с этапа «Устройства»: ${request.problem}`,
+      reason: request.problem as string,
+      to: 'devices',
+      service: request.id,
+      by: request.by as string,
+      actorId: request.by as string,
+      at: request.at as string,
+      revision: 0,
+    },
+  ];
   syncServiceMirror(state, row.id);
 }

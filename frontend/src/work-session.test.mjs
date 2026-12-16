@@ -166,7 +166,7 @@ test('a legacy pending flag does not require a supervisor to allow pause or resu
   }
 });
 
-test('resume enforces one active assembly (Р-19)', async () => {
+test('resume enforces one active assembly (Р-131)', async () => {
   for (const other of [
     { worker: 'w1', paused: false },
     { worker: 'w1', checkInProgress: 'test-check' },

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Button, H5, TextField } from '@salutejs/sdds-serv';
 import { decisionTarget } from './decision-view.ts';
-import { serviceDecisionWait, approvalWaitText } from './template-versions.ts';
 
 const workLabel = (kind) => (kind === 'service' ? 'Сервис' : 'Работы по сборке');
 
@@ -102,7 +101,7 @@ export function VersionDecision({ model, apartment, role }) {
               text="Оставить как было"
               view="secondary"
               aria-pressed={choice === 'keep'}
-              disabled={model.busy || serviceDecisionWait(apartment)}
+              disabled={model.busy}
               onClick={() => choose('keep')}
             />
             <Button
@@ -110,11 +109,10 @@ export function VersionDecision({ model, apartment, role }) {
               text="Обновить"
               view="secondary"
               aria-pressed={choice === 'apply'}
-              disabled={model.busy || serviceDecisionWait(apartment)}
+              disabled={model.busy}
               onClick={() => choose('apply')}
             />
           </div>
-          {serviceDecisionWait(apartment) && <p>{approvalWaitText}</p>}
           {choice === 'keep' && (
             <div className="decision-reason">
               <span className="field-label">Обоснование сохранения прежней версии</span>

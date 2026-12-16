@@ -11,7 +11,10 @@ import { devicePairingReason, PAIRING_TEXT } from './device-pairing.ts';
 import { headBindingReason } from './head-binding.ts';
 import { DEVICE_OPERATION_WAIT } from './pairing-pause.ts';
 
-/** Головное устройство: исполнительные позиции, привязанные к нему (отвязываются вместе с ним). */
+/**
+ * Головное устройство: привязанные к нему исполнительные позиции. Пока они есть, головное не
+ * заменяется (Р-132): автоматического переноса и отвязки подчинённых нет.
+ */
 export function replaceDependents(state: CabinetState, row: Row, code: string) {
   const snapshot = configuration(row, state.templates);
   const positions = Array.isArray(snapshot?.positions) ? snapshot.positions.filter(Boolean) : [];
@@ -29,7 +32,7 @@ export function replaceBlocker(
   state: CabinetState,
   row: Row | null | undefined,
   viewer: { actorId: string; role: string },
-  { head = false }: { head?: boolean } = {},
+  { head = false, code = '' }: { head?: boolean; code?: string } = {},
 ): SessionBlocker | null {
   if (!row) return sessionBlockers.notFound();
   if (row.resident) return sessionBlockers.resident();
@@ -42,7 +45,7 @@ export function replaceBlocker(
   if (service && row.workCase?.status !== 'В работе')
     return sessionBlockers.notStarted(
       'Сервисные работы ещё не начаты',
-      byTech('назначенный наладчик по сервисной заявке'),
+      byTech('назначенный наладчик сервиса'),
     );
   if (!service && row.sealed) return sessionBlockers.sealedKit();
   if (row.started !== true)
@@ -58,6 +61,8 @@ export function replaceBlocker(
       ? null
       : workSessionBlocker(state, row, viewer.actorId, 'work');
   if (session) return session;
+  if (head && code && replaceDependents(state, row, code).length)
+    return sessionBlockers.headHasDependents();
   const reason = head
     ? headBindingReason(state, row, viewer.actorId, { reset: true })
     : devicePairingReason(state, row, viewer.actorId, { reset: true });

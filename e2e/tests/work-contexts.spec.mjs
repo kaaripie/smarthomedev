@@ -106,14 +106,26 @@ test('возвращённый 502: обычная сборка, карточк�
   await expectAccent(button(dialog, 'Продолжить работу'));
 });
 
-test('сервис 501: карточка целиком, этапы видны; пауза – DangerButton, продолжение – accent', async ({
+test('сервис 501 (К13): карточка целиком, этапы видны; продолжение – accent, пауза – DangerButton', async ({
   page,
 }) => {
   test.setTimeout(90000);
-  const dialog = await openApartment(page, 'w1', '501');
-  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1).
-  await expectDanger(button(dialog, 'Приостановить работу'));
+  // Р-131: лимит общий – сначала Наладчик 1 приостанавливает свою сборку 201.
+  const own = await openApartment(page, 'w1', '201');
+  await own
+    .getByRole('button', { name: /^Приостановить( работу)?$/ })
+    .first()
+    .click();
+  await pickSelect(own, 'Причина паузы', 'Нет оборудования');
+  await button(own, 'Подтвердить действие').click();
+  await expect(button(own, 'Продолжить работу')).toBeVisible();
+  await button(own, 'Вернуться в реестр').click();
+  const dialog = await openApartment(page, 'w1', '501', { reload: false });
+  // SRV-103 по 501 в демо-сиде приостановлен (К13, Наладчик 1).
+  await expectAccent(button(dialog, 'Продолжить работу'));
   await expectFullCard(dialog);
+  await button(dialog, 'Продолжить работу').click();
+  await expectDanger(button(dialog, 'Приостановить работу'));
   await dialog.getByRole('tab', { name: /Головные устройства/ }).click();
   await shot(page, 'service-501-card.png');
   await button(dialog, 'Приостановить работу').click();
@@ -171,25 +183,22 @@ test('бейджи возвращённого 502: «Собран» → «В р�
   await expectBadges(page, '501', 'Собран Сервис');
 });
 
-test('карточка без дублей: основание и «Передал» – ровно один раз (сервис 501)', async ({
+test('карточка без дублей: описание работ и «Вернул в работу» – ровно один раз (сервис 501)', async ({
   page,
 }) => {
   test.setTimeout(90000);
   const dialog = await openApartment(page, 'w1', '501');
-  // SRV-103 по 501 в демо-сиде уже начата (Наладчик 1).
-  await expect(button(dialog, 'Приостановить работу')).toBeVisible();
-  // Один блок заявки: статус, основание, кто передал, наладчик и кнопки.
+  // SRV-103 по 501 в демо-сиде приостановлен (Наладчик 1).
   const request = dialog.getByRole('status', { name: 'Сервис', exact: true });
+  await expect(request).toContainText('Приостановлен');
   const own = await request.innerText();
   expect(count(own, 'Не срабатывает датчик протечки в ванной.')).toBe(1);
-  expect(count(own, 'Передал:')).toBe(1);
-  expect(own).toContain('Исполняется');
-  await expect(button(request, 'Приостановить работу')).toBeVisible();
+  expect(count(own, 'Вернул в работу:')).toBe(1);
+  await expect(button(request, 'Продолжить работу')).toBeVisible();
+  // Описание работ – в плашке сервиса; уведомление наладчику повторяет его один раз.
   const text = await dialog.innerText();
-  expect(count(text, 'Не срабатывает датчик протечки в ванной.')).toBe(1);
-  expect(count(text, 'Передал: Застройщик Демо · Застройщик · 25.11.2026')).toBe(1);
-  // Наладчик заявки – одна строка; атрибуция выполненных шагов («Наладчик 1 · дата») – не дубль.
-  expect(count(text, 'Наладчик: Наладчик 1')).toBe(1);
+  expect(count(text, 'Не срабатывает датчик протечки в ванной.')).toBeLessThanOrEqual(2);
+  expect(count(text, 'Вернул в работу:')).toBe(1);
   expect(count(text, 'SRV-103')).toBe(1);
   if (process.env.REPLACE_SHOTS_DIR)
     await page.screenshot({

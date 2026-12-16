@@ -3,7 +3,7 @@ import { seed, templates } from '../domain.ts';
 import { legacyKitRow, unpackStoredKitState } from './kit-lifecycle.ts';
 import { configuration, projectTemplateState } from '../template-versions.ts';
 import { isCreatedApartment } from '../registry/apartment-rules.ts';
-import { checkServiceState } from '../shipments_service/service-seed.ts';
+import { checkServiceState, legacyServiceState } from '../shipments_service/service-seed.ts';
 
 const clone = <T>(value: T): T => structuredClone(value);
 export const objectId = 'o1';
@@ -112,6 +112,8 @@ export function migrateRegistryState(
   if (record(raw) && Array.isArray(raw.rows))
     raw.rows = raw.rows.map((row) => (record(row) ? legacyKitRow(row) : row));
   const state = unpackStoredKitState(raw);
+  // Р-131: заявки сервиса (К10/К11, отклонённые и отозванные) старых сохранений.
+  if (record(state) && Array.isArray(state.rows)) legacyServiceState(state);
   if (
     !record(state) ||
     ![1, 2].includes(state.schema as number) ||

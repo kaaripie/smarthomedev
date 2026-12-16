@@ -4,13 +4,14 @@ import { NegativeNotice } from '../notify.jsx';
 import { RegistrySelect } from '../registry/RegistrySelect.jsx';
 import { CabinetModal } from '../ui/CabinetModal.jsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.jsx';
-import { RETURN_TEXTS as T } from './return-texts.ts';
+import { RETURN_TEXTS, SERVICE_RETURN_TEXTS } from './return-texts.ts';
 import './return-to-work.css';
 
 /**
- * Р-130 «Вернуть в работу»: кнопка карточки К5 (до отгрузки) для администратора, РП
- * интегратора и инженера. Окно: причина (обязательна), наладчик (по умолчанию прежний), этап
- * (по умолчанию «Упаковка»); затем подтверждение. Проверки и ошибки – в API ЛК.
+ * «Вернуть в работу»: кнопка карточки для администратора, РП интегратора и инженера.
+ * К5 до отгрузки (Р-130): причина, наладчик (по умолчанию прежний), этап (по умолчанию
+ * «Упаковка»), подтверждение о повторной упаковке. К9 – сервис (Р-131): описание работ,
+ * наладчик, этап без «Упаковки», подтверждение без фразы об упаковке. Проверки – в API ЛК.
  */
 export function ReturnToWork({ apartment, model }) {
   const [view, setView] = useState(null);
@@ -42,6 +43,7 @@ export function ReturnToWork({ apartment, model }) {
   }, [read, revision, objectId, apartment.id]);
   if (error) return <NegativeNotice text={error} />;
   if (!view?.canReturn) return null;
+  const T = view.mode === 'service' ? SERVICE_RETURN_TEXTS : RETURN_TEXTS;
   const open = () => {
     setReason('');
     setWorker(view.defaultWorker || '');

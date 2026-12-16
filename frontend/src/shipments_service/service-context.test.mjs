@@ -1,5 +1,5 @@
 // UC-18: отдельный сервисный контекст после отгрузки – пауза/возобновление только у
-// назначенного наладчика активной заявки; обычная наладка shipped-строк не открывается.
+// назначенного наладчика начатого сервиса (Р-131); обычная наладка shipped-строк не открывается.
 import { unpackStoredKitState } from '../api/kit-lifecycle.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -26,18 +26,18 @@ async function started() {
   const storage = memory();
   const api = await createApplicationApi({ mode: 'demo', storage });
   const as = (actorId) => api.switchDemoAccount({ actorId });
-  await as('dev');
-  const created = await api.createServiceRequest({
-    ...o1,
-    apartmentId: 'a6',
-    problem: 'Не работает выключатель',
-    place: 'Квартира',
-    idempotencyKey: 'ctx',
-  });
+  // Р-131: сервис начинает интегратор «Вернуть в работу» отгруженного комплекта (К9).
   await as('rp');
-  await api.approveServiceRequest({ ...o1, requestId: created.request.id, comment: '' });
+  const back = await api.returnToWork({
+    ...o1,
+    rowId: 'a6',
+    reason: 'Не работает выключатель',
+    workerId: 'w2',
+    stage: 'tests',
+    expectedRevision: (await api.getRegistry(o1)).revision,
+  });
   await as('w2');
-  await api.startServiceWork({ ...o1, requestId: created.request.id });
+  const created = { request: { id: back.serviceId } };
   const revision = async () => (await api.getRegistry(o1)).revision;
   const session = async (action, rowId = 'a6') =>
     api.changeWorkSession({
@@ -100,15 +100,26 @@ test('негативы: другой наладчик, устаревшая ре
     state.rows.find((row) => row.id === 'a6').checkInProgress = null;
   });
   await session('pause');
-  // Сервис продолжает работу рядом с обычной сборкой, не изменяя её.
+  // Р-131 (общий лимит): активная сборка того же наладчика не даёт продолжить сервис.
   storage.patch((state) => {
     Object.assign(
       state.rows.find((row) => row.id === 'a4'),
-      { paused: false, started: true, kitStatus: 'K3' },
+      { worker: 'w2', paused: false, started: true, kitStatus: 'K3' },
+    );
+  });
+  await assert.rejects(session('resume'), {
+    code: 'BLOCKED',
+    message: 'Сначала завершите или приостановите квартиру 202',
+  });
+  storage.patch((state) => {
+    Object.assign(
+      state.rows.find((row) => row.id === 'a4'),
+      { paused: true, kitStatus: 'K4' },
     );
   });
   const other = storage.state().rows.find((r) => r.id === 'a4');
   await session('resume');
+  // Сервис не меняет приостановленную сборку.
   assert.deepEqual(
     storage.state().rows.find((r) => r.id === 'a4'),
     other,

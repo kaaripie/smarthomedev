@@ -296,45 +296,13 @@ async function scenario(browser, info) {
   await receive.goto('/' + receipt2);
   await expect(button(receive, 'Авторизоваться в PWA (эмуляция)')).toBeVisible();
 
-  // UC-18: открытый сервис блокирует выдачу и получение по уже открытым ссылкам.
-  await row(dev, '302').getByRole('button', { name: 'Открыть', exact: true }).click();
-  const devCard = dev
-    .getByRole('region', { name: 'Квартира 302' })
-    .filter({ has: dev.getByRole('heading', { name: 'Квартира 302' }) });
-  await button(devCard, 'Передать в сервис').click();
-  const serviceForm = dev.getByRole('dialog', {
-    name: 'Передать в сервис · квартира 302',
-    exact: true,
-  });
-  await serviceForm
-    .getByRole('textbox', { name: 'Что нужно сделать (обязательно)', exact: true })
-    .fill('Не работает выключатель в коридоре');
-  await pickSelect(serviceForm, 'Место выполнения работ (обязательно)', 'Квартира');
-  await button(serviceForm, 'Передать в сервис').click();
-  const banner = devCard.getByRole('status', { name: 'Сервис' });
-  await expect(banner).toContainText('Создана');
-  await npState(resident, 'NP-20');
-  await npState(receive, 'NP-20');
-  await expect(receive.getByRole('button', { name: /Авторизоваться|Получить дом/ })).toHaveCount(0);
-  await expect(dialog(manager2).locator('[data-status="suspended_service"]')).toBeVisible();
-  await expect(dialog(manager2)).toContainText('Приостановлено · сервис');
-  await expect(dialog(manager2)).toContainText('Сначала закройте или отзовите сервисное обращение');
-  await expect(button(manager2, 'Перевыпустить')).toHaveCount(0);
-  await shot(manager2, info.outputPath('manager2-service.png'));
-  await shot(resident, info.outputPath('resident-service.png'));
-
-  // Сервис отозван: доступ по тем же ссылкам вернулся без перевыпуска.
-  await button(banner, 'Отозвать заявку').click();
-  await button(dev.getByRole('dialog', { name: /^Отозвать заявку SRV-/ }), 'Отозвать').click();
-  await expect(devCard.getByRole('status', { name: 'Сервис' })).toHaveCount(0);
-  await button(dev, 'Вернуться в реестр').click();
+  // Р-72 при сервисе (пауза приглашения без продления срока) – service.spec.mjs, квартира 303.
   await npState(resident, 'NP-31');
   await expect(dialog(manager2).locator('[data-status="active"]')).toBeVisible();
   await holds(
     async () => (await linkOf(manager2).inputValue()) === link2,
     'ссылка менеджера 2 = link2',
   );
-  await expect(receive.locator('.resident-card')).not.toHaveAttribute('data-state', 'NP-20');
   await button(receive, 'Авторизоваться в PWA (эмуляция)').click();
   await button(receive, 'Получить дом (эмуляция)').click();
   await npState(receive, 'NP-40');

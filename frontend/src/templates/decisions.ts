@@ -5,7 +5,7 @@
 import type { Person, Row } from '../types/domain.ts';
 import type { TemplatesState } from './read-model.ts';
 import { kitBadgeRow } from '../api/kit-badge-row.ts';
-import { activeChange, serviceDecisionWait, approvalWaitText } from '../template-versions.ts';
+import { activeChange } from '../template-versions.ts';
 import {
   isDecisionVersion,
   resolveTemplatesWriteScope,
@@ -58,7 +58,6 @@ export function templateVersionDecisions(
       keepVersion: activeChange(row) ? row.changeWork!.target.version : row.version,
       // Бейдж статуса комплекта как в реестре (KitStatusBadges), а не своя подпись.
       kit: kitBadgeRow(row, view.templates),
-      ...(serviceDecisionWait(row) ? { decisionBlocker: approvalWaitText } : {}),
     }));
   return {
     title: DECISION_TEXTS.title(t.version),

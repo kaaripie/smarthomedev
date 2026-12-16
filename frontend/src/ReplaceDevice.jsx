@@ -18,8 +18,6 @@ export const REPLACE_TEXT = Object.freeze({
 });
 
 export const replaceTitle = (code) => `${REPLACE_TEXT.action} ${code}?`;
-export const dependentsWarning = (code, codes) =>
-  `Вместе с ${code} отвяжутся все его исполнительные устройства: ${codes.join(', ')}. У них сбросятся шаги сборки: привязка, настройки, проверки и маркировка.`;
 
 /**
  * Кнопка «Заменить устройство» любой привязанной позиции. Без замены (replace.blocker) кнопка
@@ -75,7 +73,6 @@ export function ReplaceDeviceDialog({
   id,
   code,
   service,
-  dependents = [],
   note = '',
   confirmText,
   stale,
@@ -105,11 +102,6 @@ export function ReplaceDeviceDialog({
       }
     >
       <BodyS>{REPLACE_TEXT.position}</BodyS>
-      {dependents.length > 0 && (
-        <div className="replace-device-dependents" role="alert" aria-label="Зависимые устройства">
-          <BodyS>{dependentsWarning(code, dependents)}</BodyS>
-        </div>
-      )}
       {note && <BodyS>{note}</BodyS>}
       <BodyS>{service ? REPLACE_TEXT.serviceFinish : REPLACE_TEXT.finish}</BodyS>
       {stale && <NegativeNotice text={REPLACE_TEXT.stale} />}

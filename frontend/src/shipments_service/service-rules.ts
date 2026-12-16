@@ -7,49 +7,34 @@ import type {
   Template,
 } from '../types/domain.ts';
 import { safePointReason } from '../api/pairing-pause.ts';
-// Чистые правила сервисных заявок по отгруженным комплектам (UC-18).
-// Эталон – прототип v8.12: requestServiceBlocker, commitServiceRequest, canDecideService,
-// decideService, withdrawServiceRequest, startServiceWork, serviceCompletionBlocker,
-// commitServiceCompletion, serviceStatusLabel, isOpenService.
+// Чистые правила сервиса отгруженного комплекта (UC-18, Р-131): «Вернуть в работу» К9
+// администратором, РП интегратора или инженером, работа как сборка без «Упаковки»,
+// «Завершить сервис» с комментарием. Заявок, согласования, отклонения и отзыва нет.
 import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
 
 export const SERVICE_TEXT_MAX = 4000;
-export const servicePlaces: readonly string[] = Object.freeze(['Стенд', 'Квартира']);
 export { serviceStatuses, serviceStatusLabel } from './service-status.ts';
 import { serviceStatuses } from './service-status.ts';
-const closedStatuses = ['Закрыто', 'Отозвано', 'Завершена', 'Отклонена', 'Отозвана'];
+const closedStatuses = ['Закрыто', 'Завершена'];
 export const isOpenServiceRequest = (request: Pick<ServiceRequest, 'status'> | null | undefined) =>
   Boolean(request) && !closedStatuses.includes(request!.status);
 
 export const developerRoles: readonly Role[] = Object.freeze(['dev', 'manager']);
 export const sideOf = (role: Role) => (developerRoles.includes(role) ? 'developer' : 'integrator');
-export const originOf = (role: Role) =>
-  sideOf(role) === 'developer' ? 'Застройщик' : 'Интегратор';
 
 export const serviceTexts = Object.freeze({
   noAccess: 'Нет доступа',
   outOfScope: 'Квартира недоступна в вашей области просмотра.',
   createForbidden:
-    'Передать в сервис могут администратор, инженер и РП застройщика или интегратора',
-  noProblem: 'Укажите, что нужно сделать',
-  noPlace: 'Выберите место выполнения работ',
-  created: 'Заявка передана на подтверждение',
-  decisionForbidden: 'Решение по заявке недоступно',
-  noRejectReason: 'Укажите обоснование отклонения',
-  approved: 'Заявка подтверждена',
-  rejected: 'Заявка отклонена',
-  withdrawForbidden: 'Отозвать заявку может только автор до решения',
-  notStartable: 'Начать работу может назначенный наладчик после подтверждения заявки',
-  linkedToUpdate: 'Работы начинаются кнопкой «Начать работу по обновлению».',
+    'Вернуть отгруженный комплект в работу может администратор, РП интегратора или инженер',
+  noProblem: 'Опишите работы',
   unavailable: 'Сервис недоступен',
   noCompletion: 'Опишите выполненные работы',
   completed: 'Сервис завершён, комплект снова готов',
-  statusChanged: 'Статус заявки изменился. Обновите данные.',
+  statusChanged: 'Статус сервиса изменился. Обновите данные.',
   tooLong: `Не длиннее ${SERVICE_TEXT_MAX} символов`,
-  awaitingIntegrator: 'РП или администратор интегратора',
-  awaitingDeveloper: 'РП застройщика',
   legacyOpen:
-    'Сервис отмечен в сохранённых данных до переноса, записи заявки нет: автор, решение и исполнитель неизвестны. Действия по сервису недоступны.',
+    'Сервис отмечен в сохранённых данных до переноса, записи сервиса нет: автор и исполнитель неизвестны. Действия по сервису недоступны.',
 });
 
 // requestServiceBlocker: порядок важен, первая причина побеждает.
@@ -72,8 +57,7 @@ export const completionBlockerTexts = Object.freeze({
   EXTRA_DEVICES: 'Уберите лишние устройства',
 });
 
-export const canCreateServiceRole = (role: Role) =>
-  ['admin', 'rp', 'engineer', 'dev'].includes(role);
+export const canCreateServiceRole = (role: Role) => ['admin', 'rp', 'engineer'].includes(role);
 export const canReadServiceRole = (role: Role) =>
   ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'].includes(role);
 
@@ -93,8 +77,6 @@ export const serviceOpenFor = (row: Row, services: ServiceRequest[] = []) =>
 // Статус контекста работ (row.workCase) для модулей сборки и реестра: «В работе» –
 // общий признак активного сервиса (work-session.activeApartment, assembly_finish).
 const caseStatuses: Record<string, string> = {
-  [serviceStatuses.pending]: 'На подтверждении',
-  [serviceStatuses.approved]: 'Подтверждена',
   [serviceStatuses.started]: 'В работе',
 };
 
@@ -147,7 +129,7 @@ export const serviceOpenInState = (row: Row, state: CabinetState) =>
 // Блокер нового приглашения жителя (resident): открытая заявка или наследие – fail closed.
 export function serviceInviteBlocker(row: Row, state: CabinetState) {
   return serviceOpenFor(row, state.services || [])
-    ? { reason: 'SERVICE_OPEN', message: 'Сначала закройте или отзовите сервисное обращение' }
+    ? { reason: 'SERVICE_OPEN', message: 'Сначала завершите сервис' }
     : null;
 }
 
@@ -197,38 +179,6 @@ export function createServiceBlocker(
 const text = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim());
 
-export function validateServiceRequest({
-  problem,
-  place,
-}: { problem?: unknown; place?: unknown } = {}) {
-  if (!text(problem)) return { field: 'problem', message: serviceTexts.noProblem };
-  if ((problem as string).length > SERVICE_TEXT_MAX)
-    return { field: 'problem', message: serviceTexts.tooLong };
-  if (!servicePlaces.includes(place as string))
-    return { field: 'place', message: serviceTexts.noPlace };
-  return null;
-}
-
-// canDecideService: только «На подтверждении», решает вторая сторона.
-export function canDecideService(request: ServiceRequest | null | undefined, role: Role) {
-  if (!request || request.kind !== 'request' || request.status !== serviceStatuses.pending) {
-    return false;
-  }
-  if (request.origin === 'Застройщик') return ['admin', 'rp'].includes(role);
-  if (request.origin === 'Интегратор') return role === 'dev';
-  return false;
-}
-
-export const awaitingDecisionFrom = (request: ServiceRequest | null | undefined) =>
-  request?.status !== serviceStatuses.pending
-    ? null
-    : request!.origin === 'Застройщик'
-      ? 'integrator'
-      : 'developer';
-
-export const canWithdrawService = (request: ServiceRequest | null | undefined, actorId: string) =>
-  Boolean(request) && request!.status === serviceStatuses.pending && request!.by === actorId;
-
 /** Сессия для проверки роли: основная роль и дополнительные роли сотрудника. */
 type RoleSession = Pick<Session, 'role' | 'actorId'> & { roles?: readonly Role[] };
 
@@ -236,47 +186,6 @@ const hasRole = (session: RoleSession, role: Role) =>
   session.role === role || (Array.isArray(session.roles) && session.roles.includes(role));
 export const assignedWorker = (row: Row, session: RoleSession) =>
   hasRole(session, 'tech') && Boolean(row.worker) && row.worker === session.actorId;
-
-/** Причина отказа startServiceWork: reason, текст и details – какая проверка не прошла. */
-export interface StartServiceBlocker {
-  reason: 'NOT_STARTABLE' | 'LINKED_TO_UPDATE' | 'VERSION_PENDING';
-  message: string;
-  details: {
-    check: 'request' | 'status' | 'worker' | 'safePoint' | 'linkedWork' | 'versionDecision';
-    status?: string | null;
-    workId?: string;
-  };
-}
-
-export function startServiceBlocker(
-  request: ServiceRequest | null | undefined,
-  row: Row,
-  session: RoleSession,
-  context: Pick<CabinetState, 'pairingSearches' | 'templates'>,
-): StartServiceBlocker | null {
-  const notStartable = (check: StartServiceBlocker['details']['check']): StartServiceBlocker => ({
-    reason: 'NOT_STARTABLE',
-    message: serviceTexts.notStartable,
-    details: { check, status: request?.status ?? null },
-  });
-  if (!request) return notStartable('request');
-  if (request.status !== serviceStatuses.approved) return notStartable('status');
-  if (!assignedWorker(row, session)) return notStartable('worker');
-  if (safePointReason(context, row)) return notStartable('safePoint');
-  if (request.workId)
-    return {
-      reason: 'LINKED_TO_UPDATE',
-      message: serviceTexts.linkedToUpdate,
-      details: { check: 'linkedWork', workId: request.workId },
-    };
-  if (safePending(row, context.templates || []))
-    return {
-      reason: 'VERSION_PENDING',
-      message: completionBlockerTexts.VERSION_PENDING,
-      details: { check: 'versionDecision' },
-    };
-  return null;
-}
 
 // Проверки мастера наладки принадлежат assembly_finish/assembly_flow
 // (assemblyCompletionBlocker(row, state) из assembly_finish/completion.ts). Пока она не
@@ -341,4 +250,45 @@ export function validateText(value: unknown, message: string) {
   if (!text(value)) return message;
   if ((value as string).length > SERVICE_TEXT_MAX) return serviceTexts.tooLong;
   return '';
+}
+
+/**
+ * Р-131: «Вернуть в работу» отгруженного комплекта сразу открывает начатый сервис –
+ * запись в state.services «Работы начаты» с инициатором, описанием, этапом и наладчиком.
+ * Мутирует черновик состояния команды; проверки прав и Р-131 – у вызывающего.
+ */
+export function openStartedService(
+  state: CabinetState,
+  row: Row,
+  fields: {
+    by: string;
+    byName: string;
+    problem: string;
+    stage: string;
+    worker: string;
+    at: string;
+  },
+) {
+  const sequence = Number.isSafeInteger(state.serviceSequence) ? state.serviceSequence! + 1 : 101;
+  const item: ServiceRequest = {
+    id: `SRV-${sequence}`,
+    kind: 'request',
+    apt: row.id,
+    status: serviceStatuses.started,
+    origin: 'Интегратор',
+    by: fields.by,
+    byName: fields.byName,
+    at: fields.at,
+    problem: fields.problem,
+    stage: fields.stage,
+    worker: fields.worker,
+    initialWorker: fields.worker,
+    startedAt: fields.at,
+    startedBy: fields.by,
+    managed: false,
+  };
+  state.services = [...(state.services || []), item];
+  state.serviceSequence = sequence;
+  syncServiceMirror(state, row.id);
+  return item;
 }

@@ -32,16 +32,18 @@ import {
   SERVICE_CONTEXT_TEXT,
 } from './service-assembly.ts';
 
+/**
+ * Р-131: у наладчика одна активная квартира – сборка (К3), в том числе возвращённая в работу,
+ * или сервис (К12, Р-131). Пауза (К4, К13) лимит не занимает.
+ */
 export function activeApartment(state: CabinetState, actorId: string, exceptId?: string | null) {
-  const outsideLimit = (row: Row | undefined) => row?.shipped || row?.workCase?.kind === 'service';
-  if (outsideLimit(state.rows.find((row) => row.id === exceptId))) return undefined;
   return state.rows.find((item) => {
-    if (item.id === exceptId || outsideLimit(item)) return false;
+    if (item.id === exceptId) return false;
     return (
       item.worker === actorId &&
       Boolean(
         safePointReason(state, item) ||
-          (item.started && !item.paused && !item.sealed && !item.shipped && !item.resident),
+          (item.started && !item.paused && !item.sealed && !item.resident),
       )
     );
   });
@@ -114,7 +116,9 @@ export function serviceSessionBlocker(
   if (action !== 'work' && safe) return sessionBlockers.safePoint(safe);
   if (action !== 'resume') return row.paused ? sessionBlockers.alreadyPaused() : null;
   if (!row.paused) return sessionBlockers.notPaused();
-  return null;
+  // Р-131 (общий лимит): продолжить сервис нельзя, пока у наладчика другая активная квартира.
+  const occupied = activeApartment(state, actorId, row.id);
+  return occupied ? sessionBlockers.otherApartment(occupied.id, String(occupied.number)) : null;
 }
 
 export function serviceSessionReason(

@@ -7,10 +7,8 @@ import {
   createBlockerTexts,
   developerRoles,
   isOpenServiceRequest,
-  originOf,
   serviceStatusLabel,
   serviceStatuses,
-  sideOf,
 } from './service-rules.ts';
 import type { Role } from '../types/domain.ts';
 
@@ -40,7 +38,6 @@ export const SERVICE_VIEW_KEYS = Object.freeze([
   'legacyServiceOpen',
   'history',
   'actions',
-  'author',
 ]);
 export const SERVICE_REQUEST_KEYS = Object.freeze([
   'id',
@@ -49,36 +46,23 @@ export const SERVICE_REQUEST_KEYS = Object.freeze([
   'apartmentNumber',
   'status',
   'statusLabel',
-  'origin',
   'author',
   'at',
   'problem',
-  'place',
+  'stage',
   'worker',
   'linkedWorkId',
-  'decision',
   'startedAt',
   'completion',
   'completedAt',
-  'withdrawnAt',
   'paused',
-  'awaitingDecisionFrom',
   'allowedActions',
   'blockers',
 ]);
-const ACTIONS = [
-  'approve',
-  'reject',
-  'withdraw',
-  'assignWorker',
-  'start',
-  'complete',
-  'pause',
-  'resume',
-];
-const STATUSES = [...Object.values(serviceStatuses), 'Закрыто', 'Отозвано'];
-const ORIGINS = ['Застройщик', 'Интегратор'];
-const START_REASONS = ['NOT_STARTABLE', 'LINKED_TO_UPDATE', 'VERSION_PENDING'];
+// Р-131: заявок нет – действий подтверждения, отклонения, отзыва и отдельного старта нет.
+const ACTIONS = ['assignWorker', 'complete', 'pause', 'resume'];
+const STATUSES = [...Object.values(serviceStatuses), 'Закрыто'];
+const STAGES = ['heads', 'devices', 'tests'];
 const COMMAND_RESULT_KEYS = ['revision', 'actorId', 'role', 'request', 'message'];
 
 /** Сессия клиента, с которой сверяется ответ. */
@@ -92,7 +76,7 @@ export interface ServiceBlockerDTO {
   message: string;
   details?: Record<string, string | number>;
 }
-/** Сервисное обращение в ответах UC-18 (SERVICE_REQUEST_KEYS + необязательный workTypes). */
+/** Сервис в ответах UC-18 (SERVICE_REQUEST_KEYS). */
 export interface ServiceRequestDTO {
   id: string;
   objectId: string;
@@ -100,23 +84,19 @@ export interface ServiceRequestDTO {
   apartmentNumber: string | number;
   status: string;
   statusLabel: string;
-  origin: 'Застройщик' | 'Интегратор';
   author: ServicePerson | null;
   at: string;
   problem: string;
-  place: string;
+  /** Этап, с которого начат сервис; null – запись до Р-131. */
+  stage: string | null;
   worker: ServicePerson | null;
   linkedWorkId: string | null;
-  decision: { result: string; by: ServicePerson | null; at: string | null; comment: string } | null;
   startedAt: string | null;
   completion: string | null;
   completedAt: string | null;
-  withdrawnAt: string | null;
   paused: boolean;
-  awaitingDecisionFrom: 'integrator' | 'developer' | null;
   allowedActions: string[];
-  blockers: Partial<Record<'start' | 'complete' | 'pause' | 'resume', ServiceBlockerDTO>>;
-  workTypes?: Array<'По шаблону' | 'Сервисные'>;
+  blockers: Partial<Record<'complete' | 'pause' | 'resume', ServiceBlockerDTO>>;
 }
 /** Ответ getApartmentService. */
 export interface ApartmentServiceView {
@@ -130,10 +110,9 @@ export interface ApartmentServiceView {
   open: ServiceRequestDTO | null;
   legacyServiceOpen: boolean;
   history: ServiceRequestDTO[];
-  actions: { requestService: { allowed: boolean; blocker: ServiceBlockerDTO | null } };
-  author: { name: string; side: string; origin: string; decidedBy: string };
+  actions: { returnToService: { allowed: boolean; blocker: ServiceBlockerDTO | null } };
 }
-/** Ответ команд сервиса (create/approve/reject/withdraw/assign/start/complete/pause/resume). */
+/** Ответ команд сервиса (assign/complete/pause/resume). */
 export interface ServiceCommandResult {
   revision: number;
   actorId: string;
@@ -157,35 +136,14 @@ function blocker(value: unknown, reasons: string[], details: string[] = []) {
   );
 }
 
-function decision(value: unknown) {
-  if (value === null) return true;
-  return (
-    exactKeys(value, ['result', 'by', 'at', 'comment']) &&
-    text(value.result) &&
-    person(value.by) &&
-    textOrNull(value.at) &&
-    typeof value.comment === 'string'
-  );
-}
-
 // Права на действие считаются от роли/личности сессии, а не от ответа сервера.
 function actionAllowedFor(action: string, item: ServiceRequestDTO, session: ContractSession) {
   const role = session.role as Role;
   const external = developerRoles.includes(role);
   const ownWorker = !external && item.worker?.id === session.actorId;
   switch (action) {
-    case 'approve':
-    case 'reject':
-      return (
-        item.status === serviceStatuses.pending &&
-        (item.origin === 'Застройщик' ? ['admin', 'rp'].includes(role) : session.role === 'dev')
-      );
-    case 'withdraw':
-      return item.status === serviceStatuses.pending && item.author?.id === session.actorId;
     case 'assignWorker':
       return ['engineer', 'rp', 'admin'].includes(role);
-    case 'start':
-      return item.status === serviceStatuses.approved && ownWorker && item.linkedWorkId === null;
     case 'complete':
       return item.status === serviceStatuses.started && ownWorker;
     case 'pause':
@@ -205,24 +163,9 @@ export function serviceRequestMatches(
   expected: { objectId?: unknown; apartmentId?: unknown; apartmentNumber?: unknown },
   session: ContractSession,
 ) {
-  if (
-    !exactKeys(
-      value,
-      value && Object.hasOwn(value, 'workTypes')
-        ? [...SERVICE_REQUEST_KEYS, 'workTypes']
-        : SERVICE_REQUEST_KEYS,
-    )
-  )
-    return false;
+  if (!exactKeys(value, SERVICE_REQUEST_KEYS)) return false;
   // Ключи совпали; типы полей проверяются ниже, до использования.
   const item = value as unknown as ServiceRequestDTO;
-  if (
-    item.workTypes !== undefined &&
-    (!Array.isArray(item.workTypes) ||
-      !item.workTypes.length ||
-      item.workTypes.some((t) => !['По шаблону', 'Сервисные'].includes(t)))
-  )
-    return false;
   if (
     !text(item.id) ||
     item.objectId !== expected.objectId ||
@@ -232,29 +175,20 @@ export function serviceRequestMatches(
     !number(item.apartmentNumber) ||
     !STATUSES.includes(item.status) ||
     item.statusLabel !== serviceStatusLabel(item.status, item.paused) ||
-    !ORIGINS.includes(item.origin) ||
     !person(item.author) ||
     !text(item.at) ||
     typeof item.problem !== 'string' ||
-    typeof item.place !== 'string' ||
+    (item.stage !== null && !STAGES.includes(item.stage)) ||
     !person(item.worker) ||
     !textOrNull(item.linkedWorkId) ||
-    !decision(item.decision) ||
     !textOrNull(item.startedAt) ||
     !textOrNull(item.completion) ||
     !textOrNull(item.completedAt) ||
-    !textOrNull(item.withdrawnAt) ||
     typeof item.paused !== 'boolean' ||
     (item.paused && item.status !== serviceStatuses.started) ||
-    item.awaitingDecisionFrom !==
-      (item.status !== serviceStatuses.pending
-        ? null
-        : item.origin === 'Застройщик'
-          ? 'integrator'
-          : 'developer') ||
     !Array.isArray(item.allowedActions) ||
     new Set(item.allowedActions).size !== item.allowedActions.length ||
-    !keysWithin(item.blockers, ['start', 'complete', 'pause', 'resume'])
+    !keysWithin(item.blockers, ['complete', 'pause', 'resume'])
   ) {
     return false;
   }
@@ -263,16 +197,11 @@ export function serviceRequestMatches(
   if (
     item.allowedActions.some(
       (action) => !ACTIONS.includes(action) || !actionAllowedFor(action, item, session),
-    ) ||
-    item.allowedActions.includes('approve') !== item.allowedActions.includes('reject')
+    )
   ) {
     return false;
   }
-  const { start, complete, pause, resume } = item.blockers;
-  if (start !== undefined) {
-    if (!item.allowedActions.includes('start')) return false;
-    if (!blocker(start, START_REASONS)) return false;
-  }
+  const { complete, pause, resume } = item.blockers;
   if (complete !== undefined) {
     if (!item.allowedActions.includes('complete')) return false;
     if (!blocker(complete, Object.keys(completionBlockerTexts))) return false;
@@ -336,13 +265,13 @@ export function serviceViewMatches(
   const ids = [body.open, ...body.history].filter(Boolean).map((item) => item!.id);
   if (new Set(ids).size !== ids.length) return false;
   const actions = body.actions;
-  if (!exactKeys(actions, ['requestService'])) return false;
-  const request = actions.requestService;
+  if (!exactKeys(actions, ['returnToService'])) return false;
+  const request = actions.returnToService;
   if (!exactKeys(request, ['allowed', 'blocker']) || typeof request.allowed !== 'boolean')
     return false;
   if (request.allowed) {
-    if (request.blocker !== null || !['admin', 'rp', 'dev', 'engineer'].includes(role))
-      return false;
+    // Р-131: начать сервис («Вернуть в работу» К9) может только интегратор.
+    if (request.blocker !== null || !['admin', 'rp', 'engineer'].includes(role)) return false;
     if (body.open !== null || body.legacyServiceOpen || !body.shipped) return false;
   } else if (
     !exactKeys(request.blocker, ['reason', 'message']) ||
@@ -350,14 +279,7 @@ export function serviceViewMatches(
   ) {
     return false;
   }
-  const author = body.author;
-  return (
-    exactKeys(author, ['name', 'side', 'origin', 'decidedBy']) &&
-    text(author.name) &&
-    author.side === sideOf(role) &&
-    author.origin === originOf(role) &&
-    text(author.decidedBy)
-  );
+  return true;
 }
 
 /** Команды сервиса: {revision, request, message}; заявка — та, о которой просили, в объекте запроса. */
@@ -372,10 +294,6 @@ export function serviceCommandMatches(
   if (!record(session) || !text(session.actorId)) return false;
   if (body.actorId !== session.actorId || body.role !== session.role) return false;
   if (typeof body.message !== 'string' || !text(payload?.objectId)) return false;
-  const expected =
-    name === 'createServiceRequest'
-      ? { objectId: payload!.objectId, apartmentId: payload!.apartmentId }
-      : { objectId: payload!.objectId };
-  if (!serviceRequestMatches(body.request, expected, session)) return false;
-  return name === 'createServiceRequest' || body.request.id === payload!.requestId;
+  if (!serviceRequestMatches(body.request, { objectId: payload!.objectId }, session)) return false;
+  return body.request.id === payload!.requestId;
 }

@@ -8,7 +8,7 @@ import {
   installerStructure,
 } from './structure/structure-model.ts';
 
-export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
+export function StagePicker({ index, openKey, confirmed, notes, busy, onSelect }) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width:620px)');
@@ -50,11 +50,13 @@ export function StagePicker({ index, openKey, confirmed, busy, onSelect }) {
         <span className="installer-tab-caption">
           <span>{stage.title}</span>
           <small id={'stage-status-' + stage.key}>
-            {confirmed[i]
-              ? 'Подтверждено'
-              : stage.key === openKey
-                ? 'Текущий шаг'
-                : 'Не подтверждено'}
+            {notes?.[stage.key]
+              ? notes[stage.key]
+              : confirmed[i]
+                ? 'Подтверждено'
+                : stage.key === openKey
+                  ? 'Текущий шаг'
+                  : 'Не подтверждено'}
           </small>
         </span>
       </Button>

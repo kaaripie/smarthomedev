@@ -104,19 +104,19 @@ test('демо-команды атомарно дополняют архив, з
   const before = data.get(key);
   await api.getWorkArchive(input);
   assert.equal(data.get(key), before);
-  const created = await api.createServiceRequest({
-    objectId: 'o1',
-    apartmentId: 'a6',
-    problem: 'Проверить',
-    place: 'Стенд',
+  // Р-131: сервис начинается «Вернуть в работу» К9; итог в «Работах» один – «Выполнена».
+  const back = await api.returnToWork({
+    ...input,
+    reason: 'Проверить',
+    workerId: 'w2',
+    stage: 'tests',
+    expectedRevision: (await api.getRegistry({ objectId: 'o1' })).revision,
   });
-  const record = () =>
-    JSON.parse(data.get(key)).workArchive.filter((x) => x.id === created.request.id);
+  const record = () => JSON.parse(data.get(key)).workArchive.filter((x) => x.id === back.serviceId);
   assert.equal(record().length, 1);
-  assert.equal(record()[0].outcome, 'Открыта');
-  await api.withdrawServiceRequest({ objectId: 'o1', requestId: created.request.id });
-  assert.equal(record().length, 1);
-  assert.equal(record()[0].outcome, 'Отозвана');
+  assert.deepEqual([record()[0].outcome, record()[0].status], ['Открыта', 'В работе']);
+  for (const column of ['place', 'decision', 'types'])
+    assert.equal(Object.hasOwn(record()[0], column), false, column);
   await api.switchDemoAccount({ actorId: 'dev' });
   assert.ok((await api.getWorkArchive(input)).records.every((r) => r.mode === 'Сервис'));
   await api.switchDemoAccount({ actorId: 'w1' });
@@ -126,42 +126,43 @@ test('статус работы: открыта только «Открыта»,
   const records = collectWorkRecords(make());
   const byId = Object.fromEntries(records.map((r) => [r.id, r]));
   assert.equal(isWorkClosed(byId['SRV-103']), false);
-  for (const id of ['SRV-101', 'SRV-102']) assert.equal(isWorkClosed(byId[id]), true);
+  assert.equal(isWorkClosed(byId['SRV-101']), true);
+  // Р-131: заявок, отклонения и отзыва нет – в сиде их записей нет.
+  assert.equal(byId['SRV-102'], undefined);
   assert.equal(
     byId['SRV-101'].workList,
     'Сценарий перенастроен, связанные проверки пройдены повторно.',
   );
-  assert.equal(byId['SRV-101'].place, 'Стенд');
+  assert.equal(Object.hasOwn(byId['SRV-101'], 'place'), false);
   for (const [key, label] of Object.entries({
     mode: 'Тип',
     status: 'Статус',
     outcome: 'Итог',
     basis: 'Основание',
-    place: 'Место проведения',
     workList: 'Фактический объём',
   }))
     assert.equal(workColumns[key], label);
+  for (const key of ['place', 'decision', 'types'])
+    assert.equal(Object.hasOwn(workColumns, key), false);
 });
 test('статус работы – как в карточке, без нормализации; закрытая запись хранит свой статус', () => {
   const s = freshCabinetState();
   const byId = () => Object.fromEntries(collectWorkRecords(s).map((r) => [r.id, r]));
   let records = byId();
+  // Статусы как у сборки (Р-131): «В работе» / «Приостановлен»; сид 501 – на паузе.
   assert.deepEqual(
-    ['SRV-101', 'SRV-102', 'SRV-103'].map((id) => [records[id].status, records[id].outcome]),
+    ['SRV-101', 'SRV-103'].map((id) => [records[id].status, records[id].outcome]),
     [
       ['Завершена', 'Выполнена'],
-      ['Отклонена', 'Отклонена'],
-      ['Исполняется', 'Открыта'],
+      ['Приостановлен', 'Открыта'],
     ],
   );
-  assert.equal(records['SRV-103'].started, '2026-11-26T07:40:00.000Z');
   assert.equal(records['SRV-103'].finished, '');
   const a9 = s.rows.find((r) => r.id === 'a9');
-  a9.paused = true;
-  assert.equal(byId()['SRV-103'].status, 'Пауза');
   a9.paused = false;
+  assert.equal(byId()['SRV-103'].status, 'В работе');
   assert.deepEqual(
-    filterWorkRecords(collectWorkRecords(s), { status: 'Исполняется' }).map((r) => r.id),
+    filterWorkRecords(collectWorkRecords(s), { status: 'В работе' }).map((r) => r.id),
     ['SRV-103'],
   );
   // Запись, сохранённая до столбца «Статус»: статус из эпизода или из итога, факты не меняются.

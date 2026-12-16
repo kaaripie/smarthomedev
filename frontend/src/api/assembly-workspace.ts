@@ -39,7 +39,7 @@ import { serviceAssemblyContext } from './service-assembly.ts';
 import { canEditApartmentParams } from '../registry/apartment-params.ts';
 import { canDeleteApartment } from '../registry/apartment-delete.ts';
 import { side, workerAssignCapable } from '../users_object/rules.ts';
-import { RETURN_ROLES, returnable } from '../returns/return-to-work.ts';
+import { RETURN_ROLES, returnMode, returnNotice } from '../returns/return-to-work.ts';
 import { startBlocker } from '../change_work/rules.ts';
 import { hasWorkReason, sessionBlockers } from './session-blockers.ts';
 import type { SessionBlocker } from './session-blockers.ts';
@@ -222,9 +222,10 @@ function buildWorkspace(
     events: frozen ? archive.events : [],
     history: frozen ? saved?.productionHistory || [] : [],
     responsible: frozen ? archive.responsible || '' : '',
-    // Р-130: «Вернуть в работу» – К5 до отгрузки, администратор, РП интегратора, инженер.
+    // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); администратор, РП
+    // интегратора, инженер.
     returnPanel:
-      returnable(row) &&
+      Boolean(returnMode(state, row)) &&
       Boolean(
         person?.active &&
           side(person) === 'integrator' &&
@@ -235,6 +236,8 @@ function buildWorkspace(
       const card = cardBlocker(state, row, session, { frozen: Boolean(frozen), service });
       return { resumeBlocker: card.blocker, resumeBlockerAction: card.action };
     })(),
+    // Уведомление о возврате – только назначенному наладчику (ответ по Р-130/Р-131).
+    returnNotice: role === 'tech' && actorId === row.worker ? returnNotice(row) : null,
     workBasis: row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
     photos: [],
     accessNote: '',
@@ -328,15 +331,15 @@ function buildWorkspace(
   const facts = workspaceFacts(state, row);
   dto.checks = facts.checks;
   dto.packing = facts.packing;
-  // «Заменить устройство»: у каждой привязанной позиции — зависимые коды и причина недоступности
-  // для этого зрителя (любая роль видит, почему кнопка неактивна).
+  // «Заменить устройство»: у каждой привязанной позиции — привязанные подчинённые (у головного они
+  // блокируют замену, Р-132) и причина недоступности для этого зрителя.
   dto.positions = workspacePositions(row, definition).map((p) => ({
     ...p,
     ...policy(),
     replace: row.bound?.[p.code]
       ? {
           dependents: p.head ? replaceDependents(state, row, p.code) : [],
-          blocker: replaceBlocker(state, row, session, { head: p.head }),
+          blocker: replaceBlocker(state, row, session, { head: p.head, code: p.code }),
         }
       : null,
   }));

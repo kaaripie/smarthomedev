@@ -61,6 +61,7 @@ const blockerCodes = [
   'SHIPPED_NO_SERVICE',
   'RESIDENT',
   'REPLACE_UNAVAILABLE',
+  'HEAD_HAS_DEPENDENTS',
 ];
 const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
 const resolverAction: Test = (v) =>
@@ -216,6 +217,13 @@ const envelope = shape({
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
   resumeBlocker: (v) => v === null || blocker(v),
   resumeBlockerAction: (v) => v === null || v === 'start' || v === 'resume',
+  returnNotice: (v) =>
+    v === null ||
+    shape({
+      kind: (k) => k === 'assembly' || k === 'service',
+      reason: string,
+      stage: string,
+    })(v),
   workBasis: array(
     shape({
       kind: (v) => v === 'change',
