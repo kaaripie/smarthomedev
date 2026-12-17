@@ -116,7 +116,6 @@
 | `previewTemplatePublish` | `POST /queries/template-publish-preview` | `objectId, templateId` | revision, ok, title, errors, report, reasonLabel, reasonMaxLength, notice, submit | engineer |
 | `publishTemplate` | `POST /commands/publish-template` | `objectId, expectedRevision, templateId, reason` | revision, templateId, version, updatedIds, message | engineer |
 | `getTemplateVersionReport` | `POST /queries/template-version-report` | `objectId, templateId, draft` | revision, title, heading, columns, rows, empty, reason | admin, rp, engineer |
-| `getTemplateVersionDecisions` | `POST /queries/template-version-decisions` | `objectId, templateId` | revision, title, templateId, version, intro, rows | engineer |
 | `previewTemplateImport` | `POST /queries/template-import-preview` | `objectId, files` | title, intro, notice, submit, items, revision | engineer |
 | `commitTemplateImport` | `POST /commands/commit-template-import` | `objectId, expectedRevision, files, selected` | revision, created, message | engineer |
 | `getTemplateAppliedApartments` | `POST /queries/template-applied-apartments` | `objectId, templateId` | templateId, title, intro, columns, rows, revision | admin, rp, engineer |

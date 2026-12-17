@@ -151,7 +151,8 @@ test('лист «Об отчёте» и состав без фильтров', (
     ['Сервис', 'Отдельный признак статуса комплекта; не меняет статус отгрузки.'],
   ]); // prettier-ignore
   assert.deepEqual(report.sheets[0].textColumns, [3, 4, 6]);
-  assert.equal(report.sheets[0].widths.length, 22);
+  assert.equal(report.sheets[0].widths.length, REPORT_COLUMNS.length);
+  assert.equal(REPORT_COLUMNS.length, 24);
 });
 
 test('пустой список и итоговый файл xlsx', () => {

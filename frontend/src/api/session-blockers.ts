@@ -133,7 +133,7 @@ export const sessionBlockers = {
   otherApartment: (rowId: string, number: string): SessionBlocker => ({
     code: 'OTHER_ACTIVE_APARTMENT',
     message: `Сначала завершите или приостановите квартиру ${number}`,
-    resolver: resolver(`наладчик: приостановите или завершите квартиру ${number}`, ['tech'], {
+    resolver: resolver('наладчик', ['tech'], {
       kind: 'openApartment',
       rowId,
       number,

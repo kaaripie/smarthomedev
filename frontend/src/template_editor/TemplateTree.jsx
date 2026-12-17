@@ -3,7 +3,7 @@ import { Button } from '@salutejs/sdds-serv';
 import { ApartmentStructure } from '../structure/ApartmentStructure.jsx';
 import { editorCounters, editorStructure } from '../structure/structure-model.ts';
 
-/** Структура квартиры редактора шаблона: все комнаты, «＋ Комната / Устройство / Группа», настройки комнат. */
+/** Структура квартиры редактора шаблона: все комнаты, «＋ Комната / Устройство / Группа», настройки комнат (в режиме «Только чтение» действий нет). */
 export function TemplateTree({
   cat,
   draft,
@@ -22,7 +22,7 @@ export function TemplateTree({
       rooms={editorStructure(cat, draft, selected)}
       footer={editorCounters(cat, draft)}
       selection="current"
-      roomAction={{ label: readOnly ? 'Сведения о комнате' : 'Настроить комнату', onOpen: onRoom }}
+      roomAction={readOnly ? null : { label: 'Настроить комнату', onOpen: onRoom }}
       toolbar={
         readOnly ? null : (
           <>

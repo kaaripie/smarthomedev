@@ -49,8 +49,9 @@ export const REPORT_COLUMNS = Object.freeze([
   'Физических приборов',
   'Логических устройств',
 ]);
+/** Ширина столбца на каждую колонку REPORT_COLUMNS (по порядку). */
 export const REPORT_WIDTHS = Object.freeze([
-  27, 15, 32, 20, 14, 12, 12, 24, 12, 22, 27, 17, 24, 45, 26, 22, 20, 26, 18, 40, 18, 42,
+  27, 15, 32, 20, 14, 12, 24, 12, 22, 27, 17, 24, 16, 26, 22, 20, 26, 22, 18, 40, 18, 42, 20, 20,
 ]);
 export const REPORT_TEXT_COLUMNS = Object.freeze([3, 4, 6]);
 const SCOPE =

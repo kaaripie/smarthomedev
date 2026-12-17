@@ -48,7 +48,6 @@ test('маршруты HTTP: один маршрут на операцию, чт
     'listTemplateFamilies',
     'previewTemplatePublish',
     'getTemplateVersionReport',
-    'getTemplateVersionDecisions',
     'previewTemplateImport',
     'getTemplateAppliedApartments',
   ];
