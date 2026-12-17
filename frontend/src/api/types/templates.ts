@@ -35,7 +35,7 @@ export interface TemplateVersionItem {
   appliedCount: number;
   positionsCount: number;
   scenariosCount: number;
-  /** open, report, decisions, delete, export, showApplied. */
+  /** open, report, delete (только черновик), export, showApplied. */
   allowedActions: string[];
   blockers: Record<string, TemplateBlocker>;
 }

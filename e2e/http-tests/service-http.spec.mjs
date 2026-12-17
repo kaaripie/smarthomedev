@@ -57,7 +57,7 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
     await button(sure, 'Вернуть в работу').click();
     return form;
   };
-  // Р-131: у Наладчика 1 активна сборка 201 – отказ без записи.
+  // Р-19: у Наладчика 1 активна сборка 201 – отказ без записи.
   const before = await standState(page.request);
   const form = await open('Наладчик 1');
   await expect(

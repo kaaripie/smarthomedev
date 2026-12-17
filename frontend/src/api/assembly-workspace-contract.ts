@@ -38,16 +38,13 @@ const blockerCodes = [
   'UNKNOWN_ACTION',
   'SERVICE_CONTEXT',
   'KIT_FINISHED',
-  'CHANGE_CONTEXT',
   'NOT_STARTED',
   'INVALID_STATE',
   'SAFE_POINT',
   'ALREADY_PAUSED',
   'NOT_PAUSED',
   'NO_PUBLISHED_TEMPLATE',
-  'TEMPLATE_DECISION_REQUIRED',
   'OTHER_ACTIVE_APARTMENT',
-  'WORK_REASON_REQUIRED',
   'WORK_PAUSED',
   'SHIPPED_NO_SERVICE',
   'RESIDENT',
@@ -58,7 +55,6 @@ const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
 const resolverAction: Test = (v) =>
   v === null ||
   shape({ kind: (k) => k === 'assignWorker' })(v) ||
-  shape({ kind: (k) => k === 'templateDecision', version: Number.isSafeInteger })(v) ||
   shape({ kind: (k) => k === 'openApartment', rowId: string, number: string })(v);
 const blocker = shape({
   code: (v) => blockerCodes.includes(v as string),
@@ -214,16 +210,6 @@ const envelope = shape({
       reason: string,
       stage: string,
     })(v),
-  workBasis: array(
-    shape({
-      kind: (v) => v === 'change',
-      id: string,
-      title: string,
-      reason: (v) => typeof v === 'string',
-      author: string,
-      at: string,
-    }),
-  ),
   nodes: array(
     shape({
       code: string,

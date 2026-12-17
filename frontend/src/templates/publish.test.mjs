@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTemplateMethods } from './application-methods.ts';
 import { PUBLISH_TEXTS } from './publish.ts';
-import { DECISION_TEXTS } from './decisions.ts';
 import { changeWorkCategories, configDiff, REPORT_TEXTS } from './report.ts';
 import { createTemplateEditorMethods } from '../template_editor/application-methods.ts';
 import { createTemplateEditorApplicationClient } from '../template_editor/application-methods.ts';
@@ -96,6 +95,8 @@ test('выпуск v1: «Проверьте шаблон» без головы, 
   await assert.rejects(app.previewTemplatePublish({ ...admin, templateId: v1 }), (error) =>
     ['FORBIDDEN'].includes(error.code),
   );
+  // Р-133: редактор держит блокировку черновика, публикация её снимает.
+  assert.equal(box.state.templateLocks[v1].by, 'u-eng');
   const done = await app.publishTemplate({
     ...engineer,
     templateId: v1,
@@ -105,6 +106,7 @@ test('выпуск v1: «Проверьте шаблон» без головы, 
   assert.equal(done.message, 'Версия опубликована. Автоматически обновлено: 0');
   const t = box.state.templates.find((item) => item.id === v1);
   assert.equal(t.published, true);
+  assert.equal(box.state.templateLocks[v1], undefined);
   assert.equal(t.reason, 'Первый выпуск');
   assert.equal(t.publishedBy, 'u-eng');
   assert.equal(t.publishedByName, 'Инженер Демо');
@@ -216,15 +218,13 @@ test('автообновление при выпуске: матрица усл�
     physicalIdentities: { H1: { serial: 'S-1' } },
     ...extra,
   });
-  // Обновляются: hasBegun=false, нет открытого сервиса и активного изменения.
+  // Обновляются: hasBegun=false, нет открытого сервиса (Р-133: К1–К2 идут за новой версией).
   const updated = {
     'q-free': {},
     'q-paused-only': { paused: true },
     'q-pending-only': { pending: true },
     'q-closed-service': {},
     'q-foreign-service': {},
-    'q-closed-change': { changeWork: { id: 'W1', kind: 'update', status: 'Завершена' } },
-    'q-canceled-change': { changeWork: { id: 'W2', kind: 'update', status: 'Отменена' } },
     'q-closed-case': { workCase: { id: 'wc-W3', kind: 'service', status: 'Завершена' } },
   };
   // Не обновляются: глубокое состояние строки не меняется.
@@ -238,7 +238,6 @@ test('автообновление при выпуске: матрица усл�
     'q-open-service': {},
     'q-previous-service': { service: { id: 'old', status: 'Закрыто' } },
     'q-service-flag': { service: true },
-    'q-active-change': { changeWork: { id: 'W4', kind: 'update', status: 'Назначена' } },
     'q-open-case': { workCase: { id: 'wc-W5', kind: 'service', status: 'На подтверждении' } },
     'q-other-object': { obj: 'o2' },
     'q-other-family': { snapshot: { ...structuredClone(published), family: 'other' } },
@@ -289,7 +288,7 @@ test('автообновление при выпуске: матрица усл�
   });
   assert.deepEqual([...done.updatedIds].sort(), Object.keys(updated).sort());
   assert.ok(
-    JSON.stringify(box.state.audit).includes('автоматически обновлено неначатых квартир: 8'),
+    JSON.stringify(box.state.audit).includes('автоматически обновлено неначатых квартир: 6'),
   );
   const template = box.state.templates.find((item) => item.id === v2);
   for (const id of Object.keys(updated)) {
@@ -335,35 +334,4 @@ test('configDiff: типы изменений и категории работ �
   );
   assert.deepEqual(changeWorkCategories({ type: 'Описание' }), ['Без вмешательства наладчика']);
   assert.deepEqual(changeWorkCategories({ type: '?' }), ['Проверка изменений инженером']);
-});
-
-test('«Решения по квартирам»: только начатые квартиры, решения общей модели скрывают строку', async () => {
-  const { box, app } = api();
-  await assert.rejects(app.getTemplateVersionDecisions({ ...admin, templateId: 'tA2' }), (error) =>
-    ['FORBIDDEN'].includes(error.code),
-  );
-  await assert.rejects(
-    app.getTemplateVersionDecisions({ ...engineer, templateId: 'tA1' }),
-    (error) => error.code === 'NOT_FOUND',
-  );
-  const before = await app.getTemplateVersionDecisions({ ...engineer, templateId: 'tA2' });
-  assert.equal(before.title, 'Решения по квартирам · v2');
-  assert.equal(before.intro, DECISION_TEXTS.intro);
-  const ids = before.rows.map((row) => row.id);
-  assert.ok(ids.length > 0);
-  assert.ok(!ids.includes('a06'), 'оставленная с обоснованием не показывается');
-  const target = before.rows[0];
-  assert.equal(target.keepVersion, 1);
-  // Состояние – бейдж комплекта как в реестре, без своей подписи.
-  assert.equal('state' in target, false);
-  assert.equal(typeof target.kit.kitLabel, 'string');
-  // Запись decideTemplateVersion (template-versions.decideVersion): { family, version, choice, reason }.
-  box.state.rows.find((row) => row.id === target.id).versionDecisions = [
-    { family: 'fA', version: 2, choice: 'keep', reason: 'Согласовано' },
-  ];
-  const after = await app.getTemplateVersionDecisions({ ...engineer, templateId: 'tA2' });
-  assert.deepEqual(
-    after.rows.map((row) => row.id),
-    ids.filter((id) => id !== target.id),
-  );
 });

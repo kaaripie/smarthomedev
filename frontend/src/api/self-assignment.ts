@@ -2,7 +2,7 @@ import type { Row, StoreDeps, Template } from '../types/domain.ts';
 import { safePointReason } from './pairing-pause.ts';
 import { workers } from '../domain.ts';
 import { objectTechnicians } from './object-technicians.ts';
-import { activeChange, configuration } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 
 export function selfAssignmentReason(
   row: Row | undefined,
@@ -16,9 +16,7 @@ export function selfAssignmentReason(
   if (row.shipped) return 'После отгрузки назначение выполняется через сервис';
   if (row.worker) return 'Квартира уже назначена исполнителю';
   if (row.sealed) return 'Комплект уже собран';
-  if (row.service || row.workCase || activeChange(row)) {
-    return 'Исполнитель назначается в контексте сервиса или изменения';
-  }
+  if (row.service || row.workCase) return 'Исполнитель назначается в контексте сервиса';
   if (safePointReason(null, row)) return safePointReason(null, row);
   if (row.started || row.paused) return 'Начатую квартиру передаёт уполномоченный сотрудник';
   if (!configuration(row, catalog)) return 'Сначала назначьте опубликованный шаблон';

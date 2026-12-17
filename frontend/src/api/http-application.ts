@@ -23,7 +23,6 @@ import {
 import { serviceRequestRoutes } from '../shipments_service/service-routes.ts';
 import { staffInvitationResponseMatches } from './staff-invitation-contract.ts';
 import { residentInvitationRoutes } from '../resident/routes.ts';
-import { changeWorkRoutes } from '../change_work/routes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   (value && typeof value === 'object' && !Array.isArray(value)) as boolean;
@@ -43,11 +42,8 @@ export const applicationRoutes = Object.freeze({
   ...templateEditorApplicationRoutes,
   ...headBindingRoutes,
   ...residentInvitationRoutes,
-  ...changeWorkRoutes,
   previewAssignment: '/previews/assignment',
-  previewTemplateVersionDecision: '/previews/template-version',
   assign: '/commands/assign',
-  decideTemplateVersion: '/commands/decide-template-version',
   takeAvailableApartment: '/commands/take-apartment',
   startAssembly: '/commands/start-assembly',
   changeWorkSession: '/commands/change-work-session',
@@ -125,31 +121,6 @@ function entities(value: unknown) {
   );
 }
 
-// rows[].layoutNotices (proto layoutNoticeHTML): необязательно; застройщику – всегда пусто.
-function validLayoutNotices(row: Row, role: Role) {
-  const list = row.layoutNotices;
-  if (list === undefined) return true;
-  if (!Array.isArray(list)) return false;
-  if (['dev', 'manager'].includes(role) && list.length) return false;
-  return list.every(
-    (item) =>
-      record(item) &&
-      item.rowId === row.id &&
-      text(item.title) &&
-      typeof item.text === 'string' &&
-      (item.kind === 'pending'
-        ? item.action === undefined && Boolean(row.sealed || row.shipped)
-        : item.kind === 'updated' &&
-          text(item.action) &&
-          text(item.at) &&
-          !Number.isNaN(Date.parse(item.at)) &&
-          Array.isArray(item.summary) &&
-          item.summary.every((line) => typeof line === 'string') &&
-          !row.sealed &&
-          !row.shipped),
-  );
-}
-
 export function validateRegistry(
   value: unknown,
   session: Pick<Session, 'actorId' | 'role' | 'roles'>,
@@ -179,10 +150,7 @@ export function validateRegistry(
     (rights.apartments !== undefined && typeof rights.apartments !== 'boolean') ||
     // Флаг реестра не подменяет инженерную роль подтверждённой сессии.
     (rights.apartments === true && !engineer) ||
-    // Решение инженера по версии: необязательный boolean (нет флага — только чтение).
-    (rights.versionDecision !== undefined && typeof rights.versionDecision !== 'boolean') ||
-    (['dev', 'manager'].includes(session.role) &&
-      (rights.versionDecision === true || rights.template === true)) ||
+    (['dev', 'manager'].includes(session.role) && rights.template === true) ||
     // «Параметры квартиры»: необязательный boolean. true — только вместе с правом инженера
     // (capabilities.apartments), никогда застройщику и никогда квартире у жителя.
     body.rows.some(
@@ -284,7 +252,6 @@ export function validateRegistry(
     }
   }
   for (const row of body.rows) {
-    if (!validLayoutNotices(row, session.role)) throw contractError();
     // Токены команд сборки (uiTokens) нужны только рабочей строке интегратора; внешнему
     // реестру и строке «У жителя» они не положены (registry-row-contract).
     if (registryRowFields(row, { external })) continue;

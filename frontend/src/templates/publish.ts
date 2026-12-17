@@ -17,6 +17,7 @@ import { stripEmptyPinNotes } from '../template_editor/draft-model.ts';
 import { templateEditorScenarioHooks } from '../scenarios/v8_12.ts';
 import { assignUnstarted, configuration, mayAutoUpdate } from '../template-versions.ts';
 import { audit, stampModified } from './commands.ts';
+import { dropLock } from '../template_editor/editor-lock.ts';
 import { codeIssues, configDiff, previousVersion, REPORT_TEXTS, reportRows } from './report.ts';
 import { resolveTemplatesScope, resolveTemplatesWriteScope, TemplatesError } from './read-model.ts';
 
@@ -133,7 +134,6 @@ export function publishTemplate(view: View, ctx: Ctx, input: TemplateVersionInpu
   const next = copy(t);
   stripEmptyPinNotes(next);
   next.published = true;
-  delete next.layoutBehind;
   next.reason = why;
   if (next.version > 1) next.changeReport = configDiff(cat(), baseOf(view, next), next);
   else delete next.changeReport;
@@ -145,6 +145,8 @@ export function publishTemplate(view: View, ctx: Ctx, input: TemplateVersionInpu
   });
   stampModified(view, next, ctx, at);
   view.templates[view.templates.indexOf(t)] = next;
+  // Р-133: публикация снимает блокировку редактора черновика.
+  dropLock(view, t.id);
   // registerCodes: коды выпущенной версии закрепляются за позициями семейства.
   // templatesView задаёт codeLedger (state.codeLedger ||= {}).
   const ledger = view.codeLedger!;

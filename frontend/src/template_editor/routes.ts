@@ -3,6 +3,6 @@ export const templateEditorApplicationRoutes = Object.freeze({
   getTemplateEditor: '/queries/template-editor',
   reserveTemplatePositionCode: '/commands/reserve-template-position-code',
   saveTemplateDraft: '/commands/save-template-draft',
-  previewLayoutRevision: '/queries/template-layout-revision-preview',
-  publishLayoutRevision: '/commands/publish-layout-revision',
+  openTemplateEditor: '/commands/open-template-editor',
+  releaseTemplateEditor: '/commands/release-template-editor',
 });

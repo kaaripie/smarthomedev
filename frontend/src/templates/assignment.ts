@@ -50,11 +50,15 @@ export function withAssignedTemplate(row: Row, target: Template): Row {
   };
 }
 
-/** Клиент: варианты выпадающего списка из registry.templates (сервер уже отфильтровал объект). */
+/**
+ * Клиент: варианты выпадающего списка из registry.templates (сервер уже отфильтровал объект).
+ * Р-133: назначается шаблон, а не версия – в списке только название; цель команды – последняя
+ * опубликованная версия семейства, до начала сборки квартира идёт за новыми публикациями.
+ */
 export function templateChoices(templates: ReadonlyArray<Template & { archived?: boolean }> = []) {
   return templates
     .filter((t) => t.published !== false && !t.archived)
-    .map((t) => ({ value: t.id, label: `${t.name} · v${t.version}` }))
+    .map((t) => ({ value: t.id, label: t.name || t.id }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ru'));
 }
 

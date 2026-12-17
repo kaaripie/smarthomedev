@@ -213,7 +213,7 @@ test('stage, unsafe operation and missing manifest block assembly', async () => 
     { paused: true },
     { checkInProgress: 'test-check' },
     { service: true },
-    { workCase: { id: 'legacy' } },
+    { workCase: { id: 'legacy', kind: 'service' } },
     // Нет состава: снимок без позиций (штатный сид шаблона содержательный, поэтому снимок
     // не удаляется — без него configuration() берёт опубликованную версию с составом).
     (row) => ({ snapshot: { ...row.snapshot, positions: [] } }),
@@ -231,7 +231,7 @@ test('stage, unsafe operation and missing manifest block assembly', async () => 
   }
 });
 
-test('a newer undecided version leaves the assigned snapshot available for assembly', async () => {
+test('Р-133: a newer published version leaves the assigned snapshot available for assembly', async () => {
   const state = fixture();
   const current = state.templates.find((item) => item.id === 't1');
   state.templates.push({ ...current, id: 't1-start-v3', version: 3 });
@@ -239,7 +239,7 @@ test('a newer undecided version leaves the assigned snapshot available for assem
   await api.startAssembly(request);
 });
 
-test('активная сборка, начатый сервис и незавершённая операция блокируют вторую квартиру (Р-131 (общий лимит))', async () => {
+test('активная сборка, начатый сервис и незавершённая операция блокируют вторую квартиру (Р-19)', async () => {
   for (const patch of [{ paused: false }, { paused: true, checkInProgress: 'test-check' }]) {
     const state = fixture();
     Object.assign(
@@ -251,7 +251,7 @@ test('активная сборка, начатый сервис и незаве
     await assert.rejects(api.startAssembly(request), { code: 'BLOCKED' });
     assert.equal(store.value, before);
   }
-  // Р-131: сервис в работе – активная квартира наладчика; приостановленный – нет.
+  // Р-19: сервис в работе – активная квартира наладчика; приостановленный – нет.
   for (const paused of [false, true]) {
     const state = fixture();
     Object.assign(

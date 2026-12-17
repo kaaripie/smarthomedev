@@ -98,11 +98,11 @@ test('сид нового демо: завершённый SRV-101 и начат
     assert.equal(api[command], undefined, command);
 });
 
-test('«Вернуть в работу» К9 → сервис сразу в работе, без «Упаковки»; Р-131 (общий лимит); закрытие fail closed', async () => {
+test('«Вернуть в работу» К9 → сервис сразу в работе, без «Упаковки»; Р-19; закрытие fail closed', async () => {
   const { api, as, storage } = await setup();
   const a6 = () => storage.state().rows.find((row) => row.id === 'a6');
-  // Сид хранилища демо – с учебными примерами (снимок готовности с карточкой, Р-05).
-  const seeded = freshCabinetState().rows.find((row) => row.id === 'a6');
+  // Исходный сид демо (учебные записи сборки a6, снимок готовности с карточкой Р-05).
+  const seeded = unpackStoredKitState(freshCabinetState()).rows.find((row) => row.id === 'a6');
   const packing = JSON.stringify(seeded.packing);
   const ready = JSON.stringify(seeded.readySnapshot);
   // Застройщик и наладчик не начинают сервис.
@@ -126,7 +126,7 @@ test('«Вернуть в работу» К9 → сервис сразу в ра
     code: 'VALIDATION',
     message: 'Опишите работы',
   });
-  // Р-131: у Наладчика 1 активна сборка квартиры 201 – сервис ему не назначается.
+  // Р-19: у Наладчика 1 активна сборка квартиры 201 – сервис ему не назначается.
   await assert.rejects(serviceBack(api, 'a6', 'w1'), {
     code: 'BLOCKED',
     message: 'Сначала завершите или приостановите квартиру 201',
@@ -247,7 +247,7 @@ test('наследие: сохранённый boolean без заявки не 
   assert.deepEqual([old.open, old.legacyServiceOpen, old.history.length], [null, true, 0]);
   assert.equal(old.actions.returnToService.blocker.reason, 'SERVICE_ALREADY_OPEN');
   const preview = await api.previewAssignment({ kind: 'worker', ids: ['a12'] });
-  assert.equal(preview.items[0].reason, 'Открыт сервис или работа по изменению');
+  assert.equal(preview.items[0].reason, 'Открыт сервис');
   assert.ok(
     serviceInviteBlocker(
       legacy.rows.find((row) => row.id === 'a12'),
@@ -263,8 +263,10 @@ test('повреждённая схема state.services – демоданны�
   assert.throws(() => store.read(), { code: 'CORRUPT' });
 });
 
-test('решение по версии в сервисе – как в сборке: блокирует только завершение', async () => {
+test('Р-133: новая версия во время сервиса не требует решения и не блокирует завершение', async () => {
   const state = initialRegistryState();
+  const before = state.rows.find((row) => row.id === 'a6');
+  const [version, snapshotVersion] = [before.version, before.snapshot?.version];
   state.templates.push({
     ...extraWs(state.templates.find((t) => t.id === 't1')),
     id: 't1-v3',
@@ -272,37 +274,18 @@ test('решение по версии в сервисе – как в сбор�
   });
   const { api, as, storage } = await setup(state);
   await as('engineer');
-  const back = await serviceBack(api, 'a6', 'w2');
-  const pending = await api.getRegistry(o1);
-  assert.equal(pending.rows.find((r) => r.id === 'a6').templateState.key, 'decision');
-  // Работа в сервисе не заблокирована: пауза доступна; закрыть нельзя до решения.
+  await serviceBack(api, 'a6', 'w2');
+  const registry = await api.getRegistry(o1);
+  const row = registry.rows.find((r) => r.id === 'a6');
+  assert.deepEqual([row.templateState.key, row.templateState.version], ['applied', version]);
   await as('w2');
   const inWork = await view(api, 'a6');
   assert.ok(inWork.open.allowedActions.includes('pause'));
-  assert.equal(inWork.open.blockers.complete.reason, 'VERSION_PENDING');
-  await as('engineer');
-  const result = await api.decideTemplateVersion({
-    ...o1,
-    rowId: 'a6',
-    targetId: 't1-v3',
-    choice: 'apply',
-    expectedRevision: pending.revision,
-  });
-  const saved = storage.state();
-  const request = saved.services.find((item) => item.id === back.serviceId);
-  assert.deepEqual(
-    [request.workId, request.status, request.by, request.problem],
-    [result.workId, 'Работы начаты', 'engineer', 'Не работает выключатель в коридоре'],
-  );
-  const a6 = saved.rows.find((row) => row.id === 'a6');
-  assert.deepEqual(
-    [a6.workCase.serviceId, a6.service, result.workCaseId],
-    [back.serviceId, true, a6.workCase.id],
-  );
-  await as('dev');
-  const linked = await view(api, 'a6');
-  assert.equal(linked.open.linkedWorkId, result.workId);
-  assert.deepEqual(linked.open.allowedActions, []);
+  // Завершение ждёт только повторного подтверждения шагов, не решения по версии.
+  assert.equal(inWork.open.blockers.complete.reason, 'STEPS_NOT_CONFIRMED');
+  const a6 = storage.state().rows.find((item) => item.id === 'a6');
+  assert.deepEqual([a6.version, a6.snapshot?.version], [version, snapshotVersion]);
+  assert.equal(typeof api.decideTemplateVersion, 'undefined');
 });
 
 test('приглашение жителя на время сервиса приостановлено, срок не продлевается', async () => {

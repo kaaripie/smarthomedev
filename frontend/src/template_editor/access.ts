@@ -89,16 +89,10 @@ export function latestPublishedVersion(state: CabinetState, family: string, obje
   );
 }
 
-const CLOSED = ['Завершена', 'Отменена'];
-/** versionUse: версия назначена, лежит в снимке или в незавершённой работе. */
+/** versionUse: версия назначена квартире или лежит в её снимке. */
 export function versionUse(state: CabinetState, templateId: string) {
   return (state.apartments || []).some(
-    (a) =>
-      a.tpl === templateId ||
-      a.snapshot?.id === templateId ||
-      (a.changeWork &&
-        !CLOSED.includes(a.changeWork.status) &&
-        [a.changeWork.target?.id, a.changeWork.source?.id].includes(templateId)),
+    (a) => a.tpl === templateId || a.snapshot?.id === templateId,
   );
 }
 

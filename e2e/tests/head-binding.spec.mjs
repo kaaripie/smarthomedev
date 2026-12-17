@@ -80,7 +80,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
 test('speaker: create → template → technician → start → three-step Hn binding → stage closes', async ({
   page,
 }, info) => {
-  const drawer = await startNewApartment(page, 'UC6-01', 'Однокомнатная · v2');
+  const drawer = await startNewApartment(page, 'UC6-01', 'Однокомнатная');
   const head = drawer.getByRole('region', { name: 'Головная позиция H1', exact: true });
   const search = head.getByRole('region', { name: 'Поиск устройства H1', exact: true });
   await expect(drawer).not.toContainText('Нет поддерживаемого плана обязательных проверок Hn');
@@ -156,7 +156,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
 test('hub: service home card «Использовать», then «Заменить устройство» returns it', async ({
   page,
 }, info) => {
-  const drawer = await startNewApartment(page, 'UC6-02', 'Двухкомнатная · v1');
+  const drawer = await startNewApartment(page, 'UC6-02', 'Двухкомнатная');
   // Дерево мастера добавляет к имени кнопки статус экземпляра («Экземпляр не назначен»).
   await drawer.getByRole('button', { name: /^H2 · Умный хаб Sber/ }).click();
   const head = drawer.getByRole('region', { name: 'Головная позиция H2', exact: true });
@@ -205,7 +205,7 @@ test('RP+tech: one combined login assigns itself and binds H1 via the technician
   await add.getByRole('spinbutton', { name: 'Этаж', exact: true }).fill('7');
   await button(add, 'Добавить квартиру').click();
   await expect(add).toHaveCount(0);
-  await assign(page, number, 'шаблон', 'Однокомнатная · v2');
+  await assign(page, number, 'шаблон', 'Однокомнатная');
   const pick = page.locator('.role').getByRole('combobox');
   await pick.click();
   await page

@@ -182,8 +182,6 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   resumeBlocker: SessionBlocker | null;
   /** Что блокирует плашка: start — начало работы по изменению, resume — продолжение. */
   resumeBlockerAction: 'start' | 'resume' | null;
-  /** Основание открытой работы по изменению: кто назначил, когда, что менять. */
-  workBasis: WorkspaceWorkBasis[];
   /**
    * Факты передачи жителю для шапки квартиры (вне карточки наладки); null – не передан.
    * responsible – ФИО ответственного застройщика из квитанции, только для dev и manager.
@@ -197,17 +195,6 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
    * (опломбирован, отгружен, у жителя) или из строки. people – ФИО исполнителей отметок.
    */
   card: { row: CardState; people: Array<{ id: string; name: string }> };
-}
-
-export interface WorkspaceWorkBasis {
-  kind: 'change';
-  id: string;
-  /** «Обновление версии шаблона». */
-  title: string;
-  /** Что менять и почему; пустая строка — основания нет (это блокировка WORK_REASON_REQUIRED). */
-  reason: string;
-  author: string;
-  at: string;
 }
 
 /** Запрос getApartmentWorkspace. */

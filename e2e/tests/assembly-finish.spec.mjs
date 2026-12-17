@@ -43,7 +43,7 @@ const PNG = Buffer.from(
 const image = (name) => ({ name, mimeType: 'image/png', buffer: PNG });
 const item = (dialog, key) => dialog.locator(`[data-final="${key}"]`);
 
-test('pending template version allows inspection but blocks packing actions, not the running kit or final tests', async ({
+test('Р-133: newer published version does not block packing or final tests of a started kit', async ({
   page,
 }) => {
   const state = await seed();
@@ -52,12 +52,11 @@ test('pending template version allows inspection but blocks packing actions, not
   state.templates.push({ ...current, id: 'waiting-next', version: current.version + 1 });
   const dialog = await open(page, state);
   await dialog.getByRole('tab', { name: 'Упаковка', exact: true }).click();
-  await expect(
-    dialog.getByRole('button', { name: 'Сформировать PDF', exact: true }),
-  ).toBeDisabled();
-  await expect(dialog).toContainText('Упаковка недоступна: ожидается решение инженера по версии');
+  await expect(dialog).not.toContainText('ожидается решение инженера по версии');
   await expect(dialog.getByRole('tab', { name: 'Проверка комплекта', exact: true })).toBeEnabled();
-  expect((await apartment(page)).paused).not.toBe(true);
+  const after = await apartment(page);
+  expect(after.paused).not.toBe(true);
+  expect(after.version).toBe(row.version);
 });
 
 async function tick(scope, name) {

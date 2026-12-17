@@ -264,31 +264,7 @@ test('демо-адаптер: роль из вызова, область – и
   );
 });
 
-test('связанная с обновлением работа: только внутри начатого сервиса', async () => {
-  const linked = await import('./service-linked.ts');
-  const state = serviceHarnessState();
-  state.services.find((item) => item.id === 'SRV-104').workId = 'W1';
-  assert.equal(linked.linkedServiceStartBlocker(state, 'W1'), null);
-  assert.equal(linked.linkedServiceStartBlocker(state, 'W-none'), null);
-  const request = linked.startLinkedService(state, {
-    workId: 'W1',
-    actorId: 'tech2',
-    at: '2026-12-08T10:00:00.000Z',
-  });
-  assert.equal(request.status, 'Работы начаты');
-  assert.equal(request.startedBy, 'rp1', 'начатый сервис не переписывается');
-  // Завершённый сервис работу по обновлению не начинает.
-  state.services.find((item) => item.id === 'SRV-102').workId = 'W2';
-  assert.throws(
-    () => linked.startLinkedService(state, { workId: 'W2', actorId: 'tech2', at: 't' }),
-    {
-      reason: 'SERVICE_NOT_APPROVED',
-    },
-  );
-});
-
 test('архив жителя: завершение fail closed RESIDENT_ACCEPTED, без записи', async () => {
-  const linked = await import('./service-linked.ts');
   const { service, saves } = fixture((s) => {
     for (const id of ['a031', 'a034']) s.rows.find((row) => row.id === id).resident = true;
   });
@@ -299,13 +275,6 @@ test('архив жителя: завершение fail closed RESIDENT_ACCEPTE
     'RESIDENT_ACCEPTED',
   );
   assert.equal(saves(), 0);
-  const state = serviceHarnessState();
-  state.rows.find((row) => row.id === 'a034').resident = true;
-  state.services.find((item) => item.id === 'SRV-104').workId = 'W9';
-  assert.throws(
-    () => linked.startLinkedService(state, { workId: 'W9', actorId: 'tech', at: 't' }),
-    { reason: 'RESIDENT_ACCEPTED' },
-  );
 });
 
 test('завершение fail closed: без подключённых проверок мастера закрыть сервис нельзя', async () => {
@@ -359,7 +328,7 @@ test('зеркало: workCase «В работе» – общий признак
     [row.service, row.workCase.kind, row.workCase.serviceId, row.workCase.status],
     [true, 'service', 'SRV-105', 'В работе'],
   );
-  // Р-131 (общий лимит): начатый сервис – активная квартира наладчика; на паузе – нет.
+  // Р-19: начатый сервис – активная квартира наладчика; на паузе – нет.
   assert.notEqual(activeApartment(state, 'tech', 'a049')?.id, 'a031');
   row.paused = false;
   assert.equal(activeApartment(state, 'tech', 'a049')?.id, 'a031');

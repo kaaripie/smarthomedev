@@ -59,12 +59,12 @@ test('«Добавить квартиру»: шаблон необязателе
   await expect(dialog).toHaveCount(0);
   expect((await row(page, '601')).tpl ?? null).toBeNull();
 
-  dialog = await addApartment(page, '602', '6', 'Двухкомнатная · v1');
+  dialog = await addApartment(page, '602', '6', 'Двухкомнатная');
   await shot(page, '01-add-apartment-template');
   await button(dialog, 'Добавить квартиру').click();
   await expect(dialog).toHaveCount(0);
   await expect(toast(page)).toContainText('Квартира 602 добавлена');
-  await expect(toast(page)).toContainText('шаблон Двухкомнатная · v1');
+  await expect(toast(page)).toContainText('шаблон Двухкомнатная');
   const created = await row(page, '602');
   expect([created.tpl, created.version]).toEqual(['t2', 1]);
 
@@ -82,16 +82,16 @@ test('Карточка квартиры без шаблона: «Назначи�
   const dialog = page.getByRole('dialog', { name: 'Назначить шаблон' });
   await expect(button(dialog, 'Подтвердить назначение')).toBeDisabled();
   await dialog.getByRole('combobox', { name: 'Шаблон', exact: true }).click();
-  await expect(page.getByRole('treeitem')).toHaveText(['Двухкомнатная · v1', 'Однокомнатная · v2']);
-  await page.getByRole('treeitem', { name: 'Однокомнатная · v2', exact: true }).click();
+  await expect(page.getByRole('treeitem')).toHaveText(['Двухкомнатная', 'Однокомнатная']);
+  await page.getByRole('treeitem', { name: 'Однокомнатная', exact: true }).click();
   await expect(
-    dialog.getByText('Квартире 101 будет назначен шаблон Однокомнатная · v2'),
+    dialog.getByText('Квартире 101 будет назначен шаблон Однокомнатная'),
   ).toBeVisible();
   await shot(page, '02-card-assign-template');
   await button(dialog, 'Подтвердить назначение').click();
   await expect(dialog).toHaveCount(0);
   await expect(section).toHaveCount(0);
-  await expect(toast(page)).toHaveText('Квартире 101 назначен шаблон Однокомнатная · v2');
+  await expect(toast(page)).toHaveText('Квартире 101 назначен шаблон Однокомнатная');
   const assigned = await row(page, '101');
   expect([assigned.tpl, assigned.version]).toEqual(['t1', 2]);
   await shot(page, '03-card-after-assign');
@@ -135,7 +135,7 @@ test('Редактор: «Назначить квартирам» – тольк
   await button(dialog, 'Назначить (3)').click();
   await expect(dialog).toHaveCount(0);
   await expect(
-    templatesToast(page, 'Шаблон Двухкомнатная · v1 назначен квартирам: 3'),
+    templatesToast(page, 'Шаблон Двухкомнатная назначен квартирам: 3'),
   ).toBeVisible();
   for (const number of ['101', '601', '602']) expect((await row(page, number)).tpl).toBe('t2');
 
@@ -160,20 +160,16 @@ test('Редактор: «Назначить квартирам» нет у ад
   await expect(button(page, 'Назначить квартирам')).toHaveCount(0);
 });
 
-test('«Решения по квартирам» – акцентная кнопка при ожидающих решениях', async ({ page }) => {
+test('Р-133: «Решений по квартирам» нет, «Новая версия шаблона» – акцентная SDDS-кнопка', async ({
+  page,
+}) => {
   await page.goto('/#/objects/o1/templates/t1');
-  const decisions = button(page, 'Решения по квартирам');
-  await expect(decisions).toBeVisible();
-  const [accent, secondary] = await Promise.all([
-    decisions.evaluate((el) => getComputedStyle(el).backgroundColor),
-    button(page, 'Новая версия шаблона').evaluate((el) => getComputedStyle(el).backgroundColor),
-  ]);
-  expect(accent).not.toBe(secondary);
-  expect(accent).not.toMatch(/^rgba?\(0, 0, 0|^rgb\(8, 8, 8/);
-  await shot(page, '06-editor-decisions-accent');
-  await page.goto('/#/objects/o1/templates/t2');
-  await expect(page.getByText('v1 · Опубликованная версия')).toBeVisible();
+  const next = button(page, 'Новая версия шаблона');
+  await expect(next).toBeVisible();
   await expect(button(page, 'Решения по квартирам')).toHaveCount(0);
+  const color = await next.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(color).not.toMatch(/^rgba?\(0, 0, 0|^rgb\(8, 8, 8/);
+  await shot(page, '06-editor-new-version-accent');
 });
 
 test('Возврат из архива: шаблон снова в общем списке и доступен для назначения', async ({
@@ -222,6 +218,6 @@ test('Возврат из архива: шаблон снова в общем с
   await button(page.getByRole('region', { name: 'Шаблон квартиры' }), 'Назначить шаблон').click();
   await page.getByRole('combobox', { name: 'Шаблон', exact: true }).click();
   await expect(
-    page.getByRole('treeitem', { name: 'Однокомнатная · v2', exact: true }),
+    page.getByRole('treeitem', { name: 'Однокомнатная', exact: true }),
   ).toBeVisible();
 });

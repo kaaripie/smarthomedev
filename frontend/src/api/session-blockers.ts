@@ -12,16 +12,13 @@ export type SessionBlockerCode =
   | 'UNKNOWN_ACTION'
   | 'SERVICE_CONTEXT'
   | 'KIT_FINISHED'
-  | 'CHANGE_CONTEXT'
   | 'NOT_STARTED'
   | 'INVALID_STATE'
   | 'SAFE_POINT'
   | 'ALREADY_PAUSED'
   | 'NOT_PAUSED'
   | 'NO_PUBLISHED_TEMPLATE'
-  | 'TEMPLATE_DECISION_REQUIRED'
   | 'OTHER_ACTIVE_APARTMENT'
-  | 'WORK_REASON_REQUIRED'
   | 'WORK_PAUSED'
   | 'SHIPPED_NO_SERVICE'
   | 'RESIDENT'
@@ -31,7 +28,6 @@ export type SessionBlockerCode =
 /** Действие кабинета, которое снимает блокировку (кнопка или ссылка в плашке карточки). */
 export type SessionResolverAction =
   | { kind: 'assignWorker' }
-  | { kind: 'templateDecision'; version: number }
   | { kind: 'openApartment'; rowId: string; number: string };
 
 export interface SessionResolver {
@@ -93,18 +89,13 @@ export const sessionBlockers = {
   /** Сервис вне единого контекста (связь с изменением, расхождение назначения). */
   serviceContext: (): SessionBlocker => ({
     code: 'SERVICE_CONTEXT',
-    message: 'Работы по изменению и сервису выполняются в отдельном контексте',
+    message: 'Сервис выполняется в отдельном контексте',
     resolver: resolver('назначенный наладчик сервиса', ['tech']),
   }),
   kitFinished: (): SessionBlocker => ({
     code: 'KIT_FINISHED',
     message: 'Обычная сборка уже завершена',
     resolver: resolver('не снимается: комплект упакован, отгружен или у жителя'),
-  }),
-  changeContext: (): SessionBlocker => ({
-    code: 'CHANGE_CONTEXT',
-    message: 'Работы по изменению и сервису выполняются в отдельном контексте',
-    resolver: resolver('исполнитель работы по изменению на панели «Назначенные работы»', ['tech']),
   }),
   notStarted: (
     message = 'Сборка ещё не начата',
@@ -138,18 +129,6 @@ export const sessionBlockers = {
     code: 'NO_PUBLISHED_TEMPLATE',
     message: 'Не назначен опубликованный шаблон',
     resolver: resolver('инженер', ['engineer']),
-  }),
-  /** Решение по новой опубликованной версии ещё не принято. */
-  pendingDecision: (version: number): SessionBlocker => ({
-    code: 'TEMPLATE_DECISION_REQUIRED',
-    message: `Ждём решения инженера по версии шаблона v${version}`,
-    resolver: resolver('инженер', ['engineer'], { kind: 'templateDecision', version }),
-  }),
-  /** Решение «Обновить» принято, но работа по нему ещё не применена. */
-  unappliedDecision: (version: number): SessionBlocker => ({
-    code: 'TEMPLATE_DECISION_REQUIRED',
-    message: 'Сначала решение инженера по версии шаблона',
-    resolver: resolver('инженер', ['engineer'], { kind: 'templateDecision', version }),
   }),
   otherApartment: (rowId: string, number: string): SessionBlocker => ({
     code: 'OTHER_ACTIVE_APARTMENT',
@@ -203,17 +182,7 @@ export const sessionBlockers = {
     message,
     resolver: PROCESS,
   }),
-  /** У работы по изменению нет основания: что менять и почему. */
-  reasonRequired: (): SessionBlocker => ({
-    code: 'WORK_REASON_REQUIRED',
-    message: 'Не указано основание работ: что и почему менять',
-    resolver: resolver('администратор или РП', ['admin', 'rp']),
-  }),
 };
-
-/** Основание работы по изменению задано непустым текстом. */
-export const hasWorkReason = (value: unknown) =>
-  typeof value === 'string' && value.trim().length > 0;
 
 /** Подсказка недоступной кнопки: «<Действие> нельзя: <причина>. Снимает: <кто>». */
 export function blockerHint(action: string, blocker: Pick<SessionBlocker, 'message' | 'resolver'>) {

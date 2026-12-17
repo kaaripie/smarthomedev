@@ -35,7 +35,7 @@ export const PROCEDURE = Object.freeze([
 export const sealFileName = (number: string | number) => 'KIT-' + number + '-seal.pdf';
 export const documentFileName = (number: string | number) => 'KIT-' + number + '-document.pdf';
 
-const vlab = (t: Pick<Template, 'version' | 'rev'>) => 'v' + t.version + (t.rev ? '.' + t.rev : '');
+const vlab = (t: Pick<Template, 'version'>) => 'v' + t.version;
 
 export function objectOf(
   state: CabinetState,
@@ -164,10 +164,8 @@ export function kitDocumentModel(state: CabinetState, row: Row) {
     },
     layout: {
       heading: '2. Схема размещения',
-      revision:
-        'Редакция размещения: ' +
-        vlab(t) +
-        (t.layoutAt ? ' от ' + new Date(t.layoutAt).toLocaleDateString('ru-RU') : ''),
+      // Р-133: размещение меняется только новой версией шаблона.
+      revision: 'Версия размещения: ' + vlab(t),
       demoNote: t.image ? '' : 'Демонстрационная схема из прототипа — не рабочий монтажный план.',
       image: t.image || null,
       pins: pins.map((p) => ({ code: p.code, x: Number(p.x), y: Number(p.y) })),

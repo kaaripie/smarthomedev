@@ -105,6 +105,7 @@ test('каскад этапов чистый: каждый этап сбрасы
   for (const { value } of RETURN_STAGES) {
     const row = {
       headCheckResults: {},
+      headIdentityChecks: { H1: {} },
       deviceChecks: {},
       deviceFailures: {},
       finalChecks: {},
@@ -115,6 +116,8 @@ test('каскад этапов чистый: каждый этап сбрасы
     resetFromStage(row, value, { reason: 'return-to-work' });
     assert.equal(row.phase, value);
     assert.equal('headCheckResults' in row, value !== 'heads', value);
+    // Возврат на «Головные устройства»: сверка заново, иначе этап не закрыть.
+    assert.equal('headIdentityChecks' in row, value !== 'heads', value);
     assert.equal('deviceChecks' in row, ['tests', 'packing'].includes(value), value);
     assert.equal('finalChecks' in row, value === 'packing', value);
     assert.equal('packing' in row, false, value);
@@ -174,7 +177,7 @@ test('проверки API: причина, наладчик, этап, реви
   assert.equal(returnable({ sealed: false }), false);
 });
 
-test('Р-131: наладчик с другой активной сборкой – BLOCKED со ссылкой на квартиру', async () => {
+test('Р-19: наладчик с другой активной сборкой – BLOCKED со ссылкой на квартиру', async () => {
   const { api, row } = demo(w1Free);
   await api.switchDemoAccount({ actorId: 'w2' });
   const { revision } = await api.getRegistry();
@@ -214,4 +217,32 @@ test('после возврата наладчик работает обычно
     pauseReason: 'Прочее',
   });
   assert.equal(row().kitStatus, 'K4');
+});
+
+test('возврат на «Головные устройства»: после повторной сверки этап закрывается, маркировка прежняя', async () => {
+  const { api, row, stored } = demo(sealedPacking);
+  const before = row();
+  await ret(api, { stage: 'heads' });
+  const back = row();
+  assert.equal(back.phase, 'heads');
+  assert.equal(back.headIdentityChecks, undefined);
+  assert.deepEqual(back.headMarkings, before.headMarkings);
+  await api.switchDemoAccount({ actorId: 'w2' });
+  const { headIdentityState } = await import('../api/work-session.ts');
+  const heads = Object.keys(before.headMarkings || {});
+  assert.ok(heads.length > 0, 'сид: головные промаркированы');
+  for (const code of heads) {
+    const state = stored();
+    const current = state.rows.find((r) => r.id === 'a10');
+    await api.confirmHeadIdentity({
+      objectId: 'o1',
+      rowId: 'a10',
+      code,
+      expectedRevision: state.revision,
+      expectedBinding: headIdentityState(state, current, 'w2', code).token,
+      confirmed: true,
+    });
+  }
+  assert.equal(row().phase, 'devices');
+  assert.deepEqual(row().headMarkings, before.headMarkings);
 });

@@ -148,7 +148,7 @@ test('legacy read is lossless; successful assignment persists the single kit sta
   }
 });
 
-test('schema 2: API projects all six states and view consumes that projection', async () => {
+test('schema 2: API projects three template states and view consumes that projection', async () => {
   const { store, state, persist } = await versionStore();
   const current = state.templates.find((item) => item.id === 't1');
   const other = state.templates.find((item) => item.id === 't2');
@@ -158,34 +158,25 @@ test('schema 2: API projects all six states and view consumes that projection', 
     Object.assign(state.rows[index], { tpl: current.id, version: 2, snapshot: current });
   }
   Object.assign(state.rows[1], { tpl: other.id, version: other.version, snapshot: other });
-  state.rows[3].changeWork = {
-    id: 'job1',
-    kind: 'update',
-    status: 'Назначена',
-    source: current,
-    target: latest,
-  };
-  state.rows[4].versionDecisions = [
-    { family: current.family, version: 3, choice: 'keep', reason: 'Согласованная комплектация' },
-  ];
   persist();
   const raw = store.getItem();
   const registry = await createDemoApi(store).getRegistry();
-  // Состояния «Назначена замена шаблона» нет: разукомплектование убрано (Р-122).
-  const keys = ['none', 'applied', 'decision', 'update', 'keep', 'frozen'];
+  // Р-133: решений по версии, обновлений и «оставить как было» нет – только три состояния.
+  const keys = ['none', 'applied', 'applied', 'applied', 'applied', 'frozen'];
   const rows = [0, 1, 2, 3, 4, 6].map((index) => registry.rows[index]);
   assert.deepEqual(
     rows.map((row) => row.templateState.key),
     keys,
   );
   for (let index = 0; index < keys.length; index++) {
-    const row = rows[index];
-    assert.equal(templateStateOf(row).key, keys[index]);
+    assert.equal(templateStateOf(rows[index]).key, keys[index]);
   }
-  assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 1);
+  // Начатая на v2 квартира остаётся на своей версии и не требует внимания из-за v3.
+  assert.equal(registry.rows[3].templateState.version, 2);
+  assert.equal(filterRegistryRows([registry.rows[3]], { status: 'attention' }).length, 0);
   assert.equal(store.getItem(), raw);
   registry.rows[3].templateState.key = 'fake';
-  assert.equal((await createDemoApi(store).getRegistry()).rows[3].templateState.key, 'update');
+  assert.equal((await createDemoApi(store).getRegistry()).rows[3].templateState.key, 'applied');
 });
 
 test('schema 2: new assignment updates snapshot and kit projection', async () => {

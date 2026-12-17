@@ -10,7 +10,7 @@ import { safePointReason } from '../api/pairing-pause.ts';
 // Чистые правила сервиса отгруженного комплекта (UC-18, Р-131): «Вернуть в работу» К9
 // администратором, РП интегратора или инженером, работа как сборка без «Упаковки»,
 // «Завершить сервис» с комментарием. Заявок, согласования, отклонения и отзыва нет.
-import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 
 export const SERVICE_TEXT_MAX = 4000;
 export { serviceStatuses, serviceStatusLabel } from './service-status.ts';
@@ -48,7 +48,6 @@ export const createBlockerTexts = Object.freeze({
 
 // serviceCompletionBlocker
 export const completionBlockerTexts = Object.freeze({
-  VERSION_PENDING: 'Сначала инженер должен принять решение по версии',
   SERVICE_NOT_IN_WORK: 'Сервис не в работе',
   NOT_ASSIGNED_WORKER: 'Завершить может назначенный наладчик',
   NOT_SAFE_POINT: 'Дождитесь безопасной остановки',
@@ -133,14 +132,6 @@ export function serviceInviteBlocker(row: Row, state: CabinetState) {
     : null;
 }
 
-function safePending(row: Row, templates: Template[]) {
-  try {
-    return Boolean(pendingVersionDecision(row, templates));
-  } catch {
-    return true;
-  }
-}
-
 const failures = (row: Row) =>
   Array.isArray(row.workflow?.failures)
     ? (row.workflow!.failures as unknown[]).length
@@ -155,8 +146,6 @@ export function kitFullyReady(
     row.sealed &&
       configuration(row, templates) &&
       !serviceOpenFor(row, services) &&
-      !activeChange(row) &&
-      !safePending(row, templates) &&
       !safePointReason(null, row) &&
       !(row.started && !row.paused) &&
       !failures(row),
@@ -225,15 +214,6 @@ export function completionBlocker(
     return 'NOT_ASSIGNED_WORKER';
   if (safePointReason(state, row)) return 'NOT_SAFE_POINT';
   if (row.paused) return 'SERVICE_NOT_IN_WORK';
-  if (safePending(row, state?.templates || [])) return 'VERSION_PENDING';
-  if (
-    request.workId &&
-    (row.changeWork?.id !== request.workId ||
-      row.changeWork!.status !== 'Применена' ||
-      !row.changeWork!.technicalComplete ||
-      row.changeWork!.nextTarget)
-  )
-    return 'STEPS_NOT_CONFIRMED';
   let reason;
   try {
     reason = assemblyBlocker(row, state, { request });

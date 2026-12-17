@@ -177,7 +177,7 @@ export function seedInstallerExamples(state: CabinetState) {
     if (sealedCopy) live.readySnapshot = sealedCopy.readySnapshot;
   }
   seedFailedChannelCheck(state);
-  seedPendingVersionDecision(state);
+  seedStartedOnPreviousVersion(state);
   seedStartedService(state);
   return state;
 }
@@ -399,9 +399,10 @@ function seedFailedChannelCheck(state: CabinetState) {
 
 /**
  * Квартира 503 (Наладчик 1): начата и приостановлена на «Однокомнатная» v1; пока она стояла,
- * инженер опубликовал v2 с датчиком движения в холле. Продолжение ждёт решения по v2.
+ * инженер опубликовал v2 с датчиком движения в холле. Р-133: начатый комплект остаётся на своей
+ * версии (v1) – решения по квартире нет, продолжение доступно без него.
  */
-function seedPendingVersionDecision(state: CabinetState) {
+function seedStartedOnPreviousVersion(state: CabinetState) {
   const row = state.rows.find((item) => item.number === '503');
   const latest = state.templates.find((t) => t.id === row?.tpl && t.version === row?.version);
   if (!row || !latest?.positions?.length || !row.started || !row.paused) return;
@@ -425,13 +426,13 @@ function seedPendingVersionDecision(state: CabinetState) {
     (i) => `SBX-503-${String(i + 1).padStart(4, '0')}`,
   );
   row.phase = 'heads';
-  pausedBy(row, '2026-12-09T09:30:00.000Z', 'Вышла новая версия шаблона, ждём решения инженера');
+  pausedBy(row, '2026-12-09T09:30:00.000Z', 'Ждём доступ в квартиру');
 }
 
 /**
  * Квартира 501 (Наладчик 1): сервис SRV-103 начат «Вернуть в работу» (Р-131) с этапа
  * «Устройства» и приостановлен – комплект К13, упаковка и пломба прежние. Пауза держит
- * общий лимит Р-131: у Наладчика 1 активна сборка квартиры 201.
+ * общий лимит Р-19: у Наладчика 1 активна сборка квартиры 201.
  */
 function seedStartedService(state: CabinetState) {
   const request = state.services?.find((item) => item.id === 'SRV-103');

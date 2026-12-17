@@ -3,11 +3,13 @@ import { journalStep } from '../assembly_finish/step-journal.ts';
 import { safePointReason } from './pairing-pause.ts';
 import { configuration } from '../template-versions.ts';
 import { OWNER_REQUIRED, ownerRequiredText, recordOwner } from './assembly-owner.ts';
-import { activeApartment, createWorkSessionMethods, knownWorker } from './work-session.ts';
 import {
-  changeContextBlocksAssembly,
-  templateBlocksAssembly,
-} from '../change_work/assembly-gate.ts';
+  activeApartment,
+  createWorkSessionMethods,
+  knownWorker,
+  type HeadIdentityHook,
+} from './work-session.ts';
+import { serviceContextBlocksAssembly } from '../assembly-gate.ts';
 
 export const preparationChecks = [
   { key: 'devices', label: 'Весь состав приборов подготовлен' },
@@ -101,17 +103,14 @@ export function assemblyStartReason(state: CabinetState, row: Row, actorId: stri
   if (row.worker !== actorId) return 'Начать работу может только назначенный наладчик';
   if (row.resident || row.shipped) return 'Обычная сборка после отгрузки недоступна';
   if (row.sealed) return 'Комплект уже собран';
-  if (changeContextBlocksAssembly(row)) {
-    return 'Работы по изменению и сервису выполняются в отдельном контексте';
+  if (serviceContextBlocksAssembly(row)) {
+    return 'Сервис выполняется в отдельном контексте';
   }
   if (safePointReason(state, row)) return safePointReason(state, row);
   if (row.paused) return 'Для приостановленной квартиры требуется отдельное продолжение работ';
   if (row.started) return 'Работа уже начата';
   if (row.assemblyStart) return 'Контекст начала работ уже существует';
   if (!configuration(row, state.templates)) return 'Не назначен опубликованный шаблон';
-  if (templateBlocksAssembly(row, state.templates)) {
-    return 'Сначала решение инженера по версии шаблона';
-  }
   const occupied = activeApartment(state, actorId, row.id);
   if (occupied) return `Сначала завершите или приостановите квартиру ${occupied.number}`;
   return assemblyManifest(row, state.templates).reason;
@@ -129,9 +128,14 @@ export interface StartAssemblyRequest {
   assigneeId?: string;
 }
 
-export function createAssemblyStartMethods({ read, save, ApiError }: StoreDeps) {
+export function createAssemblyStartMethods({
+  read,
+  save,
+  ApiError,
+  onHeadIdentity,
+}: StoreDeps & { onHeadIdentity?: HeadIdentityHook }) {
   return {
-    ...createWorkSessionMethods({ read, save, ApiError }),
+    ...createWorkSessionMethods({ read, save, ApiError, onHeadIdentity }),
     async startAssembly(
       {
         role,

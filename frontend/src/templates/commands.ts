@@ -10,6 +10,7 @@
 import type { Template } from '../types/domain.ts';
 import type { TemplatesCommandContext, TemplatesState } from './read-model.ts';
 import { archivedFamily } from './archive-state.ts';
+import { dropLock } from '../template_editor/editor-lock.ts';
 import {
   latestFamilyVersion,
   resolveTemplatesWriteScope,
@@ -270,10 +271,6 @@ export function duplicateTemplateFamily(
     'publishedAt',
     'publishedBy',
     'reason',
-    'rev',
-    'revision',
-    'layoutAt',
-    'layoutBehind',
   ]) {
     delete next[key];
   }
@@ -314,20 +311,14 @@ export function renameTemplateFamily(
       apartment.snapshot.name = title;
       ctx.onSnapshotRenamed?.(apartment);
     }
-    if (apartment.changeWork) {
-      const work = apartment.changeWork;
-      for (const key of ['source', 'target'] as const) {
-        if (work[key]?.family === familyId) work[key].name = title;
-      }
-    }
   }
   audit(view, ctx, `Переименован шаблон: ${title}`);
   return { changed: true };
 }
 
 /**
- * proto `commitDeleteVersion` (строка «Удалить» в списке, origin 'list' – любая версия) и
- * `deleteDraft` (кнопка «Удалить черновик» в редакторе, origin 'editor' – только черновик).
+ * proto `commitDeleteVersion` (строка «Удалить» в списке, origin 'list') и `deleteDraft` (кнопка
+ * «Удалить черновик» в редакторе, origin 'editor'). Р-133: в обоих случаях – только черновик.
  */
 export function deleteTemplateVersion(
   view: View,
@@ -343,8 +334,9 @@ export function deleteTemplateVersion(
     throw fail('VALIDATION', 'ORIGIN_INVALID', 'Некорректная команда');
   }
   const template = findTemplate(view, objectId, templateId);
-  if (origin === 'editor' && template.published) {
-    throw fail('CONFLICT', 'TEMPLATE_PUBLISHED', 'Опубликованная версия не удаляется из редактора');
+  // Р-133: история опубликованных версий – только чтение; удаляется лишь черновик.
+  if (template.published) {
+    throw fail('CONFLICT', 'TEMPLATE_PUBLISHED', 'Опубликованная версия не удаляется');
   }
   if (versionUse(view, templateId)) {
     throw fail('CONFLICT', 'VERSION_IN_USE', TEMPLATE_COMMAND_TEXTS.versionInUse);
@@ -361,11 +353,9 @@ export function deleteTemplateVersion(
       .sort((a, b) => b.version - a.version)[0] || null;
   touchFamily(view, template, ctx, ctx.now());
   removeTemplates(view, [templateId]);
-  audit(
-    view,
-    ctx,
-    `${origin === 'editor' ? 'Удалён черновик' : 'Удалена версия'} ${template.name} v${template.version}`,
-  );
+  // Р-133: удалённый черновик не держит блокировку редактора.
+  dropLock(view, templateId);
+  audit(view, ctx, `Удалён черновик ${template.name} v${template.version}`);
   return {
     openTemplateId: previous?.id || null,
     draftMessage: previous

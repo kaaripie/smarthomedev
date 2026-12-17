@@ -16,7 +16,6 @@ export const workColumns = {
   basis: 'Основание',
   workers: 'Исполнители и смены',
   currentWorker: 'Исполнитель',
-  versions: 'Решения по версии',
   started: 'Начало',
   finished: 'Завершение',
   pauses: 'Паузы и длительность',
@@ -39,7 +38,8 @@ const outcomes: Record<string, string> = {
   Завершена: DONE_WORK,
   Закрыто: DONE_WORK,
 };
-const DROPPED_COLUMNS = ['place', 'decision', 'types'];
+// Р-133: решений по версии нет – столбец «Решения по версии» из старых записей тоже отбрасывается.
+const DROPPED_COLUMNS = ['place', 'decision', 'types', 'versions'];
 const asText = (value: unknown) => (value == null ? '' : String(value));
 const line = (...pieces: unknown[]) => pieces.filter(Boolean).join(' · ');
 const keyOf = (r: { objectId?: unknown; rowId?: unknown; mode?: unknown; id?: unknown }) =>
@@ -111,7 +111,6 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
     const role = e.byRole || author?.roles?.[0];
     const result = outcomes[e.status as string] || OPEN_WORK;
     const finished = e.completedAt || e.finishedAt || '';
-    const decisions = (row.versionDecisions || []).filter((v) => v.episodeId === e.id);
     const firstWorker = Object.hasOwn(e, 'initialWorker') ? e.initialWorker : e.worker;
     const workers = [
       firstWorker && line(e.at, name(firstWorker)),
@@ -146,23 +145,6 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       basis: e.problem || e.basis || '',
       workers,
       currentWorker: name(e.workerChanges?.at(-1)?.to || e.worker || firstWorker),
-      versions: decisions
-        .map((v) =>
-          line(
-            v.fromVersion ? 'До: v' + v.fromVersion : '',
-            'Предложена: v' + v.version,
-            v.choice === 'apply'
-              ? 'После: v' + v.version
-              : v.fromVersion
-                ? 'После: v' + v.fromVersion
-                : '',
-            v.choice === 'keep' ? 'Оставлена текущая' : 'Применена',
-            name(v.by),
-            v.at,
-            v.reason,
-          ),
-        )
-        .join('\n'),
       started: e.startedAt || '',
       finished,
       pauses: (e.pauses || [])

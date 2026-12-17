@@ -116,7 +116,7 @@ const LEGACY_REWORK = ['K6', 'K7', 'K8'];
  * Р-130: доработки нет. Комплект, сохранённый в доработке (К6–К8 или старые признаки
  * rework / returnToWork / workCase 'rework'), читается как К3 «В работе» на этапе «Упаковка»
  * без сброса демо: пломба и фото аннулированы, итоговые проверки сохранены. Работа по версии
- * внутри доработки отбрасывается; решение по версии остаётся решением начатой сборки (Р-123).
+ * отбрасывается отдельно (legacyVersionWork, Р-133).
  */
 export function legacyRework(row: Row): Row {
   const legacy = row as Row & Record<string, unknown>;
@@ -136,15 +136,6 @@ export function legacyRework(row: Row): Row {
   for (const k of leftovers) delete next[k];
   if (!stored && !flagged) return next;
   const work = legacy.workCase as { kind?: string; workId?: string } | undefined;
-  const ret = legacy.returnToWork as { workId?: string } | undefined;
-  const reworkWorkId = work?.kind === 'rework' ? work.workId : ret?.workId;
-  if (row.changeWork && (!reworkWorkId || row.changeWork.id === reworkWorkId)) {
-    delete next.changeWork;
-    if (['rework', 'update'].includes(next.templateDecision as string)) {
-      delete next.templateDecision;
-      delete next.targetTpl;
-    }
-  }
   if (work?.kind === 'rework') delete next.workCase;
   delete next.returnToWork;
   delete next.rework;
@@ -168,7 +159,43 @@ export function legacyServiceRequest(row: Row): Row {
 }
 
 /** Чтение старых сохранений: долгая пауза (Р-129), доработка (Р-130), заявки сервиса (Р-131). */
-export const legacyKitRow = (row: Row) => legacyServiceRequest(legacyRework(legacyLongPause(row)));
+const VERSION_WORK_FIELDS = [
+  'changeWork',
+  'versionDecisions',
+  'targetTpl',
+  'templateDecision',
+  'templateReason',
+  'layoutNote',
+  'layoutPending',
+  'layoutBehind',
+];
+
+/**
+ * Р-133: решений по версии и работ по обновлению нет – начатый комплект остаётся на своей
+ * версии. Сохранённые раньше признаки решения, работы по изменению и редакции размещения
+ * отбрасываются при чтении без сброса демо; снимок и версия квартиры не меняются.
+ */
+export function legacyVersionWork(row: Row): Row {
+  const legacy = row as Row & Record<string, unknown>;
+  const work = legacy.workCase as { kind?: string } | undefined;
+  const stale = work && work.kind !== 'service';
+  const snapshot = legacy.snapshot as Record<string, unknown> | null | undefined;
+  const behind = Boolean(snapshot && Object.hasOwn(snapshot, 'layoutBehind'));
+  if (!stale && !behind && !VERSION_WORK_FIELDS.some((key) => Object.hasOwn(legacy, key)))
+    return row;
+  const next = { ...legacy } as Row & Record<string, unknown>;
+  for (const key of VERSION_WORK_FIELDS) delete next[key];
+  if (stale) delete next.workCase;
+  if (behind) {
+    const copy = { ...snapshot };
+    delete copy.layoutBehind;
+    next.snapshot = copy as Row['snapshot'];
+  }
+  return next;
+}
+
+export const legacyKitRow = (row: Row) =>
+  legacyVersionWork(legacyServiceRequest(legacyRework(legacyLongPause(row))));
 
 export function unpackStoredKitState(state: CabinetState) {
   if (state?.schema !== 3) return state;

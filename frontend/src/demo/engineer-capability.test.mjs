@@ -57,7 +57,6 @@ const MIXED_SIDE_SETS = [
 ];
 
 const code = (expected) => (error) => error?.code === expected;
-const notForbidden = (error) => error?.code !== 'FORBIDDEN';
 
 test('правило: engineerCapable/workerAssignCapable/effectiveRoles по всем ролям', () => {
   for (const roles of ENGINEER_ROLE_SETS) {
@@ -97,28 +96,15 @@ test('реестр: права инженера для любых сочетан
     const registry = await api.getRegistry({ objectId: 'o1' });
     const permissions = registry.capabilities[role];
     assert.deepEqual(
-      [
-        permissions.template,
-        permissions.worker,
-        permissions.versionDecision,
-        permissions.apartments,
-      ],
-      [true, true, true, true],
+      [permissions.template, permissions.worker, permissions.apartments],
+      [true, true, true],
       roles.join('+'),
     );
     const preview = await api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'] });
     assert.equal(preview.kind, 'template');
-    // Решение по версии: право есть, отказ возможен только по данным, не FORBIDDEN.
-    await assert.rejects(
-      api.previewTemplateVersionDecision({
-        objectId: 'o1',
-        rowId: 'a1',
-        targetId: 't1',
-        choice: 'apply',
-        expectedRevision: registry.revision,
-      }),
-      notForbidden,
-    );
+    // Р-133: решений по версии нет – ни права, ни метода.
+    assert.equal('versionDecision' in permissions, false);
+    assert.equal(typeof api.previewTemplateVersionDecision, 'undefined');
   }
 });
 
@@ -129,22 +115,10 @@ test('реестр: без роли инженера и для смешанно�
     const registry = await api.getRegistry({ objectId: 'o1' });
     const permissions = registry.capabilities[role];
     assert.equal(permissions.template, false, roles.join('+'));
-    assert.equal(permissions.versionDecision, false, roles.join('+'));
     assert.equal(permissions.apartments, false, roles.join('+'));
     if (mixed) assert.equal(permissions.worker, false, roles.join('+'));
     await assert.rejects(
       api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'] }),
-      code('FORBIDDEN'),
-      roles.join('+'),
-    );
-    await assert.rejects(
-      api.previewTemplateVersionDecision({
-        objectId: 'o1',
-        rowId: 'a1',
-        targetId: 't1',
-        choice: 'apply',
-        expectedRevision: registry.revision,
-      }),
       code('FORBIDDEN'),
       roles.join('+'),
     );
@@ -163,7 +137,7 @@ test('шаблоны и редактор: allow(engineer) по ролям акк
     const list = await api.listTemplateFamilies({ objectId: 'o1' });
     assert.equal(list.capabilities.create, true, roles.join('+'));
     const editor = await api.getTemplateEditor({ objectId: 'o1', templateId: 't1' });
-    assert.equal(editor.capabilities.layoutRevision, true, roles.join('+'));
+    assert.equal('layoutRevision' in editor.capabilities, false, roles.join('+'));
     assert.equal(editor.capabilities.newVersion, true, roles.join('+'));
   }
   for (const roles of [['admin'], ['rp']]) {
@@ -172,8 +146,8 @@ test('шаблоны и редактор: allow(engineer) по ролям акк
     assert.equal(list.capabilities.create, false);
     const editor = await api.getTemplateEditor({ objectId: 'o1', templateId: 't1' });
     assert.deepEqual(
-      [editor.mode, editor.capabilities.layoutRevision, editor.capabilities.newVersion],
-      ['view', false, false],
+      [editor.mode, editor.capabilities.newVersion, editor.lock],
+      ['view', false, null],
     );
     await assert.rejects(
       api.createTemplate({ objectId: 'o1', name: 'Новый', expectedRevision: 0 }),
@@ -233,7 +207,7 @@ test('тело запроса не расширяет права и объект
   );
 });
 
-test('HTTP-контракт: versionDecision — boolean, сторона застройщика прав инженера не получает', async () => {
+test('HTTP-контракт: template — boolean, сторона застройщика прав инженера не получает', async () => {
   const { createHttpApplicationApi } = await import('../api/http-application.ts');
   const registry = (role, rights) => ({
     revision: 1,
@@ -253,19 +227,12 @@ test('HTTP-контракт: versionDecision — boolean, сторона зас�
           status: 200,
         }),
     }).getRegistry({ objectId: 'o1' });
-  const ok = await call(registry('admin', { template: true, worker: true, versionDecision: true }));
-  assert.equal(ok.capabilities.admin.versionDecision, true, 'admin+engineer: право от сервера');
+  const ok = await call(registry('admin', { template: true, worker: true }));
+  assert.equal(ok.capabilities.admin.template, true, 'admin+engineer: право от сервера');
   await assert.rejects(
-    call(registry('admin', { template: true, worker: true, versionDecision: 'yes' })),
+    call(registry('admin', { template: 'yes', worker: true })),
     code('CONTRACT'),
   );
-  assert.ok(
-    await call(registry('dev', { template: false, worker: false, versionDecision: false })),
-  );
-  for (const rights of [
-    { template: false, worker: false, versionDecision: true },
-    { template: true, worker: false },
-  ]) {
-    await assert.rejects(call(registry('dev', rights)), code('CONTRACT'));
-  }
+  assert.ok(await call(registry('dev', { template: false, worker: false })));
+  await assert.rejects(call(registry('dev', { template: true, worker: false })), code('CONTRACT'));
 });

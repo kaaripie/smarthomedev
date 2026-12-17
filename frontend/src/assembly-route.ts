@@ -1,6 +1,6 @@
 import type { CabinetState, Row } from './types/domain.ts';
 import { clientServiceAssemblyContext } from './api/service-assembly.ts';
-import { changeContextBlocksAssembly } from './change_work/assembly-gate.ts';
+import { serviceContextBlocksAssembly } from './assembly-gate.ts';
 export const assemblyStages = [
   {
     key: 'preparation',
@@ -59,9 +59,8 @@ export function assemblyStage(
     row.sealed ||
     row.shipped ||
     row.resident ||
-    // UC-12: применённая работа по изменению ведёт квартиру по обычным этапам мастера
-    // (proto applySelectiveUpdate → view 1|2).
-    changeContextBlocksAssembly(row)
+    // Сервис ведётся в своём контексте (Р-131), не в обычных этапах мастера.
+    serviceContextBlocksAssembly(row)
   ) {
     return null;
   }

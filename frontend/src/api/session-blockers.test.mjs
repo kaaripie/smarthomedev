@@ -21,13 +21,10 @@ test('каждая блокировка: код, прежний текст и р
   const cases = [
     [sessionBlockers.reassignment(), 'REASSIGNMENT_REQUIRED', 'Требует переназначения', ['admin', 'rp']],
     [sessionBlockers.notAssignee(), 'NOT_ASSIGNEE', 'Действие доступно только назначенному наладчику', ['admin', 'rp']],
-    [sessionBlockers.serviceContext(), 'SERVICE_CONTEXT', 'Работы по изменению и сервису выполняются в отдельном контексте', ['tech']],
+    [sessionBlockers.serviceContext(), 'SERVICE_CONTEXT', 'Сервис выполняется в отдельном контексте', ['tech']],
     [sessionBlockers.kitFinished(), 'KIT_FINISHED', 'Обычная сборка уже завершена', []],
     [sessionBlockers.sealedKit(), 'KIT_FINISHED', 'Сборка завершена: комплект опломбирован', ['admin', 'rp', 'engineer']],
-    [sessionBlockers.changeContext(), 'CHANGE_CONTEXT', 'Работы по изменению и сервису выполняются в отдельном контексте', ['tech']],
     [sessionBlockers.noTemplate(), 'NO_PUBLISHED_TEMPLATE', 'Не назначен опубликованный шаблон', ['engineer']],
-    [sessionBlockers.pendingDecision(3), 'TEMPLATE_DECISION_REQUIRED', 'Ждём решения инженера по версии шаблона v3', ['engineer']],
-    [sessionBlockers.unappliedDecision(3), 'TEMPLATE_DECISION_REQUIRED', 'Сначала решение инженера по версии шаблона', ['engineer']],
     [sessionBlockers.otherApartment('a3', '201'), 'OTHER_ACTIVE_APARTMENT', 'Сначала завершите или приостановите квартиру 201', ['tech']],
     [sessionBlockers.safePoint('Дождитесь завершения поиска'), 'SAFE_POINT', 'Дождитесь завершения поиска', ['tech']],
   ]; // prettier-ignore
@@ -39,10 +36,9 @@ test('каждая блокировка: код, прежний текст и р
     assert.ok(blocker.resolver.label.trim(), expected);
   }
   assert.deepEqual(sessionBlockers.reassignment().resolver.action, { kind: 'assignWorker' });
-  assert.deepEqual(sessionBlockers.pendingDecision(3).resolver.action, {
-    kind: 'templateDecision',
-    version: 3,
-  });
+  // Р-133: решений по версии нет – и блокировки «ждём инженера» тоже.
+  assert.equal('pendingDecision' in sessionBlockers, false);
+  assert.equal('changeContext' in sessionBlockers, false);
   assert.deepEqual(sessionBlockers.otherApartment('a3', '201').resolver.action, {
     kind: 'openApartment',
     rowId: 'a3',
@@ -52,8 +48,8 @@ test('каждая блокировка: код, прежний текст и р
 
 test('текст плашки: «Продолжить нельзя: <причина>. Снимает: <кто>.»', () => {
   assert.equal(
-    resumeBlockerText(sessionBlockers.pendingDecision(2)),
-    'Продолжить нельзя: ждём решения инженера по версии шаблона v2. Снимает: инженер.',
+    resumeBlockerText(sessionBlockers.otherApartment('a3', '201')),
+    'Продолжить нельзя: сначала завершите или приостановите квартиру 201. Снимает: наладчик: приостановите или завершите квартиру 201.',
   );
   assert.equal(
     resumeBlockerText(sessionBlockers.reassignment()),
@@ -84,18 +80,16 @@ test('правила продолжения: порядок кодов, стро
   assert.equal(run({ problem: 'Не пройден тест' }), null);
   const { state, row } = paused({ problem: 'Не пройден тест' });
   assert.equal(workSessionReason(state, row, 'w1', 'resume'), '');
-  // Решение по новой версии и другая активная квартира наладчика.
+  // Р-133: новая версия шаблона не блокирует ни продолжение, ни паузу начатой сборки.
   const pending = paused();
   const t1 = pending.state.templates.find((item) => item.id === 't1');
   pending.state.templates.push({ ...t1, id: 't1v3', version: 3 });
-  const blocker = workSessionBlocker(pending.state, pending.row, 'w1', 'resume');
-  assert.equal(blocker.code, 'TEMPLATE_DECISION_REQUIRED');
-  assert.equal(blocker.message, 'Ждём решения инженера по версии шаблона v3');
-  assert.equal(workSessionReason(pending.state, pending.row, 'w1', 'resume'), blocker.message);
-  // Пауза на новой версии не блокируется (паузой снимают работу в безопасной точке).
+  assert.equal(workSessionBlocker(pending.state, pending.row, 'w1', 'resume'), null);
+  assert.equal(workSessionReason(pending.state, pending.row, 'w1', 'resume'), '');
   const running = paused({ paused: false });
   running.state.templates.push({ ...t1, id: 't1v3', version: 3 });
   assert.equal(code(running.state, running.row, 'w1', 'pause'), null);
+  // Другая активная квартира наладчика.
   const other = paused();
   Object.assign(
     other.state.rows.find((item) => item.id === 'a4'),
@@ -116,7 +110,7 @@ test('resumeBlocker карточки: оценивается от имени н�
     { actorId: 'admin', role: 'admin' },
     { actorId: 'rp', role: 'rp' },
   ])
-    assert.equal(resumeBlocker(pending.state, pending.row, viewer)?.code, 'TEMPLATE_DECISION_REQUIRED');
+    assert.equal(resumeBlocker(pending.state, pending.row, viewer), null);
   // Чужой наладчик видит, что квартира не его; без наладчика снимают администратор или РП.
   assert.equal(resumeBlocker(pending.state, pending.row, { actorId: 'w2', role: 'tech' }).code, 'NOT_ASSIGNEE');
   const nobody = paused({ worker: null });
@@ -130,7 +124,7 @@ test('resumeBlocker карточки: оценивается от имени н�
   assert.equal(resumeBlocker(running.state, running.row, { actorId: 'w1', role: 'tech' }), null);
 }); // prettier-ignore
 
-test('демо: 402 продолжается без блокировки, 503 ждёт инженера по v2 у всех ролей', async () => {
+test('демо: 402 продолжается; 503 на v1 при опубликованной v2 ждёт только лимита Р-19', async () => {
   const map = new Map();
   const api = createDemoApplicationApi({
     getItem: (key) => map.get(key) ?? null,
@@ -152,12 +146,9 @@ test('демо: 402 продолжается без блокировки, 503 ж
   ]);
   for (const actorId of ['w1', 'engineer', 'admin', 'rp']) {
     const flat503 = await open(actorId, 'a11');
-    assert.equal(flat503.resumeBlocker?.code, 'TEMPLATE_DECISION_REQUIRED', actorId);
-    assert.equal(
-      resumeBlockerText(flat503.resumeBlocker),
-      'Продолжить нельзя: ждём решения инженера по версии шаблона v2. Снимает: инженер.',
-    );
-    assert.equal(flat503.allowedActions.includes('resume'), false, actorId);
+    // Версия v1 не мешает; держит только общий лимит Р-19: у w1 в работе 201.
+    assert.equal(flat503.resumeBlocker?.code, 'OTHER_ACTIVE_APARTMENT', actorId);
+    assert.equal(flat503.resumeBlocker.resolver.action.number, '201', actorId);
   }
 }); // prettier-ignore
 
@@ -173,7 +164,7 @@ test('демо: 502 (К5) после «Вернуть в работу» – об
   await api.returnToWork({ objectId: 'o1', rowId: 'a10', expectedRevision: revision, reason: 'Перепроверить упаковку', workerId: 'w2' });
   await api.switchDemoAccount({ actorId: 'rp' });
   flat = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a10' });
-  assert.deepEqual(flat.workBasis, []);
+  assert.equal('workBasis' in flat, false);
   assert.equal(flat.resumeBlocker, null);
   assert.equal(flat.returnPanel, false);
   // Карточка не урезается: не исполнитель видит панели этапов только для чтения.

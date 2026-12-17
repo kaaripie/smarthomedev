@@ -1,4 +1,4 @@
-// Р-131: сервис учебного К9 демо (303, a12) без записи упаковки завершается по снимку
+// Р-131: сервис учебных К9 демо (303 – a12, 302 – a6) без записи упаковки завершается по снимку
 // готовности: пломба та же, повторной упаковки нет. Харнесс – как service-device-replace.
 import { unpackStoredKitState } from './kit-lifecycle.ts';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { devicePairingView, finishFlowAdapter } from './device-pairing.ts';
 import { assemblyFinishView, finishFlowAdapterFrom } from '../assembly_finish/projection.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
-const ID = 'a12';
+let ID = 'a12';
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 
 import { freshCabinetState } from '../demo/initial-state.ts';
@@ -74,23 +74,28 @@ async function passFinalChecks(h) {
   }
 }
 
-test('Р-131: сервис учебного К9 без записи упаковки – завершение по снимку готовности, пломба та же', async () => {
-  const h = await harness();
-  const shipped = h.row();
-  assert.equal(shipped.kitStatus, 'K9');
-  assert.equal(shipped.packing, undefined);
-  await h.enter('engineer');
-  const done = await h.call('returnToWork', { reason: 'Датчик', workerId: 'w2', stage: 'tests' });
-  assert.equal(done.mode, 'service');
-  await h.enter('w2');
-  const open = (await h.svc('getApartmentService', { apartmentId: ID })).open;
-  assert.equal(open.blockers.complete?.reason, 'STEPS_NOT_CONFIRMED');
-  await passFinalChecks(h);
-  const ready = (await h.svc('getApartmentService', { apartmentId: ID })).open;
-  assert.equal(ready.blockers.complete, undefined);
-  await h.svc('completeServiceWork', { requestId: open.id, completion: 'Проверки пройдены' });
-  const row = h.row();
-  assert.deepEqual([row.kitStatus, row.sealed, row.shipped], ['K9', true, true]);
-  assert.deepEqual(row.readySnapshot, shipped.readySnapshot);
-  assert.equal(row.packing, undefined);
-});
+for (const [id, number] of [
+  ['a12', '303'],
+  ['a6', '302'],
+])
+  test(`Р-131: сервис учебного К9 ${number} без записи упаковки – завершение по снимку готовности, пломба та же`, async () => {
+    ID = id;
+    const h = await harness();
+    const shipped = h.row();
+    assert.equal(shipped.kitStatus, 'K9');
+    assert.equal(shipped.packing, undefined);
+    await h.enter('engineer');
+    const done = await h.call('returnToWork', { reason: 'Датчик', workerId: 'w2', stage: 'tests' });
+    assert.equal(done.mode, 'service');
+    await h.enter('w2');
+    const open = (await h.svc('getApartmentService', { apartmentId: ID })).open;
+    assert.equal(open.blockers.complete?.reason, 'STEPS_NOT_CONFIRMED');
+    await passFinalChecks(h);
+    const ready = (await h.svc('getApartmentService', { apartmentId: ID })).open;
+    assert.equal(ready.blockers.complete, undefined);
+    await h.svc('completeServiceWork', { requestId: open.id, completion: 'Проверки пройдены' });
+    const row = h.row();
+    assert.deepEqual([row.kitStatus, row.sealed, row.shipped], ['K9', true, true]);
+    assert.deepEqual(row.readySnapshot, shipped.readySnapshot);
+    assert.equal(row.packing, undefined);
+  });

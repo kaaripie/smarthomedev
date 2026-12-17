@@ -1,8 +1,8 @@
 /**
  * Экран «Редактор шаблона» (editorV64 / editorReadonly прототипа v8.12).
  * Данные — только через API ЛК (getTemplateEditor / reservePositionCode / saveTemplateDraft).
- * «Устройства» (с индивидуальными настройками) и «Размещение» (+ режим «Правка размещения»)
- * — встроенные. «Сценарии», «Проверки» — слоты других областей: renderTab(tab, ctx),
+ * «Устройства» (с индивидуальными настройками) и «Размещение» — встроенные. Р-133: черновик
+ * правит один инженер (блокировка редактора), остальные видят «Редактирует <ФИО>». «Сценарии», «Проверки» — слоты других областей: renderTab(tab, ctx),
  * где ctx = { draft, readOnly, onChange(nextDraft), nextId(prefix), toast(text) }.
  * Действия области templates (удаление черновика, публикация, отчёт) — через onAction.
  */
@@ -38,8 +38,10 @@ import {
 import { isHead, model, typeName } from './catalog.ts';
 import { DRAFT_TEXT } from './draft-model.ts';
 import { SETTINGS_TEXT, settingRows } from './settings.ts';
-import { LAYOUT_TEXT, vlab as versionLabel } from './layout.ts';
-import { LayoutRevisionDialog, PlanEditor, RevisionHistory } from './PlanEditor.jsx';
+import { vlab as versionLabel } from './layout.ts';
+import { PlanEditor } from './PlanEditor.jsx';
+import { EditorLockNotice } from './EditorLockNotice.jsx';
+import { EDITOR_LOCK_HEARTBEAT_MS } from './editor-lock.ts';
 import { Pick } from './Pick.jsx';
 import {
   AddDeviceDialog,
@@ -465,7 +467,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
 
 /**
  * @param {{ api, objectId: string, templateId: string,
- *           onAction?: (action: {type: 'deleteDraft'|'publish'|'report'|'decisions'|'assign'|'newVersion'|'layoutRevisionPublished', templateId: string, dirty: boolean, draft?: object — живой черновик, только для report неопубликованной версии}) => void,
+ *           onAction?: (action: {type: 'deleteDraft'|'publish'|'report'|'assign'|'newVersion', templateId: string, dirty: boolean, draft?: object — живой черновик, только для report неопубликованной версии}) => void,
  *           availableActions?: string[] — действия, для которых у оболочки есть обработчик,
  *           showCrumbs?: boolean — false, если крошки рисует оболочка,
  *           renderTab?: (tab: string, ctx: object) => React.ReactNode,
@@ -504,10 +506,18 @@ export function TemplateEditorPage({
     return registerLeaveGuard(() => {
       const st = stateRef.current;
       if (!st.dirty) return null;
-      if (st.revisionMode) return LAYOUT_TEXT.revLeave;
       return st.view?.mode === 'edit' ? DRAFT_TEXT.leave : null;
     });
   }, [registerLeaveGuard]);
+
+  // Р-133: пульс продлевает блокировку открытого черновика; выход из редактора её снимает.
+  useEffect(() => {
+    const timer = setInterval(() => session.heartbeat(), EDITOR_LOCK_HEARTBEAT_MS);
+    return () => {
+      clearInterval(timer);
+      session.release();
+    };
+  }, [session]);
 
   if (state.status === 'loading' && !state.view)
     return <BodyS className="te-muted">Загрузка шаблона…</BodyS>;
@@ -526,18 +536,15 @@ export function TemplateEditorPage({
   const readOnly = view.mode !== 'edit';
   const caps = view.capabilities || {};
   const vlab = versionLabel(view.template);
-  const revision = state.revisionMode;
   const confirm = (text, onYes, danger = false) =>
     setDialog({ kind: 'confirm', text, onYes, danger });
   // Кнопка действия области templates есть, только если его разрешил сервер (capabilities) и
   // оболочка подключила рабочий обработчик (availableActions); заглушек нет (templates d3ce62e).
-  // «Правка размещения» — встроенный режим редактора: нужна только capability.
   const CAP = {
     newVersion: 'newVersion',
     report: 'versionReport',
     deleteDraft: 'deleteDraft',
     publish: 'publish',
-    decisions: 'versionDecisions',
     assign: 'assignApartments',
   };
   const can = (type) =>
@@ -571,87 +578,6 @@ export function TemplateEditorPage({
         );
     },
   };
-
-  const cancelRevision = () => {
-    const text = session.cancelLayoutRevisionConfirm();
-    if (text) confirm(text, () => session.cancelLayoutRevision());
-    else session.cancelLayoutRevision();
-  };
-  const previewRevision = async () => {
-    const r = await session.previewLayoutRevision();
-    if (r.ok) setDialog({ kind: 'layoutRevision', preview: r.preview });
-  };
-
-  if (revision)
-    return (
-      <div className="te-page" data-mode="revision">
-        {showCrumbs ? (
-          <nav className="te-crumbs" aria-label="Навигация">
-            <BodyXS className="te-muted">
-              {(view.object?.name || '') + ' / Шаблоны / ' + view.template.name}
-            </BodyXS>
-          </nav>
-        ) : null}
-        <header className="te-head">
-          <div>
-            <H3 role="heading" aria-level={1}>
-              {LAYOUT_TEXT.revTitle(view.template)}
-            </H3>
-            <BodyS className="te-muted">
-              {LAYOUT_TEXT.revSubtitle(view.template)}{' '}
-              <span className="te-dirty" data-testid="dirty-flag">
-                {state.dirty ? DRAFT_TEXT.dirty : ''}
-              </span>
-            </BodyS>
-          </div>
-          <div className="te-actions">
-            <Button
-              size="s"
-              view="accent"
-              text={LAYOUT_TEXT.revPublish}
-              disabled={state.busy}
-              onClick={previewRevision}
-            />
-            <Button
-              size="s"
-              view="secondary"
-              text={LAYOUT_TEXT.revCancel}
-              onClick={cancelRevision}
-            />
-          </div>
-        </header>
-        <div className="te-notice">{LAYOUT_TEXT.revNotice}</div>
-        <PlanEditor cat={cat} draft={draft} readOnly={false} session={session} confirm={confirm} />
-        {dialog?.kind === 'layoutRevision' ? (
-          <LayoutRevisionDialog
-            template={view.template}
-            preview={dialog.preview}
-            busy={state.busy}
-            onClose={() => setDialog(null)}
-            onPublish={async (reason) => {
-              const r = await session.publishLayoutRevision(reason);
-              if (r.ok) {
-                setDialog(null);
-                onAction?.({ type: 'layoutRevisionPublished', templateId, result: r.result });
-              }
-            }}
-          />
-        ) : null}
-        {dialog?.kind === 'confirm' ? (
-          <ConfirmDialog
-            id="te-confirm"
-            text={dialog.text}
-            danger={dialog.danger}
-            onClose={() => setDialog(null)}
-            onConfirm={() => {
-              dialog.onYes();
-              setDialog(null);
-            }}
-          />
-        ) : null}
-        <EditorToast toast={state.toast} />
-      </div>
-    );
 
   const publish = async () => {
     if (await session.preparePublish()) action('publish');
@@ -694,21 +620,10 @@ export function TemplateEditorPage({
         <div className="te-actions">
           {readOnly ? (
             <>
-              {caps.layoutRevision ? (
-                <Button
-                  size="s"
-                  view="secondary"
-                  text="Правка размещения"
-                  onClick={() => {
-                    if (session.startLayoutRevision().ok) setTab('plan');
-                  }}
-                />
-              ) : null}
               {can('newVersion') ? (
                 <Button
                   size="s"
-                  // Ожидающие решения по квартирам важнее: тогда основное действие – они.
-                  view={can('decisions') ? 'secondary' : 'accent'}
+                  view="accent"
                   text="Новая версия шаблона"
                   onClick={() => action('newVersion')}
                 />
@@ -727,15 +642,6 @@ export function TemplateEditorPage({
                   view="secondary"
                   text="Отчёт изменений"
                   onClick={() => action('report')}
-                />
-              ) : null}
-              {can('decisions') ? (
-                // Кнопка есть, только пока есть квартиры без решения (capabilities.versionDecisions).
-                <Button
-                  size="s"
-                  view="accent"
-                  text="Решения по квартирам"
-                  onClick={() => action('decisions')}
                 />
               ) : null}
             </>
@@ -776,6 +682,12 @@ export function TemplateEditorPage({
           )}
         </div>
       </header>
+      <EditorLockNotice
+        lock={view.lock}
+        canRelease={caps.releaseLock === true}
+        busy={state.busy}
+        onRelease={() => session.releaseLock()}
+      />
       {readOnly ? (
         <CabinetDisclosure
           title={
@@ -791,7 +703,6 @@ export function TemplateEditorPage({
                   : 'Будет указано инженером при публикации'))}
           </BodyS>
           {draft.version > 1 ? (renderTab?.('versionReport', { draft, readOnly }) ?? null) : null}
-          <RevisionHistory template={view.template} />
         </CabinetDisclosure>
       ) : null}
       <div className="te-split">

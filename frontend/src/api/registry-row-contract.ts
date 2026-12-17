@@ -51,52 +51,12 @@ const templateState = shaped({
   key: 'string',
   label: 'string',
   version: 'number',
-  pendingVersion: 'number',
-  continuation: 'number',
-  reason: 'string',
-  blocksFinalization: 'boolean',
 });
-
-// layoutNotices (template_editor/layout.ts) + rowId из apartmentLayoutNotices.
-const notice = shaped({
-  kind: 'string',
-  title: 'string',
-  at: 'string',
-  text: 'string',
-  action: 'string',
-  rowId: 'string',
-});
-
-const pickRef = shaped({ name: 'string', version: 'number' });
-
-// «Целевая конфигурация» в карточке: только название и версия, без снимков шаблонов.
-function changeWork(value: unknown) {
-  if (!record(value)) return undefined;
-  const out: Out = {};
-  for (const key of ['kind', 'status']) if (typeof value[key] === 'string') out[key] = value[key];
-  const target = pickRef(value.target);
-  if (target) out.target = target;
-  const next = pickRef((value.nextTarget as { template?: unknown } | undefined)?.template);
-  if (next) out.nextTarget = { template: next };
-  return out;
-}
 
 // Колонка «Изменения» и фильтр исполнителя: вид, задание, статус, назначенный сотрудник;
 // для столбцов сервиса отчёта (REPORT) ещё id обращения и исполнитель.
 const subset = (keys: string[]) => shaped(Object.fromEntries(keys.map((key) => [key, 'string'])));
 const WORK_CASE_FIELDS = ['kind', 'workId', 'status', 'workerId'];
-
-// Пометки размещения (proto layoutNoticeHTML): примитивы и список строк summary.
-function layoutNotices(value: unknown) {
-  if (!Array.isArray(value)) return undefined;
-  return value.filter(record).map((item) => {
-    // notice() от record всегда возвращает объект.
-    const out = notice(item) as Out;
-    if (Array.isArray(item.summary))
-      out.summary = item.summary.filter((line: unknown) => typeof line === 'string');
-    return out;
-  });
-}
 
 // Признак сервиса: boolean; объектный вариант (UC-12) — только статусные подписи.
 const serviceCase = subset(['id', 'status', 'worker', 'workerLabel']);
@@ -137,7 +97,6 @@ const IDENTITY: Record<string, FieldShape> = {
   version: keep,
   templateLabel: label,
   templateFamily: label,
-  templateLayoutRevision: count,
   templateState,
   kitKey: label,
   kitStatus: (value: unknown) =>
@@ -150,14 +109,12 @@ const IDENTITY: Record<string, FieldShape> = {
   resident: flag,
   service,
   serviceLabel: label,
-  changeWork,
-  layoutNotices,
   physicalCount: count,
   logicalCount: count,
 };
 
 // Атрибуты, которые v8.12 показывает обеим сторонам в «Сохранить отчёт» (saveApartmentReport
-// у застройщика строится из groupApartments(): его отгруженные строки, те же 25 колонок):
+// у застройщика строится из groupApartments(): его отгруженные строки, те же 24 колонок):
 // дата/основание отгрузки, причины внимания, сервисное обращение (id, статус, исполнитель).
 // Это подписи, а не рабочая телеметрия: идентификаторов приборов и токенов в них нет.
 const REPORT: Record<string, FieldShape> = {

@@ -66,9 +66,10 @@ test('Правила назначения: последняя опубликов
     assignableTemplates(state, 'o1').map((x) => x.id),
     ['v2'],
   );
+  // Р-133: назначается шаблон, а не версия – в выборе только имя.
   assert.deepEqual(templateChoices(latestPublishedTemplates(state)), [
-    { value: 'v2', label: 'Однокомнатная · v2' },
-    { value: 'x1', label: 'Студия · v1' },
+    { value: 'v2', label: 'Однокомнатная' },
+    { value: 'x1', label: 'Студия' },
   ]);
   const row = { id: 'a', number: '7', started: true, paused: true };
   const assigned = withAssignedTemplate(row, state.templates[1]);

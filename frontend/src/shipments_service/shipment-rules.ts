@@ -11,7 +11,7 @@ import { safePointReason } from '../api/pairing-pause.ts';
 // Эталон – прототип v8.12: shippingRows, shippingReady, reason(a,'shipment'), confirmShipment,
 // finishShipment, showShipmentChanged. Модуль не зависит от UI и хранилища; эмулятор ЛК и
 // будущий Go-сервер обязаны применять те же правила на каждом шаге (проверка, фиксация).
-import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 
 export const SHIPMENT_BASIS_MAX = 10000;
 
@@ -31,8 +31,7 @@ export const shipmentTexts = Object.freeze({
 
 // Причины недоступности в порядке прототипа reason(a,'shipment'): первая сработавшая побеждает.
 export const shipmentReasons = Object.freeze({
-  VERSION_DECISION_PENDING: 'Требуется решение инженера по новой версии',
-  SERVICE_OR_CHANGE_OPEN: 'Открыт сервис или работа по изменению',
+  SERVICE_OPEN: 'Открыт сервис',
   OTHER_OBJECT: 'Другой объект',
   RESIDENT_ACCEPTED: 'Комплект у жителя',
   ALREADY_SHIPPED: 'Уже у застройщика',
@@ -68,15 +67,6 @@ export function serviceOpen(row: Row, services: ServiceRequest[] = []) {
   );
 }
 
-function safePendingDecision(row: Row, templates: Template[]) {
-  try {
-    return Boolean(pendingVersionDecision(row, templates));
-  } catch {
-    // Повреждённое задание версии не должно делать комплект отгружаемым.
-    return true;
-  }
-}
-
 /** Контекст правил отгрузки: объект и срез состояния кабинета. */
 export interface ShipmentContext {
   objectId: string;
@@ -92,8 +82,7 @@ export function shipmentBlockerCode(
   row: Row,
   { objectId, templates = [], services = [], pairingSearches }: ShipmentContext,
 ): ShipmentReason | '' {
-  if (safePendingDecision(row, templates)) return 'VERSION_DECISION_PENDING';
-  if (serviceOpen(row, services) || activeChange(row)) return 'SERVICE_OR_CHANGE_OPEN';
+  if (serviceOpen(row, services)) return 'SERVICE_OPEN';
   if (row.obj !== objectId) return 'OTHER_OBJECT';
   if (row.resident) return 'RESIDENT_ACCEPTED';
   if (row.shipped) return 'ALREADY_SHIPPED';

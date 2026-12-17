@@ -322,7 +322,7 @@ async function packAndSeal(page, dialog, codes, previous) {
 
 async function assembleAndSeal(page, editParams = false) {
   // Мастер — дословно путь assembly-wizard.spec (da30b83) для квартиры 803.
-  const dialog = await startNewApartment(page, NUMBER, 'Однокомнатная · v2', editParams);
+  const dialog = await startNewApartment(page, NUMBER, 'Однокомнатная', editParams);
   expect((await apartment(page)).assemblyStart.headPlan.source).toBe('v8.12-system-minimum');
   // Головные — по снимку квартиры; контрольный шаблон пути содержит только колонки (хаб — head-binding.spec).
   const heads = (await apartment(page)).snapshot.positions.filter((p) =>
@@ -539,7 +539,7 @@ test('квартира из главной: параметры сохраняю�
   expect((await apartment(page)).shipped).toBe(true);
 });
 
-test('UC12: возврат в работу, решение по новой версии как у начатой сборки, новая пломба и отгрузка', async ({
+test('UC12: возврат в работу, новая версия шаблона не трогает комплект (Р-133), новая пломба и отгрузка', async ({
   page,
 }, info) => {
   test.setTimeout(240000);
@@ -560,37 +560,36 @@ test('UC12: возврат в работу, решение по новой ве�
   await button(modal, 'Опубликовать').click();
   await expect(page.getByText('v3 · Опубликованная версия')).toBeVisible();
   await page.getByRole('link', { name: 'Квартиры', exact: true }).click();
-  // Р-123: возвращённый комплект – начатая сборка в «Решениях по квартирам».
+  // Р-133: возвращённый комплект остаётся на своей версии, решений по квартире нет.
   const engineer = await openApartment(page, 'Инженер');
-  await button(engineer, 'Обновить').click();
-  await button(engineer, 'Проверить последствия решения').click();
-  await button(engineer, 'Подтвердить решение').click();
-  await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Назначена');
+  await expect(button(engineer, 'Обновить')).toHaveCount(0);
+  await expect(button(engineer, 'Оставить как было')).toHaveCount(0);
   await closeCard(engineer);
+  const returned = await apartment(page);
+  expect(returned).toMatchObject({ version: sealed.version, bound: sealed.bound, phase: 'heads' });
+  expect(returned.snapshot.rooms.map((r) => r.name)).not.toContain('Гардеробная');
+  expect(returned.changeWork).toBeUndefined();
   const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
-  await button(tech, 'Начать работу по изменению').click();
-  await expect.poll(async () => (await apartment(page)).changeWork?.status).toBe('Применена');
-  const applied = await apartment(page);
-  expect(applied).toMatchObject({ version: 3, bound: sealed.bound, phase: 'heads' });
-  expect(applied.sealed).not.toBe(true);
-  const work = tech.getByRole('region', { name: 'Работа по новой версии шаблона' });
-  expect(applied.changeWork.tasks.length).toBeGreaterThan(0);
-  for (const task of applied.changeWork.tasks) await packTick(work, task);
-  const heads = applied.snapshot.positions.filter((p) => p.type.startsWith('head-'));
-  for (const [i, head] of heads.entries())
-    await verifySpeaker(tech, head.code, i === heads.length - 1);
-  await verifyDevices(tech, applied, false);
+  const heads = returned.snapshot.positions.filter((p) => p.type.startsWith('head-'));
+  // Возврат на «Головные устройства»: сверка заново, маркировка прежняя (Р-130, Р-59).
+  for (const head of heads) {
+    const region = tech.getByRole('region', { name: `Головная позиция ${head.code}`, exact: true });
+    await region.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
+    await button(
+      tech.getByRole('region', { name: 'Подтверждение рабочего действия' }),
+      'Подтвердить действие',
+    ).click();
+  }
+  await expect(stageTab(tech, 'Устройства')).toHaveAttribute('aria-selected', 'true');
+  expect((await apartment(page)).headMarkings).toEqual(returned.headMarkings);
+  await verifyDevices(tech, returned, false);
   await expect(stageTab(tech, 'Проверка комплекта')).toHaveAttribute('aria-selected', 'true');
-  const codes = applied.snapshot.positions.map((p) => p.code);
+  const codes = returned.snapshot.positions.map((p) => p.code);
   await passFinalChecks(tech, codes.length);
   await expect(stageTab(tech, 'Упаковка')).toHaveAttribute('aria-selected', 'true');
-  expect((await apartment(page)).changeWork).toMatchObject({
-    technicalComplete: true,
-    status: 'Применена',
-  });
   await packAndSeal(page, tech, codes);
   const ready = await apartment(page);
-  expect(ready.changeWork).toMatchObject({ kind: 'update', status: 'Завершена' });
+  expect(ready.version).toBe(sealed.version);
   expect(ready.readySnapshot.at).not.toBe(sealed.readySnapshot.at);
   expect(ready.packing.photos.sealed.ref).not.toBe(sealed.packing.photos.sealed.ref);
   await shot(page, info.outputPath('uc12-resealed.png'));

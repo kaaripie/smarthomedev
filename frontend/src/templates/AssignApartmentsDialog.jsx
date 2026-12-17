@@ -51,7 +51,8 @@ export function AssignApartmentsDialog({ api, identity, templateId, onClose, onD
 
   const eligible = data ? data.rows.filter((row) => row.eligible).map((row) => row.id) : [];
   const all = eligible.length > 0 && eligible.every((id) => selected.includes(id));
-  const label = data ? `${data.template.name} · v${data.template.version}` : '';
+  // Р-133: назначается шаблон, а не версия.
+  const label = data ? data.template.name : '';
   const toggle = (id, checked) =>
     setSelected((current) =>
       checked ? [...new Set([...current, id])] : current.filter((value) => value !== id),

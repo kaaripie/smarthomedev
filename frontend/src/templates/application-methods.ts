@@ -1,7 +1,7 @@
 /**
  * Операции области «Шаблоны» в форме существующего applicationApi:
  *  - демо: createTemplateMethods({ read, save, ApiError, now }) подмешивается в createDemoApi,
- *    как createVersionDecisionMethods / createShipmentMethods;
+ *    как createShipmentMethods;
  *  - HTTP: templateApplicationRoutes добавляются в applicationRoutes (POST, role/actorId
  *    HTTP-клиент вырезает, сервер берёт актора из сессии).
  * Вход каждой операции: { role, actorId, objectId, ... }; команды – с expectedRevision.
@@ -17,7 +17,6 @@ import type {
   StoreDeps,
 } from '../types/domain.ts';
 import type { TemplatesCommandContext, TemplatesState } from './read-model.ts';
-import { dismissLayoutNote, layoutNoticeScope } from './layout-notices.ts';
 import { roles as roleLabels } from '../domain.ts';
 import {
   createTemplate,
@@ -34,7 +33,6 @@ import {
   resolveTemplatesWriteScope,
   TemplatesError,
 } from './read-model.ts';
-import { templateVersionDecisions } from './decisions.ts';
 import {
   commitTemplateImport,
   previewTemplateImport,
@@ -63,6 +61,8 @@ export function templatesView(state: CabinetState): TemplatesState {
     versionCounters: state.versionCounters,
     audit: state.audit,
     codeLedger: (state.codeLedger ||= {}),
+    // Р-133: публикация и удаление черновика снимают блокировку редактора.
+    templateLocks: (state.templateLocks ||= {}),
     apartments: state.rows,
     services: state.services || [],
   };
@@ -222,9 +222,6 @@ export function createTemplateMethods({
     },
     publishTemplate: async (input: OperationInput<typeof publishTemplate>) =>
       command(input, publishTemplate),
-    async getTemplateVersionDecisions(input: TemplatesMethodInput & { templateId?: string }) {
-      return query(input, (view, person) => templateVersionDecisions(view, person, input));
-    },
     async getTemplateVersionReport(input: TemplatesMethodInput & TemplateVersionInput) {
       return query(input, (view, person) => templateVersionReport(view, person, input));
     },
@@ -241,7 +238,5 @@ export function createTemplateMethods({
     ) {
       return query(input, (view, person) => templateAppliedApartments(view, person, input));
     },
-    dismissLayoutNote: async (input: OperationInput<typeof dismissLayoutNote>) =>
-      command(input, dismissLayoutNote, layoutNoticeScope),
   };
 }

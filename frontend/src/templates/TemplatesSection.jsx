@@ -1,6 +1,6 @@
 import { notifyFailure } from '../notice-channel.ts';
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, BodyXS, Checkbox, H5, TextArea } from '@salutejs/sdds-serv';
+import { Badge, BodyS, BodyXS, Checkbox, TextArea } from '@salutejs/sdds-serv';
 import {
   defaultRenderTab,
   TemplateEditorRoute,
@@ -11,27 +11,24 @@ import { catalogV812 } from '../template_editor/catalog.ts';
 import { VersionReport } from './VersionReport.jsx';
 import { configDiff, reportRows } from './report.ts';
 import { PUBLISH_TEXTS } from './publish.ts';
-import { DECISION_TEXTS } from './decisions.ts';
 import { TemplatesDialog, TemplatesPage } from './TemplatesPage.jsx';
 import { AssignApartmentsDialog } from './AssignApartmentsDialog.jsx';
 import { deleteDraftTexts, previousPublished } from './editor-flow.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES, IMPORT_TEXTS } from './import-texts.ts';
 import { DeliveryBadge, KitStatusBadges } from '../KitStatusBadges.jsx';
-import { TableButton } from '../ui/TableButton.jsx';
 import './templates.css';
 
 /**
  * Раздел «Шаблоны» кабинета: список семейств (TemplatesPage) и редактор версии
  * (#/objects/{objectId}/templates/{templateId}, маршрут и href – из template_editor).
  * Действия редактора области templates (новая версия, удаление черновика, публикация, отчёт)
- * выполняются здесь через тот же applicationApi. Правка размещения – встроенный режим редактора.
+ * выполняются здесь через тот же applicationApi.
  */
 export const EDITOR_ACTIONS = Object.freeze([
   'newVersion',
   'deleteDraft',
   'publish',
   'report',
-  'decisions',
   'assign',
 ]);
 let reportCatalog = null;
@@ -87,8 +84,6 @@ export function TemplatesSection({
   const [publishDialog, setPublishDialog] = useState(null);
   const [report, setReport] = useState(null);
   const [editorEpoch, setEditorEpoch] = useState(0);
-  const [decisions, setDecisions] = useState(null);
-  const [keep, setKeep] = useState(null);
   const [listEpoch, setListEpoch] = useState(0);
   const [importReview, setImportReview] = useState(null);
   const [applied, setApplied] = useState(null);
@@ -127,7 +122,6 @@ export function TemplatesSection({
         return;
       }
       if (type === 'report') return openReport(id, draft);
-      if (type === 'decisions') return openDecisions(id);
       if (type === 'assign') return setAssigning(id);
       if (type === 'deleteDraft') {
         const list = await api.listTemplateFamilies(identity);
@@ -151,15 +145,6 @@ export function TemplatesSection({
         }),
       );
     } catch (failure) {
-      notifyFailure(failure.message || 'Операция не выполнена');
-    }
-  }
-
-  async function openDecisions(id) {
-    try {
-      setDecisions(await api.getTemplateVersionDecisions({ ...identity, templateId: id }));
-    } catch (failure) {
-      setDecisions(null);
       notifyFailure(failure.message || 'Операция не выполнена');
     }
   }
@@ -232,31 +217,6 @@ export function TemplatesSection({
       setApplied(null);
       notifyFailure(failure.message || 'Операция не выполнена');
     }
-  }
-
-  async function decide(row, choice, reason = '') {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await api.decideTemplateVersion({
-        ...identity,
-        rowId: row.id,
-        targetId: decisions.templateId,
-        choice,
-        reason,
-        expectedRevision: decisions.revision,
-      });
-      setKeep(null);
-      setListEpoch((value) => value + 1);
-      // Открыт из редактора: шапка перечитывает capabilities (кнопка исчезает, когда решать нечего).
-      if (templateId) setEditorEpoch((value) => value + 1);
-    } catch (failure) {
-      notifyFailure(failure.message || 'Операция не выполнена');
-    } finally {
-      setBusy(false);
-    }
-    // Как в 8.12: после решения список открывается заново с актуальными квартирами.
-    await openDecisions(decisions.templateId);
   }
 
   async function confirmPublish() {
@@ -338,7 +298,6 @@ export function TemplatesSection({
           key={listEpoch}
           onRefresh={onRefresh}
           onReport={(id) => openReport(id)}
-          onDecisions={openDecisions}
           onShowApplied={openApplied}
           onImport={startImport}
         />
@@ -494,90 +453,6 @@ export function TemplatesSection({
         >
           <VersionReport rows={report.rows} />
           <BodyS as="p">{report.reason}</BodyS>
-        </TemplatesDialog>
-      )}
-      {decisions && !keep && (
-        <TemplatesDialog
-          id="templates-decisions"
-          title={decisions.title}
-          wide
-          onClose={() => setDecisions(null)}
-          onConfirm={() => setDecisions(null)}
-        >
-          <BodyS as="p">{decisions.intro}</BodyS>
-          {decisions.rows.length ? (
-            <CabinetTable
-              label={decisions.title}
-              data={decisions.rows}
-              columns={[
-                { id: 'number', label: DECISION_TEXTS.columns[0] },
-                {
-                  id: 'version',
-                  label: DECISION_TEXTS.columns[1],
-                  renderCell: (value) => 'v' + value,
-                },
-                {
-                  id: 'kit',
-                  label: DECISION_TEXTS.columns[2],
-                  renderCell: (kit) => (
-                    <KitStatusBadges row={kit} className="registry-badges templates-decision-kit" />
-                  ),
-                },
-                {
-                  id: 'actions',
-                  label: DECISION_TEXTS.columns[3],
-                  renderCell: (_, row) => (
-                    <div className="templates-decision-actions">
-                      <TableButton
-                        text={DECISION_TEXTS.apply}
-                        disabled={busy || Boolean(row.decisionBlocker)}
-                        title={row.decisionBlocker}
-                        onClick={() => decide(row, 'apply')}
-                      />
-                      <TableButton
-                        text={DECISION_TEXTS.keep}
-                        disabled={busy || Boolean(row.decisionBlocker)}
-                        title={row.decisionBlocker}
-                        onClick={() => setKeep({ row, reason: '' })}
-                      />
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          ) : (
-            <div>
-              <H5 as="h3">{DECISION_TEXTS.emptyTitle}</H5>
-              <BodyS as="p">{DECISION_TEXTS.emptyText}</BodyS>
-            </div>
-          )}
-        </TemplatesDialog>
-      )}
-      {decisions && keep && (
-        <TemplatesDialog
-          id="templates-keep-version"
-          title={DECISION_TEXTS.keepTitle(keep.row.number)}
-          confirmLabel={DECISION_TEXTS.keep}
-          busy={busy}
-          onClose={() => setKeep(null)}
-          onConfirm={() => {
-            if (!keep.reason.trim()) return notifyFailure(DECISION_TEXTS.reasonRequired);
-            decide(keep.row, 'keep', keep.reason.trim());
-          }}
-        >
-          <BodyS as="p">{DECISION_TEXTS.keepText(keep.row.keepVersion, decisions.version)}</BodyS>
-          <TextArea
-            label={DECISION_TEXTS.keepReason}
-            labelPlacement="outer"
-            aria-label={DECISION_TEXTS.keepReason}
-            maxLength={4000}
-            rows={4}
-            value={keep.reason}
-            onChange={(event) => {
-              const reason = event.target.value;
-              setKeep((current) => current && { ...current, reason });
-            }}
-          />
         </TemplatesDialog>
       )}
       {toast && (

@@ -77,10 +77,6 @@ export interface PackingGate {
   positionsComplete?: boolean;
   extras?: unknown;
   finalReady?: boolean;
-  finalStageBlock?: string;
-  returnBoxBlock?: string;
-  versionSealBlock?: string;
-  changeReasons?: string[];
   serviceWork?: boolean;
 }
 
@@ -218,9 +214,11 @@ export function packingSignature({
   ]);
 }
 
-/** Ключ редакции размещения: шаблон|ревизия плана (layoutKey). */
-export const layoutKey = (templateId: string | null | undefined, rev: unknown) =>
-  (templateId || '') + '|' + (rev || 0);
+/**
+ * Ключ размещения документа: версия шаблона (layoutKey). Р-133: редакций размещения без новой
+ * версии нет, суффикс «|0» сохранён для совместимости с документами, записанными раньше.
+ */
+export const layoutKey = (templateId: string | null | undefined) => (templateId || '') + '|0';
 
 /** Артефакт актуален: есть, подпись совпадает, документ — ещё и по редакции размещения. */
 export function artifactReady(p: PackingState, kind: string, gate: PackingGate) {
@@ -338,7 +336,7 @@ export function packingEnabled(p: PackingState, gate: PackingGate) {
       artifactReady(p, 'seal', gate) &&
       artifactReady(p, 'sealPdf', gate) &&
       PACK_REQUIRED.every((k) => c[k]),
-    sealglue: live && Boolean(c.sealreceived) && !gate.versionSealBlock,
+    sealglue: live && Boolean(c.sealreceived),
   };
 }
 
@@ -366,9 +364,6 @@ export function setPackingCheck(
   ctx: PackingContext,
 ) {
   if (!PACK_KEYS.includes(key)) throw invalid('UNKNOWN_CHECK', MESSAGES.UNKNOWN_CHECK);
-  if (value && gate.returnBoxBlock) throw conflict('RETURN_BOX', gate.returnBoxBlock);
-  if (value && key === 'sealglue' && gate.versionSealBlock)
-    throw conflict('VERSION_SEAL_BLOCK', gate.versionSealBlock);
   if (!gate.active || gate.sealed) throw conflict('STEP_NOT_ACTIVE', MESSAGES.STEP_NOT_ACTIVE);
   const c = input.checks;
   if (value) {
@@ -446,8 +441,8 @@ export function recordSealPdf(
 
 /**
  * Блокеры этапа «Упаковка» в порядке прототипа (flowBlockersV64 i===4 + flowBlockers).
- * gate: { stepsDone, positionsComplete, extras, finalReady, failuresCount, finalStageBlock,
- *         returnBoxBlock, changeReasons[], serviceWork, signature, layoutKey, positions }.
+ * gate: { stepsDone, positionsComplete, extras, finalReady, failuresCount,
+ *         serviceWork, signature, layoutKey, positions }.
  */
 export function packingBlockers(p: PackingState, gate: PackingGate) {
   const reasons: string[] = [];
@@ -476,9 +471,6 @@ export function packingBlockers(p: PackingState, gate: PackingGate) {
     if (!photosDone(p, 'sealed', gate.positions))
       reasons.push('Сделайте фото пломбированной коробки');
   }
-  if (gate.finalStageBlock) reasons.push(gate.finalStageBlock);
-  if (gate.returnBoxBlock) reasons.push(gate.returnBoxBlock);
-  for (const reason of gate.changeReasons || []) reasons.push(reason);
   return reasons;
 }
 

@@ -53,7 +53,7 @@ test('архив работ: границы роли, объекта и квар
   ])
     assert.equal(archiveResponseMatches(bad, { objectId: 'o1' }, session(bad.role)), false);
 });
-test('одна строка на эпизод; пауза, смена исполнителя и решение по версии; после итога снимок неизменен', () => {
+test('одна строка на эпизод; пауза и смена исполнителя; после итога снимок неизменен', () => {
   const s = make();
   let saved = collectWorkRecords(s);
   assert.equal(saved.filter((x) => x.id === 'SRV-103').length, 1);
@@ -67,26 +67,15 @@ test('одна строка на эпизод; пауза, смена испол
       reason: 'Нет оборудования',
     },
   ];
-  const row = s.rows.find((x) => x.id === service.apt);
-  row.versionDecisions = [
-    {
-      episodeId: service.id,
-      choice: 'keep',
-      fromVersion: 1,
-      version: 2,
-      by: 'engineer',
-      at: '2026-12-01T09:00:00Z',
-    },
-  ];
   service.status = 'Завершена';
   service.completedAt = '2026-12-02T10:00:00Z';
   saved = collectWorkRecords(s, saved);
   const result = saved.find((x) => x.id === service.id);
-  assert.match(result.versions, /До: v1 · Предложена: v2 · После: v1 · Оставлена/);
+  // Р-133: колонки решений по версии нет.
+  assert.equal(Object.hasOwn(result, 'versions'), false);
   assert.match(result.pauses, /30 мин/);
   assert.match(result.workers, /→/);
   service.problem = 'Другой текст';
-  row.versionDecisions = [];
   s.services = [];
   assert.deepEqual(
     collectWorkRecords(s, saved).find((x) => x.id === service.id),
@@ -115,7 +104,7 @@ test('демо-команды атомарно дополняют архив, з
   const record = () => JSON.parse(data.get(key)).workArchive.filter((x) => x.id === back.serviceId);
   assert.equal(record().length, 1);
   assert.deepEqual([record()[0].outcome, record()[0].status], ['Открыта', 'В работе']);
-  for (const column of ['place', 'decision', 'types'])
+  for (const column of ['place', 'decision', 'types', 'versions'])
     assert.equal(Object.hasOwn(record()[0], column), false, column);
   await api.switchDemoAccount({ actorId: 'dev' });
   assert.ok((await api.getWorkArchive(input)).records.every((r) => r.mode === 'Сервис'));

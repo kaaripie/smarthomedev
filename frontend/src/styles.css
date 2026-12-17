@@ -299,31 +299,6 @@ dd {
 .confirmation .actions {
   margin-top: 16px;
 }
-.version-decision {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-.version-decision > p,
-.version-decision > .confirmation p {
-  margin: 0;
-}
-.decision-reason {
-  align-self: stretch;
-  min-width: 0;
-}
-.version-decision > .confirmation {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  align-self: stretch;
-  gap: 12px;
-  margin: 4px 0;
-}
-.decision-cancel {
-  margin-top: 4px;
-}
 .feedback {
   margin: 12px 0;
 }

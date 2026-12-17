@@ -5,9 +5,7 @@ import { createTemplateMethods, templatesActor, templatesView } from './applicat
 import {
   buildTemplateFamilyList,
   formatCompactDate,
-  hasVersionDecisions,
   TemplatesError,
-  versionDecisionRequired,
   versionLabel,
   versionUse,
 } from './read-model.ts';
@@ -65,22 +63,12 @@ test('инженер: семейства в порядке каталога, в�
 test('инженер: кнопки строк и блокировки как в templateTable 8.12', () => {
   const dto = list(templatesState(), 'u-eng');
   const byId = versionsById(dto);
-  assert.deepEqual(byId.tA2.allowedActions, [
-    'open',
-    'report',
-    'decisions',
-    'delete',
-    'export',
-    'showApplied',
-  ]);
-  assert.deepEqual(byId.tA1.allowedActions, ['open', 'delete', 'export', 'showApplied']);
-  for (const id of ['tA2', 'tA1', 'tB1', 'tC1', 'tE1']) {
-    assert.equal(
-      byId[id].blockers.delete.message,
-      'Версия используется квартирой или незавершённой работой',
-    );
-  }
-  for (const id of ['tD1', 'tX1']) assert.deepEqual(byId[id].blockers, {});
+  // Р-133: история опубликованных версий – только чтение, удаляется лишь черновик.
+  assert.deepEqual(byId.tA2.allowedActions, ['open', 'report', 'export', 'showApplied']);
+  assert.deepEqual(byId.tA1.allowedActions, ['open', 'export', 'showApplied']);
+  for (const id of ['tA2', 'tA1', 'tB1', 'tC1', 'tE1', 'tD1', 'tX1'])
+    assert.deepEqual(byId[id].blockers, {});
+  assert.ok(byId.tD1.allowedActions.includes('delete'));
   const families = Object.fromEntries(dto.families.map((family) => [family.familyId, family]));
   assert.deepEqual(families.fA.allowedActions, [
     'newVersion',
@@ -95,6 +83,16 @@ test('инженер: кнопки строк и блокировки как в 
   assert.equal(families.fD.duplicateSource.published, false);
   assert.equal(families.tX1.blockers.newVersion.reason, 'NO_PUBLISHED_VERSION');
   assert.equal(families.fB.blockers.newVersion, undefined);
+  // Один черновик поверх опубликованных: пока черновик есть, новой версии нет.
+  const state = templatesState();
+  state.templates.push({
+    ...state.templates.find((t) => t.id === 'tA2'),
+    id: 'tA3',
+    version: 3,
+    published: false,
+  });
+  const withDraft = Object.fromEntries(list(state, 'u-eng').families.map((f) => [f.familyId, f]));
+  assert.equal(withDraft.fA.blockers.newVersion.reason, 'DRAFT_EXISTS');
 });
 
 test('admin и rp: доступны просмотр версии и её квартир, но не права инженера', () => {
@@ -150,64 +148,18 @@ test('поиск «Название или версия»: подстрока «
   rejects(() => list(state, 'u-eng', 'x'.repeat(201)), 'VALIDATION', 'QUERY_INVALID');
 });
 
-test('решения по квартирам: keep по v2 не требует решения, начатая на v1 – требует', () => {
-  const state = templatesState();
-  const view = templatesView(state);
-  const tA2 = view.templates.find((item) => item.id === 'tA2');
-  const apartment = (id) => view.apartments.find((item) => item.id === id);
-  assert.equal(versionDecisionRequired(view, apartment('a06'), tA2), false);
-  assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), true);
-  // К5 в решениях не участвует (Р-31); возвращённый в работу – как любая начатая сборка (Р-123).
-  const packed = { ...apartment('a09'), sealed: true };
-  assert.equal(versionDecisionRequired(view, packed, tA2), false);
-  const returned = { ...packed, sealed: false, started: true, phase: 'packing' };
-  assert.equal(versionDecisionRequired(view, returned, tA2), true);
-  const shipped = { ...apartment('a09'), sealed: true, shipped: true };
-  assert.equal(versionDecisionRequired(view, shipped, tA2), false);
-  shipped.workCase = { kind: 'service', status: 'Завершена' };
-  assert.equal(versionDecisionRequired(view, shipped, tA2), false);
-  shipped.workCase.status = 'В работе';
-  assert.equal(versionDecisionRequired(view, shipped, tA2), true);
-  assert.equal(
-    hasVersionDecisions(
-      view,
-      view.templates.find((item) => item.id === 'tA1'),
-    ),
-    false,
-  );
-  apartment('a09').versionDecisions = [{ target: 'tA2', decision: 'Применить' }];
-  assert.equal(hasVersionDecisions(view, tA2), false);
-  assert.ok(!versionsById(list(state, 'u-eng')).tA2.allowedActions.includes('decisions'));
-  apartment('a09').versionDecisions[0].canceled = true;
-  assert.ok(versionsById(list(state, 'u-eng')).tA2.allowedActions.includes('decisions'));
-  // Неначатая квартира и квартира у жителя решений не требуют.
-  apartment('a09').changeWork = null;
-  apartment('a09').started = false;
-  assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), false);
-  apartment('a09').started = true;
-  apartment('a09').resident = true;
-  assert.equal(versionDecisionRequired(view, apartment('a09'), tA2), false);
-});
-
-test('versionUse: назначение, снимок и незавершённая работа держат версию, завершённая – нет', () => {
+test('versionUse: назначение и снимок держат версию', () => {
   const view = templatesView(templatesState());
   view.apartments.splice(0, view.apartments.length);
   assert.equal(versionUse(view, 'tC1'), false);
-  view.apartments.push({
-    id: 'x',
-    obj: 'o1',
-    changeWork: { status: 'Работы начаты', target: { id: 'tC1' } },
-  });
+  view.apartments.push({ id: 'x', obj: 'o1', tpl: 'tC1' });
   assert.equal(versionUse(view, 'tC1'), true);
-  view.apartments[0].changeWork.status = 'Завершена';
-  assert.equal(versionUse(view, 'tC1'), false);
-  view.apartments.push({ id: 'y', obj: 'o1', snapshot: { id: 'tC1' } });
+  view.apartments.splice(0, 1, { id: 'y', obj: 'o1', snapshot: { id: 'tC1' } });
   assert.equal(versionUse(view, 'tC1'), true);
 });
 
 test('форматирование: vlab и дата МСК', () => {
   assert.equal(versionLabel({ version: 3 }), 'v3');
-  assert.equal(versionLabel({ version: 3, rev: 1 }), 'v3.1');
   assert.equal(formatCompactDate('2026-01-10T09:45:00.000Z'), '10.01.2026, 12:45 МСК');
   assert.equal(formatCompactDate(null), 'Не зафиксировано');
   assert.equal(formatCompactDate('мусор'), 'Не зафиксировано');

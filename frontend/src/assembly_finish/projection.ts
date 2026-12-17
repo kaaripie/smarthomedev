@@ -11,7 +11,7 @@
 import type { CabinetState, Row } from '../types/domain.ts';
 import type { FinalScenarioRef } from './final-checks.ts';
 import type { PackingGate } from './packing.ts';
-import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 import { activeApartment, serviceSessionReason, workSessionReason } from '../api/work-session.ts';
 import { clientServiceAssemblyContext } from '../api/service-assembly.ts';
 import { createDeviceCatalog } from '../scenarios/catalog.ts';
@@ -166,23 +166,6 @@ export function currentResults(row: Row, kit: FinishKit | null) {
   return reconcileFinalResults(kit, saved.results);
 }
 
-/** Тексты finalStageVersionBlock прототипа. */
-export function finalStageBlock(state: CabinetState, row: Row) {
-  if (activeChange(row)) {
-    const work = row.changeWork;
-    if (work.nextTarget) {
-      return (
-        'Сначала выполните согласованное продолжение до v' +
-        work.nextTarget.template.version +
-        '; промежуточные итоговые проверки и упаковка не нужны'
-      );
-    }
-    if (work.status !== 'Применена')
-      return 'Сначала начните и примените согласованное обновление конфигурации';
-  }
-  return '';
-}
-
 /**
  * serviceWork прототипа: начатая сервисная заявка (в IC6 — workCase kind 'service' «В работе»).
  * Обновление у неотгруженной квартиры (UC-12, workCase assembly) сервисом не
@@ -191,29 +174,6 @@ export function finalStageBlock(state: CabinetState, row: Row) {
 export function serviceWork(row: Row) {
   const work = row?.workCase;
   return Boolean(work?.status === 'В работе' && work.kind !== 'assembly');
-}
-
-/** versionSealBlock прототипа. */
-export const PACKING_VERSION_WAIT = 'Упаковка недоступна: ожидается решение инженера по версии';
-export function versionSealBlock(state: CabinetState, row: Row) {
-  const pending = pendingVersionDecision(row, state.templates);
-  if (pending) return PACKING_VERSION_WAIT;
-  if (activeChange(row)) {
-    const w = row.changeWork;
-    if (w.nextTarget) return 'Есть согласованное продолжение до v' + w.nextTarget.template.version;
-    if (w.status !== 'Применена' || !w.technicalComplete)
-      return 'Сначала выполните техническую часть обновления';
-    if (w.wasSealed && !w.newBox) return 'Требуется новая коробка';
-  }
-  return '';
-}
-
-/** returnBoxBlock прототипа. */
-export function returnBoxBlock(row: Row) {
-  const w = row.changeWork;
-  if (!row.shipped && activeChange(row) && w!.kind === 'update' && !w!.technicalComplete)
-    return 'Сначала завершите работы по обновлению шаблона';
-  return '';
 }
 
 /** Блокеры шага «Проверка комплекта» (flowBlockersV64 i===3 + flowBlockers), порядок эталона. */
@@ -233,26 +193,7 @@ export function testsBlockers(gate: PackingGate) {
     reasons.push('Завершите итоговый пересчёт и все применимые сценарные и локальные проверки');
   if (gate.failuresCount)
     reasons.push('Разберите неуспешные проверки и подтвердите повторный результат');
-  if (gate.finalStageBlock) reasons.push(gate.finalStageBlock);
   return reasons;
-}
-
-/** Предупреждение о новой коробке на этапе упаковки (flowPackingPanel). */
-export function returnBoxView(row: Row) {
-  return {
-    changeWarning: Boolean(row && activeChange(row) && row.changeWork?.wasSealed),
-  };
-}
-
-function changeReasons(row: Row) {
-  if (!activeChange(row)) return [];
-  const w = row.changeWork;
-  const out = [];
-  if (w.status !== 'Применена' || !w.technicalComplete)
-    out.push('Завершите техническую часть обновления');
-  if (w.wasSealed && !row.shipped && !w.newBox)
-    out.push('Для вскрытого комплекта нужна новая коробка');
-  return out;
 }
 
 type Transition = { to?: string; at?: string } | null | undefined;
@@ -283,11 +224,8 @@ export function finishGate(
     : clientService
       ? serviceSessionReason(state, row, actorId, 'work')
       : workSessionReason(state, row, actorId, 'work');
-  const block = row ? finalStageBlock(state, row) : '';
-  const packingVersionWait =
-    row && !row.sealed && pendingVersionDecision(row, state.templates) ? PACKING_VERSION_WAIT : '';
   const sealed = Boolean(row?.sealed);
-  const base = !session && !sealed && !block && !activeApartment(state, actorId, row.id);
+  const base = !session && !sealed && !activeApartment(state, actorId, row.id);
   const positions = kit?.positions || [];
   const results = currentResults(row || ({} as Row), kit);
   const ready = kit ? finalReady(kit, results) : false;
@@ -338,12 +276,11 @@ export function finishGate(
     kit,
     results,
     first,
-    reason: !kit ? 'Назначьте опубликованный шаблон' : session || block || '',
+    reason: !kit ? 'Назначьте опубликованный шаблон' : session || '',
     testsActive: Boolean(kit) && base && first === 'tests',
     gate: {
-      active: Boolean(kit) && base && first === 'packing' && !packingVersionWait,
+      active: Boolean(kit) && base && first === 'packing',
       canRepeatTests: Boolean(kit) && base && first === 'packing',
-      packingVersionWait,
       sealed,
       validTemplate: Boolean(kit),
       stepsDone,
@@ -351,13 +288,9 @@ export function finishGate(
       extras: row ? flow.extras(state, row) : 0,
       finalReady: ready,
       failuresCount: Object.keys(results.failures || {}).length,
-      finalStageBlock: block,
-      returnBoxBlock: row ? returnBoxBlock(row) : '',
-      versionSealBlock: row ? versionSealBlock(state, row) : '',
-      changeReasons: row ? changeReasons(row) : [],
       serviceWork: serviceWork(row),
       signature,
-      layoutKey: kit ? layoutKey(kit.templateId, kit.snapshot.rev) : '',
+      layoutKey: kit ? layoutKey(kit.templateId) : '',
       testsDoneAt: lastAt(row?.finishHistory, 'packing'),
       positions,
     },
@@ -406,7 +339,6 @@ export function assemblyFinishView(
       },
     },
     packing: {
-      versionWait: g.gate.packingVersionWait,
       active: g.gate.active,
       checks: packing.checks,
       enabled: packingEnabled(packing, g.gate),
@@ -425,7 +357,6 @@ export function assemblyFinishView(
       positions: g.kit.positions,
       done: packing.done,
       signature: g.gate.signature,
-      returnBox: returnBoxView(row),
       seal: sealModel(state, row),
       document: kitDocumentModel(state, row),
     },

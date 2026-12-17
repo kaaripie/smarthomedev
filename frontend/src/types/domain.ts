@@ -129,23 +129,6 @@ export interface FinalChecks {
   [extra: string]: unknown;
 }
 
-/** Решение по новой версии шаблона для квартиры (row.versionDecisions[]). */
-export interface VersionDecision {
-  fromVersion?: number;
-  family?: string;
-  version?: number;
-  target: string;
-  choice: 'apply' | 'keep' | string;
-  reason: string;
-  by?: string;
-  at: string;
-  episodeId?: string;
-  canceled?: boolean;
-  workId?: string;
-  withoutWorks?: boolean;
-  queued?: boolean;
-}
-
 /** Комната плана шаблона. */
 export interface Room {
   id: string;
@@ -285,32 +268,6 @@ export interface Pin {
   size?: string;
 }
 
-/** Опубликованная редакция размещения, не перенесённая в черновик (template.layoutBehind). */
-export interface LayoutBehind {
-  rev?: number;
-  summary: string[];
-}
-
-/** Пометка о редакции размещения в карточке квартиры (row.layoutNote / row.layoutPending). */
-export interface LayoutNote {
-  rev?: number;
-  at: string;
-  summary: string[];
-  by?: string;
-  reason?: string;
-  seen?: boolean;
-}
-
-/** Актуальная редакция размещения vN.M опубликованной версии (template.revision). */
-export interface TemplateLayoutRevision {
-  rev: number;
-  at: string;
-  by: string;
-  byName: string;
-  reason: string;
-  summary: string[];
-}
-
 /** Опубликованная или черновая версия шаблона (и снимок конфигурации квартиры). */
 export interface Template {
   id: string;
@@ -320,10 +277,6 @@ export interface Template {
   version: number;
   published?: boolean;
   archived?: boolean;
-  rev?: number;
-  revision?: TemplateLayoutRevision;
-  layoutBehind?: LayoutBehind | false;
-  layoutAt?: string;
   positions: Position[];
   rooms?: Room[];
   /** Группы устройств (DeviceGroup); отсутствие поля равно пустому списку. */
@@ -352,47 +305,6 @@ export interface DiffEntry {
   codes: string[];
   before: unknown;
   after: unknown;
-}
-
-/** Задание (работа) по изменению конфигурации квартиры, UC-12. */
-export interface ChangeWork {
-  id: string;
-  kind: 'update';
-  status: string;
-  source: Template;
-  target: Template;
-  nextTarget?: { template: Template; by?: string; at?: string; [extra: string]: unknown } | null;
-  reason?: string;
-  tasks?: string[];
-  checks?: Record<string, unknown>;
-  diff?: DiffEntry[];
-  pendingDetach?: string[];
-  returned?: Record<string, UnknownRecord>;
-  affected?: string[];
-  by?: string;
-  createdAt?: string;
-  wasShipped?: boolean;
-  withoutPacking?: boolean;
-  continuation?: string;
-  remainingTasks?: string[];
-  supersededBy?: string;
-  physicalStarted?: boolean;
-  technicalComplete?: boolean;
-  technicalCompletedAt?: string;
-  wasSealed?: boolean;
-  newBox?: boolean;
-  detachConfirmed?: boolean;
-  serviceId?: string | null;
-  workerId?: string;
-  workId?: string;
-  sourceState?: UnknownRecord;
-  archivedStages?: UnknownRecord[];
-  startedAt?: string;
-  appliedAt?: string;
-  finishedAt?: string;
-  canceledAt?: string;
-  cancelReason?: string;
-  [extra: string]: unknown;
 }
 
 /** Контекст работы по квартире (сборка или сервис). */
@@ -665,10 +577,6 @@ export interface TemplateStateView {
   key: string;
   label: string;
   version?: number | null;
-  pendingVersion?: number | null;
-  continuation?: number | null;
-  reason?: string;
-  blocksFinalization?: boolean;
 }
 
 /** Пауза сервисной заявки (service.pauses[]). */
@@ -734,7 +642,6 @@ export interface Row {
   resident?: boolean;
   shipdate?: string;
   basis?: string;
-  changeWork?: ChangeWork | null;
   workCase?: WorkCase | null;
   bound?: Record<string, string>;
   headBindings?: Record<string, DeviceBinding>;
@@ -782,16 +689,7 @@ export interface Row {
   };
   templateLabel?: string;
   templateFamily?: string;
-  templateLayoutRevision?: number;
   templateState?: TemplateStateView;
-  templateDecision?: string;
-  templateDecisionVersion?: number;
-  templateReason?: string;
-  targetTpl?: string;
-  layoutNote?: LayoutNote | null;
-  layoutPending?: LayoutNote | null;
-  layoutNotices?: UnknownRecord[];
-  versionDecisions?: VersionDecision[];
   kitKey?: string;
   kitLabel?: string;
   kitFilter?: string;
@@ -815,8 +713,6 @@ export interface Row {
   assignmentHistory?: HistoryEntry[];
   responsibleLog?: ResponsibleChange[];
   workSessionHistory?: HistoryEntry[];
-  changeHistory?: ChangeWork[];
-  changeWorkHistory?: HistoryEntry[];
   workCaseHistory?: WorkCase[];
 }
 
@@ -855,6 +751,8 @@ export interface CabinetState {
   headBindingCounter?: number;
   counter?: number;
   templateRevisions?: Record<string, number>;
+  /** Р-133: блокировки редактора черновиков: templateId → держатель. */
+  templateLocks?: Record<string, TemplateEditorLock>;
   templateFamilies?: Record<string, UnknownRecord>;
   versionCounters?: Record<string, number>;
   /** Реестр кодов позиций: семейство → код → positionId. */
@@ -872,6 +770,14 @@ export interface CabinetState {
   apiMode?: string;
   /** Проекция GET /registry (клиент): rowId → capability сервисной замены. */
   serviceContexts?: Record<string, unknown>;
+}
+
+/** Р-133: блокировка редактора черновика шаблона. */
+export interface TemplateEditorLock {
+  by: string;
+  byName: string;
+  since: string;
+  expiresAt: string;
 }
 
 /** Объект (жилой комплекс, отель) в справочнике кабинета. */

@@ -5,7 +5,7 @@ import type {
   WorkspaceStage,
   WorkspaceStageKey,
 } from './types/assembly-workspace.ts';
-import { configuration, activeChange } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 import { assemblyStages, assemblyStage } from '../assembly-route.ts';
 import { cardState, workspacePositions } from '../archive/ready-record.ts';
 import { archiveProjection } from '../archive/projection.ts';
@@ -39,8 +39,6 @@ import { canEditApartmentParams } from '../registry/apartment-params.ts';
 import { canDeleteApartment } from '../registry/apartment-delete.ts';
 import { side, workerAssignCapable } from '../users_object/rules.ts';
 import { RETURN_ROLES, returnMode, returnNotice } from '../returns/return-to-work.ts';
-import { startBlocker } from '../change_work/rules.ts';
-import { hasWorkReason, sessionBlockers } from './session-blockers.ts';
 import type { SessionBlocker } from './session-blockers.ts';
 import { replaceBlocker, replaceDependents } from './device-replace.ts';
 
@@ -171,56 +169,24 @@ function readOnlyControls(state: CabinetState, row: Row, dto: ApartmentWorkspace
 }
 
 /**
- * Плашка карточки: одна блокировка на контекст — работа по изменению (начать), сервис
- * (продолжить) или обычная сборка. action: «start» — работа по изменению ещё не начата
- * («Начать нельзя»), «resume» — возобновление паузы («Продолжить нельзя»).
+ * Плашка карточки: одна блокировка на контекст — сервис или обычная сборка; action «resume» —
+ * возобновление паузы («Продолжить нельзя»).
  */
 function cardBlocker(
   state: CabinetState,
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
   { frozen, service }: { frozen: boolean; service: boolean },
-): { blocker: SessionBlocker | null; action: 'start' | 'resume' | null } {
+): { blocker: SessionBlocker | null; action: 'resume' | null } {
   const none = { blocker: null, action: null };
-  const out = (blocker: SessionBlocker | null, action: 'start' | 'resume') =>
+  const out = (blocker: SessionBlocker | null, action: 'resume') =>
     blocker ? { blocker, action } : none;
   if (row.resident || ['dev', 'manager'].includes(session.role)) return none;
-  if (activeChange(row)) {
-    const start = row.changeWork.status === 'Назначена';
-    if (!hasWorkReason(row.changeWork.reason))
-      return out(sessionBlockers.reasonRequired(), start ? 'start' : 'resume');
-    if (start)
-      return out(
-        row.worker
-          ? startBlocker(state, row, 'tech', row.worker)
-          : sessionBlockers.notAssignee('Наладчик не назначен'),
-        'start',
-      );
-  }
   if (frozen) return none;
   return out(
     service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session),
     'resume',
   );
-}
-
-/** Основание работы по изменению для шапки карточки (кто, когда, что менять). */
-function workBasis(state: CabinetState, row: Row): ApartmentWorkspace['workBasis'] {
-  const out: ApartmentWorkspace['workBasis'] = [];
-  const work = activeChange(row) ? row.changeWork : null;
-  if (work)
-    out.push({
-      kind: 'change',
-      id: work.id,
-      title: 'Обновление версии шаблона',
-      reason: work.reason?.trim() || '',
-      author:
-        state.people.find((p) => p.id === work.by)?.name ||
-        (typeof work.actorName === 'string' && work.actorName) ||
-        'Инженер',
-      at: work.createdAt || '',
-    });
-  return out;
 }
 
 function buildWorkspace(
@@ -278,7 +244,6 @@ function buildWorkspace(
       : null,
     // Уведомление о возврате – только назначенному наладчику (ответ по Р-130/Р-131).
     returnNotice: role === 'tech' && actorId === row.worker ? returnNotice(row) : null,
-    workBasis: row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
     photos: [],
     accessNote: '',
     nodes: [],
@@ -518,7 +483,7 @@ function buildWorkspace(
   permit(
     byStage.packing,
     'packKit',
-    g.gate.active ? '' : g.gate.packingVersionWait || g.reason || 'Этап упаковки сейчас недоступен',
+    g.gate.active ? '' : g.reason || 'Этап упаковки сейчас недоступен',
   );
   return dto;
 }

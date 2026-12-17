@@ -250,7 +250,7 @@ for (const number of ['102', '801'])
       ' из реестра → подготовка → Hn → устройства → проверка комплекта → упаковка → пломба',
     async ({ page }) => {
       test.setTimeout(420000);
-      const dialog = await startNewApartment(page, number, 'Однокомнатная · v2');
+      const dialog = await startNewApartment(page, number, 'Однокомнатная');
       expect((await apartment(page, number)).assemblyStart.headPlan.source).toBe(
         'v8.12-system-minimum',
       );

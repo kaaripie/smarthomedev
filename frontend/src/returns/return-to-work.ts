@@ -101,7 +101,9 @@ export function resetFromStage(
   const from = order.indexOf(stage);
   const at = (i: string) => from <= order.indexOf(i);
   if (at('heads')) {
+    // Этап «Головные устройства» – сверка заново; привязки и маркировка остаются (Р-130).
     delete row.headCheckResults;
+    delete row.headIdentityChecks;
     row.headStageHistory = [...(row.headStageHistory || []), { ...entry, to: 'heads' }];
   }
   if (at('devices')) {
@@ -228,7 +230,7 @@ export function createReturnToWork({
           : input.stage;
       if (!stages.some((s) => s.value === stage))
         throw new ApiError('VALIDATION', 'Укажите этап, на который вернуть комплект');
-      // Р-131: у наладчика одна активная квартира – возвращённый К3 и сервис К12 сразу активны.
+      // Р-19: у наладчика одна активная квартира – возвращённый К3 и сервис К12 сразу активны.
       const other = activeApartment(state, worker, row.id);
       if (other)
         throw new ApiError(

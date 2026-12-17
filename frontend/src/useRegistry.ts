@@ -4,21 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applicationApi } from './api/application.ts';
 import { createRegistryReader } from './registry-reader.ts';
 import type {
-  ApiInput,
   AssignmentPreview,
   CabinetApi,
   RegistrySnapshot,
   RequestOf,
-  ResponseOf,
 } from './api/types/index.ts';
 
 /** Уведомление ЛК (notify.jsx, слой экранов на JS): текст и вид. */
 type CabinetNotify = (text: string, options?: { view?: 'positive' | 'negative' }) => void;
 type Failure = Error & { code?: string; outcomeUnknown?: boolean };
-interface PreparedDecision {
-  request: ApiInput;
-  result: ResponseOf<'previewTemplateVersionDecision'>;
-}
 
 export function useRegistry(api: CabinetApi = applicationApi) {
   // Граница с JS-экраном: контекст уведомлений задаёт CabinetNotifyScope (notify.jsx).
@@ -30,8 +24,7 @@ export function useRegistry(api: CabinetApi = applicationApi) {
     setError(text);
     notifyFailure(text);
   }, []);
-  const [preview, setPreview] = useState<AssignmentPreview | null>(null),
-    [decision, setDecision] = useState<PreparedDecision | null>(null);
+  const [preview, setPreview] = useState<AssignmentPreview | null>(null);
   const active = useRef(true),
     gate = useRef(false),
     generation = useRef(0);
@@ -43,7 +36,6 @@ export function useRegistry(api: CabinetApi = applicationApi) {
   const invalidate = useCallback(() => {
     generation.current++;
     setPreview(null);
-    setDecision(null);
   }, []);
   const run = useCallback(
     async <T>(operation: () => Promise<T>, refresh = false): Promise<T | undefined> => {
@@ -162,7 +154,6 @@ export function useRegistry(api: CabinetApi = applicationApi) {
     busy,
     error,
     preview,
-    decision,
     invalidate,
     // Пассивное чтение без блокировки экрана, без сброса неопределённости и без замены
     // снимка реестра: бинарь фото, опрос долгой операции УД.
@@ -189,37 +180,6 @@ export function useRegistry(api: CabinetApi = applicationApi) {
         if (active.current && ticket === generation.current) {
           setPreview(result);
         }
-      }),
-    prepareDecision: (request: RequestOf<'previewTemplateVersionDecision'>) =>
-      run(async () => {
-        invalidate();
-        const ticket = generation.current;
-        const command = { ...request, expectedRevision: registry?.revision };
-        const result = await api.previewTemplateVersionDecision(command);
-        if (active.current && ticket === generation.current) {
-          setDecision({ request: command, result });
-        }
-      }),
-    confirmDecision: () =>
-      run(async () => {
-        if (!decision) return;
-        const result = await api.decideTemplateVersion(decision.request);
-        if (active.current) {
-          invalidate();
-          notify('Решение сохранено. Фактическая конфигурация не изменена.');
-        }
-        await reload();
-        return result;
-      }),
-    dismissLayoutNote: (rowId: string) =>
-      run(async () => {
-        invalidate();
-        const result = await api.dismissLayoutNote({
-          rowId,
-          expectedRevision: registry?.revision,
-        });
-        await reload();
-        return result;
       }),
     takeApartment: (request: RequestOf<'takeAvailableApartment'>) =>
       run(async () => {

@@ -11,8 +11,6 @@ export interface RegistryCapabilities {
   worker: boolean;
   /** UC-02: добавление и импорт квартир; только инженерной сессии. Может отсутствовать. */
   apartments?: boolean;
-  /** Решение инженера по версии шаблона; нет флага — только чтение. */
-  versionDecision?: boolean;
   /** Грант наладчика объекта (в т. ч. совмещённый РП+наладчик). */
   commission?: boolean;
   /** false скрывает «Сохранить отчёт» (reportAccess); производители флаг не задают. */

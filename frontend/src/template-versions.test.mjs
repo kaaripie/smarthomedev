@@ -2,15 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { invitationStatus, navigationState } from './resident/invitation-rules.ts';
 import {
-  activeChange,
-  decideVersion,
-  pendingVersionDecision,
+  mayAutoUpdate,
   projectTemplateState,
   publishVersion,
   synchronizeUnstarted,
 } from './template-versions.ts';
 
-// Каждая следующая версия добавляет датчик: разница требует работ наладчика (v8.12 commitChange).
+// Каждая следующая версия добавляет датчик.
 const v = (version, extra = {}) => ({
   id: `t${version}`,
   obj: 'o1',
@@ -38,8 +36,6 @@ const apartment = (extra = {}) => ({
   ...extra,
 });
 const state = (row = apartment(), templates = [v(1), v(2)]) => ({ rows: [row], templates });
-const decide = (s, choice, reason = '') =>
-  decideVersion(s, { role: 'engineer', rowId: 'a1', choice, reason });
 const project = (s) => projectTemplateState(s.rows[0], s.templates);
 
 test('versions: three base states and isolation by object/family/publication', () => {
@@ -51,44 +47,47 @@ test('versions: three base states and isolation by object/family/publication', (
   }
 });
 
-test('versions: started work waits for the latest release decision', () => {
-  const s = state(apartment(), [v(1), v(3), v(2)]);
-  assert.equal(pendingVersionDecision(s.rows[0], s.templates).version, 3);
-  assert.equal(project(s).key, 'decision');
-  assert.equal(project(s).blocksFinalization, true);
-  assert.equal(synchronizeUnstarted(s, { objectId: 'o1', family: 'f1' }).rows[0].version, 1);
+test('Р-133: начатые, собранные и возвращённые комплекты остаются на своей версии', () => {
+  for (const extra of [
+    { started: true },
+    { started: true, paused: true },
+    { sealed: true },
+    { sealed: true, shipped: true },
+    { started: true, workCase: { kind: 'return', status: 'В работе' } },
+  ]) {
+    const s = state(apartment({ started: false, ...extra }), [v(1), v(2, { published: false })]);
+    const next = publishVersion(s, { role: 'engineer', templateId: 't2' });
+    assert.equal(next.rows[0].version, 1, JSON.stringify(extra));
+    assert.equal(next.rows[0].snapshot.version, 1);
+    assert.equal(project(next).key, 'applied');
+    assert.equal(project(next).version, 1);
+  }
 });
 
-test('versions: keep requires reason and only resolves that release', () => {
-  assert.throws(() => decide(state(), 'keep', '  '));
-  const kept = decide(state(), 'keep', 'Проверенная комплектация');
-  assert.equal(project(kept).key, 'keep');
-  assert.equal(project(kept).blocksFinalization, false);
-  kept.templates.push(v(3));
-  assert.equal(project(kept).key, 'decision');
-  assert.equal(project(kept).pendingVersion, 3);
+test('Р-133: К1–К2 идут за последней версией, версия фиксируется при начале сборки', () => {
+  const row = apartment({ started: false });
+  assert.equal(mayAutoUpdate(row), true);
+  assert.equal(mayAutoUpdate({ ...row, started: true }), false);
+  assert.equal(mayAutoUpdate({ ...row, resident: true }), false);
+  assert.equal(mayAutoUpdate(row, [{ id: 'S1', apt: 'a1', status: 'Работы начаты' }]), false);
+  const s = state(row, [v(1), v(2, { published: false }), v(3, { published: false })]);
+  const v2 = publishVersion(s, { role: 'engineer', templateId: 't2' });
+  assert.equal(v2.rows[0].version, 2);
+  v2.rows[0].started = true;
+  const v3 = publishVersion(v2, { role: 'engineer', templateId: 't3' });
+  assert.equal(v3.rows[0].version, 2);
+  assert.equal(v3.rows[0].snapshot.positions.length, 1);
 });
 
-test('versions: apply schedules real work without changing configuration or kit flags', () => {
-  const original = {
-    ...state(apartment({ sealed: true, shipped: true, service: true })),
-    services: [{ id: 'SRV-1', apt: 'a1', kind: 'request', status: 'Подтверждена' }],
-  };
-  const before = structuredClone(original);
-  const next = decide(original, 'apply');
-  assert.equal(project(next).key, 'update');
-  assert.equal(next.rows[0].version, 1);
-  assert.equal(next.rows[0].changeWork.target.version, 2);
-  assert.deepEqual(
-    next.rows[0].changeWork.diff.map((d) => d.label),
-    ['Добавить Ws1'],
-  );
-  assert.equal(next.rows[0].sealed, true);
-  assert.equal(next.rows[0].service, true);
-  assert.equal(next.services[0].workId, next.rows[0].changeWork.id);
-  assert.deepEqual(original, before);
+test('versions: publication is engineering-only and needs a growing draft version', () => {
+  for (const role of ['admin', 'rp', 'tech']) {
+    const s = state(apartment(), [v(1), v(2, { published: false })]);
+    assert.throws(() => publishVersion(s, { role, templateId: 't2' }));
+  }
+  assert.throws(() => publishVersion(state(), { role: 'engineer', templateId: 't2' }), /черновик/);
+  const back = state(apartment(), [v(2), { ...v(1), id: 'tx', published: false }]);
+  assert.throws(() => publishVersion(back, { role: 'engineer', templateId: 'tx' }), /возрастать/);
 });
-
 test('новая версия не приостанавливает приглашение, открытый сервис приостанавливает без продления', () => {
   const row = apartment({ started: false, sealed: true, shipped: true });
   const invitation = { expiresAt: '2026-01-02T00:00:00Z' };
@@ -105,93 +104,6 @@ test('новая версия не приостанавливает пригла
   }
 });
 
-test('versions: open service blocks a new linked work («Сначала завершите сервис»)', () => {
-  const s = state(apartment({ sealed: true, shipped: true, service: true }));
-  assert.throws(() => decide(s, 'apply'), { code: 'CONFLICT' });
-});
-
-test('versions: release without fitter intervention is applied without works, keeping results', () => {
-  const bound = { Ws1: 'dev-1' };
-  const row = apartment({ tpl: 't2', version: 2, snapshot: v(2), bound, checks: { x: 1 } });
-  const next = decide(
-    state(row, [v(1), v(2), v(3, { positions: v(2).positions, name: 'Новое имя' })]),
-    'apply',
-  );
-  const saved = next.rows[0];
-  assert.equal(saved.changeWork, undefined);
-  assert.equal(saved.workCase, undefined);
-  assert.equal(saved.version, 3);
-  assert.equal(saved.tpl, 't3');
-  assert.deepEqual(saved.bound, bound);
-  assert.deepEqual(saved.checks, { x: 1 });
-  assert.equal(saved.started, true);
-  assert.equal(saved.versionDecisions.at(-1).withoutWorks, true);
-  assert.equal(project(next).key, 'applied');
-});
-
-test('versions: a planned, physically unstarted work is replaced by the net work (no queue)', () => {
-  const active = decide(state(), 'apply');
-  const first = active.rows[0].changeWork.id;
-  active.templates.push(v(3));
-  assert.equal(project(active).key, 'decision');
-  const next = decide(active, 'apply');
-  const row = next.rows[0];
-  assert.notEqual(row.changeWork.id, first);
-  assert.equal(row.changeWork.status, 'Назначена');
-  assert.equal(row.changeWork.target.version, 3);
-  assert.equal(row.changeWork.source.version, 1);
-  assert.deepEqual(
-    row.changeWork.diff.map((d) => d.label),
-    ['Добавить Ws1', 'Добавить Ws2'],
-  );
-  assert.equal(row.changeWork.nextTarget, undefined);
-  assert.equal(row.changeHistory.at(-1).status, 'Отменена');
-  assert.equal(row.changeHistory.at(-1).supersededBy, 't3');
-  assert.equal(row.workCase.workId, row.changeWork.id);
-  assert.equal(row.version, 1);
-  assert.equal(project(next).key, 'update');
-});
-
-test('versions: started work outranked by a release queues continuation only', () => {
-  const active = decide(state(), 'apply');
-  Object.assign(active.rows[0].changeWork, { status: 'Работы начаты', physicalStarted: true });
-  active.templates.push(v(3));
-  assert.equal(project(active).key, 'decision');
-  const next = decide(active, 'apply');
-  assert.equal(project(next).key, 'update');
-  assert.equal(project(next).continuation, 3);
-  assert.equal(next.rows[0].changeWork.id, active.rows[0].changeWork.id);
-  assert.equal(next.rows[0].changeWork.target.version, 2);
-  assert.equal(next.rows[0].version, 1);
-  assert.equal(next.rows[0].changeWork.nextTarget.template.version, 3);
-  assert.equal(next.rows[0].versionDecisions.at(-1).queued, true);
-});
-
-test('versions: an applied version work still asks about a later release (no replacement exemption)', () => {
-  const work = { id: 'tw1', kind: 'update', status: 'Применена', source: v(1), target: v(2) };
-  const row = apartment({ tpl: 't2', version: 2, snapshot: v(2), changeWork: work });
-  assert.equal(pendingVersionDecision(row, [v(1), v(2), v(3)])?.version, 3);
-});
-
-test('versions: keeping a later release does not cancel already agreed work', () => {
-  const active = decide(state(), 'apply');
-  active.templates.push(v(3));
-  const next = decide(active, 'keep', 'Продолжаем согласованное обновление');
-  assert.equal(project(next).key, 'update');
-  assert.equal(project(next).blocksFinalization, true);
-});
-
-test('versions: «Назначено обновление» derives from an active job', () => {
-  const row = apartment({
-    changeWork: { kind: 'update', status: 'Назначена', source: v(1), target: v(2) },
-  });
-  assert.equal(project(state(row)).key, 'update');
-  assert.equal(project(state(apartment(), [v(1)])).key, 'applied');
-  for (const status of ['Завершена', 'Отменена']) {
-    assert.equal(activeChange({ changeWork: { status } }), false);
-  }
-});
-
 test('versions: publication updates only unstarted apartments with a valid assigned family', () => {
   const s = state(apartment({ started: false }), [v(1), v(2, { published: false })]);
   const next = publishVersion(s, { role: 'engineer', templateId: 't2' });
@@ -204,7 +116,6 @@ test('versions: publication updates only unstarted apartments with a valid assig
     { service: true },
     { bound: { H1: 'd' } },
     { workflow: { steps: { power: true } } },
-    { changeWork: { id: 'w', status: 'Назначена' } },
   ];
   for (const extra of blockedFlags) {
     const blocked = { ...s, rows: [apartment({ started: false, ...extra })] };
@@ -269,25 +180,4 @@ test('versions: synchronizeUnstarted is scoped to the published object and famil
   assert.deepEqual(next.rows[1], s.rows[1]);
   assert.deepEqual(next.rows[2], s.rows[2]);
   assert.throws(() => synchronizeUnstarted(s, {}), /Не указан объект или семейство/);
-});
-
-test('versions: engineering rights and resident freeze are enforced by domain operations', () => {
-  for (const role of ['admin', 'rp', 'tech']) {
-    assert.throws(() => decideVersion(state(), { role, rowId: 'a1', choice: 'apply' }));
-    assert.throws(() => publishVersion(state(), { role, templateId: 't2' }));
-  }
-  assert.throws(() => decide(state(apartment({ resident: true })), 'apply'));
-  assert.throws(() => publishVersion(state(), { role: 'engineer', templateId: 't2' }));
-});
-
-test('versions: operation results own their snapshots and use collision-free work IDs', () => {
-  const s = state();
-  s.rows.push(apartment({ id: 'a2', changeWork: { id: 'tw1', status: 'Завершена' } }));
-  const next = decide(s, 'apply');
-  assert.equal(next.rows[0].changeWork.id, 'tw2');
-  next.rows[0].changeWork.target.name = 'Изменённый снимок';
-  assert.equal(s.templates[1].name, 'Шаблон');
-  assert.equal(next.templates[1].name, 'Шаблон');
-  const request = { role: 'engineer', rowId: 'a1', choice: 'keep', reason: 7 };
-  assert.throws(() => decideVersion(s, request));
 });

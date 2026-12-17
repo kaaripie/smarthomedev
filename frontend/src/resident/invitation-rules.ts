@@ -4,7 +4,6 @@ import { safePointReason } from '../api/pairing-pause.ts';
 // Правила приглашения жителя (UC-19) — перенос inviteBlocker, invitationStatus,
 // developerHandoffState и navState прототипа v8.12 на поля строки реестра ЛК.
 // Чистые функции: используются эмулятором API ЛК (а в продукте — Go-сервером).
-import { activeChange, pendingVersionDecision } from '../template-versions.ts';
 
 export const INVITATION_LIFETIMES: Readonly<Record<string, string>> = Object.freeze({
   week: 'Неделя',
@@ -15,8 +14,6 @@ export const INVITATION_LIFETIMES: Readonly<Record<string, string>> = Object.fre
 export const RECEIPT_TTL_MS = 10 * 60 * 1000;
 
 export const invitationReasons: Readonly<Record<string, string>> = Object.freeze({
-  VERSION_DECISION_PENDING: 'Требуется решение инженера по новой версии',
-  CHANGE_WORK_ACTIVE: 'Завершите работы по новой версии',
   NO_INVITE_RIGHTS: 'Нет права выдавать приглашения в этом объекте',
   TAKE_APARTMENT_FIRST: 'Сначала возьмите квартиру себе (кнопка «Взять себе»)',
   NO_RESPONSIBLE: 'Сначала назначьте ответственного менеджера',
@@ -59,16 +56,10 @@ export function managerOf(directory: Pick<ResidentDirectory, 'managers'>, row: R
   return directory.managers.find((m) => m.id === row?.responsible && m.active) || null;
 }
 
-const decisionPending = (row: Row, catalog: Template[] | undefined) =>
-  Boolean(!row.resident && pendingVersionDecision(row, catalog as Template[]));
-const changeActive = (row: Row) => Boolean(!row.resident && activeChange(row));
-
 // inviteBlocker прототипа: { reason, message } или null. Порядок проверок сохранён.
-export function inviteBlocker(row: Row, { role, actorId, catalog, directory }: InviteContext) {
+export function inviteBlocker(row: Row, { role, actorId, directory }: InviteContext) {
   const block = (reason: string, message = invitationReasons[reason]) => ({ reason, message });
   if (!row) return block('NO_INVITE_RIGHTS');
-  if (!row.service && decisionPending(row, catalog)) return block('VERSION_DECISION_PENDING');
-  if (!row.service && changeActive(row)) return block('CHANGE_WORK_ACTIVE');
   if (!INVITE_ROLES.includes(role as string)) return block('NO_INVITE_RIGHTS');
   const responsible = managerOf(directory, row);
   const me = directory.managers.find((m) => m.id === actorId && m.member);
@@ -150,9 +141,8 @@ export function usableInvitation(
   );
 }
 
-// Идут работы (NP-20): сервис, применение обновления, решение инженера, возврат в работу.
-export const worksInProgress = (row: Row, catalog: Template[] | undefined) =>
-  Boolean(row.service || changeActive(row) || decisionPending(row, catalog));
+// Идут работы (NP-20): открыт сервис. Р-133: решений по версии и работ по обновлению нет.
+export const worksInProgress = (row: Row) => Boolean(row.service);
 
 const kitNotReady = (row: Row) =>
   Boolean(!row.sealed || safePointReason(null, row) || (row.started && !row.paused));
@@ -171,7 +161,7 @@ export function navigationState(
   }
   if (expired(invitation, now)) return 'NP-10';
   if (!row.shipped) return 'NP-21';
-  if (worksInProgress(row, catalog)) return 'NP-20';
+  if (worksInProgress(row)) return 'NP-20';
   if (kitNotReady(row)) return 'NP-21';
   if (invitation.receipt) {
     return new Date(invitation.receipt.expiresAt).getTime() > now ? 'NP-31' : 'NP-32';

@@ -1,4 +1,3 @@
-import { NegativeNotice } from '../notify.jsx';
 /**
  * Вкладка «Размещение» (planEditor / plan / pinSizePanel / pinNotesPanel прототипа v8.12)
  * и окно «Выпуск редакции vN.M». Состояние — в сеансе редактора; здесь только разметка и ввод.
@@ -23,7 +22,6 @@ import {
   unpinnedRooms,
 } from './layout.ts';
 import { Pick } from './Pick.jsx';
-import { EditorModal } from './EditorDialogs.jsx';
 
 function SamplePlan() {
   return (
@@ -283,74 +281,11 @@ export function PlanEditor({ cat, draft, readOnly, session, confirm }) {
             ))}
           </div>
           {free.length ? null : <BodyS className="te-muted">{T.allRooms}</BodyS>}
-          {draft.layoutBehind ? <NegativeNotice text={T.behind(draft)} /> : null}
         </>
       ) : null}
       <PlanBoard draft={draft} interactive={edit} session={session} />
       <PinSizePanel draft={draft} edit={edit} session={session} />
       <PinNotesPanel cat={cat} draft={draft} edit={edit} session={session} confirm={confirm} />
     </div>
-  );
-}
-
-/** «Актуальная редакция размещения vN.M» в просмотре опубликованной версии (revisionHistoryHTML). */
-export function RevisionHistory({ template }) {
-  const x = template.revision;
-  if (!x) return null;
-  return (
-    <div className="te-card te-change-report" data-testid="revision-history">
-      <H5>{T.historyTitle(template)}</H5>
-      <BodyS>{new Date(x.at).toLocaleString('ru-RU') + ' · ' + (x.byName || '')}</BodyS>
-      <BodyS>{(x.summary || []).join('; ')}</BodyS>
-      <BodyS className="te-muted">{T.historyReason(x)}</BodyS>
-    </div>
-  );
-}
-
-/** Окно «Выпуск редакции vN.M» (publishLayoutRevision → commitLayoutRevision). */
-export function LayoutRevisionDialog({ template, preview, busy, onPublish, onClose }) {
-  const [reason, setReason] = useState('');
-  return (
-    <EditorModal
-      id="te-layout-revision"
-      title={T.revModalTitle(template)}
-      onClose={onClose}
-      footer={
-        <>
-          <Button size="s" view="clear" text="Закрыть" onClick={onClose} />
-          <Button
-            size="s"
-            view="accent"
-            text={T.revConfirm}
-            disabled={busy}
-            onClick={() => onPublish(reason)}
-          />
-        </>
-      }
-    >
-      <H5>{T.revWhat}</H5>
-      <ul className="te-list">
-        {preview.summary.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
-      <BodyS>
-        Применится автоматически (комплект не опечатан): <b>{preview.counts.updated}</b>. Готовые
-        комплекты не изменяются: <b>{preview.counts.ready}</b> — в карточке появится пометка.
-        Отгружено: <b>{preview.counts.shipped}</b>.
-      </BodyS>
-      {preview.documentWarning ? <NegativeNotice text={T.revDocWarning} /> : null}
-      <div className="te-field">
-        <TextArea
-          label={T.revReason}
-          labelPlacement="outer"
-          aria-label={T.revReason}
-          maxLength={300}
-          rows={3}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </div>
-    </EditorModal>
   );
 }

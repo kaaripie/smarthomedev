@@ -1,15 +1,11 @@
 import { Breadcrumbs } from '@salutejs/sdds-serv';
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, BodyS, Button, H4, H5, Note } from '@salutejs/sdds-serv';
-import { VersionDecision } from './VersionDecision.jsx';
+import { BodyS, Button, H4, Note } from '@salutejs/sdds-serv';
 import { AssemblyWorkspace } from './AssemblyWorkspace.jsx';
 import { emptyCompositionText } from './api/assembly-start.ts';
 import { useApartmentWorkspace } from './useApartmentWorkspace.ts';
 import { NegativeNotice } from './notify.jsx';
 import { ReturnToWork } from './returns/ReturnToWork.jsx';
-import { templateStateLabel } from './presentation.ts';
-import { LayoutNotices } from './templates/LayoutNotices.jsx';
-import './templates/layout-notices.css';
 import { ServicePanel } from './shipments_service/ServicePanel.jsx';
 import { WorkArchiveLink } from './archive/WorkArchive.jsx';
 import { ApartmentParamsDialog } from './registry/ApartmentParamsDialog.jsx';
@@ -19,10 +15,8 @@ import { deleteApartmentTexts } from './registry/apartment-delete.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
 import { ServiceAssignWorker } from './shipments_service/ServiceAssignWorker.jsx';
 
-import { ChangeWorkPanel } from './change_work/ChangeWorkPanel.jsx';
 import { StageSessionControls } from './HeadStagePanel.jsx';
-import { ResumeBlockerNotice, VERSION_DECISION_ANCHOR } from './ResumeBlockerNotice.jsx';
-import { WorkBasis } from './WorkBasis.jsx';
+import { ResumeBlockerNotice } from './ResumeBlockerNotice.jsx';
 import { kitBadges, templateStateOf } from './registry-view.ts';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import { AssigneeName } from './ui/Unassigned.jsx';
@@ -32,13 +26,6 @@ import { ASSIGN_TEMPLATE_TEXTS, withoutTemplate } from './templates/assignment.t
 
 // Ответ по Р-130/Р-131: причина возврата видна наладчику, пока этап не пройден заново.
 const RETURN_NOTICE_LABEL = Object.freeze({ assembly: 'Возврат в работу', service: 'Сервис' });
-
-// Отдельная сервисная заявка тоже отражается в workCase (kind 'service' без workId), но
-// это не работа по изменению версии: её показывает блок «Сервис».
-const changeCase = (apartment) =>
-  apartment.workCase && (apartment.workCase.kind !== 'service' || apartment.workCase.workId)
-    ? apartment.workCase
-    : null;
 
 export function ApartmentPanel({
   apartment,
@@ -87,13 +74,11 @@ export function ApartmentPanel({
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
-  const target = apartment.changeWork?.nextTarget?.template || apartment.changeWork?.target;
   const serviceBlock =
     Boolean(service) &&
     apartment.shipped &&
     !apartment.resident &&
     kitBadges(apartment).some((badge) => badge.text === 'Сервис');
-  const basis = workspace?.workBasis || [];
   return (
     <section aria-labelledby="apartment-heading" className="installer-dialog">
       <div
@@ -200,7 +185,6 @@ export function ApartmentPanel({
         </div>
         {error && <NegativeNotice text={error} />}
         {!workspace && !error && <p role="status">Загрузка карточки наладки…</p>}
-        {basis.length > 0 && <WorkBasis items={basis} />}
         {workspace?.returnNotice && (
           <Note
             className="return-notice"
@@ -220,10 +204,6 @@ export function ApartmentPanel({
             blocker={workspace.resumeBlocker}
             action={workspace.resumeBlockerAction}
             role={role}
-            decisionAvailable={
-              apartment.templateState?.key === 'decision' &&
-              model.registry.capabilities?.[role]?.versionDecision === true
-            }
             onAssign={
               model.registry.capabilities?.[role]?.worker && onAssign
                 ? () => onAssign(apartment.id)
@@ -251,11 +231,6 @@ export function ApartmentPanel({
             {!apartment.resident && responsibleStrip}
             {!apartment.resident && (
               <>
-                <LayoutNotices
-                  notices={apartment.layoutNotices}
-                  busy={model.busy}
-                  onDismiss={model.dismissLayoutNote}
-                />
                 {service && apartment.shipped && (
                   <ServicePanel
                     key={`${service.actorId}:${apartment.id}`}
@@ -279,38 +254,6 @@ export function ApartmentPanel({
                       />
                     )}
                   />
-                )}
-                {(changeCase(apartment) ||
-                  apartment.changeWork ||
-                  apartment.templateState?.key === 'decision') && (
-                  <section
-                    className="planned-work"
-                    aria-label="Состояние изменений"
-                    id={VERSION_DECISION_ANCHOR}
-                    tabIndex={-1}
-                  >
-                    <H5 role="heading" aria-level={3}>
-                      {changeCase(apartment) ? 'Назначенные работы' : 'Изменение версии'}
-                    </H5>
-                    <Badge text={templateStateLabel(apartment)} appearance="transparent" size="l" />
-                    {target && (
-                      <BodyS className="muted target-summary">
-                        Целевая конфигурация: {target.name} · v{target.version}
-                      </BodyS>
-                    )}
-                    <VersionDecision
-                      key={`${role}:${apartment.id}:${model.registry.revision}`}
-                      model={model}
-                      apartment={apartment}
-                      role={role}
-                    />
-                    <ChangeWorkPanel
-                      model={model}
-                      apartment={apartment}
-                      role={role}
-                      showReason={!basis.some((item) => item.kind === 'change')}
-                    />
-                  </section>
                 )}
               </>
             )}

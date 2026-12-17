@@ -3,7 +3,6 @@
 // сами команды (rejectPairedDevice, returnHeadDevice) проверяют те же правила на сервере.
 import type { CabinetState, Row } from '../types/domain.ts';
 import { configuration } from '../template-versions.ts';
-import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
 import { sessionBlockers, type SessionBlocker } from './session-blockers.ts';
 import { activeApartment, serviceSessionBlocker, workSessionBlocker } from './work-session.ts';
 import { serviceAssemblyContext, SERVICE_CONTEXT_TEXT } from './service-assembly.ts';
@@ -71,10 +70,6 @@ export function replaceBlocker(
     return sessionBlockers.safePoint(reason);
   if (reason === PAIRING_TEXT.paused) return sessionBlockers.workPaused();
   if (reason === SERVICE_CONTEXT_TEXT) return sessionBlockers.serviceContext();
-  if (templateBlocksAssembly(row, state.templates))
-    return sessionBlockers.unappliedDecision(
-      Number(row.changeWork?.target?.version ?? row.version ?? 0),
-    );
   const occupied = activeApartment(state, viewer.actorId, row.id);
   if (occupied) return sessionBlockers.otherApartment(occupied.id, String(occupied.number));
   return sessionBlockers.replaceUnavailable(reason);

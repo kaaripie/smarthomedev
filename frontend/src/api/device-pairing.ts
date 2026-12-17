@@ -36,7 +36,6 @@ import {
   resetDeviceResults,
 } from './device-checks.ts';
 import type { DeviceControlRules } from './device-checks.ts';
-import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
 
 export { stopPairingForPause };
 
@@ -186,9 +185,6 @@ export function devicePairingReason(
     return serviceContext
       ? PAIRING_TEXT.serviceReplace
       : 'Подключение устройств доступно на этапе «Устройства»';
-  }
-  if (templateBlocksAssembly(row, state.templates)) {
-    return 'Сначала решение инженера по версии шаблона';
   }
   if (activeApartment(state, actorId, row.id)) return 'У сотрудника есть другая активная квартира';
   return '';

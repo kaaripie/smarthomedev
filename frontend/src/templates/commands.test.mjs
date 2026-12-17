@@ -207,15 +207,8 @@ test('«Дублировать шаблон»: проверки имени и о
   assert.ok(draftBased.templateId);
 });
 
-test('«Переименовать»: все версии, снимки квартир и работы; без изменений – без записи', async () => {
-  const { api, engineer, state, writes } = setup((s) => {
-    s.rows.find((row) => row.id === 'a09').changeWork = {
-      kind: 'update',
-      status: 'Назначена',
-      source: { id: 'tA1', family: 'fA', name: 'Шаблон A' },
-      target: { id: 'tA2', family: 'fA', name: 'Шаблон A' },
-    };
-  });
+test('«Переименовать»: все версии и снимки квартир; без изменений – без записи', async () => {
+  const { api, engineer, state, writes } = setup();
   await fails(
     api.renameTemplateFamily(engineer({ familyId: 'fA', name: ' ' })),
     'VALIDATION',
@@ -236,17 +229,16 @@ test('«Переименовать»: все версии, снимки квар
   );
   assert.equal(s.rows.find((row) => row.id === 'a02').snapshot.name, 'Шаблон B');
   assert.equal(s.rows.find((row) => row.id === 'a03').snapshot.name, 'Шаблон B');
-  assert.equal(s.rows.find((row) => row.id === 'a09').changeWork.target.name, 'Шаблон B');
   assert.equal(s.audit[0].text, 'Переименован шаблон: Шаблон B');
 });
 
 test('удаление версии и семейства: запрет при использовании, аудит 8.12', async () => {
   const { api, engineer, state } = setup();
+  // Р-133: опубликованная версия – история, не удаляется.
   await fails(
     api.deleteTemplateVersion(engineer({ templateId: 'tA1' })),
     'CONFLICT',
-    'VERSION_IN_USE',
-    'Версия используется квартирой или незавершённой работой',
+    'TEMPLATE_PUBLISHED',
   );
   await fails(
     api.deleteTemplateFamily(engineer({ familyId: 'fA' })),
@@ -261,7 +253,7 @@ test('удаление версии и семейства: запрет при �
   );
   const removed = await api.deleteTemplateVersion(engineer({ templateId: 'tD1' }));
   assert.equal(removed.openTemplateId, null);
-  assert.equal(state().audit[0].text, 'Удалена версия Шаблон D • черновик v1');
+  assert.equal(state().audit[0].text, 'Удалён черновик Шаблон D • черновик v1');
   assert.ok(!state().templates.some((item) => item.id === 'tD1'));
   const family = await api.deleteTemplateFamily(engineer({ familyId: 'tX1' }));
   assert.deepEqual(family.removedTemplateIds, ['tX1']);
@@ -291,17 +283,6 @@ test('Р-107: удалить шаблон можно, только если он
       'снимок у квартиры',
       (s) => s.rows.push({ id: 'z1', number: 'z1', obj: 'o1', snapshot: { id: 'tX1' } }),
     ],
-    [
-      'целевая версия незавершённой смены шаблона',
-      (s) =>
-        s.rows.push({
-          id: 'z1',
-          number: 'z1',
-          obj: 'o1',
-          tpl: 'tB1',
-          changeWork: { status: 'В работе', source: { id: 'tB1' }, target: { id: 'tX1' } },
-        }),
-    ],
   ];
   for (const [label, mutate] of cases) {
     const { api, engineer, writes } = setup(mutate);
@@ -323,16 +304,4 @@ test('Р-107: удалить шаблон можно, только если он
     const archived = await api.archiveTemplateFamily(engineer({ familyId: 'tX1' }));
     assert.equal(archived.changed, true, `${label}: архив доступен`);
   }
-  // Завершённая смена шаблона версию больше не держит.
-  const { api, engineer } = setup((s) =>
-    s.rows.push({
-      id: 'z1',
-      number: 'z1',
-      obj: 'o1',
-      tpl: 'tB1',
-      changeWork: { status: 'Завершена', source: { id: 'tB1' }, target: { id: 'tX1' } },
-    }),
-  );
-  const removed = await api.deleteTemplateFamily(engineer({ familyId: 'tX1' }));
-  assert.deepEqual(removed.removedTemplateIds, ['tX1']);
 });

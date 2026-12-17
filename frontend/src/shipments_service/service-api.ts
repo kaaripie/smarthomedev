@@ -275,12 +275,6 @@ export function createServiceRequestService({
       const invalid = validateText(input.completion, serviceTexts.noCompletion);
       if (invalid)
         throw fail(ApiError, 'VALIDATION', invalid, { details: { field: 'completion' } });
-      if (found.workId && row.changeWork?.id === found.workId) {
-        row.changeWork!.status = 'Завершена';
-        row.changeWork!.finishedAt = now();
-        delete row.targetTpl;
-        delete row.templateDecision;
-      }
       const completion = (input.completion as string).trim();
       found.completion = completion;
       found.completedAt = now();

@@ -180,7 +180,7 @@ export function reason(a: Row, kind: string) {
     if (a.started) return 'Сборка уже начата: шаблон не меняется';
     return '';
   }
-  if (a.service || a.changeWork) return 'Назначение в сервисе/изменении пока не перенесено';
+  if (a.service) return 'Назначение в сервисе пока не перенесено';
   if (a.shipped) return 'Назначение через сервисное обращение';
   if (a.sealed) return 'Комплект уже собран';
   if (safePointReason(null, a)) return safePointReason(null, a);

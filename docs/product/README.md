@@ -38,7 +38,7 @@
 | docs/roles-and-locks.md                          | дублирует product | роли назначения и сервиса сверены с Р-14, Р-131                       |
 | docs/scenarios.md                                | устарел частично  | срез ecc09c4; UC11 и UC12 сверены с Р-52, Р-130; UC15а, UC18 – с Р-131, Р-132                     |
 | docs/sdds-stage-1.md                             | устарел                             | исторический этап                                                       |
-| docs/template-version-model.md                   | устарел           | доработка убрана (Р-130), применение версии – в начатой сборке или сервисе; эталон – Р-123       |
+| docs/template-version-model.md                   | устарел           | решений по версии, работ по изменению и редакций размещения нет; эталон – Р-133                  |
 | docs/template-version-preview.md                 | устарел                             | то же                                                                   |
 | docs/template-version-ui.md                      | устарел                             | то же                                                                   |
 | docs/ud-integration.md                           | актуален                            | –                                                                       |

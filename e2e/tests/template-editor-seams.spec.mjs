@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// proto 8.12: showVersionReport (живой черновик без сохранения) и «Решения по квартирам» в шапке
-// режима «Только чтение» (matrixWrite('template_assign') && hasVersionDecisions).
+// proto 8.12: showVersionReport (живой черновик без сохранения); по Р-133 «Решений по квартирам» нет.
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const dialog = (page) => page.getByRole('dialog');
 const actions = (page) => page.locator('.te-actions').first().getByRole('button').allInnerTexts();
@@ -58,7 +57,7 @@ test('editor seam: «Отчёт изменений» показывает жив
   expect(errors).toEqual([]);
 });
 
-test('editor seam: «Решения по квартирам» в просмотре – инженеру, не администратору', async ({
+test('editor seam: опубликованная версия – только просмотр, «Решений по квартирам» нет (Р-133)', async ({
   page,
 }) => {
   const errors = [];
@@ -72,26 +71,10 @@ test('editor seam: «Решения по квартирам» в просмот�
   await button(dialog(page), 'Опубликовать').click();
   await expect(page.getByText('v3 · Опубликованная версия')).toBeVisible();
 
-  await expect(button(page, 'Решения по квартирам')).toBeVisible();
+  await expect(button(page, 'Решения по квартирам')).toHaveCount(0);
+  await expect(button(page, 'Правка размещения')).toHaveCount(0);
   const order = await actions(page);
-  expect(order.slice(-2)).toEqual(['Отчёт изменений', 'Решения по квартирам']);
   expect(order.indexOf('Новая версия шаблона')).toBeLessThan(order.indexOf('Отчёт изменений'));
-  await button(page, 'Решения по квартирам').click();
-  const decisions = dialog(page);
-  await expect(decisions.getByRole('heading', { name: 'Решения по квартирам · v3' })).toBeVisible();
-  expect(await decisions.getByRole('row').count()).toBeGreaterThan(1);
-  // Состояние – бейдж комплекта как в реестре; кнопки – табличные secondary в одну строку.
-  const first = decisions.getByRole('row').nth(1);
-  await expect(first.getByRole('group', { name: 'Статус комплекта' })).toBeVisible();
-  const apply = first.getByRole('button', { name: 'Обновить', exact: true });
-  const keep = first.getByRole('button', { name: 'Оставить как было', exact: true });
-  const [a, k] = [await apply.boundingBox(), await keep.boundingBox()];
-  expect(Math.abs(a.y - k.y)).toBeLessThan(1);
-  expect(a.height).toBe(24);
-  expect(k.height).toBe(24);
-  const bg = (button) => button.evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(await bg(apply)).toBe(await bg(keep));
-  await button(decisions, 'Закрыть').click();
 
   // Отчёт опубликованной версии – сохранённый, с обоснованием выпуска.
   await button(page, 'Отчёт изменений').click();

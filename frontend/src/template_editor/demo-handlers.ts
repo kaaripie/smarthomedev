@@ -5,32 +5,21 @@
  * Состояние — в форме S прототипа (templates, people, objects, apartments, codeLedger, counter, audit).
  */
 import type { Catalog } from './catalog.ts';
-import type { CabinetState, Person, Row, Template } from '../types/domain.ts';
-import type { RevisionCounts } from './layout.ts';
+import type { CabinetState, Person, Template } from '../types/domain.ts';
 import { catalogV812, model, positionTypeForModel } from './catalog.ts';
 import { nextCode, physicalChannels } from './compatibility.ts';
 import { normalizeDraft, stripEmptyPinNotes, templateContentKey } from './draft-model.ts';
 import { TEMPLATE_EDITOR_REASONS as R } from './contract.ts';
-import { hasVersionDecisions } from '../templates/read-model.ts';
 import { archivedFamily } from '../templates/archive-state.ts';
 import {
   TemplateEditorError,
   resolveScope,
   accessLevel,
-  isEngineer,
   attribution,
   latestPublishedVersion,
 } from './access.ts';
-import {
-  LAYOUT_TEXT,
-  PIN_NOTE_MAX,
-  copyLayout,
-  layoutDiffList,
-  nonLayout,
-  planImageIssue,
-  sameLayout,
-  vlab,
-} from './layout.ts';
+import { PIN_NOTE_MAX, planImageIssue } from './layout.ts';
+import { EDITOR_LOCK_TEXT, claimLock, dropLock, liveLock, lockedByOther } from './editor-lock.ts';
 
 export const HTTP_STATUS = Object.freeze({
   UNAUTHENTICATED: 401,
@@ -62,8 +51,7 @@ export interface TemplateEditorScopeParams {
 export interface TemplateEditorHandlerBody {
   typeKey?: string;
   template?: Template;
-  expectedRevision?: number;
-  reason?: unknown;
+  renew?: boolean;
 }
 
 /** Запрос к обработчику эмулятора: handlers[operationId]({ actorId, params, body }). */
@@ -73,8 +61,6 @@ export interface TemplateEditorHandlerRequest {
   query?: Record<string, unknown>;
   body?: TemplateEditorHandlerBody;
 }
-
-type RevisionOf = (state: CabinetState, id: string) => number;
 
 function scope(state: CabinetState, actorId: string, params: TemplateEditorScopeParams) {
   // objectId без значения отклоняет resolveScope (как в прототипе).
@@ -98,62 +84,48 @@ function requireEdit(ctx: Scope) {
   if (!ctx.canEdit) fail('FORBIDDEN', 'TEMPLATE_EDIT_DENIED');
 }
 
-// Версия записи для защиты от конкурентной записи (в прототипе не было).
-// 'template' — счётчик на версию шаблона (автономные тесты);
-// 'global' — общий state.revision эмулятора ЛК, как у прочих команд applicationApi.
-const REVISIONS: Record<
-  string,
-  { of: RevisionOf; bump: (state: CabinetState, id: string) => void }
-> = {
-  template: {
-    of: (state: CabinetState, id: string) => state.templateRevisions?.[id] || 0,
-    bump(state: CabinetState, id: string) {
-      state.templateRevisions ||= {};
-      state.templateRevisions[id] = (state.templateRevisions[id] || 0) + 1;
-    },
-  },
-  global: {
-    of: (state: CabinetState) => state.revision || 0,
-    bump(state: CabinetState) {
-      if (!Number.isSafeInteger((state.revision || 0) + 1))
-        throw new TemplateEditorError(
-          'VALIDATION',
-          'REVISION_EXHAUSTED',
-          'Исчерпан счётчик ревизий',
-        );
-      state.revision = (state.revision || 0) + 1;
-    },
-  },
-};
+/** Р-133: держатель блокировки другого сотрудника – запись запрещена, текст «Редактирует <ФИО>». */
+function lockConflict(lock: { by: string; byName: string; since: string; expiresAt: string }) {
+  throw new TemplateEditorError(
+    'CONFLICT',
+    'TEMPLATE_LOCKED',
+    EDITOR_LOCK_TEXT.notice(lock.byName),
+    { lock: { holderId: lock.by, holderName: lock.byName, since: lock.since } },
+  );
+}
 
-function view(state: CabinetState, ctx: Scope, cat: Catalog, revisionOf: RevisionOf) {
+/** Запись черновика: права, затем блокировка (берётся или продлевается). */
+function requireLock(state: CabinetState, ctx: Scope, at: string) {
+  requireEdit(ctx);
+  const other = lockedByOther(state, ctx.t.id, ctx.person.id, at);
+  if (other) lockConflict(other);
+  claimLock(state, ctx.t.id, ctx.person, at);
+}
+
+/** Р-133: администратор снимает чужую блокировку вручную. */
+const isAdmin = (person: Person) => (person.roles || []).includes('admin');
+
+function view(state: CabinetState, ctx: Scope, cat: Catalog, at: string) {
   const { t, person } = ctx;
-  const engineer = isEngineer(person, t.obj);
+  const lock = t.published ? null : liveLock(state, t.id, at);
+  const own = Boolean(lock && lock.by === person.id);
+  const edit = ctx.canEdit && (!lock || own);
   return {
     template: normalizeDraft(cat, t),
     object: (({ id, name }) => ({ id, name }))(
       (state.objects || []).find((o) => o.id === t.obj) || { id: t.obj, name: '' },
     ),
-    mode: ctx.canEdit ? 'edit' : 'view',
+    mode: edit ? 'edit' : 'view',
     capabilities: {
-      edit: ctx.canEdit,
+      edit,
       // Как в прототипе: кнопка у любого черновика; занятость проверяет DELETE (VERSION_IN_USE).
-      deleteDraft: ctx.canEdit && !t.published,
-      publish: ctx.canEdit,
+      deleteDraft: edit && !t.published,
+      publish: edit,
       versionReport: t.version > 1,
-      layoutRevision:
-        Boolean(t.published) &&
-        engineer &&
-        latestPublishedVersion(state, t.family, t.obj)?.id === t.id,
       newVersion:
         Boolean(t.published) &&
         !archivedFamily(state, t) &&
         accessLevel(person, t.obj, 'template_manage') >= 2,
-      // proto: matrixWrite('template_assign') && hasVersionDecisions(t) (только «Только чтение»).
-      versionDecisions:
-        !ctx.canEdit &&
-        accessLevel(person, t.obj, 'template_assign') >= 2 &&
-        hasVersionDecisions({ ...state, apartments: state.apartments || [] }, t),
       // «Назначить квартирам»: цель назначения реестра – последняя опубликованная версия
       // неархивного семейства; право – template_assign (как assign kind 'template').
       assignApartments:
@@ -162,9 +134,12 @@ function view(state: CabinetState, ctx: Scope, cat: Catalog, revisionOf: Revisio
         latestPublishedVersion(state, t.family, t.obj)?.id === t.id &&
         !archivedFamily(state, t) &&
         accessLevel(person, t.obj, 'template_assign') >= 2,
+      // Р-133: «Снять блокировку» – администратору при чужой действующей блокировке.
+      releaseLock: Boolean(lock && !own && isAdmin(person)),
     },
+    // Р-133: действующая блокировка черновика («Редактирует <ФИО>»); null – свободен.
+    lock: lock ? { holderId: lock.by, holderName: lock.byName, since: lock.since, own } : null,
     attribution: attribution(state, t),
-    revision: revisionOf(state, t.id),
     idSeed: state.counter || 0,
     catalogVersion: cat.version,
   };
@@ -279,13 +254,7 @@ export function layoutStructureIssues(t: Template) {
   return fields;
 }
 
-/** Квартиры версии без жильцов (как в publishLayoutRevision прототипа). */
-const revisionRows = (state: CabinetState, t: Template) =>
-  (state.apartments || []).filter((a) => a.obj === t.obj && a.tpl === t.id && !a.resident);
-const hasKitDocument = (a: Row) =>
-  Boolean(a.packing?.artifacts?.document || a.workflow?.packArtifacts?.document);
-
-/** Параметры эмулятора редактора; revisions: 'template' | 'global'. */
+/** Параметры эмулятора редактора; revisions: 'template' (автономно) | 'global' (state.revision ЛК). */
 export interface TemplateEditorDemoOptions {
   getState: () => CabinetState;
   setState?: (s: CabinetState) => void;
@@ -302,18 +271,68 @@ export function createTemplateEditorDemoHandlers({
   revisions = 'template',
 }: TemplateEditorDemoOptions) {
   const cat = catalog;
-  const rev = REVISIONS[revisions];
-  if (!rev) throw new TypeError('revisions: template | global');
+  if (!['template', 'global'].includes(revisions))
+    throw new TypeError('revisions: template | global');
+  // Общий счётчик записей ЛК (state.revision) двигается и командами редактора; конфликта
+  // ревизий у редактора нет (Р-133) – запись защищает блокировка.
+  const bump = (state: CabinetState) => {
+    if (revisions === 'global') state.revision = (state.revision || 0) + 1;
+  };
   return Object.freeze({
     getTemplateEditor({ actorId, params = {} }: TemplateEditorHandlerRequest) {
       const state = getState();
-      return clone(view(state, scope(state, actorId, params), cat, rev.of));
+      return clone(view(state, scope(state, actorId, params), cat, now()));
+    },
+
+    /**
+     * Р-133: открыть редактор. Инженер с правом правки берёт (или продлевает) блокировку
+     * свободного черновика; при чужой блокировке – просмотр с «Редактирует <ФИО>».
+     * renew (пульс открытого редактора) только продлевает свою действующую блокировку: снятую
+     * администратором или истёкшую он не забирает обратно.
+     */
+    openTemplateEditor({ actorId, params = {}, body = {} }: TemplateEditorHandlerRequest) {
+      const state = getState();
+      const ctx = scope(state, actorId, params);
+      const at = now();
+      const held = liveLock(state, ctx.t.id, at)?.by === ctx.person.id;
+      const free = !lockedByOther(state, ctx.t.id, ctx.person.id, at);
+      if (ctx.canEdit && (body.renew === true ? held : free)) {
+        claimLock(state, ctx.t.id, ctx.person, at);
+        setState(state);
+      }
+      return clone(view(state, ctx, cat, at));
+    },
+
+    /**
+     * Р-133: снять блокировку. Держатель – при выходе из редактора; администратор – вручную
+     * чужую. Остальным – FORBIDDEN; снимать нечего – ответ без изменений.
+     */
+    releaseTemplateEditor({ actorId, params = {} }: TemplateEditorHandlerRequest) {
+      const state = getState();
+      const ctx = scope(state, actorId, params);
+      const at = now();
+      const lock = liveLock(state, ctx.t.id, at);
+      if (lock && lock.by !== ctx.person.id && !isAdmin(ctx.person))
+        fail('FORBIDDEN', 'LOCK_RELEASE_DENIED');
+      if (dropLock(state, ctx.t.id)) {
+        if (lock && lock.by !== ctx.person.id) {
+          state.audit ||= [];
+          state.audit.unshift({
+            who: ctx.person.name,
+            time: at,
+            text: `Снята блокировка черновика ${ctx.t.name} v${ctx.t.version} (${lock.byName})`,
+          });
+        }
+        bump(state);
+        setState(state);
+      }
+      return clone(view(state, ctx, cat, at));
     },
 
     reserveTemplatePositionCode({ actorId, params = {}, body = {} }: TemplateEditorHandlerRequest) {
       const state = getState();
       const ctx = scope(state, actorId, params);
-      requireEdit(ctx);
+      requireLock(state, ctx, now());
       const typeKey = body.typeKey as string;
       const kind = cat.positionTypes[typeKey];
       if (!kind)
@@ -328,96 +347,18 @@ export function createTemplateEditorDemoHandlers({
       state.codeLedger ||= {};
       state.codeLedger[ctx.t.family] ||= {};
       state.codeLedger[ctx.t.family][code] = positionId;
-      // Резерв не требует expectedRevision (только дописывает реестр), но двигает ревизию:
-      // клиент, у которого revision был ровно на 1 меньше, принимает новое значение.
-      if (revisions === 'global') rev.bump(state, ctx.t.id);
+      bump(state);
       setState(state);
-      return { code, positionId, revision: rev.of(state, ctx.t.id) };
-    },
-
-    /** Предпросмотр редакции размещения: перечень изменений и затронутые комплекты. */
-    previewLayoutRevision({ actorId, params = {}, body = {} }: TemplateEditorHandlerRequest) {
-      const state = getState();
-      const ctx = layoutScope(state, actorId, params);
-      const draft = layoutDraft(cat, ctx.t, body.template);
-      const list = layoutDiffList(ctx.t, draft);
-      if (!list.length) fail('VALIDATION', 'LAYOUT_NO_CHANGES');
-      const rows = revisionRows(state, ctx.t);
-      const upd = rows.filter((a) => !a.sealed && !a.shipped);
-      return {
-        label: 'v' + ctx.t.version + '.' + ((ctx.t.rev || 0) + 1),
-        summary: list,
-        counts: {
-          updated: upd.length,
-          ready: rows.filter((a) => a.sealed && !a.shipped).length,
-          shipped: rows.filter((a) => a.shipped).length,
-        },
-        documentWarning: upd.some(hasKitDocument),
-        revision: rev.of(state, ctx.t.id),
-      };
-    },
-
-    /** Публикация редакции размещения vN.M (commitLayoutRevision + applyLayoutRevision). */
-    publishLayoutRevision({ actorId, params = {}, body = {} }: TemplateEditorHandlerRequest) {
-      const state = getState();
-      const ctx = layoutScope(state, actorId, params);
-      if (body.expectedRevision !== rev.of(state, ctx.t.id)) fail('CONFLICT', 'STALE_REVISION');
-      const why = typeof body.reason === 'string' ? body.reason.trim() : '';
-      if (!why)
-        fail('VALIDATION', 'LAYOUT_REASON_REQUIRED', {
-          fields: { reason: R.LAYOUT_REASON_REQUIRED },
-        });
-      if (why.length > 300)
-        fail('VALIDATION', 'LAYOUT_REASON_TOO_LONG', {
-          fields: { reason: R.LAYOUT_REASON_TOO_LONG },
-        });
-      const draft = layoutDraft(cat, ctx.t, body.template, true);
-      const list = layoutDiffList(ctx.t, draft);
-      if (!list.length) fail('VALIDATION', 'LAYOUT_NO_CHANGES');
-      const at = now();
-      const t = clone(ctx.t);
-      const before = clone(ctx.t);
-      const n = (t.rev || 0) + 1;
-      t.revision = {
-        rev: n,
-        at,
-        by: ctx.person.id,
-        byName: ctx.person.name,
-        reason: why,
-        summary: list,
-      };
-      t.rev = n;
-      t.layoutAt = at;
-      copyLayout({ ...draft, rev: n, layoutAt: at }, t);
-      Object.assign(t, {
-        updatedAt: at,
-        updatedBy: ctx.person.id,
-        updatedByName: ctx.person.name,
-        updatedByEmail: ctx.person.email,
-      });
-      state.templates[ctx.index] = t;
-      const res = applyLayoutRevision(state, t, before, list, why, at, ctx.person);
-      state.audit ||= [];
-      state.audit.unshift({
-        who: ctx.person.name,
-        time: at,
-        text: LAYOUT_TEXT.revAudit(t, list, why, res),
-      });
-      rev.bump(state, t.id);
-      setState(state);
-      return {
-        ...clone(view(state, { ...ctx, t }, cat, rev.of)),
-        result: res,
-        message: LAYOUT_TEXT.revPublished(vlab(t), res),
-      };
+      return { code, positionId };
     },
 
     saveTemplateDraft({ actorId, params = {}, body = {} }: TemplateEditorHandlerRequest) {
       const state = getState();
       const ctx = scope(state, actorId, params);
-      requireEdit(ctx);
-      if (body.expectedRevision !== rev.of(state, ctx.t.id)) fail('CONFLICT', 'STALE_REVISION');
-      // Форма тела проверяется ниже (объект, затем structureIssues).
+      const at = now();
+      requireLock(state, ctx, at);
+      // Р-133: сохранение черновика проверяет только структуру (structureIssues); полная
+      // проверка комплекта – в предпросмотре публикации (previewTemplatePublish).
       const incoming = body.template as Template;
       if (!incoming || typeof incoming !== 'object')
         fail('VALIDATION', 'TEMPLATE_STRUCTURE', { fields: { template: R.TEMPLATE_STRUCTURE } });
@@ -437,7 +378,6 @@ export function createTemplateEditorDemoHandlers({
       }
       const saved = normalizeDraft(cat, next);
       if (templateContentKey(saved) !== templateContentKey(normalizeDraft(cat, ctx.t))) {
-        const at = now();
         Object.assign(saved, {
           updatedAt: at,
           updatedBy: ctx.person.id,
@@ -460,116 +400,11 @@ export function createTemplateEditorDemoHandlers({
         time: now(),
         text: 'Сохранён черновик ' + saved.name + ' v' + saved.version,
       });
-      rev.bump(state, saved.id);
+      bump(state);
       setState(state);
-      return clone(view(state, { ...ctx, t: saved }, cat, rev.of));
+      return clone(view(state, { ...ctx, t: saved }, cat, at));
     },
   });
-}
-
-function layoutScope(state: CabinetState, actorId: string, params: TemplateEditorScopeParams) {
-  const ctx = scope(state, actorId, params);
-  const t = ctx.t;
-  const ok =
-    t.published &&
-    isEngineer(ctx.person, t.obj) &&
-    latestPublishedVersion(state, t.family, t.obj)?.id === t.id;
-  if (!ok) fail('FORBIDDEN', 'LAYOUT_REVISION_DENIED');
-  return ctx;
-}
-
-/** Тело редакции: шаблон целиком; менять разрешено только слой размещения. */
-function layoutDraft(cat: Catalog, t: Template, incoming: Template | undefined, commit = false) {
-  if (!incoming || typeof incoming !== 'object')
-    fail('VALIDATION', 'TEMPLATE_STRUCTURE', { fields: { template: R.TEMPLATE_STRUCTURE } });
-  // incoming проверен выше: объект (fail бросает исключение).
-  const fields = layoutStructureIssues(incoming!);
-  if (Object.keys(fields).length) fail('VALIDATION', 'TEMPLATE_STRUCTURE', { fields });
-  const draft = stripEmptyPinNotes(incoming!) as Template & Record<string, unknown>;
-  // Чужие для редакции поля сервер не сравнивает: атрибуция и серверные поля — с сервера.
-  const base = clone(t) as Template & Record<string, unknown>;
-  for (const key of Object.keys(draft)) if (ATTRIBUTION.test(key)) delete draft[key];
-  for (const key of SERVER_FIELDS) draft[key] = base[key];
-  for (const key of Object.keys(base)) if (ATTRIBUTION.test(key)) draft[key] = base[key];
-  if (nonLayout(normalizeDraft(cat, draft)) !== nonLayout(normalizeDraft(cat, base)))
-    fail('VALIDATION', commit ? 'LAYOUT_NOT_ONLY_SHORT' : 'LAYOUT_NOT_ONLY');
-  const pinCodes = new Set([
-    ...(t.positions || []).map((p) => p.code),
-    ...(t.rooms || []).filter((r) => r.id !== 'r0').map((r) => r.name),
-  ]);
-  const seen = new Set<string>();
-  for (const pin of draft.pins || []) {
-    if (!pinCodes.has(pin.code) || seen.has(pin.code))
-      fail('VALIDATION', 'TEMPLATE_STRUCTURE', {
-        fields: { pins: 'Некорректный ярлык ' + pin.code },
-      });
-    seen.add(pin.code);
-    if (pin.note !== undefined && !(t.positions || []).some((p) => p.code === pin.code))
-      fail('VALIDATION', 'TEMPLATE_STRUCTURE', {
-        fields: { pins: 'Комментарий допустим только для ярлыка устройства: ' + pin.code },
-      });
-  }
-  return draft;
-}
-
-/**
- * applyLayoutRevision прототипа 1:1. Квартиры без снимка пропускаются (как в 8.12; в реестре
- * schema 2 снимок есть у каждой назначенной квартиры). Опечатанные и отгруженные комплекты не
- * меняются — только пометка layoutPending; остальным в snapshot копируются pins/image/pinSize/rev/
- * layoutAt — именно snapshot.rev меняет layoutKey у assembly_finish.
- * Документ квартиры не трогаем напрямую: упаковка (assembly_finish) сама сбрасывает его по
- * layoutKey = tpl|rev; здесь только считаем такие комплекты.
- */
-function applyLayoutRevision(
-  state: CabinetState,
-  t: Template,
-  before: Template,
-  list: string[],
-  why: string,
-  at: string,
-  person: Person,
-) {
-  const res: Required<RevisionCounts> = {
-    updated: 0,
-    ready: 0,
-    shipped: 0,
-    reset: 0,
-    drafts: 0,
-    behind: 0,
-  };
-  for (const a of state.apartments || []) {
-    if (a.obj !== t.obj || a.resident || a.tpl !== t.id || !a.snapshot) continue;
-    if (a.shipped || a.sealed) {
-      a.layoutPending = { rev: t.rev, at, summary: list };
-      if (a.shipped) res.shipped++;
-      else res.ready++;
-      continue;
-    }
-    copyLayout(t, a.snapshot);
-    if (a.changeWork?.target?.id === t.id) copyLayout(t, a.changeWork.target);
-    a.layoutNote = { rev: t.rev, at, by: person.name, summary: list, reason: why, seen: false };
-    delete a.layoutPending;
-    res.updated++;
-    if (hasKitDocument(a)) res.reset++;
-  }
-  for (const d of state.templates) {
-    if (d.family !== t.family || d.obj !== t.obj || d.published || d.version <= t.version) continue;
-    if (d.baseSnapshot && sameLayout(d, d.baseSnapshot)) {
-      copyLayout(t, d);
-      copyLayout(t, d.baseSnapshot);
-      delete d.rev;
-      res.drafts++;
-    } else if (!d.baseSnapshot && sameLayout(d, before)) {
-      // Черновик без baseSnapshot (создан не из прототипа): сравниваем с прежним размещением.
-      copyLayout(t, d);
-      delete d.rev;
-      res.drafts++;
-    } else {
-      d.layoutBehind = { rev: t.rev, summary: list };
-      res.behind++;
-    }
-  }
-  return res;
 }
 
 /** Демо-транспорт: call(operationId, request); ошибки — { code, reason, message, status, body }. */

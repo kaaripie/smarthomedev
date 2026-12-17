@@ -138,9 +138,9 @@ test('причины недоступности в порядке прототи
     resident: true,
     shipped: true,
   });
-  assert.equal(shipmentBlockerCode(all, c), 'SERVICE_OR_CHANGE_OPEN');
+  assert.equal(shipmentBlockerCode(all, c), 'SERVICE_OPEN');
   const seq = [
-    [{ service: true }, 'SERVICE_OR_CHANGE_OPEN'],
+    [{ service: true }, 'SERVICE_OPEN'],
     [{ obj: 'o2' }, 'OTHER_OBJECT'],
     [{ resident: true, shipped: true }, 'RESIDENT_ACCEPTED'],
     [{ shipped: true }, 'ALREADY_SHIPPED'],
@@ -155,10 +155,7 @@ test('причины недоступности в порядке прототи
     assert.equal(shipmentBlockerCode(packedRow('x', '1', patch), c), code, JSON.stringify(patch));
   }
   const services = [{ apt: 'x', status: 'Подтверждена' }];
-  assert.equal(
-    shipmentBlockerCode(packedRow('x', '1'), { ...c, services }),
-    'SERVICE_OR_CHANGE_OPEN',
-  );
+  assert.equal(shipmentBlockerCode(packedRow('x', '1'), { ...c, services }), 'SERVICE_OPEN');
   const closed = [{ apt: 'x', status: 'Отклонена' }];
   assert.equal(shipmentBlockerCode(packedRow('x', '1'), { ...c, services: closed }), '');
   const decision = { objectId: 'o1', templates: [t1, t1v3] };
@@ -302,7 +299,7 @@ test('повторная проверка при подтверждении: и�
       error.details.items.map((item) => [item.apartmentId, item.ok, item.message]),
       [
         ['a48', true, 'Доступен'],
-        ['a49', false, 'Открыт сервис или работа по изменению'],
+        ['a49', false, 'Открыт сервис'],
       ],
     );
     return true;

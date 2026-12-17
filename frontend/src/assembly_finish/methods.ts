@@ -47,9 +47,6 @@ import {
 import { kitDocumentModel, personName, sealModel } from './kit-document.ts';
 import { recordOwner } from '../api/assembly-owner.ts';
 import { captureReadyRecord } from '../archive/ready-record.ts';
-import { finalizeChangeWork } from '../change_work/engine.ts';
-import { reconcileUpdateTechnical } from '../change_work/auto-technical.ts';
-import { pendingVersionDecision } from '../template-versions.ts';
 
 /**
  * Демо-эмуляция запуска сценария. В контракте УД нет ручки запуска сценария, поэтому реальная
@@ -276,10 +273,6 @@ export function createAssemblyFinishMethods({
       );
       g = finishGate(state, row, actorId, flow);
     }
-    if (row.changeWork?.kind === 'update') {
-      reconcileUpdateTechnical(state, row, actorId, g, at);
-      g = finishGate(state, row, actorId, flow);
-    }
     if (row.phase === 'packing' && g.gate.active) {
       const packing = currentPacking(row, g.gate);
       if (!packingBlockers(packing, g.gate).length) {
@@ -303,14 +296,6 @@ export function createAssemblyFinishMethods({
           ApiError,
         );
         journal(row, out.record, state.revision);
-        // UC-12 (proto finalizeVersionWorks): закрыть применённую работу
-        // по изменению и связанную заявку в той же транзакции, что и пломба,
-        // до снимка готовности.
-        finalizeChangeWork(state, row, {
-          at,
-          gate: finishGate(state, row, actorId, flow).gate,
-          pending: Boolean(pendingVersionDecision(row, state.templates)),
-        });
         // Снимок готовности (archive_handoff) — в той же транзакции, что и пломба.
         row.readySnapshot = captureReadyRecord({
           row,
@@ -390,8 +375,6 @@ export function createAssemblyFinishMethods({
 
   function packingContext(request: AssemblyFinishRequest) {
     const ctx = load(request);
-    if (ctx.g.gate.packingVersionWait)
-      throw fail('BLOCKED', ctx.g.gate.packingVersionWait, 'VERSION_DECISION_PENDING');
     return ctx;
   }
   function packingCommand(

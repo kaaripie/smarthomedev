@@ -35,20 +35,17 @@
 - **Чтение:** `POST /apartments/workspace` возвращает общие этапы, `allowedActions` и `blockers` для сессии, объекта и квартиры. Карточка всегда полная (Р-05): `AssemblyWorkspace` строит одни и те же панели этапов для любого `source`; различие – только в источнике данных и в отсутствии действий. Карточку редактируют, если сервер разрешил хотя бы одно действие наладки; иначе кнопки не выводятся, отметки шагов с ФИО и временем по Москве остаются. `source: 'missing'` – та же карточка по текущей строке с уведомлением SDDS «Снимок готовности не сохранён».
 - **Данные карточки:** поле `card: { row, people }` – шаги наладки (поля [`CARD_FIELDS`](../frontend/src/archive/ready-record.ts): привязки, сверка, маркировка, проверки, настройки, итоговые проверки, упаковка, история этапов) и `{id, name}` исполнителей отметок. Для `source: 'snapshot'` (К5, К9, К14) `row` берётся из `readySnapshot.card`, записанного при упаковке в той же транзакции, что и пломба; для `live` – из текущей строки. Сервис К12/К13 (Р-131) – `live`: упаковка не повторяется, этап «Упаковка» показывает прежние отметки, фото и пломбу из `readySnapshot.card.packing` только для чтения. Ссылки на бинарь фото (`ref`) есть только у фото из `photos` по контракту фото (dev и manager – без ссылок). Видимость данных шагов одна для всех ролей (Р-05): dev и manager видят в `card.row` те же Device ID, S/N, статусы шагов, исполнителей и время, что и интегратор; отличие только в отсутствии действий и в ссылках на бинарь фото. Поля `checks`, `packing`, `events`, `history`, `responsible` упрощённого вида снимка удалены. `headControls`, `deviceControls`, `finishControls` считаются от имени наладчика карточки для любой роли и источника, в том числе для dev и manager. При отсутствии шаблона или состава показываются лишь шапка и сообщение об отсутствии состава, без этапов.
 - **Пауза сборки:** `POST /commands/change-work-session` с `action: 'pause'` требует `pauseReason` из справочника `pauseReasons` (`returns/episode.ts`: «Нет оборудования», «Неисправность», «Решение инженера», «Прочее» – как у сервиса, Р-52); иное значение – `VALIDATION` «Выберите причину паузы». Пауза сборки остаётся `K4` без срока: автоматического перехода, поля `longPauseAt` и фильтра `kitKey=longPause` нет (Р-129). Начатый сервис не входит в ограничение одной активной квартиры наладчика.
-- **Блокировка продолжения:** DTO рабочего пространства квартиры несёт `resumeBlocker: { code, message, resolver: { roles, label, action } } | null`. Сервер считает её от имени назначенного наладчика для любой роли во всех живых контекстах: пауза обычной сборки (в том числе возвращённой в работу, Р-130), назначенная работа по изменению (начать) и пауза сервиса; `null` — продолжать можно или открыт архив/снимок. `message` равен строковой причине отказа `change-work-session`, `resolver.label` — подпись «Снимает: …», `action` — переход карточки (`assignWorker`, `templateDecision {version}`, `openApartment {rowId, number}`) или `null`. Текстовое поле строки `problem` больше не блокирует ни одно правило и не входит в DTO: причины внимания строятся из провалов этапов (`workflow.failures`, `deviceFailures`, `finalChecks.results.failures`). [Конструкторы блокировок](../frontend/src/api/session-blockers.ts).
+- **Блокировка продолжения:** DTO рабочего пространства квартиры несёт `resumeBlocker: { code, message, resolver: { roles, label, action } } | null`. Сервер считает её от имени назначенного наладчика для любой роли во всех живых контекстах: пауза обычной сборки (в том числе возвращённой в работу, Р-130) и пауза сервиса; `null` — продолжать можно или открыт архив/снимок. `message` равен строковой причине отказа `change-work-session`, `resolver.label` — подпись «Снимает: …», `action` — переход карточки (`assignWorker`, `openApartment {rowId, number}`) или `null`. Текстовое поле строки `problem` больше не блокирует ни одно правило и не входит в DTO: причины внимания строятся из провалов этапов (`workflow.failures`, `deviceFailures`, `finalChecks.results.failures`). [Конструкторы блокировок](../frontend/src/api/session-blockers.ts).
 
 | `code` | Когда | Снимает (`resolver`) |
 | ---------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
 | `REASSIGNMENT_REQUIRED` | строка требует переназначения | admin, rp · `assignWorker` |
 | `NOT_ASSIGNEE` | команду шлёт не назначенный наладчик или наладчика нет | admin, rp |
-| `SERVICE_CONTEXT` | сервис вне единого контекста: связан с работой по изменению или назначение расходится | назначенный наладчик сервиса |
+| `SERVICE_CONTEXT` | назначение сервиса расходится с наладчиком строки | назначенный наладчик сервиса |
 | `KIT_FINISHED` | комплект опломбирован, отгружен или у жителя | admin, rp, engineer: «Вернуть в работу» у К5 (Р-130) |
-| `CHANGE_CONTEXT` | работа по изменению не применена в мастере | исполнитель работы |
 | `NO_PUBLISHED_TEMPLATE` | нет опубликованной конфигурации | engineer |
-| `TEMPLATE_DECISION_REQUIRED` | на паузе вышла новая версия шаблона, решения нет; `message` содержит `vN` | engineer · `templateDecision {version}` |
-| `OTHER_ACTIVE_APARTMENT` | у наладчика другая активная квартира – сборка или сервис в работе (Р-131); `message` содержит её номер | наладчик · `openApartment {rowId,number}` |
+| `OTHER_ACTIVE_APARTMENT` | у наладчика другая активная квартира – сборка или сервис в работе (Р-19); `message` содержит её номер | наладчик · `openApartment {rowId,number}` |
 | `SAFE_POINT` | идёт поиск, проверка или операция УД — пауза только в безопасной точке | наладчик: дождаться завершения |
-| `WORK_REASON_REQUIRED` | у работы по изменению пустое основание (`reason`) | admin, rp |
 | `WORK_PAUSED` | квартира или сервис на паузе (только `position.replace`) | наладчик: продолжить работу |
 | `SHIPPED_NO_SERVICE` | комплект отгружен, начатого сервиса нет (только `position.replace`) | admin, rp, engineer: «Вернуть в работу» (Р-131) |
 | `HEAD_HAS_DEPENDENTS` | к головному привязаны подчинённые (только `position.replace`, Р-132); `message` «Сначала отвяжите подчинённые устройства» | наладчик: «Заменить устройство» у подчинённых |
@@ -137,9 +134,9 @@
 | `setReturnNewBox` | `POST /commands/set-return-new-box` | `rowId, expectedRevision, contextToken, value` | ревизия, квартира, этап, пломба | Н: владелец работы |
 | `getTemplateEditor` | `POST /queries/template-editor` | `objectId, templateId` | TemplateEditorView | admin, rp, engineer |
 | `reserveTemplatePositionCode` | `POST /commands/reserve-template-position-code` | `objectId, templateId, typeKey` | резерв кода | engineer |
-| `saveTemplateDraft` | `POST /commands/save-template-draft` | `objectId, templateId, template, expectedRevision` | TemplateEditorView, revision | engineer |
-| `previewLayoutRevision` | `POST /queries/template-layout-revision-preview` | `objectId, templateId, template` | LayoutRevisionPreview | engineer |
-| `publishLayoutRevision` | `POST /commands/publish-layout-revision` | `objectId, templateId, template, reason, expectedRevision` | TemplateEditorView, result, revision | engineer |
+| `openTemplateEditor` | `POST /commands/open-template-editor` | `objectId, templateId, renew` | TemplateEditorView с `lock` | admin, rp, engineer; блокировку берёт только engineer |
+| `saveTemplateDraft` | `POST /commands/save-template-draft` | `objectId, templateId, template` | TemplateEditorView, revision | engineer – держатель блокировки |
+| `releaseTemplateEditor` | `POST /commands/release-template-editor` | `objectId, templateId` | TemplateEditorView | держатель – своя; admin – любая |
 | `getHeadBinding` | `POST /previews/head-binding` | `rowId, code` | состояние привязки и доступные действия | Н: владелец работы |
 | `confirmSpeakerApp` | `POST /commands/confirm-speaker-app` | `rowId, code, expectedRevision` | revision и результат команды | Н: владелец работы |
 | `confirmSpeakerSerial` | `POST /commands/confirm-speaker-serial` | `rowId, code, expectedRevision, sn, model` | revision и результат команды | Н: владелец работы |
@@ -154,15 +151,7 @@
 | `takeResponsibleApartments` | `POST /commands/take-responsible-apartments` | `objectId, rowIds, expectedRevision` | результат выбора и revision | manager |
 | `assignResponsibleManager` | `POST /commands/assign-responsible-manager` | `objectId, rowIds, managerId, expectedRevision` | результат назначения и revision | dev |
 | `previewAssignment` | `POST /previews/assignment` | `kind, ids` | revision, оценка строк | по виду назначения |
-| `previewTemplateVersionDecision` | `POST /previews/template-version` | `rowId, targetId, choice, reason, expectedRevision` | решение, последствия, revision | engineer |
 | `assign` | `POST /commands/assign` | `kind, ids, targetId, expectedRevision` | revision, changedIds | шаблон: engineer; наладчик: engineer, rp, admin |
-| `decideTemplateVersion` | `POST /commands/decide-template-version` | `rowId, targetId, choice, reason, expectedRevision` | revision и результат команды | engineer |
-| `startChangeWork` | `POST /commands/start-change-work` | `objectId, rowId, expectedRevision` | revision, rowId, status | Н: владелец работы |
-| `confirmChangeReturn` | `POST /commands/confirm-change-return` | `objectId, rowId, code, confirmed, expectedRevision` | revision, rowId, code, status | Н: владелец работы |
-| `setChangeTask` | `POST /commands/set-change-task` | `objectId, rowId, index, done` или `newBox`; `expectedRevision` | revision, rowId | Н: владелец работы |
-| `finishChangeWork` | `POST /commands/finish-change-work` | `objectId, rowId, expectedRevision` | revision, rowId, status, next, message | Н: владелец работы |
-| `continueVersionWork` | `POST /commands/continue-version-work` | `objectId, rowId, expectedRevision` | revision, rowId, workId, status | Н: владелец работы |
-| `cancelChangeWork` | `POST /commands/cancel-change-work` | `objectId, rowId, expectedRevision` | revision, rowId, status | engineer |
 | `takeAvailableApartment` | `POST /commands/take-apartment` | `rowId, expectedRevision` | revision и результат команды | Н: владелец работы |
 | `startAssembly` | `POST /commands/start-assembly` | `rowId, token, confirmations, expectedRevision` | rowId, actorId, revision | Н: владелец работы |
 | `changeWorkSession` | `POST /commands/change-work-session` | `rowId, action, expectedRevision, pauseReason (при pause)` | revision и результат команды | Н: владелец работы |
@@ -215,10 +204,6 @@
 | `previewTemplateImport` | 403 `TEMPLATES_WRITE_DENIED`; 404; 422 `IMPORT_FILES_REQUIRED`, `IMPORT_TOO_MANY_FILES`; ошибка файла: в `items`, не отказ |
 | `commitTemplateImport` | как `previewTemplateImport`; 409 `IMPORT_FILE_INVALID`, `REVISION_MISMATCH`; 422 `IMPORT_NOTHING_SELECTED` |
 | `getTemplateAppliedApartments` | 403 `TEMPLATES_READ_DENIED`; 404 `OBJECT_NOT_FOUND`, `TEMPLATES_NOT_SUPPORTED`, `TEMPLATE_NOT_FOUND` |
-| `startChangeWork`, `finishChangeWork`, `continueVersionWork` | 404; `BLOCKED`: наладчику, шаг недоступен; 403: прочим ролям |
-| `confirmChangeReturn` | как выше; 422: нет `confirmed: true` |
-| `setChangeTask` | как выше; 422: неизвестное задание, `newBox` не для вскрытого комплекта |
-| `cancelChangeWork` | 404; `BLOCKED`: инженеру после начала изменений; 403: прочим ролям |
 | `updateApartmentParams` | 403: не инженер; 404: квартира вне объекта; 422: `number`, `externalId` или лишнее поле, значения; `BLOCKED`: у жителя или отгружена без начатого сервиса |
 | `deleteApartment` (Р-03) | 403: не инженер; 422: лишнее поле; 404: квартира вне объекта; 409 `REVISION_MISMATCH`; 409 `BLOCKED` `APARTMENT_NOT_DELETABLE`, `details {status}`: статус вне К1, К2; 409 `BLOCKED` `OBJECT_ARCHIVED` |
 | `deleteObject` (Р-04) | 403: не admin; 409 `BLOCKED` `OBJECT_HAS_SHIPPED`, `details {shipped}`: есть отгруженные квартиры (К9–К14); 409 `CONFLICT` `OBJECT_HAS_ACTIVE_WORK`, `details {apartments}` (Р-128): отгрузок нет, но идут наладка или работы – квартира вне К1/К2, открытая доработка или сервис |
@@ -228,16 +213,12 @@
 | `getReturnToWork` | 403: не сторона интегратора или сотрудник неактивен; 404: строки нет в объекте; `CONTRACT`: ответ не по форме; `canReturn` – false вне К5 и К9 (не у жителя, без начатого сервиса) или без роли admin, rp, engineer |
 | `returnToWork` (Р-130, Р-131) | 403 `FORBIDDEN`: не admin, rp, engineer; 409 `CONFLICT`: устаревшая ревизия; 409 `BLOCKED`: комплект не К5 и не К9 (не собран, у жителя, сервис уже начат), у наладчика другая активная квартира (Р-131, «Сначала завершите или приостановите квартиру N»); 422 `VALIDATION`: пустая причина, `workerId` не активный наладчик объекта, `stage` не из `heads, devices, tests, packing` (у К9 — без `packing`); ответ не ровно `{rowId, revision, mode, serviceId}`: `OUTCOME_UNKNOWN` |
 
-## Изменение версии и работы по квартире (UC04, UC12)
+## Версии шаблона и блокировка редактора (UC04, Р-133)
 
-Решение касается одной квартиры, а не всего семейства шаблонов. Область квартиры определяется `objectId, rowId`; `expectedRevision` сверяется с прочитанным состоянием. Команды возвращают новую `revision`. Роль и исполнитель определяются сессией, а не подписью в браузере.
-
-- **Решение инженера:** `POST /previews/template-version` проверяет `targetId, choice, reason` и возвращает `source, target, changesConfiguration, work` без записи. `POST /commands/decide-template-version` повторяет проверку; Вариантов ровно два (Р-123): `choice=apply` – «Обновить», может назначить работу; `choice=keep` – «Оставить как было», требует непустой причины. Решение не подтверждает тесты приборов и не создаёт пломбу.
-- **Замены шаблона и разукомплектования нет (Р-122):** методов `previewTemplateReplacement`, `assignTemplateReplacement`, `finishDisassembly` и маршрутов `/previews/template-replacement`, `/commands/assign-template-replacement`, `/commands/finish-disassembly` нет. Шаблон К1 и К2 назначают и меняют в реестре (`assign`) и при создании квартиры. После начала сборки шаблон не меняется: устройства освобождает «Заменить устройство», собранный комплект (К5) возвращают в работу с причиной (Р-130), дальше действует решение по версии начатой сборки. Работа по изменению всегда `kind: update`, значение `replace` сервер отклоняет как повреждённое состояние.
-- **Работа наладчика:** `POST /commands/start-change-work` открывает работу. Для отключения затронутых новой версией приборов `POST /commands/confirm-change-return` принимает `code` и `confirmed: true`; после последнего отключения новая конфигурация применяется выборочно, незатронутые привязки сохраняются. `POST /commands/set-change-task` принимает либо `index, done` для задания, либо `newBox` для ранее опломбированного комплекта.
-- **Завершение и продолжение:** `POST /commands/finish-change-work` повторно проверяет техническую готовность; `POST /commands/continue-version-work` переходит к согласованной следующей цели без промежуточного пломбирования. `POST /commands/cancel-change-work` доступен инженеру только до начала физических изменений. Для применённого `update` без следующей цели техническая готовность может установиться внутри команды по фактическим результатам всех заданий и проверок. В проверенном пути до отгрузки работа закрывается при новой пломбе, а не при выборе версии.
-
-Сопоставление методов и URL: [маршруты работ](../frontend/src/change_work/routes.ts). Предусловия и автоматический пересчёт: [правила наладки](../frontend/src/change_work/rules.ts) и [проверка готовности update](../frontend/src/change_work/auto-technical.ts).
+- **Версии линейны:** у шаблона один черновик и опубликованные версии; история – только чтение. Квартире назначают шаблон, не версию. Публикация переводит на новую версию только К1 и К2; версия фиксируется при начале сборки, начатые, собранные, отгруженные и возвращённые в работу комплекты остаются на своей. Решений по квартирам, работ по изменению и редакций размещения опубликованной версии нет: методов `previewTemplateVersionDecision`, `decideTemplateVersion`, `*ChangeWork`, `previewLayoutRevision`, `publishLayoutRevision` нет.
+- **Замены шаблона и разукомплектования нет (Р-122):** шаблон К1 и К2 назначают и меняют в реестре; устройства освобождает «Заменить устройство».
+- **Блокировка:** `openTemplateEditor` у инженера берёт блокировку черновика на 15 минут; страница продлевает её `renew: true` каждые 4 минуты (продление не перехватывает снятую блокировку). Остальные получают `lock {holderId, holderName, since, own: false}` и режим чтения, уведомление «Редактирует <ФИО>»; `saveTemplateDraft` чужого черновика – 409 `CONFLICT` `TEMPLATE_LOCKED`. Блокировку снимают выход из редактора (`releaseTemplateEditor`), публикация, удаление черновика, таймаут; администратор – `releaseTemplateEditor` по чужой (`capabilities.releaseLock`), остальным – 403 `LOCK_RELEASE_DENIED`. `expectedRevision` у черновика нет.
+- **Проверки:** сохранение черновика проверяет только структуру; полная проверка – в предпросмотре публикации.
 
 ## Импорт шаблонов и квартиры версии
 
@@ -257,9 +238,7 @@
 - **Карточка квартиры без шаблона:** «Назначить шаблон» → выбор опубликованного шаблона → предпросмотр одной квартиры → «Подтвердить назначение».
 - **Редактор шаблона:** `TemplateEditorView.capabilities.assignApartments` – только для просмотра последней опубликованной версии неархивного семейства и при праве назначения. «Назначить квартирам» показывает квартиры объекта без шаблона с предпросмотром, «Выбрать все» и подтверждением; `assign` уходит с `targetId` этой версии.
 
-Кнопка «Решения по квартирам» в редакторе (`capabilities.versionDecisions`) показывается акцентной, только когда есть ожидающие решения.
 
-Строка `rows[]` в `getTemplateVersionDecisions`: `id, number, version, keepVersion, kit` и при ожидании второй стороны `decisionBlocker`. `kit` – проекция для бейджа статуса комплекта (`kitKey, kitLabel, service, workCase{kind,status}`), та же, что у строки реестра (`api/kit-badge-row.ts`); отдельной текстовой подписи состояния нет. В диалоге обе кнопки решения – табличные secondary в одну строку.
 
 ## Группы устройств шаблона
 
@@ -281,7 +260,7 @@
 - **Сроки ссылок (UC-19):** навигационная ссылка действует выбранный срок приглашения. Ссылка для получения дома в мобильном приложении действует 10 минут с выдачи; пока приглашение действительно, житель может запросить новую.
 - **Передача (UC-20/21):** подтверждённая смена аккаунта привязки переводит комплект из К9 в К14; если смены не было, остаётся К9. Таймаут не доказывает успех и не вводит статус «требует восстановления передачи». Восстановление относится к внешнему сервису, не к командам ЛК.
 
-## XLSX: 25 колонок в фиксированном порядке
+## XLSX: 24 колонки в фиксированном порядке
 
 Это экспорт по доступной объектной проекции, не API выдачи полной рабочей базы. Фильтры экрана не сужают отчёт, а роль и архивная граница сохраняются. Пустое/недоступное значение не надо додумывать из другой стороны; идентификаторы и текст не превращайте в формулы. Канонический порядок задаёт [модель отчёта](../frontend/src/registry/report.ts).
 
@@ -299,14 +278,13 @@
 12. Шаблон
 13. Версия шаблона
 14. Состояние шаблона
-15. Причина сохранения версии
-16. Исполнитель сборки
-17. Сервисное обращение
-18. Статус обращения
-19. Исполнитель сервиса
-20. Дата отгрузки
-21. Основание отгрузки
-22. Требует внимания
-23. Причина проблемы
-24. Физических приборов
-25. Логических устройств
+15. Исполнитель сборки
+16. Сервисное обращение
+17. Статус обращения
+18. Исполнитель сервиса
+19. Дата отгрузки
+20. Основание отгрузки
+21. Требует внимания
+22. Причина проблемы
+23. Физических приборов
+24. Логических устройств

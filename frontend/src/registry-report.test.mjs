@@ -37,7 +37,7 @@ const rows = [
     basis: 'Акт № 7',
     service: { id: 'SR-3', status: 'in_work', worker: 'w2' },
     snapshot: { positions: [{ code: 'P1' }, { code: 'P2', channels: [{}, {}, {}] }] },
-    templateState: { key: 'keep', label: 'Сохранена текущая версия', reason: 'Согласовано' },
+    templateState: { key: 'applied', label: 'Применён', version: 2 },
   },
   {
     id: 'a2',
@@ -72,7 +72,7 @@ test('естественная сортировка номеров', () => {
   );
 });
 
-test('лист «Квартиры»: 25 колонок v8.12 и значения', () => {
+test('лист «Квартиры»: 24 колонки v8.12 без причины сохранения версии (Р-133) и значения', () => {
   const report = buildApartmentReport({
     rows,
     object,
@@ -85,24 +85,25 @@ test('лист «Квартиры»: 25 колонок v8.12 и значения
   assert.equal(report.filename, 'Квартиры-o1-2026-12-09.xlsx');
   assert.equal(report.message, 'Отчёт сохранён: 3 квартир · 09.12.2026, 00:30:05');
   const [header, r2, r9, r10] = report.sheets[0].rows;
-  assert.equal(header.length, 25);
+  assert.equal(header.length, 24);
+  assert.equal(header.includes('Причина сохранения версии'), false);
   assert.deepEqual(header, REPORT_COLUMNS);
   const stamp = '09.12.2026, 00:30:05 UTC+03:00';
   assert.deepEqual(r10, [
     stamp, 'o1', object.name, '0042', '10', 1, '', 1, 'Собран', 'Сервис', 'У застройщика',
-    'Однокомнатная', 'v2', 'Сохранена текущая версия', 'Согласовано', 'Наладчик 1', 'SR-3',
+    'Однокомнатная', 'v2', 'Применён', 'Наладчик 1', 'SR-3',
     'in_work', 'Наладчик 2', '2026-12-01', 'Акт № 7', 'Нет', '', 2, 4,
   ]); // prettier-ignore
-  assert.deepEqual(r2.slice(3, 16), [
+  assert.deepEqual(r2.slice(3, 15), [
     '', '2', 2, 'Б', '', 'Не готов к сборке', 'Нет', 'Не отгружен', 'Не назначен', '',
-    'Не назначен', '', 'Не назначен',
+    'Не назначен', 'Не назначен',
   ]); // prettier-ignore
-  assert.deepEqual(r2.slice(16), [
+  assert.deepEqual(r2.slice(15), [
     '', '', '', '', '', 'Да', 'Требует переназначения; Не пройдена проверка H1: Нет головного устройства', 0, 0,
   ]); // prettier-ignore
   assert.equal(r9[9], 'Сервис');
   assert.equal(r9[10], 'У жителя');
-  assert.equal(r9[18], '');
+  assert.equal(r9[17], '');
 });
 
 test('серверные проекции имеют приоритет', () => {
@@ -111,7 +112,7 @@ test('серверные проекции имеют приоритет', () => 
       {
         number: 5,
         section: 1,
-        attentionReasons: ['Требуется решение по версии'],
+        attentionReasons: ['Не пройдена проверка S1'],
         physicalCount: 7,
         logicalCount: 9,
         workCase: { kind: 'service', id: 'S-1', status: 'Новое', workerLabel: 'Пётр' },
@@ -123,8 +124,8 @@ test('серверные проекции имеют приоритет', () => 
     offsetMinutes: 0,
   }).sheets[0].rows;
   assert.equal(row[4], '5');
-  assert.deepEqual(row.slice(16, 19), ['S-1', 'Новое', 'Пётр']);
-  assert.deepEqual(row.slice(21), ['Да', 'Требуется решение по версии', 7, 9]);
+  assert.deepEqual(row.slice(15, 18), ['S-1', 'Новое', 'Пётр']);
+  assert.deepEqual(row.slice(20), ['Да', 'Не пройдена проверка S1', 7, 9]);
 });
 
 test('лист «Об отчёте» и состав без фильтров', () => {
@@ -161,7 +162,7 @@ test('пустой список и итоговый файл xlsx', () => {
     reportBytes(buildApartmentReport({ rows, object, now, offsetMinutes: 180 })),
   );
   const sheet = files.get('xl/worksheets/sheet1.xml');
-  assert.match(sheet, /<autoFilter ref="A1:Y4"\/>/);
+  assert.match(sheet, /<autoFilter ref="A1:X4"\/>/);
   assert.match(sheet, /<c r="D4" s="2" t="inlineStr"><is><t xml:space="preserve">0042</);
   assert.match(files.get('xl/workbook.xml'), /name="Квартиры".*name="Об отчёте"/);
 });
@@ -200,8 +201,8 @@ test('наладчик: только переданная сервером пр�
     sent.map((row) => row[4]),
     ['001', '008'],
   );
-  assert.equal(sent[0][15], 'Не назначен');
-  assert.equal(sent[0][23], 0);
+  assert.equal(sent[0][14], 'Не назначен');
+  assert.equal(sent[0][22], 0);
   for (const foreign of [
     { obj: 'other' },
     { objectId: 'other' },

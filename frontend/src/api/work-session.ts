@@ -14,13 +14,10 @@ export interface WorkSessionRequest {
 }
 import { objectTechnicians } from './object-technicians.ts';
 import { pauseReasons } from '../returns/episode.ts';
-import { activeChange, configuration, pendingVersionDecision } from '../template-versions.ts';
+import { configuration } from '../template-versions.ts';
 import { sessionBlockers, type SessionBlocker } from './session-blockers.ts';
 import { safePointReason } from './pairing-pause.ts';
-import {
-  changeContextBlocksAssembly,
-  templateBlocksAssembly,
-} from '../change_work/assembly-gate.ts';
+import { serviceContextBlocksAssembly } from '../assembly-gate.ts';
 
 export function knownWorker(state: CabinetState, row: Row | null | undefined, actorId: string) {
   return objectTechnicians(state, row?.obj as string).some((worker) => worker.id === actorId);
@@ -33,8 +30,8 @@ import {
 } from './service-assembly.ts';
 
 /**
- * Р-131: у наладчика одна активная квартира – сборка (К3), в том числе возвращённая в работу,
- * или сервис (К12, Р-131). Пауза (К4, К13) лимит не занимает.
+ * Р-19: у наладчика одна активная квартира – сборка (К3), в том числе возвращённая в работу,
+ * или сервис (К12). Пауза (К4, К13) лимит не занимает.
  */
 export function activeApartment(state: CabinetState, actorId: string, exceptId?: string | null) {
   return state.rows.find((item) => {
@@ -69,10 +66,7 @@ export function workSessionBlocker(
   if (activeServiceContext(state, row, actorId))
     return serviceSessionBlocker(state, row, actorId, action);
   if (row.resident || row.shipped || row.sealed) return sessionBlockers.kitFinished();
-  if (changeContextBlocksAssembly(row)) {
-    const change = activeChange(row) || (row.workCase && row.workCase.kind !== 'service');
-    return change ? sessionBlockers.changeContext() : sessionBlockers.serviceContext();
-  }
+  if (serviceContextBlocksAssembly(row)) return sessionBlockers.serviceContext();
   if (row.started !== true) return sessionBlockers.notStarted();
   if (row.paused != null && typeof row.paused !== 'boolean') return sessionBlockers.invalidState();
   const safe = safePointReason(state, row);
@@ -81,15 +75,7 @@ export function workSessionBlocker(
   if (action !== 'resume') return row.paused ? sessionBlockers.alreadyPaused() : null;
   if (!row.paused) return sessionBlockers.notPaused();
   if (!configuration(row, state.templates)) return sessionBlockers.noTemplate();
-  // Пауза — безопасная точка: продолжение по старому снимку ждёт решения инженера по новой
-  // версии. Идущая (не приостановленная) сборка по-прежнему блокируется только на упаковке.
-  const pending = pendingVersionDecision(row, state.templates);
-  if (pending) return sessionBlockers.pendingDecision(pending.version);
-  if (templateBlocksAssembly(row, state.templates)) {
-    return sessionBlockers.unappliedDecision(
-      Number(row.changeWork?.target?.version ?? row.version ?? 0),
-    );
-  }
+  // Р-133: продолжение идёт по зафиксированной версии, новая версия шаблона его не блокирует.
   const occupied = activeApartment(state, actorId, row.id);
   return occupied ? sessionBlockers.otherApartment(occupied.id, String(occupied.number)) : null;
 }
@@ -116,7 +102,7 @@ export function serviceSessionBlocker(
   if (action !== 'work' && safe) return sessionBlockers.safePoint(safe);
   if (action !== 'resume') return row.paused ? sessionBlockers.alreadyPaused() : null;
   if (!row.paused) return sessionBlockers.notPaused();
-  // Р-131 (общий лимит): продолжить сервис нельзя, пока у наладчика другая активная квартира.
+  // Р-19: продолжить сервис нельзя, пока у наладчика другая активная квартира.
   const occupied = activeApartment(state, actorId, row.id);
   return occupied ? sessionBlockers.otherApartment(occupied.id, String(occupied.number)) : null;
 }
@@ -220,9 +206,6 @@ export function headIdentityState(
     reason = 'Сверка доступна только на этапе головных устройств';
   }
   if (!reason && binding.model !== position.model) reason = 'Модель не соответствует позиции';
-  if (!reason && templateBlocksAssembly(row, state.templates)) {
-    reason = 'Сначала решение инженера по версии шаблона';
-  }
   if (!reason && activeApartment(state, actorId, row.id)) {
     reason = 'У сотрудника есть другая активная квартира';
   }
@@ -235,7 +218,15 @@ export function headIdentityState(
   return { reason, binding, token, verified };
 }
 
-export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
+/** Серверное правило этапа после сверки (reconcileHeadStage) подключает композиция API ЛК. */
+export type HeadIdentityHook = (state: CabinetState, row: Row, actorId: string) => void;
+
+export function createWorkSessionMethods({
+  read,
+  save,
+  ApiError,
+  onHeadIdentity,
+}: StoreDeps & { onHeadIdentity?: HeadIdentityHook }) {
   return {
     async changeWorkSession(
       {
@@ -358,6 +349,8 @@ export function createWorkSessionMethods({ read, save, ApiError }: StoreDeps) {
       };
       row.headIdentityChecks = { ...(row.headIdentityChecks || {}), [code as string]: result };
       row.headIdentityHistory = [...(row.headIdentityHistory || []), result];
+      // Маркировка уже есть (возврат на «Головные устройства», Р-130) – этап закрывает сверка.
+      onHeadIdentity?.(state, row, actorId as string);
       save(state);
       return { revision: state.revision, rowId, code };
     },

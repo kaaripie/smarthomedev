@@ -47,10 +47,9 @@ const rows = [
 ];
 const ids = (options) => filterRegistryRows(rows, options).map((row) => row.id);
 
-test('registry states: exact six labels, supported state precedence', () => {
-  // «Назначена замена шаблона» удалена вместе с разукомплектованием (Р-122).
-  assert.equal(Object.keys(templateStates).length, 6);
-  assert.equal('replacement' in templateStates, false);
+test('registry states: exact three labels, supported state precedence', () => {
+  // Р-133: решений по версии и обновлений нет; замены шаблона нет (Р-122).
+  assert.deepEqual(Object.keys(templateStates), ['none', 'applied', 'frozen']);
   assert.equal(templateStates.frozen, 'Зафиксирован у жителя');
   assert.equal(templateStateOf(rows[0]).key, 'none');
   assert.equal(templateStateOf(rows[1]).key, 'applied');
@@ -115,14 +114,8 @@ test('family includes old versions and scoped rows; search indexes visible locat
       ['old'],
     );
   assert.ok(registryOrder(data[0], data[1]) < 0);
-  assert.equal(
-    templateCell({
-      ...data[0],
-      templateState: { key: 'update' },
-      changeWork: { target: { name: 'Бета', version: 2 } },
-    }).version,
-    'v1 → v2',
-  );
+  // Ячейка показывает свою версию квартиры, без «v1 → v2».
+  assert.equal(templateCell(data[0]).version, 'v1');
 });
 
 test('registry search: yo/e, punctuation, Unicode spaces and visible template state', () => {

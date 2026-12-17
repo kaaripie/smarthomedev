@@ -161,7 +161,7 @@ test('Р-131: инженер возвращает К9 в сервис без «�
   await expect(form.getByRole('textbox', { name: 'Причина возврата' })).toHaveCount(0);
   await button(form, 'Отмена').click();
 
-  // Наладчик 1 ведёт активную сборку 201: общий лимит (Р-131) – отказ без записи.
+  // Наладчик 1 ведёт активную сборку 201: общий лимит (Р-19) – отказ без записи.
   const before = (await stored(page))?.revision ?? null;
   form = await returnForm(page, card, 'Наладчик 1');
   let confirm = modal(page, `Вернуть квартиру ${NUMBER} в работу?`);
@@ -382,7 +382,7 @@ test('Р-132: «Заменить устройство» головного не�
   expect(errors).toEqual([]);
 });
 
-test('К13: сервис на паузе у наладчика – уведомление «Сервис: …» и общий лимит Р-131', async ({
+test('К13: сервис на паузе у наладчика – уведомление «Сервис: …» и общий лимит Р-19', async ({
   page,
 }, info) => {
   const errors = await start(page);

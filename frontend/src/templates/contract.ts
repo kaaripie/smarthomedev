@@ -9,7 +9,6 @@ import { templateApplicationRoutes as routes } from './routes.ts';
 export const TEMPLATE_VERSION_ACTIONS = Object.freeze([
   'open',
   'report',
-  'decisions',
   'delete',
   'export',
   'showApplied',
@@ -79,7 +78,7 @@ export const templateSchemas = Object.freeze({
       id: { type: 'string' },
       familyId: { type: 'string' },
       version: { type: 'integer', minimum: 1 },
-      label: { type: 'string', description: 'v<N> или v<N>.<rev>' },
+      label: { type: 'string', description: 'v<N>' },
       status: { enum: ['draft', 'published'] },
       statusLabel: { enum: ['Черновик', 'Опубликована'] },
       attribution: attributionSchema,
@@ -201,9 +200,10 @@ export const templateOperations = Object.freeze([
       'Изменяющие действия (allowedActions кроме open) – только при роли engineer; admin не наследует (allow("engineer")).',
       'Семейства – в порядке создания (первое появление в каталоге), только текущий объект; версии – по убыванию номера.',
       'appliedCount – квартиры объекта с фактическим назначением этой версии (a.tpl), а не «последней опубликованной».',
-      'report – только version > 1; decisions – только у последней опубликованной версии > 1 при наличии квартир, требующих решения (versionDecisionRequired).',
-      'blockers.delete (VERSION_IN_USE / TEMPLATE_IN_USE) – версия назначена, лежит в снимке квартиры или в незавершённой работе (versionUse).',
-      'blockers.newVersion (NO_PUBLISHED_VERSION) – в семействе нет опубликованной версии; (FAMILY_ARCHIVED) – семейство в архиве, сначала restore.',
+      'report – только version > 1.',
+      'Р-133: версии линейны – один черновик и опубликованные; история опубликованных только для чтения: delete у версии – только у черновика.',
+      'blockers.delete (VERSION_IN_USE / TEMPLATE_IN_USE) – версия назначена квартире или лежит в её снимке (versionUse).',
+      'blockers.newVersion (NO_PUBLISHED_VERSION) – в семействе нет опубликованной версии; (FAMILY_ARCHIVED) – семейство в архиве, сначала restore; (DRAFT_EXISTS) – черновик уже есть, продолжите его.',
     ],
   },
   command(
@@ -268,7 +268,7 @@ export const templateOperations = Object.freeze([
     ],
     [
       'Имя уникально в объекте: trim, схлопывание пробелов, toLocaleLowerCase("ru-RU").',
-      'Квартиры, история решений, changeReport, baseSnapshot, публикация и редакции размещения не копируются.',
+      'Квартиры, changeReport, baseSnapshot и публикация не копируются.',
     ],
   ),
   command(
@@ -287,7 +287,7 @@ export const templateOperations = Object.freeze([
     [{ code: 'NOT_FOUND', reason: 'TEMPLATE_FAMILY_NOT_FOUND' }],
     [
       'Право – как у archiveTemplateFamily. Действие restore в allowedActions только у архивного семейства.',
-      'Версии, назначения квартир, решения по версиям и коды не меняются; к назначению доступна последняя опубликованная версия.',
+      'Версии, назначения квартир и коды не меняются; к назначению доступна последняя опубликованная версия.',
       'Повтор по неархивному семейству – успех, changed: false, ревизия прежняя. Аудит «Возвращён из архива шаблон <имя>».',
     ],
   ),
@@ -325,11 +325,14 @@ export const templateOperations = Object.freeze([
       {
         code: 'CONFLICT',
         reason: 'VERSION_IN_USE',
-        message: 'Версия используется квартирой или незавершённой работой',
+        message: 'Версия используется квартирой',
       },
       { code: 'CONFLICT', reason: 'TEMPLATE_PUBLISHED' },
     ],
-    ['openTemplateId – последняя опубликованная версия семейства (куда перейти редактору).'],
+    [
+      'Р-133: удаляется только черновик; опубликованная версия – CONFLICT TEMPLATE_PUBLISHED. Блокировка редактора черновика снимается.',
+      'openTemplateId – последняя опубликованная версия семейства (куда перейти редактору).',
+    ],
   ),
   {
     operationId: 'previewTemplatePublish',
@@ -356,6 +359,7 @@ export const templateOperations = Object.freeze([
     errors: [...writeErrors, { code: 'CONFLICT', reason: 'TEMPLATE_PUBLISHED' }],
     rules: [
       'Проверяется сохранённый черновик (редактор сохраняет несохранённые правки до вызова).',
+      'Р-133: полная проверка шаблона – здесь; сохранение черновика проверяет только структуру.',
       'Ошибки в порядке 8.12: validateTemplate, codeIssues (коды позиций против baseSnapshot и реестра кодов семейства), «Нужна хотя бы одна голова».',
       'Отчёт – configDiff(baseSnapshot || предыдущая опубликованная, черновик) с категориями работ changeWorkCategories.',
     ],
@@ -379,7 +383,8 @@ export const templateOperations = Object.freeze([
     [
       'Проверки повторяются на сервере в момент выпуска, права – по текущей сессии.',
       'Сохраняются reason, changeReport (version > 1), publishedAt/By/ByName/ByEmail; коды позиций закрепляются в реестре семейства.',
-      'Автоматически получают версию (как assignConfig без сохранения прогресса) квартиры этого объекта на более ранней версии семейства: без жителя, не начатые (нет started/paused/sealed/shipped, привязок и шагов), без сервиса, ожидания и активной работы изменения. Остальные – решение инженера (UC-04).',
+      'Автоматически получают версию (как assignConfig без сохранения прогресса) квартиры этого объекта на более ранней версии семейства: без жителя, не начатые (нет started/paused/sealed/shipped, привязок и шагов), без сервиса. Р-133: начатые квартиры остаются на своей версии (версия фиксируется в начале сборки), решения по квартирам нет.',
+      'Р-133: публикация снимает блокировку редактора черновика.',
       'Аудит «Выпущена <имя> vN; основание: <обоснование>; автоматически обновлено неначатых квартир: <число>». Ответ message – «Версия опубликована. Автоматически обновлено: <число>».',
     ],
   ),
@@ -417,30 +422,6 @@ export const templateOperations = Object.freeze([
     rules: [
       'Только version > 1. Опубликованная версия – сохранённый changeReport, черновик – сравнение сохранённого состояния с baseSnapshot или предыдущей опубликованной.',
       'Как showVersionReport 8.12: для неопубликованной версии с draft сравнивается живой несохранённый черновик (содержимое: name, description, rooms, positions, scenarios, engineerChecks, offlineChecks, extra, pins, image, notes); id/family/obj/version/baseSnapshot/reason – из сохранённого состояния. Это query: ничего не сохраняется, revision не меняется. Для опубликованной версии draft игнорируется (сохранённый changeReport).',
-    ],
-  },
-  {
-    operationId: 'getTemplateVersionDecisions',
-    method: 'POST',
-    path: routes.getTemplateVersionDecisions,
-    tag: 'templates',
-    summary: '«Решения по квартирам» у последней опубликованной версии (UC-04)',
-    roles: write,
-    request: { body: { objectId: 'string', templateId: 'string' } },
-    response: {
-      200: {
-        revision: 'integer',
-        title: "'Решения по квартирам · v<N>'",
-        templateId: 'string',
-        version: 'integer',
-        intro: 'string',
-        rows: '[{ id, number, version, keepVersion, state }]',
-      },
-    },
-    errors: [...writeErrors, { code: 'NOT_FOUND', reason: 'DECISIONS_NOT_AVAILABLE' }],
-    rules: [
-      'Квартиры – versionDecisionRequired: начатые, без жителя, на более ранней версии семейства, без замены шаблона и без принятого решения по этой версии; сортировка по номеру.',
-      'Решения выполняет decideTemplateVersion (choice apply | keep, reason для keep обязателен) – тот же контракт, что в карточке квартиры.',
     ],
   },
   {
@@ -541,31 +522,6 @@ export const templateOperations = Object.freeze([
     rules: [
       'Список доступен на чтение всем, кто может просматривать шаблоны выбранного объекта. Операция не меняет данные.',
       'Строки – квартиры объекта с tpl = templateId (фактическое назначение), число совпадает с appliedCount списка.',
-    ],
-  },
-  {
-    operationId: 'dismissLayoutNote',
-    method: 'POST',
-    path: routes.dismissLayoutNote,
-    tag: 'templates',
-    summary:
-      '«Понятно» в пометке «Размещение обновлено» карточки квартиры (proto dismissLayoutNote)',
-    roles: ['admin', 'rp', 'engineer', 'tech'],
-    request: {
-      body: { objectId: 'string', rowId: 'string', expectedRevision: 'integer' },
-    },
-    response: { 200: { revision: 'integer', rowId: 'string' } },
-    errors: [
-      { code: 'UNAUTHENTICATED', reason: 'NO_ACTOR' },
-      { code: 'FORBIDDEN', reason: 'LAYOUT_NOTICE_DENIED' },
-      { code: 'NOT_FOUND', reason: 'APARTMENT_NOT_FOUND' },
-      { code: 'CONFLICT', reason: 'LAYOUT_NOTICE_GONE' },
-      { code: 'CONFLICT', reason: 'REVISION_MISMATCH' },
-    ],
-    rules: [
-      'Доступно стороне интегратора (у учётной записи нет dev/manager) с доступом к объекту; застройщик пометок не видит и команду получает FORBIDDEN.',
-      'Меняется только layoutNote.seen = true; snapshot, пломба, документы и архив не меняются.',
-      'GET /registry: rows[].layoutNotices = [{ kind: updated|pending, title, at?, summary?, text, action?, rowId }] по proto layoutNoticeHTML – updated для неопечатанного и неотгруженного с layoutNote.seen=false, pending для опечатанного/отгруженного с layoutPending; стороне застройщика всегда [].',
     ],
   },
 ]);

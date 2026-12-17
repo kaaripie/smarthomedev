@@ -11,12 +11,19 @@ export interface TemplateEditorCapabilities {
   deleteDraft: boolean;
   publish: boolean;
   versionReport: boolean;
-  layoutRevision: boolean;
   newVersion: boolean;
-  /** В схеме есть, клиент не проверяет. */
-  versionDecisions?: boolean;
   /** «Назначить квартирам»: последняя опубликованная версия, не архив, право template_assign. */
   assignApartments?: boolean;
+  /** Р-133: «Снять блокировку» – администратору при чужой действующей блокировке. */
+  releaseLock?: boolean;
+}
+
+/** Р-133: действующая блокировка черновика («Редактирует <ФИО>»). */
+export interface TemplateEditorLockView {
+  holderId: string;
+  holderName: string;
+  since: string;
+  own: boolean;
 }
 
 /** Строка «Последнее сохранённое изменение» (attribution в template_editor/access.ts). */
@@ -34,7 +41,7 @@ export interface TemplateEditorView {
   mode: TemplateEditorMode;
   capabilities: TemplateEditorCapabilities;
   attribution: TemplateEditorAttribution;
-  revision: number;
+  lock: TemplateEditorLockView | null;
   idSeed: number;
   catalogVersion: string;
 }
@@ -43,41 +50,4 @@ export interface TemplateEditorView {
 export interface ReservedPositionCode {
   code: string;
   positionId: string;
-  /**
-   * Ревизия после резерва. Необязательна: клиент не проверяет её наличие, сеанс редактора
-   * принимает её, только если она ровно на 1 больше загруженной.
-   */
-  revision?: number;
-}
-
-/** LayoutRevisionPreview. */
-export interface LayoutRevisionPreview {
-  label: string;
-  summary: string[];
-  counts: { updated?: number; ready?: number; shipped?: number };
-  documentWarning: boolean;
-  revision: number;
-}
-
-/** Итог выпуска редакции размещения: число комплектов и черновиков по категориям. */
-export interface LayoutRevisionResult {
-  /** Снимок обновлён (не опечатан и не отгружен). */
-  updated: number;
-  /** Опечатан, не отгружен: правка ждёт. */
-  ready: number;
-  /** Отгружен: правка ждёт. */
-  shipped: number;
-  /** Из updated: был сформирован документ квартиры. */
-  reset: number;
-  /** Черновики новой версии, в которые правка перенесена. */
-  drafts: number;
-  /** Черновики новой версии, куда правку нужно перенести вручную. */
-  behind: number;
-}
-
-/** Ответ publishLayoutRevision: TemplateEditorView и итог выпуска. */
-export interface PublishLayoutRevisionResult extends TemplateEditorView {
-  /** Клиент не проверяет форму: значение передаётся экрану как есть. */
-  result: LayoutRevisionResult;
-  message: unknown;
 }

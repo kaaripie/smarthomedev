@@ -188,23 +188,8 @@ test('templates: publish a new version with report, reason and auto-update', asy
   await expect(dialog(page).getByText('Обоснование выпуска: Добавлена кладовая')).toBeVisible();
   await button(dialog(page), 'Закрыть').click();
 
-  // UC-04: начатые квартиры ждут решения инженера.
-  await button(page, 'Решения по квартирам').click();
-  const decisions = dialog(page);
-  await expect(decisions.getByRole('heading', { name: 'Решения по квартирам · v3' })).toBeVisible();
-  const rows = decisions.getByRole('row');
-  await expect(decisions.getByRole('cell', { name: '302', exact: true })).toHaveCount(0);
-  const count = await rows.count();
-  expect(count).toBeGreaterThan(1);
-  await button(decisions, 'Оставить как было').first().click();
-  await expect(dialog(page).getByText(/^Оставить v2 вместо v3\.$/)).toBeVisible();
-  await button(dialog(page), 'Оставить как было').click();
-  await expect(
-    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Укажите обоснование' }),
-  ).toBeVisible();
-  await dialog(page).getByRole('textbox').fill('Согласовано с заказчиком');
-  await button(dialog(page), 'Оставить как было').click();
-  await expect(dialog(page).getByRole('row')).toHaveCount(count - 1);
+  // Р-133: начатые квартиры остаются на своей версии – решений по квартирам нет.
+  await expect(button(page, 'Решения по квартирам')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -220,53 +205,4 @@ test('templates: administrator has no publish, report is read-only', async ({ pa
   await expect(
     dialog(page).getByRole('heading', { name: 'Отчёт · Однокомнатная v2' }),
   ).toBeVisible();
-});
-
-test('layout revision: notices on real apartment cards, «Понятно» only hides the note', async ({
-  page,
-}) => {
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/#/objects/o1/templates/t1');
-  await button(page, 'Правка размещения').click();
-  await button(page, 'L').click();
-  await button(page, 'Опубликовать редакцию').click();
-  await dialog(page).getByRole('textbox').first().fill('Уточнили план');
-  await dialog(page)
-    .getByRole('button', { name: /Опубликовать/ })
-    .last()
-    .click();
-  await expect(dialog(page)).toHaveCount(0);
-
-  const card = async (number) => {
-    await page.goto('/#/objects/o1/apartments');
-    await page
-      .getByRole('tab', { name: /^Все/ })
-      .or(page.getByRole('button', { name: /^Все/ }))
-      .first()
-      .click();
-    await page
-      .getByRole('row')
-      .filter({ has: page.getByText(number, { exact: true }) })
-      .first()
-      .getByRole('button', { name: 'Открыть' })
-      .click();
-    return page.getByRole('region', { name: `Квартира ${number}`, exact: true });
-  };
-  let panel = await card('201');
-  await expect(panel.getByText('Размещение обновлено до v2.1', { exact: true })).toBeVisible();
-  await expect(panel.getByText('Размер ярлыков: M → L')).toBeVisible();
-  await button(panel, 'Понятно').click();
-  await expect(panel.getByText('Размещение обновлено до v2.1', { exact: true })).toHaveCount(0);
-  await expect(panel.getByText('v2', { exact: true })).toBeVisible();
-
-  await button(panel, 'Вернуться в реестр').click();
-  panel = await card('302');
-  await expect(
-    panel.getByText(
-      'В шаблоне вышла более поздняя редакция размещения v2.1, в этом комплекте — v2. Комплект автоматически не меняется: он уже отгружен. Изменения: Размер ярлыков: M → L.',
-    ),
-  ).toBeVisible();
-  await expect(button(panel, 'Понятно')).toHaveCount(0);
-  expect(errors).toEqual([]);
 });

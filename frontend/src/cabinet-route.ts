@@ -1,6 +1,5 @@
 import { assemblyFinishMethodNames } from './assembly_finish/routes.ts';
 import { technicianAccess } from './technician-access.ts';
-import { changeWorkMethodNames } from './change_work/routes.ts';
 import type { CabinetApi, CabinetWorkspace } from './api/types/index.ts';
 
 /** Разбор hash-маршрута кабинета. */
@@ -73,8 +72,6 @@ export function registryForWorkspace(api: CabinetApi, workspace: WorkspaceScope)
     'checkShipment',
     'previewAssignment',
     'assign',
-    'previewTemplateVersionDecision',
-    'decideTemplateVersion',
     'takeAvailableApartment',
     'startAssembly',
     'changeWorkSession',
@@ -113,12 +110,10 @@ export function registryForWorkspace(api: CabinetApi, workspace: WorkspaceScope)
     'demoAddServiceHub',
     'updateApartmentParams',
     'deleteApartment',
-    'dismissLayoutNote',
     'getApartmentService',
     'completeServiceWork',
     'getReturnToWork',
     'returnToWork',
-    ...changeWorkMethodNames,
   ]) {
     // demo* (UC-06) есть только в демо-адаптере; в HTTP-режиме метод отсутствует.
     if (method.startsWith('demo') && typeof source[method] !== 'function') continue;

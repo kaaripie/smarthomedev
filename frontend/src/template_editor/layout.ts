@@ -1,20 +1,12 @@
-// Размещение: план, ярлыки, размер, комментарии для монтажников, редакции размещения.
+// Размещение: план, ярлыки, размер, комментарии для монтажников. Р-133: размещение
+// опубликованной версии не правится – правки выпускаются новой версией.
 // Чистые функции (proto.js стр. 443–484, 996–998). Возвращают новый draft, вход не мутируют.
 import type { Catalog } from './catalog.ts';
-import type { LayoutBehind, Pin, Position, Row, Template } from '../types/domain.ts';
+import type { Pin, Position, Template } from '../types/domain.ts';
 
 /** Шаблон, у которого список ярлыков уже нормализован (черновик редактора). */
 type PinnedTemplate = Template & { pins: Pin[] };
 
-/** Итог публикации редакции: число комплектов по категориям. */
-export interface RevisionCounts {
-  updated: number;
-  ready: number;
-  shipped: number;
-  behind?: number;
-  reset?: number;
-  drafts?: number;
-}
 import { ensureChannels, physicalChannels, roomName } from './compatibility.ts';
 
 export const PIN_NOTE_MAX = 500;
@@ -50,75 +42,11 @@ export const LAYOUT_TEXT = Object.freeze({
   noteRemoveConfirm: (code: string) => 'Удалить комментарий к ярлыку ' + code + '?',
   noteAria: (heading: string) => 'Комментарий к ярлыку ' + heading,
   pinAria: (pin: Pin) => 'Переместить ' + pin.code + (pinHasNote(pin) ? ', есть комментарий' : ''),
-  behind: (t: Template) =>
-    'В опубликованной версии вышла редакция v' +
-    (t.version - 1) +
-    '.' +
-    (t.layoutBehind as LayoutBehind).rev +
-    ': ' +
-    (t.layoutBehind as LayoutBehind).summary.join('; ') +
-    '. В этом черновике размещение правилось отдельно, поэтому правки не перенесены — повторите их вручную.',
-  // Режим правки размещения (редакция).
-  revTitle: (t: Template) => 'Правка размещения · ' + t.name,
-  revSubtitle: (t: Template) => vlab(t) + ' → v' + t.version + '.' + ((t.rev || 0) + 1),
-  revPublish: 'Опубликовать редакцию',
-  revCancel: 'Отмена',
-  revCancelConfirm: 'Отменить правку размещения? Несохранённые изменения будут потеряны.',
-  revLeave: 'Правка размещения не опубликована. Выйти без сохранения?',
-  revNotice:
-    'Редакция меняет только размещение: план, положение и размер ярлыков, комментарии для монтажников. Состав устройств, комнаты, настройки и сценарии не меняются — для них выпускается новая версия. После публикации правка автоматически применяется к квартирам этой версии с неопечатанным комплектом; готовые и отгруженные комплекты не меняются, в их карточке остаётся пометка.',
-  revModalTitle: (t: Template) => 'Выпуск редакции v' + t.version + '.' + ((t.rev || 0) + 1),
-  revWhat: 'Что изменилось',
-  revCounts: (c: RevisionCounts) =>
-    'Применится автоматически (комплект не опечатан): ' +
-    c.updated +
-    '. Готовые комплекты не изменяются: ' +
-    c.ready +
-    ' — в карточке появится пометка. Отгружено: ' +
-    c.shipped +
-    '.',
-  revDocWarning:
-    'У части комплектов документ квартиры уже сформирован. Наладчику придётся сформировать и распечатать его заново; подтверждения вложения и закрытия коробки будут сняты.',
-  revReason: 'Что изменено и зачем (обязательно, до 300 символов)',
-  revConfirm: 'Опубликовать',
-  revReasonRequired: 'Основание обязательно',
-  revNotOnlyLayout: 'Изменено не только размещение: такие правки выпускаются новой версией',
-  revNotOnlyLayoutShort: 'Изменено не только размещение',
-  revNoChanges: 'Изменений размещения нет',
-  revForbidden: 'Правка размещения доступна инженеру для последней опубликованной версии',
-  revOpen: 'Правка размещения',
-  revPublished: (label: string, res: RevisionCounts) =>
-    'Редакция ' +
-    label +
-    ' опубликована. Обновлено комплектов: ' +
-    res.updated +
-    (res.behind ? '. В черновике новой версии правки не перенесены — повторите вручную' : ''),
-  revAudit: (t: Template, list: string[], why: string, res: RevisionCounts) =>
-    'Опубликована редакция ' +
-    vlab(t) +
-    ' шаблона ' +
-    t.name +
-    ' (' +
-    list.join('; ') +
-    '); основание: ' +
-    why +
-    '; обновлено комплектов: ' +
-    res.updated +
-    ', готовых с пометкой: ' +
-    res.ready +
-    ', отгруженных с пометкой: ' +
-    res.shipped +
-    (res.reset ? ', сброшен документ квартиры: ' + res.reset : '') +
-    (res.drafts ? ', перенесено в черновики: ' + res.drafts : ''),
-  historyTitle: (t: Template) => 'Актуальная редакция размещения ' + vlab(t),
-  historyReason: (x: { reason?: string }) =>
-    'Основание: ' + (x.reason || '') + '. Предыдущие редакции не хранятся.',
 });
 
-const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 const clamp = (v: number) => Math.max(3, Math.min(97, v));
 
-export const vlab = (t: Template) => 'v' + t.version + (t.rev ? '.' + t.rev : '');
+export const vlab = (t: Pick<Template, 'version'>) => 'v' + t.version;
 export const pinHasNote = (p: { note?: unknown } | null | undefined) =>
   typeof p?.note === 'string' && !!p.note.trim();
 export const pinSize = (t: Pick<Template, 'pinSize'> | null | undefined) =>
@@ -266,148 +194,3 @@ export function planImageIssue(image: unknown) {
   return null;
 }
 export const setPlanImage = (t: Template, image: string | null) => ({ ...t, image });
-
-// ---------- Редакции размещения ----------
-
-const NON_LAYOUT_SKIP = [
-  'pins',
-  'image',
-  'pinSize',
-  'rev',
-  'revision',
-  'layoutAt',
-  'layoutBehind',
-  'baseSnapshot',
-  'updatedAt',
-  'updatedBy',
-  'updatedByName',
-  'updatedByEmail',
-];
-// Канонический JSON (ключи по алфавиту): клиент и сервер могут переставить поля объекта.
-const canonical = (v: unknown): unknown =>
-  Array.isArray(v)
-    ? v.map(canonical)
-    : v && typeof v === 'object'
-      ? Object.fromEntries(
-          Object.keys(v)
-            .sort()
-            .map((k) => [k, canonical((v as Record<string, unknown>)[k])]),
-        )
-      : v;
-export function nonLayout(t: Template) {
-  const c: Record<string, unknown> = clone(t);
-  for (const k of NON_LAYOUT_SKIP) delete c[k];
-  return JSON.stringify(canonical(c));
-}
-/** Слой размещения шаблона (копируется в снимки квартир). */
-export const layoutOf = (t: Template) => ({
-  image: t.image ?? null,
-  pinSize: t.pinSize,
-  pins: clone(t.pins || []),
-});
-/** copyLayout(from, to) — мутирует to (используется сервером эмулятора на клонах). */
-export function copyLayout<T extends Partial<Template>>(from: Partial<Template>, to: T): T {
-  for (const k of ['image', 'pinSize'] as const) {
-    if (from[k] === undefined || from[k] === null) delete to[k];
-    else (to as Partial<Template>)[k] = from[k] as string;
-  }
-  to.pins = clone(from.pins || []);
-  if (from.rev) to.rev = from.rev;
-  else delete to.rev;
-  if (from.layoutAt) to.layoutAt = from.layoutAt;
-  return to;
-}
-export const sameLayout = (a: Partial<Template>, b: Partial<Template>) =>
-  JSON.stringify([a.pins, a.image || null, pinSize(a)]) ===
-  JSON.stringify([b.pins, b.image || null, pinSize(b)]);
-
-export function layoutDiffList(o: Partial<Template>, n: Partial<Template>) {
-  const out: string[] = [];
-  if ((o.image || null) !== (n.image || null))
-    out.push('План размещения ' + (n.image ? 'заменён (проверьте положение ярлыков)' : 'удалён'));
-  const om = new Map((o.pins || []).map((p) => [p.code, p]));
-  const nm = new Map((n.pins || []).map((p) => [p.code, p]));
-  const added = [...nm.keys()].filter((c) => !om.has(c));
-  const removed = [...om.keys()].filter((c) => !nm.has(c));
-  const moved = [...nm.keys()].filter(
-    (c) =>
-      om.has(c) &&
-      (Math.abs(om.get(c)!.x - nm.get(c)!.x) > 0.4 || Math.abs(om.get(c)!.y - nm.get(c)!.y) > 0.4),
-  );
-  if (moved.length) out.push('Передвинуты ярлыки: ' + moved.join(', '));
-  if (added.length) out.push('Добавлены ярлыки: ' + added.join(', '));
-  if (removed.length) out.push('Удалены ярлыки: ' + removed.join(', '));
-  if (pinSize(o) !== pinSize(n)) out.push('Размер ярлыков: ' + pinSize(o) + ' → ' + pinSize(n));
-  const na: string[] = [];
-  const nc: string[] = [];
-  const nr: string[] = [];
-  for (const [c, p] of nm) {
-    const q = om.get(c);
-    if (!q) {
-      if (pinHasNote(p)) na.push(c);
-      continue;
-    }
-    const ho = pinHasNote(q);
-    const hn = pinHasNote(p);
-    if (!ho && hn) na.push(c);
-    else if (ho && !hn) nr.push(c);
-    else if (ho && hn && q.note!.trim() !== p.note!.trim()) nc.push(c);
-  }
-  for (const c of removed) if (pinHasNote(om.get(c))) nr.push(c);
-  const notes: string[] = [];
-  if (na.length) notes.push('добавлены ' + na.join(', '));
-  if (nc.length) notes.push('изменены ' + nc.join(', '));
-  if (nr.length) notes.push('удалены ' + nr.join(', '));
-  if (notes.length) out.push('Комментарии: ' + notes.join('; '));
-  return out;
-}
-
-/**
- * Пометки размещения в карточке квартиры (layoutNoticeHTML) — для владельцев карточки.
- * Возвращает [{ kind:'updated'|'pending', ... }] только для стороны интегратора.
- */
-/** Пометка размещения в карточке квартиры (proto layoutNoticeHTML). */
-export interface LayoutNotice {
-  kind: 'updated' | 'pending';
-  title: string;
-  at?: string;
-  summary?: string[];
-  text: string;
-  action?: string;
-}
-
-export function layoutNotices(
-  a: Row | null | undefined,
-  { integrator, configLabel }: { integrator?: boolean; configLabel?: string } = {},
-): LayoutNotice[] {
-  if (!a || !integrator) return [];
-  const out: LayoutNotice[] = [];
-  const n = a.layoutNote;
-  const p = a.layoutPending;
-  if (n && !n.seen && !a.sealed && !a.shipped)
-    out.push({
-      kind: 'updated',
-      title: 'Размещение обновлено до v' + a.version + '.' + n.rev,
-      at: n.at,
-      summary: n.summary,
-      text:
-        'Основание: ' +
-        n.reason +
-        '. Если документ квартиры уже был сформирован, его нужно сформировать и распечатать заново.',
-      action: 'Понятно',
-    });
-  if (p && (a.sealed || a.shipped))
-    out.push({
-      kind: 'pending',
-      title: 'В шаблоне вышла более поздняя редакция размещения v' + a.version + '.' + p.rev,
-      text:
-        ', в этом комплекте — ' +
-        configLabel +
-        '. Комплект автоматически не меняется: ' +
-        (a.shipped ? 'он уже отгружен' : 'документ запечатан в коробке') +
-        '. Изменения: ' +
-        p.summary.join('; ') +
-        '.',
-    });
-  return out;
-}

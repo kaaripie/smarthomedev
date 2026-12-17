@@ -235,7 +235,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
   }
   const docs = p.ready.document;
   const sealDone = p.ready.sealPdf;
-  const rb = p.returnBox;
   // Снимок готовности: документы выдаются из архива, а не формируются заново.
   const snapshot = workspace?.source === 'snapshot';
   return (
@@ -246,9 +245,6 @@ export function PackingPanel({ apartment, model, actorId, role, flow }) {
       <div className="two packing-layout">
         <section className="finish-card" aria-label="Перенос со стенда и вложения">
           <h2>Перенос со стенда и вложения</h2>
-          {rb.changeWarning && (
-            <NegativeNotice text="Используйте новую коробку и новую пломбу. Старую пломбу не заклеивать." />
-          )}
           <p>В коробке: {p.positions.length} физических приборов.</p>
           <PhotoBlock
             ctx={ctx}

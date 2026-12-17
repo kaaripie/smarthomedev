@@ -100,7 +100,7 @@ test('негативы: другой наладчик, устаревшая ре
     state.rows.find((row) => row.id === 'a6').checkInProgress = null;
   });
   await session('pause');
-  // Р-131 (общий лимит): активная сборка того же наладчика не даёт продолжить сервис.
+  // Р-19: активная сборка того же наладчика не даёт продолжить сервис.
   storage.patch((state) => {
     Object.assign(
       state.rows.find((row) => row.id === 'a4'),

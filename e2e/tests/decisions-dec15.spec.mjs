@@ -167,12 +167,9 @@ test('Р-107: использованный шаблон нельзя удали�
   await expect(note).toBeVisible();
   await expect(remove).toHaveAccessibleDescription('Шаблон используется – доступен только архив');
   await expect(button(family, 'Архивировать')).toBeEnabled();
-  // Строка версии: та же причина у неактивной «Удалить» (VERSION_IN_USE).
+  // Р-133: опубликованную версию удалить нельзя – кнопки нет; удаляется только черновик.
   const version = family.getByRole('row').filter({ hasText: 'v2' });
-  const removeVersion = button(version, 'Удалить');
-  const versionReason = 'Версия используется квартирой или незавершённой работой';
-  await expect(removeVersion).toBeDisabled();
-  await expect(version.getByText(versionReason, { exact: true })).toBeVisible();
-  await expect(removeVersion).toHaveAccessibleDescription(versionReason);
+  await expect(version).not.toHaveCount(0);
+  await expect(button(version, 'Удалить')).toHaveCount(0);
   await shot(page, 'template-in-use-delete-disabled.png');
 });

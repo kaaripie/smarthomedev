@@ -45,9 +45,6 @@ export const deliveryBadge = (row: Partial<Row> & { delivery?: string }) => ({
 export const templateViews = {
   none: 'warning',
   applied: 'positive',
-  decision: 'warning',
-  update: 'accent',
-  keep: 'default',
   frozen: 'default',
 };
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -70,28 +67,12 @@ export function familyOptions(rows: Row[], templates: Template[]) {
     .sort((a, b) => collator.compare(a.label as string, b.label as string));
 }
 export function templateCell(row: Row) {
-  const state = templateStateOf(row),
-    target = row.changeWork?.target;
-  const version = row.version
-    ? 'v' + row.version + (row.templateLayoutRevision ? '.' + row.templateLayoutRevision : '')
-    : '';
+  // Р-133: квартира показывает версию, на которой стоит; решений и редакций нет.
+  const state = templateStateOf(row);
   return {
     state,
-    name:
-      target?.name && row.templateLabel && target.name !== row.templateLabel
-        ? row.templateLabel + ' → ' + target.name
-        : row.templateLabel,
-    version:
-      target?.version && target.version !== row.version && state.key === 'update'
-        ? [version, 'v' + target.version].filter(Boolean).join(' → ')
-        : version,
-    note: [
-      state.pendingVersion && 'Решение по v' + state.pendingVersion,
-      state.continuation && 'Согласовано продолжение: v' + state.continuation,
-      state.reason,
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    name: row.templateLabel,
+    version: row.version ? 'v' + row.version : '',
   };
 }
 /**
@@ -155,10 +136,6 @@ export function normalizeSearch(value: unknown) {
 export function attentionReasons(row: Row) {
   const reasons: string[] = [];
   if (row.needsReassignment) reasons.push('Требует переназначения');
-  const state = templateStateOf(row);
-  if (['decision', 'update'].includes(state.key)) {
-    reasons.push(state.label);
-  }
   for (const [key, failure] of Object.entries(row.workflow?.failures || {})) {
     reasons.push(`Не пройдена проверка ${key}: ${failure?.detail || 'Нет описания'}`);
   }
@@ -212,7 +189,6 @@ export function filterRegistryRows(
         row.externalId,
         row.templateLabel,
         templateCell(row).version,
-        templateCell(row).note,
         row.version && `v${row.version}`,
         state.label,
         row.workerLabel,

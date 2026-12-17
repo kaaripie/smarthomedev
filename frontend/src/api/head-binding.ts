@@ -57,7 +57,6 @@ import { configuration } from '../template-versions.ts';
 import { replaceReason } from '../returns/episode.ts';
 import { activeApartment, assemblySessionReason } from './work-session.ts';
 import { deviceOperationRunning, DEVICE_OPERATION_WAIT, searchView } from './pairing-pause.ts';
-import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
 import { HEAD_DEPENDENTS_TEXT } from './session-blockers.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -210,9 +209,6 @@ export function headBindingReason(
   }
   if (!reset && (row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return 'Привязка доступна только на этапе головных устройств';
-  }
-  if (templateBlocksAssembly(row, state.templates)) {
-    return 'Сначала решение инженера по версии шаблона';
   }
   if (activeApartment(state, actorId, row.id)) return 'У сотрудника есть другая активная квартира';
   return '';

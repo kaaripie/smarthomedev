@@ -312,7 +312,7 @@ function RegistryScreen({
       id: 'templateLabel',
       label: 'Шаблон',
       renderCell: (_, a) => {
-        const { state, name, version, note } = templateCell(a);
+        const { state, name, version } = templateCell(a);
         const badge = (
           <Badge
             size={state.key === 'none' ? 'm' : 'xs'}
@@ -330,7 +330,6 @@ function RegistryScreen({
               <small>{version}</small>
               {badge}
             </div>
-            {note && <small>{note}</small>}
           </div>
         );
       },
@@ -711,7 +710,8 @@ function RegistryScreen({
                     : workers
                   ).map((x) => ({
                     value: x.id,
-                    label: x.name + (x.version ? ` · v${x.version}` : ''),
+                    // Р-133: назначается шаблон, а не версия – в списке только название.
+                    label: x.name,
                   }))}
                   onChange={setTarget}
                 />

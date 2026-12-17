@@ -59,7 +59,7 @@ test('registry report downloads all accessible apartments regardless of filters'
   await download.saveAs(info.outputPath('registry-report.xlsx'));
   expect(files.get('xl/workbook.xml')).toMatch(/name="Квартиры".*name="Об отчёте"/);
   const [header, ...rows] = cells(files.get('xl/worksheets/sheet1.xml'));
-  expect(header).toHaveLength(25);
+  expect(header).toHaveLength(24);
   expect(header.slice(0, 5)).toEqual([
     'Дата и время снимка',
     'ID объекта',
@@ -165,8 +165,8 @@ test('developer and manager export only shipped apartments with the reference co
     const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
     const files = readZip(new Uint8Array(await readFile(await download.path())));
     const [header, ...rows] = cells(files.get('xl/worksheets/sheet1.xml'));
-    expect(header).toHaveLength(25);
-    // Метка времени (A) отличается между выгрузками; сравниваются остальные 24 колонки.
+    expect(header).toHaveLength(24);
+    // Метка времени (A) отличается между выгрузками; сравниваются остальные 23 колонки.
     return new Map(rows.map((row) => [row[4], row.slice(1)]));
   };
   await page.goto('/');
@@ -178,9 +178,9 @@ test('developer and manager export only shipped apartments with the reference co
     expect([...external.keys()]).toEqual(['302', '303', '401', '501']);
     for (const [number, row] of external)
       expect(row, `${name}: ${number}`).toEqual(integrator.get(number));
-    expect(external.get('302').slice(18, 20)).toEqual(['2026-11-16', 'Учебный акт передачи №1']);
-    expect(external.get('501').slice(18, 20)).toEqual(['2026-11-23', 'Учебный акт передачи №2']);
-    expect(external.get('303').slice(18, 20)).toEqual(['2026-12-02', 'Учебный акт передачи №3']);
+    expect(external.get('302').slice(17, 19)).toEqual(['2026-11-16', 'Учебный акт передачи №1']);
+    expect(external.get('501').slice(17, 19)).toEqual(['2026-11-23', 'Учебный акт передачи №2']);
+    expect(external.get('303').slice(17, 19)).toEqual(['2026-12-02', 'Учебный акт передачи №3']);
     expect(external.get('401')[9]).toBe('У жителя');
   }
 });

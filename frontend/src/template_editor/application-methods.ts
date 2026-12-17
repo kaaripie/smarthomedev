@@ -19,12 +19,7 @@ import type {
 } from '../types/domain.ts';
 import type { Catalog } from './catalog.ts';
 import type { TemplateEditorHandlerBody, TemplateEditorHandlerRequest } from './demo-handlers.ts';
-import type {
-  LayoutRevisionPreview,
-  LayoutRevisionResult,
-  PublishLayoutRevisionResult,
-  ReservedPositionCode,
-} from '../api/types/index.ts';
+import type { ReservedPositionCode } from '../api/types/index.ts';
 import { roles as roleLabels } from '../domain.ts';
 import { createTemplateEditorDemoHandlers } from './demo-handlers.ts';
 import { TemplateEditorError } from './access.ts';
@@ -41,8 +36,7 @@ export interface TemplateEditorInput extends ActorInput {
   templateId?: string;
   typeKey?: string;
   template?: Template;
-  expectedRevision?: number;
-  reason?: unknown;
+  renew?: boolean;
 }
 
 /**
@@ -144,11 +138,15 @@ export function createTemplateEditorMethods({
         // эмулятора реестра не трогаем.
         const area = written as unknown as Record<string, unknown>;
         const target = shared as unknown as Record<string, unknown>;
-        for (const key of ['templates', 'templateFamilies', 'codeLedger', 'counter', 'audit'])
+        for (const key of [
+          'templates',
+          'templateFamilies',
+          'templateLocks',
+          'codeLedger',
+          'counter',
+          'audit',
+        ])
           if (area[key] !== undefined) target[key] = area[key];
-        // Редакция размещения меняет квартиры (снимки и пометки) — это строки реестра.
-        // view.apartments задан в editorState (state.rows || []).
-        if (operationId === 'publishLayoutRevision') shared.rows = written.apartments!;
         shared.revision = written.revision;
         try {
           save(shared);
@@ -172,21 +170,14 @@ export function createTemplateEditorMethods({
     async reserveTemplatePositionCode(input?: TemplateEditorInput) {
       return run('reserveTemplatePositionCode', input, { typeKey: input?.typeKey });
     },
+    async openTemplateEditor(input?: TemplateEditorInput) {
+      return run('openTemplateEditor', input, input?.renew === true ? { renew: true } : {});
+    },
+    async releaseTemplateEditor(input?: TemplateEditorInput) {
+      return run('releaseTemplateEditor', input, {});
+    },
     async saveTemplateDraft(input?: TemplateEditorInput) {
-      return run('saveTemplateDraft', input, {
-        template: input?.template,
-        expectedRevision: input?.expectedRevision,
-      });
-    },
-    async previewLayoutRevision(input?: TemplateEditorInput) {
-      return run('previewLayoutRevision', input, { template: input?.template });
-    },
-    async publishLayoutRevision(input?: TemplateEditorInput) {
-      return run('publishLayoutRevision', input, {
-        template: input?.template,
-        reason: input?.reason,
-        expectedRevision: input?.expectedRevision,
-      });
+      return run('saveTemplateDraft', input, { template: input?.template });
     },
   };
 }
@@ -233,55 +224,24 @@ export function createTemplateEditorApplicationClient(
         throw new TemplateEditorContractError();
       return body as unknown as ReservedPositionCode;
     },
-    async saveDraft({
-      objectId,
-      templateId,
-      template,
-      expectedRevision,
-    }: Target & { template: Template; expectedRevision: number }) {
+    async openTemplateEditor({ objectId, templateId, renew }: Target & { renew?: boolean }) {
       return validateTemplateEditorView(
-        await call('saveTemplateDraft', { objectId, templateId, template, expectedRevision }),
+        await call('openTemplateEditor', {
+          objectId,
+          templateId,
+          ...(renew ? { renew: true } : {}),
+        }),
       );
     },
-    async previewLayoutRevision({
-      objectId,
-      templateId,
-      template,
-    }: Target & { template: Template }): Promise<LayoutRevisionPreview> {
-      const body = (await call('previewLayoutRevision', { objectId, templateId, template })) as
-        | Loose
-        | null
-        | undefined;
-      if (!body || !Array.isArray(body.summary) || !body.counts)
-        throw new TemplateEditorContractError();
-      return body as unknown as LayoutRevisionPreview;
+    async releaseTemplateEditor({ objectId, templateId }: Target) {
+      return validateTemplateEditorView(
+        await call('releaseTemplateEditor', { objectId, templateId }),
+      );
     },
-    async publishLayoutRevision({
-      objectId,
-      templateId,
-      template,
-      reason,
-      expectedRevision,
-    }: Target & {
-      template: Template;
-      reason: string;
-      expectedRevision: number;
-    }): Promise<PublishLayoutRevisionResult> {
-      const body = await call('publishLayoutRevision', {
-        objectId,
-        templateId,
-        template,
-        reason,
-        expectedRevision,
-      });
-      // validateTemplateEditorView отклоняет не-объект.
-      const view = validateTemplateEditorView(body);
-      const raw = body as Loose;
-      return {
-        ...view,
-        result: raw.result as LayoutRevisionResult,
-        message: raw.message,
-      } as PublishLayoutRevisionResult;
+    async saveDraft({ objectId, templateId, template }: Target & { template: Template }) {
+      return validateTemplateEditorView(
+        await call('saveTemplateDraft', { objectId, templateId, template }),
+      );
     },
   });
 }

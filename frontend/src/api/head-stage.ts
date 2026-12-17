@@ -11,7 +11,6 @@ import { journalStep } from '../assembly_finish/step-journal.ts';
 import { configuration } from '../template-versions.ts';
 import { HEAD_PLAN_REQUIRED, HEAD_PLAN_SOURCE, assemblyManifest } from './assembly-start.ts';
 import { activeApartment, assemblySessionReason, headIdentityState } from './work-session.ts';
-import { templateBlocksAssembly } from '../change_work/assembly-gate.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   (value && typeof value === 'object' && !Array.isArray(value)) as boolean;
@@ -40,9 +39,6 @@ export function headStageState(
   if (reason) return blocked(reason);
   if ((row.phase || (row.assemblyStart ? 'heads' : null)) !== 'heads') {
     return blocked('Проверки доступны только на этапе головных устройств');
-  }
-  if (templateBlocksAssembly(row, state.templates)) {
-    return blocked('Сначала решение инженера по версии');
   }
   if (activeApartment(state, actorId, row.id)) return blocked('Есть другая активная квартира');
   const manifest = assemblyManifest(row, state.templates);

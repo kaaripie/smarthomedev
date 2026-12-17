@@ -75,30 +75,22 @@ test('402: пауза на «Устройствах» с проваленным 
   expect(after.workSessionHistory.at(-1).action).toBe('resume');
 });
 
-test('503: продолжение ждёт решения инженера по v2 – плашка у наладчика, инженер открывает решение', async ({
+test('503: начата на v1 при опубликованной v2 – решения по версии нет, держит только лимит Р-19', async ({
   page,
 }) => {
   test.setTimeout(60000);
-  const text = 'Продолжить нельзя: ждём решения инженера по версии шаблона v2. Снимает: инженер.';
   let dialog = await openApartment(page, 'w1', '503');
-  let note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
-  await expect(note).toHaveText(text);
-  await expect(note).toHaveAttribute('data-code', 'TEMPLATE_DECISION_REQUIRED');
-  await expect(button(note, 'Открыть решение по версии v2')).toHaveCount(0);
-  await expect(button(dialog, 'Продолжить работу')).toBeDisabled();
+  const note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
+  // Р-133: комплект остаётся на своей версии; у w1 в работе 201 – общий лимит Р-19.
+  await expect(note).toHaveAttribute('data-code', 'OTHER_ACTIVE_APARTMENT');
+  await expect(note).toContainText('квартиру 201');
+  await expect(dialog.getByText(/Однокомнатная · v1$/)).toBeVisible();
+  await expect(dialog.getByText(/решени[ея] инженера по версии/)).toHaveCount(0);
   await shot(page, 'pause-503-tech.png');
 
   dialog = await openApartment(page, 'engineer', '503');
-  note = dialog.getByRole('note', { name: 'Продолжить нельзя' });
-  await expect(note).toContainText(text);
+  await expect(button(dialog, 'Оставить как было')).toHaveCount(0);
+  await expect(button(dialog, 'Обновить')).toHaveCount(0);
+  await expect(dialog.getByText(/решени[ея] инженера по версии/)).toHaveCount(0);
   await shot(page, 'pause-503-engineer.png');
-  await button(note, 'Открыть решение по версии v2').click();
-  const decision = dialog.locator('#apartment-version-decision');
-  await expect(decision).toBeFocused();
-  await expect(decision).toBeInViewport();
-  await expect(decision).toContainText('v2');
-  await expect(
-    decision.getByRole('button', { name: 'Оставить как было', exact: true }),
-  ).toBeVisible();
-  await shot(page, 'pause-503-engineer-decision.png');
 });

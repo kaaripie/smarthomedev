@@ -46,13 +46,9 @@ function gate(overrides = {}) {
     extras: 0,
     finalReady: finalReady(kit, passAll(kit)),
     failuresCount: 0,
-    finalStageBlock: '',
-    returnBoxBlock: '',
-    versionSealBlock: '',
-    changeReasons: [],
     serviceWork: false,
     signature,
-    layoutKey: layoutKey('t1', 3),
+    layoutKey: layoutKey('t1'),
     testsDoneAt: at(0),
     positions: kit.positions,
     ...overrides,
@@ -121,24 +117,6 @@ const sealForbidden = [
     'Разберите неуспешные проверки и подтвердите повторный результат',
   ],
   ['лишнее устройство', gate({ extras: 1 }), 'Есть незавершённые или изменённые позиции комплекта'],
-  [
-    'решение инженера по версии',
-    gate({
-      finalStageBlock:
-        'Требуется решение инженера по v3 — итоговая проверка комплекта и упаковка недоступны',
-    }),
-    'Требуется решение инженера по v3 — итоговая проверка комплекта и упаковка недоступны',
-  ],
-  [
-    'работы по обновлению шаблона не завершены',
-    gate({ returnBoxBlock: 'Сначала завершите работы по обновлению шаблона' }),
-    'Сначала завершите работы по обновлению шаблона',
-  ],
-  [
-    'техническая часть обновления',
-    gate({ changeReasons: ['Завершите техническую часть обновления'] }),
-    'Завершите техническую часть обновления',
-  ],
   ['нет шаблона', gate({ validTemplate: false }), 'Назначьте опубликованный шаблон'],
 ];
 for (const [name, g, reason] of sealForbidden) {
@@ -160,8 +138,9 @@ test('пломбирование запрещено, если сменился �
   assert.deepEqual(synced.photos, { devices: {}, box: null, sealed: null });
 });
 
-test('новая редакция размещения снимает документ, вложение и зависимые отметки', () => {
-  const p = syncPacking(packAll(), gate({ layoutKey: layoutKey('t1', 4) }));
+test('другой ключ размещения (другая версия шаблона) снимает документ, вложение и зависимые отметки', () => {
+  assert.equal(layoutKey('t1'), 't1|0');
+  const p = syncPacking(packAll(), gate({ layoutKey: layoutKey('t2') }));
   assert.equal(p.artifacts.document, undefined);
   assert.equal(p.checks.pack1, undefined);
   assert.equal(p.checks.pack3, undefined);
@@ -207,30 +186,6 @@ test('порядок отметок: фото и артефакты обязат
     reason: 'PACK_REQUIRED',
   });
   assert.equal(packingEnabled(printed, g).sealreceived, false);
-  assert.throws(
-    () =>
-      setPackingCheck(
-        packAll(),
-        'sealglue',
-        true,
-        gate({ versionSealBlock: 'Требуется новая коробка' }),
-        ctxAt(1),
-      ),
-    { message: 'Требуется новая коробка' },
-  );
-  assert.throws(
-    () =>
-      setPackingCheck(
-        p,
-        'pack0',
-        true,
-        gate({
-          returnBoxBlock: 'Подтвердите новую коробку: прежняя коробка и пломба не используются',
-        }),
-        ctxAt(1),
-      ),
-    { reason: 'RETURN_BOX' },
-  );
   assert.throws(() => setPackingCheck(p, 'pack0', true, gate({ active: false }), ctxAt(1)), {
     reason: 'STEP_NOT_ACTIVE',
   });

@@ -55,46 +55,6 @@ function checkRow(row: Row, catalog: Template[], apartmentObjects: string[]) {
   if (row.snapshot != null) {
     checkSnapshot(row.snapshot, row);
   }
-  if (row.versionDecisions != null) {
-    if (!Array.isArray(row.versionDecisions)) {
-      fail();
-    }
-    for (const decision of row.versionDecisions) {
-      if (
-        !record(decision) ||
-        typeof decision.family !== 'string' ||
-        !decision.family ||
-        !positive(decision.version) ||
-        !['apply', 'keep'].includes(decision.choice) ||
-        typeof decision.reason !== 'string' ||
-        (decision.choice === 'keep' && !decision.reason.trim())
-      ) {
-        fail();
-      }
-    }
-  }
-  if (row.changeWork != null) {
-    const work = row.changeWork;
-    if (
-      !record(work) ||
-      typeof work.id !== 'string' ||
-      !work.id ||
-      work.kind !== 'update' ||
-      typeof work.status !== 'string' ||
-      !work.status.trim()
-    ) {
-      fail();
-    }
-    checkSnapshot(work.source, row);
-    checkSnapshot(work.target, row);
-    if (work.nextTarget != null) {
-      const target = work.nextTarget.template;
-      checkSnapshot(target, row);
-      if (target.family !== work.target.family || target.version <= work.target.version) {
-        fail();
-      }
-    }
-  }
   projectTemplateState(row, catalog);
 }
 
@@ -203,10 +163,6 @@ export function migrateRegistryState(
     (state.apartmentCounter !== undefined && !Number.isSafeInteger(state.apartmentCounter)) ||
     (state.registryAudit !== undefined && !Array.isArray(state.registryAudit))
   ) {
-    fail();
-  }
-  const jobs = state.rows.filter((row) => row.changeWork).map((row) => row.changeWork!.id);
-  if (new Set(jobs).size !== jobs.length) {
     fail();
   }
   if (!checkServiceState(state)) {

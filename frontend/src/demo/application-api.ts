@@ -27,7 +27,6 @@ import { availableObjects, context, side, workerAssignCapable } from '../users_o
 import { createShipmentService } from '../shipments_service/shipment-api.ts';
 import { createServiceRequestService } from '../shipments_service/service-api.ts';
 import { createTemplateMethods } from '../templates/application-methods.ts';
-import { apartmentLayoutNotices } from '../templates/layout-notices.ts';
 import { liveTelemetry, projectRegistryRow } from '../api/registry-row-contract.ts';
 import { createTemplateEditorMethods } from '../template_editor/application-methods.ts';
 import { roles } from '../domain.ts';
@@ -66,7 +65,6 @@ const serviceAssemblyBlocker = (
 // контекст сервиса). Остальное отсекает allowlist registry-row-contract.
 const RESIDENT_REPORT_KEYS = [
   'templateFamily',
-  'templateLayoutRevision',
   'shipdate',
   'basis',
   'workflow',
@@ -124,12 +122,6 @@ const workCommands = new Set([
   'recordDeviceLabelPrint',
   'recordChannelFailure',
   'retryChannel',
-  // UC-12 (proto changeActor: has('tech') + назначенный наладчик): по праву наладчика.
-  'startChangeWork',
-  'confirmChangeReturn',
-  'setChangeTask',
-  'finishChangeWork',
-  'continueVersionWork',
 ]);
 const canWork = (person: Person) =>
   person.active &&
@@ -321,7 +313,6 @@ export function createDemoApplicationApi(
                 row.kitKey === 'packed'
                   ? row.workerLabel
                   : state.people.find((p) => p.id === row.worker)?.name || row.workerLabel,
-              layoutNotices: apartmentLayoutNotices(row, state.templates, person),
               // «Параметры квартиры» (proto canEditApartmentParams): кнопку показывает только
               // сервер. Внешний и архивный allowlist (registry-row-contract) поле отсекает.
               paramsEditable: canEditApartmentParams(row, {
@@ -373,10 +364,9 @@ export function createDemoApplicationApi(
           [session.role]: {
             ...dto.capabilities[session.role],
             commission: canWork(person) && staff.some((p) => p.id === person.id),
-            // v8.12 mayAssignApartmentTemplate / mayAssignWorker / решение инженера по версии.
+            // v8.12 mayAssignApartmentTemplate / mayAssignWorker.
             template: engineerCapable({ roles: person.roles }),
             worker: workerAssignCapable({ roles: person.roles }),
-            versionDecision: engineerCapable({ roles: person.roles }),
             // UC-02 и «Параметры квартиры»: право инженера по всем ролям аккаунта в доступном
             // объекте, а не по основной роли сессии (v8.12 allow('engineer')).
             // В архивном объекте (Р-04) заводить квартиры нельзя.

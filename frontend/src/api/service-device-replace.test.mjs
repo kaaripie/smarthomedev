@@ -237,7 +237,7 @@ async function serviceStarted() {
   await h.svc('createShipment', { apartmentIds: [ID], date: '2026-12-09', basis: 'Акт № 7' });
   assert.equal(h.row().shipped, true);
   // Р-131: сервис – «Вернуть в работу» отгруженного комплекта интегратором, без упаковки.
-  // У w1 a3 на паузе (выше) – Р-131 (общий лимит), другой активной квартиры нет.
+  // У w1 a3 на паузе (выше) – Р-19, другой активной квартиры нет.
   h.beforeAssign = h.state();
   h.beforeStart = h.state();
   const back = await h.bound.returnToWork({
@@ -425,13 +425,6 @@ test('fail closed: другой наладчик, pending, связь с UC-12, 
         s.services.find((x) => x.apt === ID && x.status === 'Работы начаты').workId = 'cw-1';
         row.workCase.workId = 'cw-1';
       },
-    ],
-    [
-      'открытая работа по изменению',
-      (s, row) =>
-        Object.assign(row, {
-          changeWork: { id: 'cw-1', kind: 'update', status: 'В работе', source: row.snapshot },
-        }),
     ],
     [
       'назначение заявки ≠ текущему наладчику',
@@ -700,7 +693,7 @@ test('совмещённый РП+наладчик: capability и замена �
   let r = await h.registry();
   assert.deepEqual(r.serviceContexts, {});
   await h.enter('rp2');
-  // Р-131 (общий лимит): у rp2 других активных квартир нет.
+  // Р-19: у rp2 других активных квартир нет.
   assert.equal(h.bound.role ?? (await h.api.getWorkspace({ objectId: 'o1' })).role, 'rp');
   r = await h.registry();
   const row = r.rows.find((x) => x.id === ID);

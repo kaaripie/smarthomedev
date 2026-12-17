@@ -93,7 +93,8 @@ test('unsafe, assigned and unready apartments cannot be claimed; a pending versi
     { shipped: true },
     { resident: true },
     { service: true },
-    { workCase: { id: 'existing' } },
+    // Р-133: единственная работа квартиры – сервис; прочие старые workCase отбрасываются.
+    { workCase: { id: 'existing', kind: 'service' } },
   ]) {
     const state = fixture();
     Object.assign(

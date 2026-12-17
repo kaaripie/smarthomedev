@@ -141,11 +141,10 @@ for (const actorId of ['dev', 'manager']) {
       workId: `tw-shipped`,
       status: 'На подтверждении',
     });
-    assert.deepEqual(s.changeWork, {
-      kind: 'update',
-      status: 'Назначена',
-      target: { name: templateName, version: templateVersion },
-    });
+    // Работ по изменению нет (Р-133): старое поле строки во внешний DTO не попадает.
+    assert.equal(s.changeWork, undefined);
+    assert.equal(s.templateState.version, templateVersion);
+    assert.equal(typeof templateName, 'string');
     // Состояние шаблона — серверная проекция (key/label/…), вложенные данные отброшены.
     assert.equal(typeof s.templateState.key, 'string');
     assert.ok(Object.values(s.templateState).every((v) => v === null || typeof v !== 'object'));
@@ -305,7 +304,7 @@ test('HTTP registry guard: hidden row data fails closed for external side and re
 });
 
 // v8.12 saveApartmentReport общий для сторон: строка застройщика в XLSX совпадает со строкой
-// интегратора по той же квартире во всех 25 колонках (пустые ячейки из-за проекции — не parity).
+// интегратора по той же квартире во всех 24 колонках (пустые ячейки из-за проекции — не parity).
 test('XLSX parity: developer/manager report rows equal integrator rows for shipped apartments', async () => {
   const state = initialRegistryState();
   // Причины внимания у отгруженных строк (в seed их нет): провал канала и проваленная проверка.
@@ -348,15 +347,15 @@ test('XLSX parity: developer/manager report rows equal integrator rows for shipp
   const at = (id) => dev.get(state.rows.find((row) => row.id === id).number);
   for (const id of ['a6', 'a7', 'a9']) {
     const source = state.rows.find((row) => row.id === id);
-    assert.equal(at(id)[19], source.shipdate, `${id}: дата отгрузки`);
-    assert.equal(at(id)[20], source.basis, `${id}: основание`);
+    assert.equal(at(id)[18], source.shipdate, `${id}: дата отгрузки`);
+    assert.equal(at(id)[19], source.basis, `${id}: основание`);
   }
   assert.deepEqual(at('a9').slice(9, 11), ['Сервис', 'У застройщика']);
-  assert.deepEqual(at('a9').slice(21, 23), [
+  assert.deepEqual(at('a9').slice(20, 22), [
     'Да',
     'Не пройдена проверка S1 · канал 1: Не реагирует выключатель S1 после установки.',
   ]);
-  assert.deepEqual(at('a6').slice(21, 23), ['Да', 'Не пройдена проверка S1: нет ответа']);
+  assert.deepEqual(at('a6').slice(20, 22), ['Да', 'Не пройдена проверка S1: нет ответа']);
   assert.equal(at('a7')[10], 'У жителя');
   assert.equal(JSON.stringify([...dev.values()]).includes('SENTINEL'), false);
 });

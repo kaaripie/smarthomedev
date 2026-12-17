@@ -11,7 +11,6 @@ import type { TemplateFamilyList, TemplateVersionStatus } from '../api/types/ind
 import { effectiveRoles, engineerCapable } from '../users_object/rules.ts';
 import { archivedFamily } from './archive-state.ts';
 import { formatCompactDate } from '../cabinet-dates.ts';
-import { outsideVersionQueue } from '../template-versions.ts';
 
 /**
  * Состояние области: квартиры передаются как apartments (форма прототипа). Подмножество
@@ -19,7 +18,10 @@ import { outsideVersionQueue } from '../template-versions.ts';
  */
 export type TemplatesState = Pick<CabinetState, 'objects' | 'people' | 'templates'> &
   Partial<
-    Pick<CabinetState, 'templateFamilies' | 'versionCounters' | 'audit' | 'codeLedger' | 'services'>
+    Pick<
+      CabinetState,
+      'templateFamilies' | 'versionCounters' | 'audit' | 'codeLedger' | 'services' | 'templateLocks'
+    >
   > & { apartments: Row[] };
 
 /** Штамп авторства (updatedBy/updatedByName/updatedByEmail/updatedAt). */
@@ -40,8 +42,6 @@ export interface TemplatesCommandContext {
 }
 
 type Blocker = { reason: string; message: string };
-
-export const CLOSED_WORK_STATUSES = Object.freeze(['Завершена', 'Отменена']);
 
 /** Значения ACCESS_MATRIX прототипа для ключей области. 1 – чтение, 2 – изменение. */
 export const TEMPLATE_ACCESS_MATRIX = Object.freeze({
@@ -66,7 +66,9 @@ export const TEMPLATE_BLOCKERS = Object.freeze({
   FAMILY_ARCHIVED: 'Сначала верните шаблон из архива',
   // Р-107: причина видна у неактивной «Удалить шаблон»; тост команды – TEMPLATE_COMMAND_TEXTS.
   TEMPLATE_IN_USE: 'Шаблон используется – доступен только архив',
-  VERSION_IN_USE: 'Версия используется квартирой или незавершённой работой',
+  VERSION_IN_USE: 'Версия используется квартирой',
+  // Р-133: у шаблона один черновик; новая версия – после его публикации или удаления.
+  DRAFT_EXISTS: 'Черновик уже есть – продолжите его',
 });
 
 const TEMPLATE_COMMAND_IN_USE = 'Шаблон используется';
@@ -100,10 +102,6 @@ export class TemplatesError extends Error {
   }
 }
 
-/** proto `activeChange` */
-export const activeChange = (apartment: Row | null | undefined) =>
-  Boolean(apartment?.changeWork) && !CLOSED_WORK_STATUSES.includes(apartment!.changeWork!.status);
-
 /** proto `hasBegun` */
 export const hasBegun = (apartment: Row) =>
   Boolean(
@@ -120,9 +118,8 @@ export const configurationOf = (state: Pick<CabinetState, 'templates'>, apartmen
   state.templates.find((item) => item.id === apartment.tpl && item.published) ||
   null;
 
-/** proto `vlab`: «v2» или «v3.1» при редакции размещения. */
-export const versionLabel = (template: Template) =>
-  `v${template.version}${template.rev ? `.${template.rev}` : ''}`;
+/** proto `vlab`: «v2». Р-133: редакций размещения vN.M нет. */
+export const versionLabel = (template: Template) => `v${template.version}`;
 
 /** proto `latestPublishedVersion(family, objectId)` */
 export function latestPublishedVersion(state: TemplatesState, family: string, objectId: string) {
@@ -133,76 +130,13 @@ export function latestPublishedVersion(state: TemplatesState, family: string, ob
   );
 }
 
-/** proto `isDecisionVersion` */
-export function isDecisionVersion(state: TemplatesState, template: Template) {
-  return Boolean(
-    template?.published &&
-      template.version > 1 &&
-      latestPublishedVersion(state, template.family, template.obj)?.id === template.id,
-  );
-}
-
-/** proto `versionDecisionRequired(a, t)` */
-export function versionDecisionRequired(
-  state: TemplatesState,
-  apartment: Row | null | undefined,
-  template: Template,
-) {
-  if (
-    !apartment ||
-    !template ||
-    apartment.resident ||
-    outsideVersionQueue(apartment) ||
-    apartment.obj !== template.obj ||
-    configurationOf(state, apartment)?.family !== template.family ||
-    !hasBegun(apartment) ||
-    !isDecisionVersion(state, template) ||
-    (apartment.version as number) >= template.version
-  ) {
-    return false;
-  }
-  if (
-    // Форма 8.12 ({ target }) и общей модели версий ({ family, version }, decideTemplateVersion).
-    (apartment.versionDecisions || []).some(
-      (item) =>
-        !item.canceled &&
-        (item.target === template.id ||
-          (item.family === template.family && item.version === template.version)),
-    )
-  ) {
-    return false;
-  }
-  if (
-    apartment.templateDecision === 'keep' &&
-    apartment.templateDecisionVersion === template.version
-  ) {
-    return false;
-  }
-  return true;
-}
-
-/** proto `hasVersionDecisions` */
-export function hasVersionDecisions(state: TemplatesState, template: Template) {
-  return (
-    isDecisionVersion(state, template) &&
-    state.apartments.some(
-      (apartment) =>
-        apartment.obj === template.obj && versionDecisionRequired(state, apartment, template),
-    )
-  );
-}
-
 /**
- * proto `versionUse`: версия назначена, лежит в снимке или в незавершённой работе.
+ * proto `versionUse`: версия назначена или лежит в снимке квартиры.
  * Внимание: как в прототипе, проверка идёт по всем объектам (id версий глобально уникальны).
  */
 export function versionUse(state: TemplatesState, templateId: string) {
   return state.apartments.some(
-    (apartment) =>
-      apartment.tpl === templateId ||
-      apartment.snapshot?.id === templateId ||
-      (activeChange(apartment) &&
-        [apartment.changeWork!.target?.id, apartment.changeWork!.source?.id].includes(templateId)),
+    (apartment) => apartment.tpl === templateId || apartment.snapshot?.id === templateId,
   );
 }
 
@@ -352,6 +286,15 @@ export function latestFamilyVersion(state: TemplatesState, objectId: string, fam
   );
 }
 
+/** Р-133: черновик семейства (не больше одного). */
+export function familyDraft(state: TemplatesState, objectId: string, family: string) {
+  return (
+    state.templates.find(
+      (item) => item.obj === objectId && item.family === family && !item.published,
+    ) || null
+  );
+}
+
 /** proto `templateRows`: подстрока «<имя> v<версия>» без учёта регистра. */
 export function matchesTemplateQuery(template: Template, query: unknown) {
   if (!query) return true;
@@ -405,6 +348,12 @@ export function buildTemplateFamilyList(
           reason: 'NO_PUBLISHED_VERSION',
           message: TEMPLATE_BLOCKERS.NO_PUBLISHED_VERSION,
         };
+      } else if (familyDraft(state, objectId, familyId)) {
+        // Р-133: версии линейны – один черновик поверх опубликованных.
+        familyBlockers.newVersion = {
+          reason: 'DRAFT_EXISTS',
+          message: TEMPLATE_BLOCKERS.DRAFT_EXISTS,
+        };
       }
       if (familyInUse) {
         familyBlockers.delete = {
@@ -421,9 +370,10 @@ export function buildTemplateFamilyList(
         const blockers: Record<string, Blocker> = {};
         if (canManage) {
           if (template.version > 1) actions.push('report');
-          if (hasVersionDecisions(state, template)) actions.push('decisions');
-          actions.push('delete', 'export');
-          if (versionUse(state, template.id)) {
+          // Р-133: история опубликованных версий – только чтение; удаляется лишь черновик.
+          if (!template.published) actions.push('delete');
+          actions.push('export');
+          if (!template.published && versionUse(state, template.id)) {
             blockers.delete = {
               reason: 'VERSION_IN_USE',
               message: TEMPLATE_BLOCKERS.VERSION_IN_USE,

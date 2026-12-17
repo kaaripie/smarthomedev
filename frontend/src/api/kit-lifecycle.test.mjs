@@ -158,3 +158,30 @@ test('Р-130: доработка из старых сохранений чита
   const shipped = legacyKitRow({ id: 'b', kitStatus: 'K9', worker: 'w', returnHistory: [{}] });
   assert.deepEqual(shipped, { id: 'b', kitStatus: 'K9', worker: 'w' });
 }); // prettier-ignore
+
+test('Р-133: решения по версии и работы по изменению из старых сохранений отбрасываются без сброса', () => {
+  const snapshot = { id: 't1', version: 1, layoutBehind: true, positions: [] };
+  const row = {
+    id: 'x',
+    tpl: 't1',
+    version: 1,
+    snapshot,
+    started: true,
+    changeWork: { id: 'tw1', kind: 'update', status: 'Назначена' },
+    versionDecisions: [{ version: 2, choice: 'keep', reason: 'Согласовано' }],
+    templateDecision: 'keep',
+    workCase: { id: 'wc-tw1', kind: 'change', workId: 'tw1', status: 'В работе' },
+  };
+  const read = legacyKitRow(row);
+  for (const key of ['changeWork', 'versionDecisions', 'templateDecision', 'workCase'])
+    assert.equal(Object.hasOwn(read, key), false, key);
+  assert.equal('layoutBehind' in read.snapshot, false);
+  assert.deepEqual(
+    [read.tpl, read.version, read.snapshot.version, read.started],
+    ['t1', 1, 1, true],
+  );
+  assert.equal(snapshot.layoutBehind, true, 'исходные данные не мутируются');
+  // Сервисный контекст сохраняется.
+  const service = { id: 'y', workCase: { kind: 'service', status: 'В работе' } };
+  assert.equal(legacyKitRow(service), service);
+});

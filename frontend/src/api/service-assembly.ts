@@ -4,8 +4,7 @@
 // Сервер — serviceAssemblyContext: только по журналу state.services (нет журнала — null),
 // поверх activeServiceContext (заявка этой квартиры «Работы начаты», зеркало workCase
 // «В работе», назначенный наладчик с грантом объекта, отгружена, не у жителя, started) и:
-//  - заявка не связана с работой по изменению (request.workId — контекст UC-12);
-//  - нет другой открытой работы (changeWork);
+//  - заявка не связана с прежней работой по изменению (request.workId; Р-133 таких не создаёт);
 //  - каноническое назначение согласовано: request.worker === row.worker === workCase.workerId
 //    (8c96e86: иначе завершение NOT_ASSIGNED_WORKER) — расхождение fail closed.
 // Клиент — clientServiceAssemblyContext: только навигация/кнопки по проекции реестра
@@ -14,10 +13,8 @@
 import type { CabinetState, Row } from '../types/domain.ts';
 import { activeServiceContext } from '../shipments_service/service-context.ts';
 import { objectTechnicians } from './object-technicians.ts';
-import { activeChange } from '../template-versions.ts';
 
-export const SERVICE_CONTEXT_TEXT =
-  'Работы по изменению и сервису выполняются в отдельном контексте';
+export const SERVICE_CONTEXT_TEXT = 'Сервис выполняется в отдельном контексте';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   (value && typeof value === 'object' && !Array.isArray(value)) as boolean;
@@ -25,7 +22,7 @@ const text = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim());
 
 function rowAllows(row: Row) {
-  return !activeChange(row) && text(row.worker) && row.workCase?.workerId === row.worker;
+  return text(row.worker) && row.workCase?.workerId === row.worker;
 }
 
 export function serviceAssemblyContext(

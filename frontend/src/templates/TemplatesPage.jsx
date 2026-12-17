@@ -30,7 +30,6 @@ import './templates.css';
  * Внешние действия показываются, только если оболочка передала обработчик (иначе кнопки нет):
  *   onOpen(templateId)       – «Открыть» и переход после создания (редактор, template_editor);
  *   onReport(templateId)     – «Отчёт»;
- *   onDecisions(templateId)  – «Решения по квартирам»;
  *   onShowApplied(templateId)– число в колонке «Квартиры» (иначе – текст);
  *   onImport()               – «Импорт файлов».
  */
@@ -140,7 +139,6 @@ function FamilyBlock({ family, manage, act, external }) {
   const actionHandlers = {
     open: external.onOpen,
     report: external.onReport,
-    decisions: external.onDecisions,
     delete: act.deleteVersion,
   };
   const showActions = family.versions.some((row) =>
@@ -217,13 +215,6 @@ function FamilyBlock({ family, manage, act, external }) {
               action="report"
               text="Отчёт"
               onClick={external.onReport && (() => external.onReport(row.id))}
-            />
-            <ActionButton
-              subject={row}
-              size={TABLE_BUTTON_SIZE}
-              action="decisions"
-              text="Решения по квартирам"
-              onClick={external.onDecisions && (() => external.onDecisions(row.id))}
             />
             <ActionButton
               subject={row}
@@ -325,7 +316,7 @@ function FamilyBlock({ family, manage, act, external }) {
 /**
  * @param {{
  *   api: object, role: string, actorId?: string, objectId: string,
- *   onOpen?: Function, onReport?: Function, onDecisions?: Function, onShowApplied?: Function, onImport?: Function
+ *   onOpen?: Function, onReport?: Function, onShowApplied?: Function, onImport?: Function
  * }} props
  */
 export function TemplatesPage({ api, role, actorId, objectId, ...external }) {

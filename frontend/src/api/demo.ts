@@ -23,14 +23,14 @@ import {
   ownerLockedText,
   recordOwner,
 } from './assembly-owner.ts';
-import { activeChange, configuration, projectTemplateState } from '../template-versions.ts';
+import { configuration, projectTemplateState } from '../template-versions.ts';
 import { migrateRegistryState } from './registry-state.ts';
 import { storeKitState, statusAfterCommand } from './kit-lifecycle.ts';
 import { freshCabinetState } from '../demo/initial-state.ts';
-import { createVersionDecisionMethods } from './version-decisions.ts';
 import { createSelfAssignmentMethods } from './self-assignment.ts';
 import { objectTechnicians } from './object-technicians.ts';
 import { createAssemblyStartMethods } from './assembly-start.ts';
+import { reconcileHeadStage } from './head-stage.ts';
 import { createHeadMarkingMethods } from './head-marking.ts';
 import { ensureUsersObjectState } from '../users_object/methods.ts';
 import { publicPairingSearches } from './device-pairing.ts';
@@ -41,7 +41,6 @@ import {
   serviceWorkerAssignmentReason,
 } from '../shipments_service/service-rules.ts';
 import { engineerCapable, workerAssignCapable } from '../users_object/rules.ts';
-import { createChangeWorkMethods } from '../change_work/methods.ts';
 import { kitKey } from './kit-badge-row.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
@@ -55,7 +54,7 @@ export class ApiError extends Error {
 }
 
 function assignmentReason(row: Row, kind: string, state: CabinetState) {
-  const { templates: catalog, services = [] } = state;
+  const { services = [] } = state;
   if (row.resident) return 'Комплект у жителя';
   if (['worker', 'release-worker'].includes(kind) && safePointReason(state, row))
     return safePointReason(state, row);
@@ -71,15 +70,14 @@ function assignmentReason(row: Row, kind: string, state: CabinetState) {
     if (statusAfterCommand(row, services) === 'K5') return '';
     const service = serviceWorkerAssignmentReason(row, services);
     if (service !== null) return service;
-    // Сохранённый флаг сервиса без записи заявки или работа по изменению (эталон reason()).
-    if (row.service || activeChange(row)) return 'Открыт сервис или работа по изменению';
+    // Сохранённый флаг сервиса без записи заявки (эталон reason()).
+    if (row.service) return 'Открыт сервис';
   }
-  if (row.service || activeChange(row)) return 'Назначение в сервисе/изменении пока не перенесено';
+  if (row.service) return 'Назначение в сервисе пока не перенесено';
   if (kind === 'template') {
     if (row.shipped) return 'Отгружен: только через сервис';
     if (row.sealed) return 'Комплект собран: шаблон не меняется';
     if (row.started) return 'Сборка уже начата: шаблон не меняется';
-    if (projectTemplateState(row, catalog).blocksFinalization) return 'Сначала решение по версии';
     return '';
   }
   if (row.shipped) return 'Назначение через сервисное обращение';
@@ -162,11 +160,14 @@ export function createDemoApi(storage: KeyValueStorage) {
     });
   }
   return {
-    ...createVersionDecisionMethods({ read, save, ApiError }),
     ...createSelfAssignmentMethods({ read, save, ApiError }),
-    ...createAssemblyStartMethods({ read, save, ApiError }),
+    ...createAssemblyStartMethods({
+      read,
+      save,
+      ApiError,
+      onHeadIdentity: (state, row, actorId) => reconcileHeadStage(state, row, actorId, ApiError),
+    }),
     ...createHeadMarkingMethods({ read, save, ApiError }),
-    ...createChangeWorkMethods({ read, save, ApiError }),
     async getRegistry() {
       const state = read();
       const rows = state.rows.map((stored) => {
@@ -179,7 +180,6 @@ export function createDemoApi(storage: KeyValueStorage) {
           ...row,
           templateLabel: configuration(row, state.templates)?.name || 'Не назначен',
           ...(config?.family ? { templateFamily: config.family } : {}),
-          ...(config?.rev ? { templateLayoutRevision: config.rev } : {}),
           templateState: projectTemplateState(stored, state.templates),
           kitKey: kit,
           kitStatus: stored.kitStatus || statusAfterCommand(stored, state.services),

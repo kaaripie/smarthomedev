@@ -22,6 +22,7 @@ import { updateSetting } from './settings.ts';
 import * as groups from './groups.ts';
 import { validateTemplate } from './validate.ts';
 import * as layout from './layout.ts';
+import { EDITOR_LOCK_TEXT } from './editor-lock.ts';
 import type { Catalog } from './catalog.ts';
 import type { NewPositionInput } from './compatibility.ts';
 import type { SettingValue, Template } from '../types/domain.ts';
@@ -34,8 +35,8 @@ export type TemplateEditorSessionApi = Pick<
   | 'getTemplateEditor'
   | 'reservePositionCode'
   | 'saveDraft'
-  | 'previewLayoutRevision'
-  | 'publishLayoutRevision'
+  | 'openTemplateEditor'
+  | 'releaseTemplateEditor'
 >;
 
 /** Тост сеанса: текст, номер показа и вид (positive | negative). */
@@ -55,7 +56,6 @@ export interface EditorSessionState {
   selected: string;
   busy: boolean;
   toast: EditorToast | null;
-  revisionMode: boolean;
 }
 
 export interface EditorSessionOptions {
@@ -93,8 +93,6 @@ export function createEditorSession({
     selected: '',
     busy: false,
     toast: null,
-    // Режим «Правка размещения» опубликованной версии (editorRevision прототипа).
-    revisionMode: false,
   };
   let toastSeq = 0;
   const listeners = new Set<(state: EditorSessionState) => void>();
@@ -112,8 +110,8 @@ export function createEditorSession({
   const editable = () => state.view?.mode === 'edit';
   const edit = (next: Template, extra: Partial<EditorSessionState> = {}) =>
     set({ draft: next, dirty: true, ...extra });
-  // Слой размещения правится в черновике и в режиме редакции опубликованной версии.
-  const layoutEditable = () => editable() || state.revisionMode;
+  // Р-133: слой размещения правится только в черновике (редакций опубликованной версии нет).
+  const layoutEditable = () => editable();
   const editLayout = (next: Template) => {
     if (!layoutEditable() || next === state.draft) return;
     if (JSON.stringify(next) !== JSON.stringify(state.draft)) edit(next);
@@ -136,7 +134,8 @@ export function createEditorSession({
     async load() {
       set({ status: 'loading', error: null });
       try {
-        const view = await api.getTemplateEditor({ objectId, templateId });
+        // Р-133: открытие берёт блокировку черновика (или показывает «Редактирует <ФИО>»).
+        const view = await api.openTemplateEditor({ objectId, templateId });
         const opened = openDraft(cat, view.template);
         set({ status: 'ready', view, ...opened });
       } catch (error) {
@@ -310,84 +309,6 @@ export function createEditorSession({
       return !issue;
     },
 
-    // ---------- Редакция размещения опубликованной версии ----------
-    startLayoutRevision() {
-      if (!state.view?.capabilities?.layoutRevision) {
-        say(layout.LAYOUT_TEXT.revForbidden);
-        return { ok: false };
-      }
-      const opened = openDraft(cat, loaded().template).draft;
-      delete opened.revision;
-      set({ revisionMode: true, draft: opened, dirty: false });
-      return { ok: true };
-    },
-    /** null — можно выйти; иначе текст подтверждения «Отменить правку размещения? …». */
-    cancelLayoutRevisionConfirm() {
-      return state.revisionMode && state.dirty ? layout.LAYOUT_TEXT.revCancelConfirm : null;
-    },
-    cancelLayoutRevision() {
-      if (!state.revisionMode) return;
-      set({ revisionMode: false, draft: openDraft(cat, loaded().template).draft, dirty: false });
-    },
-    /** «Опубликовать редакцию»: локальные запреты прототипа, затем предпросмотр сервера. */
-    async previewLayoutRevision() {
-      if (!state.revisionMode || state.busy) return { ok: false };
-      const next = layout.stripEmptyPinNotes(draft());
-      const base = loaded().template;
-      if (layout.nonLayout(next) !== layout.nonLayout(openDraft(cat, base).draft)) {
-        say(layout.LAYOUT_TEXT.revNotOnlyLayout);
-        return { ok: false };
-      }
-      if (!layout.layoutDiffList(base, next).length) {
-        say(layout.LAYOUT_TEXT.revNoChanges);
-        return { ok: false };
-      }
-      set({ busy: true });
-      try {
-        const preview = await api.previewLayoutRevision({ objectId, templateId, template: next });
-        set({ busy: false });
-        return { ok: true, preview };
-      } catch (caught) {
-        const error = caught as Error;
-        set({ busy: false, toast: toast(error.message, 'negative') });
-        return { ok: false, error };
-      }
-    },
-    async publishLayoutRevision(reason: string) {
-      if (!state.revisionMode || state.busy) return { ok: false };
-      if (!String(reason || '').trim()) {
-        say(layout.LAYOUT_TEXT.revReasonRequired);
-        return { ok: false };
-      }
-      set({ busy: true });
-      try {
-        const out = await api.publishLayoutRevision({
-          objectId,
-          templateId,
-          template: layout.stripEmptyPinNotes(draft()),
-          reason: String(reason).trim(),
-          expectedRevision: loaded().revision,
-        });
-        const view: Partial<typeof out> = { ...out };
-        const message = view.message as string | undefined;
-        delete view.result;
-        delete view.message;
-        set({
-          view: view as TemplateEditorView,
-          draft: openDraft(cat, (view as TemplateEditorView).template).draft,
-          revisionMode: false,
-          dirty: false,
-          busy: false,
-          toast: toast(message),
-        });
-        return { ok: true, result: out.result };
-      } catch (caught) {
-        const error = caught as Error;
-        set({ busy: false, toast: toast(error.message, 'negative') });
-        return { ok: false, error };
-      }
-    },
-
     /** Шаг 1 удаления: запреты или текст подтверждения. Шаг 2 — confirmDelete(plan). */
     planDelete(code: string) {
       if (!editable()) return { ok: false };
@@ -415,19 +336,13 @@ export function createEditorSession({
       }
       set({ busy: true });
       try {
-        const { code, positionId, revision } = await api.reservePositionCode({
+        const { code, positionId } = await api.reservePositionCode({
           objectId,
           templateId,
           typeKey: input.type,
         });
         const done = materializePosition(cat, draft(), checked.draftPosition, code, positionId);
-        // Общая ревизия: принимаем только «свой» шаг (+1), иначе сохранение честно получит конфликт.
-        const view =
-          Number.isInteger(revision) && revision === loaded().revision + 1
-            ? { ...loaded(), revision: revision as number }
-            : state.view;
         edit(done.template, {
-          view,
           selected: done.selected,
           busy: false,
           toast: toast(done.message),
@@ -436,6 +351,7 @@ export function createEditorSession({
       } catch (caught) {
         const error = caught as Error;
         set({ busy: false, toast: toast(error.message, 'negative') });
+        await lockLost(error);
         return { ok: false, message: error.message, error };
       }
     },
@@ -452,12 +368,7 @@ export function createEditorSession({
       set({ busy: true });
       const sent = draft();
       try {
-        const view = await api.saveDraft({
-          objectId,
-          templateId,
-          template: sent,
-          expectedRevision: loaded().revision,
-        });
+        const view = await api.saveDraft({ objectId, templateId, template: sent });
         const selected = state.selected;
         if (state.draft !== sent) {
           // Пока шёл запрос, черновик изменили (например, выбрали файл плана): сохранённое
@@ -483,9 +394,57 @@ export function createEditorSession({
       } catch (caught) {
         const error = caught as Error;
         set({ busy: false, toast: toast(error.message, 'negative') });
+        await lockLost(error);
+        return { ok: false, error };
+      }
+    },
+
+    // ---------- Р-133: блокировка редактора ----------
+    /** Пульс открытого редактора: продлевает свою блокировку; чужую – не трогает. */
+    async heartbeat() {
+      if (state.status !== 'ready' || state.busy) return;
+      try {
+        const view = await api.openTemplateEditor({ objectId, templateId, renew: true });
+        // Режим поменялся (блокировку сняли или она освободилась) – открыть заново.
+        if (view.mode !== loaded().mode) set({ view, ...openDraft(cat, view.template) });
+        else set({ view: { ...loaded(), lock: view.lock, capabilities: view.capabilities } });
+      } catch {
+        // Пульс не мешает работе: ошибка сети проявится при сохранении.
+      }
+    },
+    /** Выход из редактора: своя блокировка снимается (ошибки не показываются). */
+    async release() {
+      if (!state.view?.lock?.own) return;
+      try {
+        await api.releaseTemplateEditor({ objectId, templateId });
+      } catch {
+        // Не снялась – снимет таймаут.
+      }
+    },
+    /** Администратор снимает чужую блокировку вручную. */
+    async releaseLock() {
+      if (!state.view?.capabilities?.releaseLock || state.busy) return { ok: false };
+      set({ busy: true });
+      try {
+        const view = await api.releaseTemplateEditor({ objectId, templateId });
+        set({ view, busy: false, toast: toast(EDITOR_LOCK_TEXT.released) });
+        return { ok: true };
+      } catch (caught) {
+        const error = caught as Error;
+        set({ busy: false, toast: toast(error.message, 'negative') });
         return { ok: false, error };
       }
     },
   };
+  /** Блокировку перехватили (таймаут): черновик открывается заново только на чтение. */
+  async function lockLost(error: unknown) {
+    if ((error as { reason?: string } | null)?.reason !== 'TEMPLATE_LOCKED') return;
+    try {
+      const view = await api.getTemplateEditor({ objectId, templateId });
+      set({ view, ...openDraft(cat, view.template) });
+    } catch {
+      // Остаёмся в текущем состоянии: тост с причиной уже показан.
+    }
+  }
   return session;
 }
