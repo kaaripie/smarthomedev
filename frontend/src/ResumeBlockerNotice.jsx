@@ -7,20 +7,14 @@ import { resumeBlockerText } from './api/session-blockers.ts';
 // Плашка карточки: почему приостановленный комплект нельзя продолжить и кто это снимает.
 // Блокировку вычисляет сервер (workspace.resumeBlocker); кнопка действия — только роли,
 // которая указана в resolver.roles, и только если действие доступно в этой карточке.
-export function ResumeBlockerNotice({
-  blocker,
-  action: verb = 'resume',
-  role,
-  onAssign,
-  onOpenApartment,
-}) {
+export function ResumeBlockerNotice({ blocker, action: verb = 'resume', role, onOpenApartment }) {
   if (!blocker) return null;
   const action = blocker.resolver.action;
   const own = blocker.resolver.roles.includes(role);
   let button = null;
-  if (own && action?.kind === 'assignWorker' && onAssign)
-    button = <Button size="s" view="secondary" text="Открыть назначение" onClick={onAssign} />;
-  else if (own && action?.kind === 'openApartment' && onOpenApartment)
+  // «Назначить/Сменить наладчика» (resolver assignWorker) – кнопка шапки карточки или баннера
+  // сервиса (Р-134), здесь не дублируется.
+  if (own && action?.kind === 'openApartment' && onOpenApartment)
     button = (
       <Button
         size="s"

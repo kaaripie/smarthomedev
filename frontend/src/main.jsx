@@ -26,7 +26,7 @@ import { CabinetNotifyScope, useCabinetNotify } from './notify.jsx';
 import { notifyFailure } from './notice-channel.ts';
 import { Cabinet } from './Cabinet.jsx';
 import { registryForWorkspace } from './cabinet-route.ts';
-import { RegistrySelect as Pick } from './registry/RegistrySelect.jsx';
+import { AssignmentPreview } from './registry/AssignmentPreview.jsx';
 import {
   filterRegistryRows,
   familyOptions,
@@ -244,8 +244,7 @@ function RegistryScreen({
       </main>
     );
   const permissions = capabilities[role];
-  const preview = model.preview,
-    allowed = preview?.items.filter((a) => a.eligible).length || 0;
+  const preview = model.preview;
   function toggle(id) {
     setTransfer(null);
     model.invalidate();
@@ -679,64 +678,21 @@ function RegistryScreen({
             </section>
           )}
           {preview && (
-            <section className="confirmation" aria-label="Подтверждение назначения">
-              <H4 role="heading" aria-level={2}>
-                {
-                  {
-                    template: 'Назначение шаблона',
-                    worker: 'Назначение наладчика',
-                    'release-worker': 'Снять назначение',
-                    'clear-template': 'Снять шаблон',
-                  }[preview.kind]
-                }
-              </H4>
-              <p>
-                Выбрано: {preview.items.length}. Доступно: {allowed}. Исключено:{' '}
-                {preview.items.length - allowed}.
-              </p>
-              <ul>
-                {preview.items.map((a) => (
-                  <li key={a.id}>
-                    Квартира {a.number}: {a.reason || 'Доступна'}
-                  </li>
-                ))}
-              </ul>
-              {!['release-worker', 'clear-template'].includes(preview.kind) && (
-                <Pick
-                  label="Новое значение"
-                  value={target}
-                  options={(preview.kind === 'template'
-                    ? templates.filter((t) => !t.archived)
-                    : workers
-                  ).map((x) => ({
-                    value: x.id,
-                    // Р-133: назначается шаблон, а не версия – в списке только название.
-                    label: x.name,
-                  }))}
-                  onChange={setTarget}
-                />
-              )}
-              <p>
-                Исключённые квартиры не изменятся. Назначение заменится только у доступных квартир.
-              </p>
-              <div className="actions">
-                <Button
-                  size="s"
-                  view="accent"
-                  text={
-                    ['release-worker', 'clear-template'].includes(preview.kind)
-                      ? 'Подтвердить снятие'
-                      : 'Подтвердить назначение'
-                  }
-                  disabled={
-                    (!target && !['release-worker', 'clear-template'].includes(preview.kind)) ||
-                    !allowed
-                  }
-                  onClick={commit}
-                />
-                <Button size="s" view="secondary" text="Отмена" onClick={model.invalidate} />
-              </div>
-            </section>
+            <AssignmentPreview
+              preview={preview}
+              target={target}
+              onTarget={setTarget}
+              options={(preview.kind === 'template'
+                ? templates.filter((t) => !t.archived)
+                : workers
+              ).map((x) => ({
+                value: x.id,
+                // Р-133: назначается шаблон, а не версия – в списке только название.
+                label: x.name,
+              }))}
+              onCommit={commit}
+              onCancel={model.invalidate}
+            />
           )}
           <div
             id="registry-panel"
@@ -791,16 +747,6 @@ function RegistryScreen({
           toast={notify}
           onClose={closeDetails}
           onOpenApartment={onOpenApartment}
-          onAssign={(id) => {
-            // Снятие блокировки «Требует переназначения»: реестр с выбранной квартирой и
-            // открытым предпросмотром смены наладчика.
-            closeDetails();
-            setTab('work');
-            setSelected([id]);
-            setTransfer(null);
-            setTarget('');
-            model.prepare({ role, kind: 'worker', ids: [id] });
-          }}
         />
       )}
       {dialog?.context === dialogContext && apartmentsAllowed && (

@@ -1,17 +1,20 @@
-// «Назначить/Сменить наладчика» из баннера сервиса (эталон serviceBannerHTML →
-// prepareBatch('worker',[a.id])): предпросмотр и назначение – те же команды ЛК, что и
-// массовое назначение реестра (previewAssignment → assign), без отдельной логики.
-import { RegistrySelect } from '../registry/RegistrySelect.jsx';
-import { CabinetModalFrame } from '../ui/CabinetModal.jsx';
+// «Назначить/Сменить наладчика» из шапки карточки квартиры и баннера сервиса (Р-134): те же
+// команды ЛК и тот же предпросмотр, что у массового назначения реестра
+// (prepare({kind:'worker', ids:[id]}) → assign), без отдельной логики. Доступность и причину
+// отказа выдаёт API ЛК (allowedActions/blockers 'assignWorker', предпросмотр).
 import React, { useState } from 'react';
-import { BodyS, Button, H4 } from '@salutejs/sdds-serv';
+import { BodyS, Button } from '@salutejs/sdds-serv';
+import { CabinetModalFrame } from '../ui/CabinetModal.jsx';
+import { AssignmentPreview } from '../registry/AssignmentPreview.jsx';
 
-export function ServiceAssignWorker({ model, role, apartment, workers }) {
+export function ServiceAssignWorker({ model, role, apartment, workers, reason = '' }) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState('');
   const title = apartment.worker ? 'Сменить наладчика' : 'Назначить наладчика';
-  const item = model.preview?.items?.find((entry) => entry.id === apartment.id);
-  const ready = open && model.preview?.kind === 'worker' && item;
+  const preview = model.preview;
+  const ready =
+    open && preview?.kind === 'worker' && preview.items.some((a) => a.id === apartment.id);
+  const hint = 'assign-worker-reason-' + apartment.id;
   async function start() {
     setTarget('');
     setOpen(true);
@@ -21,57 +24,44 @@ export function ServiceAssignWorker({ model, role, apartment, workers }) {
     setOpen(false);
     model.invalidate();
   }
-  async function confirm() {
+  async function commit() {
     const result = await model.assign(target);
     if (result) setOpen(false);
   }
   return (
     <>
-      <Button size="s" view="secondary" text={title} disabled={model.busy} onClick={start} />
+      <Button
+        size="s"
+        view="secondary"
+        text={title}
+        disabled={model.busy || Boolean(reason)}
+        aria-describedby={reason ? hint : undefined}
+        onClick={start}
+      />
+      {reason && (
+        <BodyS
+          id={hint}
+          className="assign-worker-reason"
+          role="note"
+          aria-label={title + ': недоступно'}
+        >
+          {reason}
+        </BodyS>
+      )}
       {open && (
-        <CabinetModalFrame id="service-assign-worker" className="shipments-modal" onClose={close}>
-          <H4 id="service-assign-worker-title" role="heading" aria-level={2}>
-            {title}
-          </H4>
-          <div className="shipments-modal-body">
-            {!ready ? (
-              !model.error && <BodyS role="status">Проверка доступности…</BodyS>
-            ) : (
-              <>
-                <BodyS>
-                  Выбрано 1. Доступно: {item.eligible ? 1 : 0}. Исключено: {item.eligible ? 0 : 1}.
-                </BodyS>
-                {!item.eligible && <BodyS className="shipments-error">{item.reason}</BodyS>}
-                <RegistrySelect
-                  label="Наладчик"
-                  placeholder="Выберите"
-                  value={target}
-                  options={[
-                    { value: '', label: 'Выберите' },
-                    ...workers.map((worker) => ({ value: worker.id, label: worker.name })),
-                  ]}
-                  onChange={setTarget}
-                />
-                <BodyS className="shipments-muted">Исключённые квартиры не изменятся.</BodyS>
-              </>
-            )}
-          </div>
-          <div className="shipments-modal-footer">
-            <Button
-              size="s"
-              view="secondary"
-              text="Закрыть"
-              disabled={model.busy}
-              onClick={close}
+        <CabinetModalFrame id="assignment-preview" className="shipments-modal" onClose={close}>
+          {ready ? (
+            <AssignmentPreview
+              preview={preview}
+              target={target}
+              onTarget={setTarget}
+              options={workers.map((worker) => ({ value: worker.id, label: worker.name }))}
+              onCommit={commit}
+              onCancel={close}
             />
-            <Button
-              size="s"
-              view="accent"
-              text={`Применить (${ready && item.eligible ? 1 : 0})`}
-              disabled={!ready || !item.eligible || !target || model.busy}
-              onClick={confirm}
-            />
-          </div>
+          ) : (
+            !model.error && <BodyS role="status">Проверка доступности…</BodyS>
+          )}
         </CabinetModalFrame>
       )}
     </>

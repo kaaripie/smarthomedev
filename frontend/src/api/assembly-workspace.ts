@@ -38,6 +38,7 @@ import { serviceAssemblyContext } from './service-assembly.ts';
 import { canEditApartmentParams } from '../registry/apartment-params.ts';
 import { canDeleteApartment } from '../registry/apartment-delete.ts';
 import { side, workerAssignCapable } from '../users_object/rules.ts';
+import { assignmentReason } from './assignment-reason.ts';
 import { RETURN_ROLES, returnMode, returnNotice } from '../returns/return-to-work.ts';
 import type { SessionBlocker } from './session-blockers.ts';
 import { replaceBlocker, replaceDependents } from './device-replace.ts';
@@ -270,6 +271,10 @@ function buildWorkspace(
     })
   )
     permit(access, 'deleteApartment');
+  // Р-134: «Назначить/Сменить наладчика» в шапке – право реестра (capabilities.worker) и то же
+  // правило, что у предпросмотра назначения; недоступно – видна причина.
+  if (workerAssignCapable({ roles: person?.roles || [] }))
+    permit(access, 'assignWorker', assignmentReason(row, 'worker', state));
   if (frozen) {
     if (!saved) return dto;
     dto.current = 'packing';

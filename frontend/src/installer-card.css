@@ -357,3 +357,19 @@ main .apartment-panel {
     inset-inline-start: 0;
   }
 }
+.installer-status > .installer-assign-worker {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.installer-assign-worker .assign-worker-reason {
+  max-width: 280px;
+  color: var(--text-secondary);
+}
+/* Предпросмотр назначения в окне карточки (Р-134): рамку даёт окно, без второй рамки. */
+.cab-modal .confirmation {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}

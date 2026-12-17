@@ -35,7 +35,6 @@ export function ApartmentPanel({
   responsibleStrip = null,
   onServiceChanged,
   onClose,
-  onAssign,
   onOpenApartment,
   toast,
 }) {
@@ -52,6 +51,11 @@ export function ApartmentPanel({
   const editable = workspace?.allowedActions.includes('editParameters');
   // Р-03: кнопку удаления выдаёт только сервер (К1, К2, право инженера).
   const deletable = workspace?.allowedActions.includes('deleteApartment');
+  // Р-134: право реестра (capabilities.worker) и ответ API ЛК – доступно или причина отказа.
+  const assignWorker =
+    model.registry.capabilities?.[role]?.worker === true &&
+    workspace &&
+    (workspace.allowedActions.includes('assignWorker') || Boolean(workspace.blockers.assignWorker));
   const sessionAction = apartment.paused ? 'resume' : 'pause';
   const canPause =
     workspace &&
@@ -144,6 +148,18 @@ export function ApartmentPanel({
                   Наладчик: <AssigneeName name={workspace?.worker} />
                 </small>
               )}
+              {/* Р-134: в сервисе наладчика назначает блок «Сервис» – кнопка не дублируется. */}
+              {!serviceBlock && assignWorker && (
+                <div className="installer-assign-worker">
+                  <ServiceAssignWorker
+                    model={model}
+                    role={role}
+                    apartment={apartment}
+                    workers={model.registry.workers}
+                    reason={workspace.blockers.assignWorker || ''}
+                  />
+                </div>
+              )}
             </div>
             {canPause && (
               <StageSessionControls
@@ -204,11 +220,6 @@ export function ApartmentPanel({
             blocker={workspace.resumeBlocker}
             action={workspace.resumeBlockerAction}
             role={role}
-            onAssign={
-              model.registry.capabilities?.[role]?.worker && onAssign
-                ? () => onAssign(apartment.id)
-                : null
-            }
             onOpenApartment={onOpenApartment}
           />
         )}

@@ -21,6 +21,7 @@ export const WORKSPACE_ROW_ACTIONS = [
   'deleteApartment',
   'pause',
   'resume',
+  'assignWorker',
 ] as const;
 export type WorkspaceRowAction = (typeof WORKSPACE_ROW_ACTIONS)[number];
 

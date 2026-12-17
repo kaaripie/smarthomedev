@@ -27,9 +27,9 @@ const access = (names: string[]): Fields => ({
     object(v) &&
     Object.entries(v).every(([k, text]) => names.includes(k) && string(text) && !!text),
 });
-const rowAccess = ['editParameters', 'deleteApartment', 'pause', 'resume'];
+const rowAccess = ['editParameters', 'deleteApartment', 'pause', 'resume', 'assignWorker'];
 // Действия квартиры, а не этапов: допустимы и в карточке без живого состава (К1 без шаблона).
-const recordActions = ['editParameters', 'deleteApartment'];
+const recordActions = ['editParameters', 'deleteApartment', 'assignWorker'];
 const blockerCodes = [
   'UNKNOWN_ACTOR',
   'NOT_FOUND',

@@ -16,7 +16,13 @@ import './installer-captions.css';
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 const remembered = new Map();
 // Действия квартиры вне карточки и выгрузка документов снимка не делают карточку редактируемой.
-const READ_ACTIONS = ['editParameters', 'deleteApartment', 'downloadKit', 'downloadSeal'];
+const READ_ACTIONS = [
+  'editParameters',
+  'deleteApartment',
+  'assignWorker',
+  'downloadKit',
+  'downloadSeal',
+];
 
 /**
  * Р-05: карточку редактирует тот, кому сервер разрешил хотя бы одно действие наладки, или
