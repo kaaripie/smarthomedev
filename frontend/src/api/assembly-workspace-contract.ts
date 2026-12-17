@@ -201,6 +201,12 @@ const envelope = shape({
   pauseOther: (v) => v === null || shape({ rowId: string, number: string })(v),
   resumeBlocker: (v) => v === null || blocker(v),
   resumeBlockerAction: (v) => v === null || v === 'start' || v === 'resume',
+  handoff: (v) =>
+    v === null ||
+    shape({
+      receivedAt: (d) => d === null || string(d),
+      responsible: string,
+    })(v),
   returnNotice: (v) =>
     v === null ||
     shape({

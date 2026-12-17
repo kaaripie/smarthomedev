@@ -227,6 +227,23 @@ for (const actor of ['w1', 'admin', 'engineer']) {
     for (const region of ['Перенос со стенда и вложения', 'Пломба комплекта'])
       await expect(packing.getByRole('region', { name: region })).toBeVisible();
     await expect(packing.getByText(stamp('Наладчик 1')).first()).toBeVisible();
+    // Р-131: упаковка не повторяется – «Не требуется» и «Этап завершён», без «недоступен».
+    await expect(card.locator('#stage-status-packing')).toHaveText('Не требуется');
+    await expect(packing.getByText('Этап еще недоступен')).toHaveCount(0);
+    await expect(packing.getByText('Этап завершён')).toBeVisible();
     expect(await actions(packing), actor).toEqual([]);
   });
 }
+
+test('Факты передачи – в шапке квартиры, вне карточки, только у переданного жителю', async ({
+  page,
+}) => {
+  const handoff = page.getByRole('note', { name: 'Передача жителю' });
+  let card = await openCard(page, 'rp', 'a7');
+  await expect(handoff).toHaveText(/^Комплект принят жителем/);
+  await expect(card.getByRole('note', { name: 'Передача жителю' })).toHaveCount(0);
+  for (const row of ['a5', 'a6']) {
+    card = await openCard(page, 'admin', row);
+    await expect(handoff, row).toHaveCount(0);
+  }
+});

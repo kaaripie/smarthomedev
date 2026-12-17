@@ -176,9 +176,12 @@ export function AssemblyWorkspace({ workspace: w, apartment: listed, model: base
           <header className="installer-stage-title">
             <div className="installer-stage-caption">
               <h2>{stage.title}</h2>
-              {!confirmed[index] && selected !== current && !stageOpen && (
-                <Badge size="s" appearance="transparent" text="Этап еще недоступен" />
-              )}
+              {!confirmed[index] &&
+                selected !== current &&
+                !stageOpen &&
+                !(serviceNoPack && selected === 'packing') && (
+                  <Badge size="s" appearance="transparent" text="Этап еще недоступен" />
+                )}
             </div>
             <p>{stage.description}</p>
           </header>

@@ -333,6 +333,9 @@ async function scenario(browser, info) {
   // Р-05: та же полная карточка, только для чтения – без отдельного архивного вида.
   await expect(archive.getByRole('tablist', { name: 'Этапы наладки' })).toBeVisible();
   await expect(archive.getByRole('heading', { name: 'Архив передачи' })).toHaveCount(0);
+  await expect(manager2.getByRole('note', { name: 'Передача жителю' })).toContainText(
+    'Ответственный при передаче: Менеджер Демо 2',
+  );
   await expect(manager2.getByRole('group', { name: 'Ответственный менеджер' })).toHaveCount(0);
   for (const name of [
     'Взять себе',

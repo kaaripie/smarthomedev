@@ -26,6 +26,7 @@ import { WorkBasis } from './WorkBasis.jsx';
 import { kitBadges, templateStateOf } from './registry-view.ts';
 import { DeliveryBadge, KitStatusBadges } from './KitStatusBadges.jsx';
 import { AssigneeName } from './ui/Unassigned.jsx';
+import { formatCompactDate } from './cabinet-dates.ts';
 import { AssignTemplate } from './registry/AssignTemplate.jsx';
 import { ASSIGN_TEMPLATE_TEXTS, withoutTemplate } from './templates/assignment.ts';
 
@@ -131,6 +132,19 @@ export function ApartmentPanel({
               )}
               {workspace?.externalId ? ' · ID ' + workspace.externalId : ''}
             </BodyS>
+            {/* Факты передачи жителю – в шапке квартиры, вне карточки наладки (Р-05). */}
+            {workspace?.handoff && (
+              <BodyS className="muted apartment-handoff" role="note" aria-label="Передача жителю">
+                {[
+                  'Комплект принят жителем',
+                  workspace.handoff.receivedAt && formatCompactDate(workspace.handoff.receivedAt),
+                  workspace.handoff.responsible &&
+                    'Ответственный при передаче: ' + workspace.handoff.responsible,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </BodyS>
+            )}
           </div>
           <div className="actions">
             <WorkArchiveLink model={model} role={role} row={apartment} />

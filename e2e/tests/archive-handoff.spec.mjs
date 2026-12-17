@@ -21,6 +21,12 @@ test('developer registry → received apartment → frozen channels, PDF, histor
   const card = page.getByRole('region', { name: 'Карточка наладки' });
   // Р-05: та же полная карточка, только для чтения – без отдельного архивного вида и без действий.
   await expect(card.getByRole('heading', { name: 'Архив передачи' })).toHaveCount(0);
+  // Факты передачи – компактно в шапке квартиры, вне карточки.
+  const handoff = page.getByRole('note', { name: 'Передача жителю' });
+  await expect(handoff).toContainText('Комплект принят жителем');
+  await expect(handoff).toContainText('Менеджер Демо');
+  await expect(handoff).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} МСК/);
+  await expect(card.getByRole('note', { name: 'Передача жителю' })).toHaveCount(0);
   const stages = card.getByRole('tablist', { name: 'Этапы наладки' });
   await expect(stages.getByRole('tab')).toHaveCount(5);
   await stages.getByRole('tab', { name: 'Устройства', exact: true }).click();

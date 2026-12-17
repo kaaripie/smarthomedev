@@ -184,6 +184,11 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   resumeBlockerAction: 'start' | 'resume' | null;
   /** Основание открытой работы по изменению: кто назначил, когда, что менять. */
   workBasis: WorkspaceWorkBasis[];
+  /**
+   * Факты передачи жителю для шапки квартиры (вне карточки наладки); null – не передан.
+   * responsible – ФИО ответственного застройщика из квитанции, только для dev и manager.
+   */
+  handoff: { receivedAt: string | null; responsible: string } | null;
   /** «Возврат в работу» / «Сервис»: причина для назначенного наладчика; null — уведомления нет. */
   returnNotice: { kind: 'assembly' | 'service'; reason: string; stage: string } | null;
   nodes: WorkspaceNode[];

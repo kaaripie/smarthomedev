@@ -273,6 +273,9 @@ function buildWorkspace(
       const card = cardBlocker(state, row, session, { frozen: Boolean(frozen), service });
       return { resumeBlocker: card.blocker, resumeBlockerAction: card.action };
     })(),
+    handoff: row.resident
+      ? { receivedAt: archive.receivedAt || null, responsible: archive.responsible || '' }
+      : null,
     // Уведомление о возврате – только назначенному наладчику (ответ по Р-130/Р-131).
     returnNotice: role === 'tech' && actorId === row.worker ? returnNotice(row) : null,
     workBasis: row.resident || ['dev', 'manager'].includes(role) ? [] : workBasis(state, row),
