@@ -74,20 +74,21 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   expect(await raw(page)).toBe(after);
 });
 
-test('head identity confirmation preserves the binding and does not finish the stage', async ({
+test('head identity checkbox saves immediately, preserves the binding and does not finish the stage', async ({
   page,
 }) => {
   const dialog = await open(page);
   const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
   await expect(head).toContainText('SN-201');
   const before = await raw(page);
+  // Р-135: галочка «Совпадают» и есть подтверждение, отдельного шага нет.
   await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-  await expect(confirmation(dialog)).toContainText('SN-201');
-  expect(await raw(page)).toBe(before);
-  await button(dialog, 'Подтвердить действие').click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Сверка головного устройства сохранена.' }),
   ).toBeVisible();
+  await expect(confirmation(dialog)).toHaveCount(0);
+  await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeChecked();
+  expect(await raw(page)).not.toBe(before);
   await expect(head).toContainText('Сверка сохранена. Маркировка ещё не подтверждена.');
   await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   const after = await raw(page);
@@ -130,28 +131,39 @@ test('another active apartment blocks resume', async ({ page }) => {
   await expect(note).toContainText('квартиру 102');
 });
 
-for (const kind of ['pause', 'identity']) {
-  test(`stale ${kind} confirmation does not persist or announce success`, async ({ page }) => {
-    const dialog = await open(page);
-    await (kind === 'pause'
-      ? button(dialog, 'Приостановить').click()
-      : dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space'));
-    if (kind === 'pause') await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
-    await page.evaluate((key) => {
-      const state = JSON.parse(localStorage.getItem(key));
-      state.revision++;
-      state.rows.find((item) => item.id === 'a3').worker = 'w2';
-      localStorage.setItem(key, JSON.stringify(state));
-    }, KEY);
-    const before = await raw(page);
-    await button(dialog, 'Подтвердить действие').click();
-    await expect(
-      page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
-    ).toBeVisible();
-    await expect(confirmation(dialog)).toHaveCount(0);
-    await expect(
-      page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ }),
-    ).toHaveCount(0);
-    expect(await raw(page)).toBe(before);
-  });
+const reassignBehindPage = (page) =>
+  page.evaluate((key) => {
+    const state = JSON.parse(localStorage.getItem(key));
+    state.revision++;
+    state.rows.find((item) => item.id === 'a3').worker = 'w2';
+    localStorage.setItem(key, JSON.stringify(state));
+  }, KEY);
+
+async function expectStaleRejected(page, dialog, before) {
+  await expect(
+    page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
+  ).toBeVisible();
+  await expect(confirmation(dialog)).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: /Работа приостановлена|Сверка головного/ }),
+  ).toHaveCount(0);
+  expect(await raw(page)).toBe(before);
 }
+
+test('stale pause confirmation does not persist or announce success', async ({ page }) => {
+  const dialog = await open(page);
+  await button(dialog, 'Приостановить').click();
+  await pickSelect(dialog, 'Причина паузы', 'Нет оборудования');
+  await reassignBehindPage(page);
+  const before = await raw(page);
+  await button(dialog, 'Подтвердить действие').click();
+  await expectStaleRejected(page, dialog, before);
+});
+
+test('stale identity checkbox does not persist or announce success', async ({ page }) => {
+  const dialog = await open(page);
+  await reassignBehindPage(page);
+  const before = await raw(page);
+  await dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
+  await expectStaleRejected(page, dialog, before);
+});

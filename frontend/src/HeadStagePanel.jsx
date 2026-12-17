@@ -100,18 +100,16 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
   const marking = { ...identity, reason: rules.markReason };
   const badge = headBadge(identity, marking?.verified && marking?.marked);
   const current = preview?.request.expectedRevision === model.registry.revision;
-  function offer(kind, details) {
+  const command = (details) => ({
+    ...details,
+    role,
+    actorId,
+    rowId: apartment.id,
+    expectedRevision: model.registry.revision,
+  });
+  function offer(details) {
     model.invalidate();
-    setPreview({
-      kind,
-      request: {
-        ...details,
-        role,
-        actorId,
-        rowId: apartment.id,
-        expectedRevision: model.registry.revision,
-      },
-    });
+    setPreview({ request: command(details) });
   }
   return (
     <section aria-label="Головные устройства">
@@ -157,13 +155,17 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
               label="Совпадают"
               checked={identity.verified}
               disabled={model.busy || !position.allowedActions.includes('confirmHeadIdentity')}
-              onChange={() =>
-                offer('identity', {
-                  code: position.code,
-                  expectedBinding: identity.token,
-                  confirmed: true,
-                })
-              }
+              onChange={() => {
+                // Р-135: поставленная галочка и есть подтверждение, отдельного шага нет.
+                setPreview(null);
+                model.confirmHeadIdentity(
+                  command({
+                    code: position.code,
+                    expectedBinding: identity.token,
+                    confirmed: true,
+                  }),
+                );
+              }}
             />
           </div>
           <HeadMarking
@@ -225,7 +227,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
                           !observed[check.id]?.trim()
                         }
                         onClick={() =>
-                          offer('check', {
+                          offer({
                             checkId: check.id,
                             contextToken: check.token,
                             passed,
@@ -247,22 +249,17 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
       {current && (
         <section className="confirmation" aria-label="Подтверждение рабочего действия">
           <BodyS>
-            {preview.kind === 'identity'
-              ? `${position.code}: ${identity.binding.model}, S/N ${identity.binding.sn}`
-              : `${position.code}: ${preview.request.passed ? 'Пройдено' : 'Не пройдено'}`}
+            {position.code}: {preview.request.passed ? 'Пройдено' : 'Не пройдено'}
           </BodyS>
           <CardButton
             size="xs"
             view="accent"
-            text={
-              preview.kind === 'identity' ? 'Подтвердить действие' : 'Сохранить результат проверки'
-            }
+            text="Сохранить результат проверки"
             disabled={model.busy}
             onClick={() => {
-              const command = preview;
+              const { request } = preview;
               setPreview(null);
-              if (command.kind === 'identity') model.confirmHeadIdentity(command.request);
-              else model.runApi((api) => api.recordHeadCheck(command.request));
+              model.runApi((api) => api.recordHeadCheck(request));
             }}
           />
           <CardButton
