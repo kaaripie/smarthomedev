@@ -36,7 +36,6 @@ export const IMPORT_TEXTS = Object.freeze({
 
 export const APPLIED_TEXTS = Object.freeze({
   title: (name: string | undefined, version: number) => `${name} · v${version}`,
-  intro: (n: number) =>
-    `Применён к квартирам: ${n}. Учтено фактическое назначение этой версии; публикация других версий не меняет число.`,
+  intro: (n: number) => `Применён к квартирам: ${n}.`,
   columns: ['Квартира', 'Комплект', 'Отгрузка'],
 });

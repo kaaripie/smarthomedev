@@ -194,7 +194,7 @@ export function useRegistry(api: CabinetApi = applicationApi) {
         invalidate();
         const result = await api.startAssembly(request);
         await reload();
-        if (active.current) notify('Сборка начата. Фактический шаблон не изменён.');
+        if (active.current) notify('Сборка начата.');
         return result;
       }),
     changeWorkSession: (request: RequestOf<'changeWorkSession'>) =>

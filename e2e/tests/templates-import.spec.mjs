@@ -90,9 +90,8 @@ test('templates: apartment count opens apartments, kit stage and delivery of the
   await page.getByRole('button', { name: /^Квартиры с версией v2: 6$/ }).click();
   const applied = dialog(page);
   await expect(applied.getByRole('heading', { name: 'Однокомнатная · v2' })).toBeVisible();
-  await expect(applied).toContainText(
-    'Применён к квартирам: 6. Учтено фактическое назначение этой версии; публикация других версий не меняет число.',
-  );
+  await expect(applied).toContainText('Применён к квартирам: 6.');
+  await expect(applied).not.toContainText('Учтено фактическое назначение');
   const rows = applied.locator('tbody tr');
   await expect(rows).toHaveCount(6);
   await expect(rows.filter({ hasText: '201' })).toContainText('В работе');

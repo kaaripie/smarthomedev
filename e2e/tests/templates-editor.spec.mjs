@@ -165,7 +165,7 @@ test('templates: publish a new version with report, reason and auto-update', asy
   await expect(modal.getByRole('cell', { name: 'Названия и размещение' })).toBeVisible();
   await expect(
     modal.getByText(
-      'Неначатые квартиры на предыдущих версиях этого шаблона обновятся автоматически. По остальным инженер принимает отдельное решение. Переданные жителю квартиры не изменяются.',
+      'Квартиры до начала сборки на предыдущих версиях этого шаблона перейдут на новую версию автоматически. Начатые комплекты остаются на своей версии.',
     ),
   ).toBeVisible();
   await button(modal, 'Опубликовать').click();

@@ -505,8 +505,7 @@ export const templateOperations = Object.freeze([
         revision: 'integer',
         templateId: 'string',
         title: "'<имя> · v<N>'",
-        intro:
-          "'Применён к квартирам: N. Учтено фактическое назначение этой версии; публикация других версий не меняет число.'",
+        intro: "'Применён к квартирам: N.'",
         columns: "['Квартира', 'Комплект', 'Отгрузка']",
         rows: '[{ id, number, kitKey: design|ready|assembly|pause|packed, kitLabel, delivery: resident|shipped|none, deliveryLabel }]',
       },
