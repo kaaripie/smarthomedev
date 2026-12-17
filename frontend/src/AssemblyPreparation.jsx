@@ -84,7 +84,12 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
                 columns={columns}
               />
             </div>
-            <BodyS>Физических приборов: {manifest.total}. Каналы отдельно не считаются.</BodyS>
+            <div style={{ alignSelf: 'stretch', textAlign: 'right' }}>
+              <div style={{ fontSize: '20px', lineHeight: '28px', fontWeight: 600 }}>
+                Физических приборов: {manifest.total}
+              </div>
+              <BodyS className="muted">Каналы отдельно не считаются</BodyS>
+            </div>
           </>
         )}
         {allowedActions.includes('takeAvailableApartment') && (
