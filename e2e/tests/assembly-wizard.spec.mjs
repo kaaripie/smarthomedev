@@ -81,7 +81,6 @@ async function startNewApartment(page, number, template) {
   const drawer = page.getByRole('region', { name: `Квартира ${number}`, exact: true });
   if (number === '102') {
     await button(drawer, 'Взять квартиру себе').click();
-    await button(drawer, 'Подтвердить самоназначение').click();
   }
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   if (number === '102') {
@@ -97,7 +96,6 @@ async function startNewApartment(page, number, template) {
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))))
     await tick(prep, name);
   await button(prep, 'Начать работу').click();
-  await button(prep, 'Подтвердить начало сборки').click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   await expect(
     drawer.getByRole('tab', { name: 'Головные устройства', exact: true }),

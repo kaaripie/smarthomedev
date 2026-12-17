@@ -33,18 +33,22 @@ async function open(page) {
   return settledDrawer(page);
 }
 
-test('preview is read-only and the last confirmed check opens devices once', async ({ page }) => {
+test('check result saves at once with the observation and the last check opens devices once', async ({
+  page,
+}) => {
   const dialog = await open(page);
   const before = await raw(page);
+  const pass = dialog.getByRole('button', { name: 'Проверка пройдена', exact: true });
+  await expect(pass).toBeDisabled();
   await dialog
     .getByRole('textbox', { name: 'Наблюдение H1-response', exact: true })
     .fill('Звук слышен');
-  await dialog.getByRole('button', { name: 'Проверка пройдена', exact: true }).click();
   expect(await raw(page)).toBe(before);
-  await dialog.getByRole('button', { name: 'Отменить действие', exact: true }).click();
-  expect(await raw(page)).toBe(before);
-  await dialog.getByRole('button', { name: 'Проверка пройдена', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Сохранить результат проверки', exact: true }).click();
+  // Р-135: результат сохраняется кнопкой сразу, без «Сохранить результат проверки».
+  await pass.click();
+  await expect(
+    dialog.getByRole('button', { name: 'Сохранить результат проверки', exact: true }),
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole('region', { name: 'Состав этапа устройств', exact: true }),
   ).toBeVisible();
@@ -52,6 +56,7 @@ test('preview is read-only and the last confirmed check opens devices once', asy
   const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
   expect(row.phase).toBe('devices');
   expect(row.headStageHistory).toHaveLength(1);
+  expect(row.headCheckHistory.at(-1)).toMatchObject({ passed: true, observed: 'Звук слышен' });
   expect(row.kitStatus).toBe('K3');
   await page.reload();
   await expect(page.getByRole('region', { name: /^Квартира / })).toBeVisible();
@@ -65,14 +70,12 @@ test('negative result blocks completion and retry preserves the earlier attempt'
   const input = dialog.getByRole('textbox', { name: 'Наблюдение H1-response', exact: true });
   await input.fill('Звука нет');
   await dialog.getByRole('button', { name: 'Проверка не пройдена', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Сохранить результат проверки', exact: true }).click();
   await expect(
     dialog.getByRole('region', { name: 'Обязательные проверки H1', exact: true }),
   ).toContainText('Звука нет');
   expect(JSON.parse(await raw(page)).rows.find((item) => item.id === 'a3').phase).toBe('heads');
   await input.fill('Звук восстановлен');
   await dialog.getByRole('button', { name: 'Проверка пройдена', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Сохранить результат проверки', exact: true }).click();
   await expect(
     dialog.getByRole('region', { name: 'Состав этапа устройств', exact: true }),
   ).toBeVisible();

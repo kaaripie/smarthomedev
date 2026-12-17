@@ -62,7 +62,6 @@ test('pause cancellation is read-only and pause/resume persist without losing bi
   await expect(button(dialog, 'Продолжить работу')).toBeEnabled();
   await expect(dialog.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeDisabled();
   await button(dialog, 'Продолжить работу').click();
-  await button(dialog, 'Подтвердить действие').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
   const after = await raw(page);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a3');
@@ -167,3 +166,20 @@ test('stale identity checkbox does not persist or announce success', async ({ pa
   await dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
   await expectStaleRejected(page, dialog, before);
 });
+
+for (const width of [1280, 1440]) {
+  test(`toast fits the window at ${width}px once it has slid in`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const dialog = await open(page);
+    await dialog.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
+    const toast = page.getByRole('status', { name: 'Уведомление' });
+    await expect(toast).toContainText('Сверка головного устройства сохранена.');
+    // Тост въезжает справа; после анимации он целиком в окне с отступом.
+    await expect
+      .poll(async () => {
+        const box = await toast.boundingBox();
+        return box.x >= 0 && box.x + box.width <= width - 16 && box.y + box.height <= 900;
+      })
+      .toBe(true);
+  });
+}

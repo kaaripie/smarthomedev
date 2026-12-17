@@ -1,14 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BodyS, Button, H5 } from '@salutejs/sdds-serv';
 
+// Р-135: «Взять квартиру себе» самоназначает сразу, отдельного подтверждения нет.
 export function ClaimApartment({ apartment, model, role, actorId }) {
-  const [preview, setPreview] = useState(null);
-  const actor = model.registry.workers.find((item) => item.id === actorId);
-  const currentPreview =
-    preview &&
-    preview.rowId === apartment.id &&
-    preview.actorId === actorId &&
-    preview.expectedRevision === model.registry.revision;
   return (
     <section className="confirmation" aria-label="Самоназначение наладчика">
       <H5 role="heading" aria-level={3}>
@@ -17,11 +11,11 @@ export function ClaimApartment({ apartment, model, role, actorId }) {
       <BodyS>Квартира свободна и доступна для назначения. Самоназначение не начинает сборку.</BodyS>
       <Button
         size="s"
-        view={preview ? 'secondary' : 'accent'}
+        view="accent"
         text="Взять квартиру себе"
         disabled={model.busy}
         onClick={() =>
-          setPreview({
+          model.takeApartment({
             role,
             rowId: apartment.id,
             actorId,
@@ -29,34 +23,6 @@ export function ClaimApartment({ apartment, model, role, actorId }) {
           })
         }
       />
-      {currentPreview && (
-        <section className="confirmation" aria-label="Подтверждение самоназначения">
-          <BodyS>
-            Квартира {apartment.number} будет назначена сотруднику «{actor.name}». Шаблон,
-            фактическая версия и статус комплекта не изменятся. Работа не начнётся.
-          </BodyS>
-          <div className="actions">
-            <Button
-              size="s"
-              view="accent"
-              text="Подтвердить самоназначение"
-              disabled={model.busy}
-              onClick={() => {
-                const request = preview;
-                setPreview(null);
-                model.takeApartment(request);
-              }}
-            />
-            <Button
-              size="s"
-              view="secondary"
-              text="Отменить самоназначение"
-              disabled={model.busy}
-              onClick={() => setPreview(null)}
-            />
-          </div>
-        </section>
-      )}
     </section>
   );
 }

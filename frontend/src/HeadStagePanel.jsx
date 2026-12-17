@@ -22,9 +22,17 @@ export function StageSessionControls({
   reason = '',
   showReason = true,
 }) {
-  const [request, setRequest] = useState(null);
-  const action = apartment.paused ? 'resume' : 'pause';
+  // Подтверждение с причиной есть только у паузы; «Продолжить работу» выполняется сразу (Р-135).
+  const [pause, setPause] = useState(null);
   const label = apartment.paused ? 'Продолжить работу' : pauseLabel;
+  const command = (action, extra = {}) => ({
+    role,
+    actorId,
+    rowId: apartment.id,
+    action,
+    expectedRevision: model.registry.revision,
+    ...extra,
+  });
   return (
     <div className="installer-pause" role="group" aria-label="Управление сборкой">
       {reason && showReason && <BodyS>{reason}</BodyS>}
@@ -35,42 +43,34 @@ export function StageSessionControls({
         disabled={model.busy || Boolean(reason)}
         onClick={() => {
           model.invalidate();
-          setRequest({
-            role,
-            actorId,
-            rowId: apartment.id,
-            action,
-            expectedRevision: model.registry.revision,
-          });
+          if (apartment.paused) {
+            setPause(null);
+            model.changeWorkSession(command('resume'));
+          } else setPause(command('pause'));
         }}
       />
-      {request?.expectedRevision === model.registry.revision && (
+      {!apartment.paused && pause?.expectedRevision === model.registry.revision && (
         <section className="confirmation cab-popover" aria-label="Подтверждение рабочего действия">
           <BodyS>
             {label}: квартира {apartment.number}
           </BodyS>
-          {request.action === 'pause' && (
-            <div className="installer-pause-reason">
-              <RegistrySelect
-                label="Причина паузы"
-                value={request.pauseReason || ''}
-                options={pauseReasons.map((value) => ({ value, label: value }))}
-                onChange={(pauseReason) => setRequest({ ...request, pauseReason })}
-              />
-            </div>
-          )}
+          <div className="installer-pause-reason">
+            <RegistrySelect
+              label="Причина паузы"
+              value={pause.pauseReason || ''}
+              options={pauseReasons.map((value) => ({ value, label: value }))}
+              onChange={(pauseReason) => setPause({ ...pause, pauseReason })}
+            />
+          </div>
           <CardButton
             size="xs"
             view="accent"
             text="Подтвердить действие"
-            disabled={
-              model.busy ||
-              (request.action === 'pause' && !pauseReasons.includes(request.pauseReason))
-            }
+            disabled={model.busy || !pauseReasons.includes(pause.pauseReason)}
             onClick={() => {
-              const command = request;
-              setRequest(null);
-              model.changeWorkSession(command);
+              const request = pause;
+              setPause(null);
+              model.changeWorkSession(request);
             }}
           />
           <CardButton
@@ -78,7 +78,7 @@ export function StageSessionControls({
             text="Отменить действие"
             view="secondary"
             disabled={model.busy}
-            onClick={() => setRequest(null)}
+            onClick={() => setPause(null)}
           />
         </section>
       )}
@@ -87,7 +87,6 @@ export function StageSessionControls({
 }
 
 export function HeadStagePanel({ apartment, model, actorId, role, code }) {
-  const [preview, setPreview] = useState(null);
   const [observed, setObserved] = useState({});
   const readOnly = useCardReadOnly();
   const position = model.positionPolicy;
@@ -99,7 +98,6 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
   };
   const marking = { ...identity, reason: rules.markReason };
   const badge = headBadge(identity, marking?.verified && marking?.marked);
-  const current = preview?.request.expectedRevision === model.registry.revision;
   const command = (details) => ({
     ...details,
     role,
@@ -107,9 +105,10 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
     rowId: apartment.id,
     expectedRevision: model.registry.revision,
   });
-  function offer(details) {
+  // Р-135: «Проверка пройдена/не пройдена» сохраняет результат с наблюдением сразу.
+  function recordCheck(details) {
     model.invalidate();
-    setPreview({ request: command(details) });
+    model.runApi((api) => api.recordHeadCheck(command(details)));
   }
   return (
     <section aria-label="Головные устройства">
@@ -157,7 +156,6 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
               disabled={model.busy || !position.allowedActions.includes('confirmHeadIdentity')}
               onChange={() => {
                 // Р-135: поставленная галочка и есть подтверждение, отдельного шага нет.
-                setPreview(null);
                 model.confirmHeadIdentity(
                   command({
                     code: position.code,
@@ -205,10 +203,9 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
                         !model.workspace.stages.heads.allowedActions.includes('recordHeadCheck') ||
                         Boolean(check.reason)
                       }
-                      onChange={(event) => {
-                        setPreview(null);
-                        setObserved({ ...observed, [check.id]: event.target.value });
-                      }}
+                      onChange={(event) =>
+                        setObserved({ ...observed, [check.id]: event.target.value })
+                      }
                     />
                   )}
                   <div className="actions">
@@ -227,7 +224,7 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
                           !observed[check.id]?.trim()
                         }
                         onClick={() =>
-                          offer({
+                          recordCheck({
                             checkId: check.id,
                             contextToken: check.token,
                             passed,
@@ -246,31 +243,6 @@ export function HeadStagePanel({ apartment, model, actorId, role, code }) {
       <p className="position-footer">
         Позиция завершится автоматически после всех проверок и маркировки.
       </p>
-      {current && (
-        <section className="confirmation" aria-label="Подтверждение рабочего действия">
-          <BodyS>
-            {position.code}: {preview.request.passed ? 'Пройдено' : 'Не пройдено'}
-          </BodyS>
-          <CardButton
-            size="xs"
-            view="accent"
-            text="Сохранить результат проверки"
-            disabled={model.busy}
-            onClick={() => {
-              const { request } = preview;
-              setPreview(null);
-              model.runApi((api) => api.recordHeadCheck(request));
-            }}
-          />
-          <CardButton
-            size="xs"
-            text="Отменить действие"
-            view="secondary"
-            disabled={model.busy}
-            onClick={() => setPreview(null)}
-          />
-        </section>
-      )}
     </section>
   );
 }

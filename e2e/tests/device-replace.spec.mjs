@@ -36,7 +36,6 @@ async function openApartment(page, actorId, number) {
 
 async function resume(page, dialog) {
   await button(dialog, 'Продолжить работу').click();
-  await button(dialog, 'Подтвердить действие').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
 }
 

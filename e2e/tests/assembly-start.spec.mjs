@@ -26,7 +26,6 @@ test('старый сид: после уведомления наладчик w2
   await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   const drawer = await settledDrawer(page);
   await drawer.getByRole('button', { name: 'Взять квартиру себе', exact: true }).click();
-  await drawer.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
   const prep = drawer.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   await expect(prep).toBeVisible();
   for (const box of await prep.getByRole('checkbox').all()) {
@@ -37,7 +36,6 @@ test('старый сид: после уведомления наладчик w2
         .click();
   }
   await prep.getByRole('button', { name: 'Начать работу', exact: true }).click();
-  await prep.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }).click();
   await expect
     .poll(() =>
       page.evaluate(
@@ -53,7 +51,7 @@ test('старый сид: после уведомления наладчик w2
   await expect(page.getByRole('alert', { name: 'Уведомление' })).toHaveCount(0);
 });
 
-test('preparation gates start, cancels without writes and persists a confirmed start', async ({
+test('preparation gates start, checkboxes write nothing, «Начать работу» persists the start at once', async ({
   page,
 }) => {
   const state = initialRegistryState();
@@ -84,10 +82,6 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   const dialog = await settledDrawer(page);
   const preparation = dialog.getByRole('region', { name: 'Подготовка к сборке', exact: true });
   const start = preparation.getByRole('button', { name: 'Начать работу', exact: true });
-  const preview = preparation.getByRole('region', {
-    name: 'Подтверждение начала сборки',
-    exact: true,
-  });
   const devices = preparation.getByRole('checkbox', { name: 'Весь состав приборов подготовлен' });
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const inventory = dialog.getByRole('complementary', { name: 'Комнаты и устройства' });
@@ -134,21 +128,20 @@ test('preparation gates start, cancels without writes and persists a confirmed s
   for (const checkbox of await preparation.getByRole('checkbox').all()) {
     if (!(await checkbox.isChecked())) await toggle(checkbox);
   }
-  await start.click();
-  await expect(preview).toBeVisible();
-  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
+  // Снятая галочка состава снова блокирует «Начать работу»; галочки сами ничего не сохраняют.
   await toggle(devices);
-  await expect(preview).toHaveCount(0);
   await expect(start).toBeDisabled();
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
   await toggle(devices);
   for (const checkbox of await preparation.getByRole('checkbox').all()) {
     if (!(await checkbox.isChecked())) await toggle(checkbox);
   }
-  await start.click();
-  await preparation.getByRole('button', { name: 'Отменить начало сборки', exact: true }).click();
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
+  // Р-135: «Начать работу» начинает сборку сразу, без «Подтвердить начало сборки».
   await start.click();
-  await preparation.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }).click();
+  await expect(
+    preparation.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   await expect(dialog.locator('.installer-status')).toContainText('В работе');
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);

@@ -142,7 +142,6 @@ test('Р-130: наладчик кнопку не видит; Р-19 – заня�
   await button(dialog, 'Вернуться в реестр').click();
   dialog = await openApartment(page, 'w2', '402');
   await button(dialog, 'Продолжить работу').click();
-  await button(dialog, 'Подтвердить действие').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
   dialog = await openApartment(page, 'rp', '502');
   await button(dialog, 'Вернуть в работу').click();

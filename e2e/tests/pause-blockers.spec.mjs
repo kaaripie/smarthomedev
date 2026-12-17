@@ -52,7 +52,6 @@ test('402: пауза на «Устройствах» с проваленным 
   await shot(page, 'pause-402-tech.png');
 
   await button(dialog, 'Продолжить работу').click();
-  await button(dialog, 'Подтвердить действие').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
   await button(panel, 'Причина устранена — повторить проверку').click();
   await button(panel, 'Включить').click();

@@ -68,7 +68,6 @@ async function startNewApartment(page, number, template) {
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))))
     await tick(prep, name);
   await button(prep, 'Начать работу').click();
-  await button(prep, 'Подтвердить начало сборки').click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   await expect(
     drawer.getByRole('tab', { name: 'Головные устройства', exact: true }),
@@ -231,7 +230,6 @@ test('RP+tech: one combined login assigns itself and binds H1 via the technician
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))))
     await tick(prep, name);
   await button(prep, 'Начать работу').click();
-  await button(prep, 'Подтвердить начало сборки').click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   const search = drawer.getByRole('region', { name: 'Поиск устройства H1', exact: true });
   await button(search.locator('[data-speaker-stage="1"]'), 'Готово').click();

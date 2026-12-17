@@ -131,12 +131,15 @@ test('Р-52: причина паузы сборки – из справочни�
   await shot(page, 'pause-reason-saved.png');
 });
 
-test('подтверждение паузы и продолжения в карточке – непрозрачный поповер', async ({ page }) => {
-  // 402 – сборка на паузе у Наладчика 2: «Продолжить работу» открывает тот же поповер.
+test('Р-135: «Продолжить работу» в карточке выполняется сразу, без поповера', async ({ page }) => {
+  // 402 – сборка на паузе у Наладчика 2.
   const dialog = await openApartment(page, 'w2', '402');
   await button(dialog, 'Продолжить работу').click();
-  await expectSolidPopover(dialog);
-  await shot(page, 'resume-popover-solid.png');
+  await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
+  await expect(
+    dialog.getByRole('region', { name: 'Подтверждение рабочего действия' }),
+  ).toHaveCount(0);
+  await expect(button(dialog, 'Приостановить')).toBeVisible();
 });
 
 test('Р-110: «Работы» не видны наладчику и менеджеру застройщика', async ({ page }) => {

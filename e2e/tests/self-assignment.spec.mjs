@@ -180,27 +180,22 @@ async function openFreeApartment(page) {
   return settledDrawer(page);
 }
 
-test('UI preview and cancel are read-only; confirmed assignment survives reload', async ({
-  page,
-}) => {
+test('UI «Взять квартиру себе» assigns at once and survives reload', async ({ page }) => {
   const dialog = await openFreeApartment(page);
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const take = dialog.getByRole('button', { name: 'Взять квартиру себе', exact: true });
-  const preview = dialog.getByRole('region', { name: 'Подтверждение самоназначения', exact: true });
+  // Р-135: самоназначение без отдельного шага подтверждения.
   await take.click();
-  await expect(preview).toContainText('Наладчик 1');
-  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
-  await dialog.getByRole('button', { name: 'Отменить самоназначение', exact: true }).click();
-  await expect(preview).toHaveCount(0);
-  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
-  await take.click();
-  await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Квартира назначена вам. Работа не начата.' }),
   ).toBeVisible();
+  await expect(
+    dialog.getByRole('region', { name: 'Подтверждение самоназначения', exact: true }),
+  ).toHaveCount(0);
   await expect(dialog.locator('.installer-status')).toContainText('Наладчик 1');
   await expect(take).toHaveCount(0);
   const after = await page.evaluate((key) => localStorage.getItem(key), KEY);
+  expect(after).not.toBe(before);
   const row = JSON.parse(after).rows.find((item) => item.id === 'a2');
   expect(row.worker).toBe('w1');
   expect(row.kitStatus).toBe('K2');
@@ -210,24 +205,20 @@ test('UI preview and cancel are read-only; confirmed assignment survives reload'
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(after);
 });
 
-test('UI stale confirmation does not persist or announce success', async ({ page }) => {
+test('UI stale self-assignment does not persist or announce success', async ({ page }) => {
   const dialog = await openFreeApartment(page);
-  await dialog.getByRole('button', { name: 'Взять квартиру себе', exact: true }).click();
   await page.evaluate((key) => {
     const state = JSON.parse(localStorage.getItem(key));
     state.revision++;
     localStorage.setItem(key, JSON.stringify(state));
   }, KEY);
   const before = await page.evaluate((key) => localStorage.getItem(key), KEY);
-  await dialog.getByRole('button', { name: 'Подтвердить самоназначение', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Взять квартиру себе', exact: true }).click();
   await expect(
     page.getByRole('alert', { name: 'Уведомление' }).filter({ hasText: 'Данные изменились' }),
   ).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Квартира назначена вам.' })).toHaveCount(
     0,
   );
-  await expect(
-    dialog.getByRole('region', { name: 'Подтверждение самоназначения', exact: true }),
-  ).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
 });

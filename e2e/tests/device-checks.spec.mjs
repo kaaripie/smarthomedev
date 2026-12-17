@@ -255,7 +255,6 @@ test('UC-08: пауза ждёт завершения применения на�
   await expect(dialog).toContainText('Работа приостановлена.');
   expect((await apartment(page)).kitStatus).toBe('K4');
   await dialog.getByRole('button', { name: 'Продолжить работу', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Включить', exact: true })).toBeEnabled();
 });
 

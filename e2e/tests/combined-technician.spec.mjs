@@ -54,7 +54,6 @@ test('one combined account: filter, ordinary assignment to self, confirmed start
     await expect(checkbox).toBeChecked();
   }
   await button(prep, 'Начать работу').click();
-  await button(prep, 'Подтвердить начало сборки').click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   const started = await page.evaluate(
     (key) => JSON.parse(localStorage.getItem(key)).rows.find((r) => r.id === 'a2'),

@@ -17,7 +17,6 @@ const columns = [
 
 export function AssemblyPreparation({ apartment, model, actorId, role, workspace }) {
   const [checks, setChecks] = useState({});
-  const [preview, setPreview] = useState(false);
   const { allowedActions, blockers, complete: completed } = workspace.stages.preparation;
   const canStart = allowedActions.includes('startAssembly');
   const reason = blockers.startAssembly;
@@ -120,7 +119,6 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
                 }
                 disabled={model.busy || !canStart || (key !== 'devices' && !checks.devices)}
                 onChange={() => {
-                  setPreview(false);
                   setChecks((current) =>
                     key === 'devices' && current.devices
                       ? {}
@@ -137,47 +135,23 @@ export function AssemblyPreparation({ apartment, model, actorId, role, workspace
           />
         )}
         {(canStart || reason) && (
+          // Р-135: «Начать работу» после галочек подготовки начинает сборку сразу.
           <CardButton
             size="s"
-            view={preview ? 'secondary' : 'accent'}
+            view="accent"
             text="Начать работу"
             disabled={model.busy || Boolean(reason) || !complete}
-            onClick={() => setPreview(true)}
+            onClick={() =>
+              model.startAssembly({
+                role,
+                actorId,
+                rowId: apartment.id,
+                expectedRevision: model.registry.revision,
+                token: manifest.token,
+                confirmations: { ...checks },
+              })
+            }
           />
-        )}
-        {preview && canStart && complete && (
-          <section className="confirmation" aria-label="Подтверждение начала сборки">
-            <BodyS>
-              Будет отмечено начало сборки квартиры {apartment.number}. Фактический шаблон и его
-              версия не изменятся. Привязка, настройка и проверка устройств здесь не выполняются.
-            </BodyS>
-            <div className="actions">
-              <CardButton
-                size="s"
-                view="accent"
-                text="Подтвердить начало сборки"
-                disabled={model.busy}
-                onClick={() => {
-                  setPreview(false);
-                  model.startAssembly({
-                    role,
-                    actorId,
-                    rowId: apartment.id,
-                    expectedRevision: model.registry.revision,
-                    token: manifest.token,
-                    confirmations: { ...checks },
-                  });
-                }}
-              />
-              <CardButton
-                size="s"
-                view="secondary"
-                text="Отменить начало сборки"
-                disabled={model.busy}
-                onClick={() => setPreview(false)}
-              />
-            </div>
-          </section>
         )}
       </Card>
     </>

@@ -312,7 +312,6 @@ for (const [worker, other] of [
     await actor(page, worker);
     let panel = await open(page, '102');
     await button(panel, 'Взять квартиру себе').click();
-    await button(panel, 'Подтвердить самоназначение').click();
     await expect(button(panel, 'Начать работу')).toBeVisible();
     await button(panel, 'Вернуться в реестр').click();
     await actor(page, other);
@@ -333,7 +332,6 @@ for (const [worker, other] of [
       await expect(button(panel, 'Продолжить работу')).toHaveCount(0);
     } else {
       await button(panel, 'Продолжить работу').click();
-      await button(panel, 'Подтвердить действие').click();
       await expect(button(panel, 'Приостановить')).toBeVisible();
     }
   });

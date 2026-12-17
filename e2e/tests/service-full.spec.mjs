@@ -97,7 +97,6 @@ async function startNewApartment(page, number, template, editParams = false) {
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))))
     await tick(prep, name);
   await button(prep, 'Начать работу').click();
-  await button(prep, 'Подтвердить начало сборки').click();
   await expect(page.getByRole('status').filter({ hasText: 'Сборка начата.' })).toBeVisible();
   await expect(
     drawer.getByRole('tab', { name: 'Головные устройства', exact: true }),
