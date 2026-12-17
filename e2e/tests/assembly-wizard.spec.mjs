@@ -116,10 +116,7 @@ async function bindSpeaker(page, drawer, code, { last, number = NUMBER }) {
   await expect(search.getByRole('status', { name: /^Подключено:/ })).toBeVisible();
   await expect(search).toContainText(`S/N: ${sn}`);
   await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-  await button(
-    drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
-    'Подтвердить действие',
-  ).click();
+  await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeChecked();
   const marking = head.getByRole('region', { name: `Маркировка ${code}`, exact: true });
   await tick(marking, 'Напечатаны');
   await tick(marking, 'Наклеена на устройство');

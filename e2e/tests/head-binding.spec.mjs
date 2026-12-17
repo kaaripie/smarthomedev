@@ -128,10 +128,7 @@ test('speaker: create → template → technician → start → three-step Hn bi
   await page.screenshot({ path: info.outputPath('speaker-bound.png'), fullPage: false });
   // Сверка и маркировка — существующими командами; этап закрывается без скрытого плана.
   await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-  await button(
-    drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
-    'Подтвердить действие',
-  ).click();
+  await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeChecked();
   await expect(head).toContainText('Сверка сохранена. Маркировка ещё не подтверждена.');
   const marking = head.getByRole('region', { name: 'Маркировка H1', exact: true });
   await tick(marking, 'Напечатаны');

@@ -41,7 +41,6 @@ for (const status of ['confirmed', 'unknown']) {
     if (status === 'confirmed') {
       const head = dialog.getByRole('region', { name: 'Головная позиция H1', exact: true });
       await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-      await dialog.getByRole('button', { name: 'Подтвердить действие', exact: true }).click();
       await expect(head.getByRole('checkbox', { name: 'Совпадают' })).toBeChecked();
       await expect(head.getByRole('checkbox', { name: 'Наклеена на слот' })).not.toBeChecked();
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);

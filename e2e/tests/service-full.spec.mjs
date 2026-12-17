@@ -128,10 +128,7 @@ async function bindSpeaker(page, drawer, code, { last }) {
 async function verifySpeaker(drawer, code, last) {
   const head = drawer.getByRole('region', { name: `Головная позиция ${code}`, exact: true });
   await head.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-  await button(
-    drawer.getByRole('region', { name: 'Подтверждение рабочего действия' }),
-    'Подтвердить действие',
-  ).click();
+  await expect(head.getByRole('checkbox', { name: 'Совпадают', exact: true })).toBeChecked();
   const marking = head.getByRole('region', { name: `Маркировка ${code}`, exact: true });
   await tick(marking, 'Напечатаны');
   await tick(marking, 'Наклеена на устройство');
@@ -572,13 +569,12 @@ test('UC12: возврат в работу, новая версия шаблон
   const tech = await openApartment(page, 'Наладчик 2 · Наладчик');
   const heads = returned.snapshot.positions.filter((p) => p.type.startsWith('head-'));
   // Возврат на «Головные устройства»: сверка заново, маркировка прежняя (Р-130, Р-59).
-  for (const head of heads) {
+  for (const [i, head] of heads.entries()) {
     const region = tech.getByRole('region', { name: `Головная позиция ${head.code}`, exact: true });
-    await region.getByRole('checkbox', { name: 'Совпадают', exact: true }).press('Space');
-    await button(
-      tech.getByRole('region', { name: 'Подтверждение рабочего действия' }),
-      'Подтвердить действие',
-    ).click();
+    const match = region.getByRole('checkbox', { name: 'Совпадают', exact: true });
+    await match.press('Space');
+    // Галочка сохраняет сверку сразу (Р-135); после последней этап сам переходит на «Устройства».
+    if (i < heads.length - 1) await expect(match).toBeChecked();
   }
   await expect(stageTab(tech, 'Устройства')).toHaveAttribute('aria-selected', 'true');
   expect((await apartment(page)).headMarkings).toEqual(returned.headMarkings);
