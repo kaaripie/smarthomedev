@@ -235,20 +235,6 @@ export function AssemblyWorkspace({ workspace: w, apartment: listed, model: base
                 )}
                 {chosen ? (
                   <>
-                    <p>
-                      {chosen.code} · {chosen.name}
-                      {chosen.room ? ' · ' + chosen.room : ''}
-                      {chosen.parent ? ' · ' + chosen.parent : ''}
-                    </p>
-                    <p>
-                      S/N: {chosen.sn || 'Не указан'} · MAC: {chosen.mac || 'Не указан'}
-                    </p>
-                    {activeChannel && (
-                      <p>
-                        {activeChannel.name}
-                        {activeChannel.room ? ' · ' + activeChannel.room : ''}
-                      </p>
-                    )}
                     {selected === 'heads' ? (
                       <HeadStagePanel key={chosen.code} {...shared} code={chosen.code} />
                     ) : (
