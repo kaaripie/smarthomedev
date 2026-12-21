@@ -159,3 +159,17 @@
 .position-footer {
   margin-block-start: 8px;
 }
+
+/* Р-138 «Проверка монтажа» */
+.install-check {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.install-check-document,
+.install-check-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

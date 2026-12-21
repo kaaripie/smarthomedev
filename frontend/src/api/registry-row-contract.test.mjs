@@ -16,7 +16,7 @@ import { readZip } from '../registry/zip-reader.ts';
 import { filterRegistryRows } from '../registry-view.ts';
 
 // Контракт строки реестра по стороне и типу состояния: внешний реестр застройщика
-// (dev/manager) и архивная строка «У жителя» — allowlist, без живого состояния приборов,
+// (manager) и архивная строка «У жителя» — allowlist, без живого состояния приборов,
 // токенов операций, идентификаторов сессий и производственной истории. Sentinel-значения
 // кладутся во все известные внутренние поля и в неизвестное будущее поле.
 const KEY = 'smarthome-sdds-registry-v1';
@@ -104,13 +104,13 @@ const noSentinel = (value, where) => {
 const httpBody = (dto) => ({
   ...structuredClone(dto),
   rows: dto.rows.map((row) =>
-    ['dev', 'manager'].includes(dto.session.role) || row.resident
+    dto.session.role === 'manager' || row.resident
       ? structuredClone(row)
       : { ...structuredClone(row), snapshot: undefined, tpl: null },
   ),
 });
 
-for (const actorId of ['dev', 'manager']) {
+for (const actorId of ['manager']) {
   test(`registry DTO ${actorId}: rows follow the external allowlist, no sentinel`, async () => {
     const { api, shipped, resident, raw } = await setup();
     const tpl = raw.templates.find((item) => item.obj === 'o1' && item.published);
@@ -200,7 +200,7 @@ test('registry DTO integrator: resident row is an archive projection, live rows 
 
 test('XLSX report from projected rows carries no hidden data', async () => {
   const { api } = await setup();
-  for (const actorId of ['rp', 'dev']) {
+  for (const actorId of ['rp', 'manager']) {
     await api.switchDemoAccount({ actorId });
     const dto = await api.getRegistry({ objectId: 'o1' });
     const report = buildApartmentReport({
@@ -263,7 +263,7 @@ test('HTTP registry guard: hidden row data fails closed for external side and re
     (row) => (row.resident = { account: 'a' }),
   ];
   const cases = [
-    ['dev', shipped.id],
+    ['manager', shipped.id],
     ['manager', resident.id],
     ['rp', resident.id],
   ];
@@ -285,7 +285,7 @@ test('HTTP registry guard: hidden row data fails closed for external side and re
     nested.forEach((mutate, index) => reject(mutate, `nested ${index}`));
   }
   // Внешней стороне не положены живые признаки и снимок; атрибуты отчёта — только подписи.
-  await api.switchDemoAccount({ actorId: 'dev' });
+  await api.switchDemoAccount({ actorId: 'manager' });
   const dev = await api.getRegistry({ objectId: 'o1' });
   const devCases = [
     ['snapshot', { positions: [] }],
@@ -299,7 +299,7 @@ test('HTTP registry guard: hidden row data fails closed for external side and re
   for (const [key, value] of devCases) {
     const body = httpBody(dev);
     body.rows[0][key] = value;
-    assert.throws(() => validateRegistry(body, { role: 'dev' }), { code: 'CONTRACT' }, key);
+    assert.throws(() => validateRegistry(body, { role: 'manager' }), { code: 'CONTRACT' }, key);
   }
 });
 
@@ -336,14 +336,14 @@ test('XLSX parity: developer/manager report rows equal integrator rows for shipp
   const integrator = await sheet('rp');
   const shipped = state.rows.filter((row) => row.obj === 'o1' && row.shipped);
   assert.ok(shipped.some((row) => row.resident) && shipped.some((row) => !row.resident));
-  for (const actorId of ['dev', 'manager']) {
+  for (const actorId of ['manager']) {
     const external = await sheet(actorId);
     assert.deepEqual([...external.keys()].sort(), shipped.map((row) => row.number).sort());
     for (const [number, row] of external)
       assert.deepEqual(row, integrator.get(number), `${actorId}: квартира ${number}`);
   }
   // Конкретные значения эталонных колонок v8.12 у застройщика (не пустые из-за проекции).
-  const dev = await sheet('dev');
+  const dev = await sheet('manager');
   const at = (id) => dev.get(state.rows.find((row) => row.id === id).number);
   for (const id of ['a6', 'a7', 'a9']) {
     const source = state.rows.find((row) => row.id === id);
@@ -395,7 +395,7 @@ test('nested allowlist: unknown scalar keys in templateState/layoutNotices are d
   }
   const { api } = await setup();
   for (const [actorId, pick] of [
-    ['dev', (rows) => rows[0]],
+    ['manager', (rows) => rows[0]],
     ['rp', (rows) => rows.find((row) => row.resident)],
   ]) {
     await api.switchDemoAccount({ actorId });
@@ -485,7 +485,7 @@ test('external kit filter: v8.12 developer semantics without sealed/service inte
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
   });
-  for (const actorId of ['dev', 'manager']) {
+  for (const actorId of ['manager']) {
     await api.switchDemoAccount({ actorId });
     const dto = await api.getRegistry({ objectId: 'o1' });
     const numbers = (status) =>

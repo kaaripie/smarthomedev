@@ -180,7 +180,7 @@ test('архив: только при отгруженных, повторно �
 test('только администратор; устаревшая ревизия – CONFLICT', async () => {
   const { api } = harness(idle);
   const o2 = await info(api, 'o2');
-  for (const actorId of ['rp', 'engineer', 'dev', 'manager'])
+  for (const actorId of ['rp', 'engineer', 'manager'])
     await assert.rejects(
       api.deleteObject({ actorId, objectId: 'o2', expectedRevision: o2.revision }),
       (error) => ['FORBIDDEN', 'NOT_FOUND'].includes(error.code),
@@ -272,7 +272,7 @@ test('Р-128: «Вернуть из архива» – только админи
   );
   await api.archiveObject({ actorId: 'admin', objectId: 'o1', expectedRevision: o1.revision });
   const archived = await info(api, 'o1');
-  for (const actorId of ['rp', 'engineer', 'dev', 'manager'])
+  for (const actorId of ['rp', 'engineer', 'manager'])
     await assert.rejects(
       api.restoreObject({ actorId, objectId: 'o1', expectedRevision: archived.revision }),
       (error) => ['FORBIDDEN', 'NOT_FOUND'].includes(error.code),

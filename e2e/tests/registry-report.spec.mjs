@@ -156,7 +156,7 @@ test('tech can export its registry snapshot without assignment privileges or a p
 
 // v8.12 apartments(): «Сохранить отчёт» общий для сторон; застройщику groupApartments() даёт только
 // отгруженные строки, колонки отгрузки заполнены теми же значениями, что у интегратора.
-test('developer and manager export only shipped apartments with the reference columns', async ({
+test('admin exports the full projection, manager only shipped apartments with the reference columns', async ({
   page,
 }) => {
   const sheet = async () => {
@@ -171,11 +171,15 @@ test('developer and manager export only shipped apartments with the reference co
   };
   await page.goto('/');
   const integrator = await sheet();
-  for (const name of ['РП застройщика', 'Менеджер застройщика']) {
+  // Р-95 (18.12): администратор – полная проекция строк, как у интегратора; менеджер – только отгруженные.
+  for (const [name, numbers] of [
+    ['Администратор', [...integrator.keys()]],
+    ['Менеджер застройщика', ['302', '303', '401', '501']],
+  ]) {
     await page.locator('.role').getByRole('combobox').click();
     await page.getByRole('tree').getByText(name, { exact: true }).click();
     const external = await sheet();
-    expect([...external.keys()]).toEqual(['302', '303', '401', '501']);
+    expect([...external.keys()]).toEqual(numbers);
     for (const [number, row] of external)
       expect(row, `${name}: ${number}`).toEqual(integrator.get(number));
     expect(external.get('302').slice(17, 19)).toEqual(['2026-11-16', 'Учебный акт передачи №1']);

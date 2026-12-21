@@ -31,7 +31,7 @@ export interface WorkspaceSection {
 
 export interface CabinetWorkspace {
   account: WorkspaceAccount;
-  /** Основная роль: admin > rp > engineer > tech > dev > manager. */
+  /** Основная роль: admin > rp > engineer > tech > manager. */
   role: Role;
   /** Роль для операций реестра. */
   registryRole: 'admin' | 'rp' | 'engineer' | 'tech' | null;

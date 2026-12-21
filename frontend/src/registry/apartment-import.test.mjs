@@ -163,9 +163,9 @@ function server() {
   return { methods, saved, state: () => state };
 }
 
-test('сервер: только инженер', async () => {
+test('сервер: только администратор и инженер', async () => {
   const { methods, saved } = server();
-  for (const role of ['admin', 'rp', 'tech', 'developer', undefined])
+  for (const role of ['rp', 'tech', 'manager', 'developer', undefined])
     for (const name of [
       'suggestApartmentExternalId',
       'createApartment',

@@ -20,9 +20,9 @@ export function technicianAccess(
   const work = Boolean(
     account.active &&
       explicit &&
-      !['dev', 'manager'].includes(role) &&
+      !['admin', 'manager'].includes(role) &&
       !(
-        Array.isArray(account.roles) && account.roles.some((r) => r === 'dev' || r === 'manager')
+        Array.isArray(account.roles) && account.roles.some((r) => r === 'admin' || r === 'manager')
       ) &&
       (rights?.commission === true || (rights?.commission === undefined && role === 'tech')) &&
       registry.workers.some((item) => item.id === account.id),

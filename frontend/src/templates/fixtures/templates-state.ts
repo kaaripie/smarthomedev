@@ -119,14 +119,6 @@ export function templatesState() {
         active: true,
       },
       {
-        id: 'u-dev',
-        name: 'Застройщик Демо',
-        email: 'dev@demo.invalid',
-        roles: ['dev'],
-        objects: ['o1'],
-        active: true,
-      },
-      {
         id: 'u-man',
         name: 'Менеджер Демо',
         email: 'manager@demo.invalid',

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { pickSelect } from '../helpers/select.mjs';
 
 // Приёмка UC-19/20/21 в главном приложении. Три демо-входа (вкладки одного браузера, общее
-// хранилище ЛК): менеджер, второй менеджер и РП застройщика. Публичное окно жителя открывается
+// хранилище ЛК): менеджер, второй менеджер и администратор. Публичное окно жителя открывается
 // из ЛК без сессии сотрудника.
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -11,11 +11,11 @@ async function pick(page, selector, name) {
   await page.getByRole('tree').getByText(name, { exact: true }).click();
 }
 const actor = (page, name) => pick(page, page.locator('.role'), name);
-test('контакты застройщика сохраняет РП; четвёртая неизвестная ссылка показывает время блокировки', async ({
+test('контакты застройщика сохраняет администратор; четвёртая неизвестная ссылка показывает время блокировки', async ({
   page,
 }) => {
   await page.goto('/');
-  await actor(page, 'РП застройщика');
+  await actor(page, 'Администратор');
   await page.getByRole('link', { name: 'Об объекте', exact: true }).click();
   const contacts = page.getByRole('region', { name: 'Контакты организации для жителей' });
   const phone = '+' + '7' + '0'.repeat(10);
@@ -70,6 +70,8 @@ async function staffPage(context, name, errors) {
   await page.goto('/');
   await actor(page, name);
   await expect(page.getByRole('heading', { name: 'Квартиры', level: 1 })).toBeVisible();
+  // Р-95 (18.12): у администратора реестр интегратора – отгруженная 302 во вкладке «Все».
+  if (name === 'Администратор') await page.getByRole('tab', { name: /^Все/ }).click();
   await expect(row(page, '302')).toBeVisible();
   return page;
 }
@@ -224,8 +226,8 @@ async function scenario(browser, info) {
   await npState(resident, 'NP-30');
   await expect(card(resident)).toContainText('+7 900 000-00-01');
 
-  // РП застройщика передаёт квартиру второму менеджеру.
-  const dev = await staffPage(context, 'РП застройщика', errors);
+  // Администратор передаёт квартиру второму менеджеру.
+  const dev = await staffPage(context, 'Администратор', errors);
   const pick302 = dev.getByRole('checkbox', { name: 'Выбрать квартиру 302', exact: true });
   // SDDS Checkbox: клик по подписи-триггеру (как в assembly-start.spec).
   await row(dev, '302')

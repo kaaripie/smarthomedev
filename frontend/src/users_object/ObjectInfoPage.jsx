@@ -216,7 +216,7 @@ export function ObjectInfoPage({
         )}
         <ErrorNote error={error} />
       </section>
-      {identity.role === 'dev' && contact && (
+      {identity.role === 'admin' && contact && (
         <section className="uo-card" aria-label="Контакты организации для жителей">
           <H4 as="h2">Контакты организации для жителей</H4>
           <BodyS>

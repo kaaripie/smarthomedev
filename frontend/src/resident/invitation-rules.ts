@@ -1,6 +1,7 @@
 import type { CabinetState, ResidentInvitation, Row, Template } from '../types/domain.ts';
 import type { ResidentDirectory } from './directory.ts';
 import { safePointReason } from '../api/pairing-pause.ts';
+import { INSTALL_NOT_CHECKED, installChecked } from '../install_check/install-check.ts';
 // Правила приглашения жителя (UC-19) — перенос inviteBlocker, invitationStatus,
 // developerHandoffState и navState прототипа v8.12 на поля строки реестра ЛК.
 // Чистые функции: используются эмулятором API ЛК (а в продукте — Go-сервером).
@@ -21,9 +22,10 @@ export const invitationReasons: Readonly<Record<string, string>> = Object.freeze
   NOT_SHIPPED: 'Приглашение доступно после отгрузки застройщику',
   SERVICE_OPEN: 'Сначала завершите сервис',
   KIT_NOT_READY: 'Комплект не готов к передаче жителю',
+  INSTALL_NOT_CHECKED,
 });
 
-export const INVITE_ROLES = ['manager', 'dev'];
+export const INVITE_ROLES = ['manager', 'admin'];
 
 export function addLifetime(lifetime: unknown, from: number | string | Date) {
   const date = new Date(from);
@@ -79,6 +81,8 @@ export function inviteBlocker(row: Row, { role, actorId, directory }: InviteCont
   if (!row.sealed || safePointReason(null, row) || (row.started && !row.paused)) {
     return block('KIT_NOT_READY');
   }
+  // Р-138: приглашение – только после отметки «Монтаж подтверждён».
+  if (!installChecked(row)) return block('INSTALL_NOT_CHECKED');
   return null;
 }
 

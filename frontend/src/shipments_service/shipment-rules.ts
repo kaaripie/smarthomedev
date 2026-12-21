@@ -41,11 +41,10 @@ export const shipmentReasons = Object.freeze({
 });
 
 // ACCESS_MATRIX.shipments: rp – «изменение» (Р-77: отгрузку оформляет только РП интегратора),
-// admin и dev – «чтение», остальные – «недоступен».
+// admin – «чтение» (застройщик видит отгрузки своих объектов, Р-137), остальные – «недоступен».
 const shipmentAccess: Readonly<Partial<Record<Role, 'write' | 'read'>>> = Object.freeze({
   admin: 'read',
   rp: 'write',
-  dev: 'read',
 });
 
 export function shipmentAccessLevel(role: Role) {

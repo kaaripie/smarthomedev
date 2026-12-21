@@ -67,6 +67,15 @@ export function initialRegistryState() {
       at: date + 'T09:00:00Z',
     });
   });
+  // Р-138 «Проверка монтажа»: 302 подтверждена менеджером, 401 (у жителя) – администратором;
+  // 303 отгружена без отметки – приглашение жителю пока недоступно.
+  for (const [id, mark] of [
+    ['a6', { at: '2026-11-18T08:40:00Z', by: 'manager' }],
+    ['a7', { at: '2026-11-17T12:15:00Z', by: 'admin' }],
+  ] as const) {
+    const row = state.rows.find((item) => item.id === id);
+    if (row) row.installCheck = { ...mark };
+  }
   seedArchiveRecords(state);
   return seedDemoServices(state);
 }

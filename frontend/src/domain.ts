@@ -8,7 +8,6 @@ export const roles = {
   rp: 'РП интегратора',
   admin: 'Администратор',
   tech: 'Наладчик',
-  dev: 'РП застройщика',
   manager: 'Менеджер застройщика',
 };
 export const stages = {
@@ -151,8 +150,8 @@ export const seed = (
 ).map(projectKitFlags);
 export const can = (role: Role, kind: string) =>
   ['template', 'clear-template'].includes(kind)
-    ? role === 'engineer'
-    : ['worker', 'release-worker'].includes(kind) && ['engineer', 'rp', 'admin'].includes(role);
+    ? ['engineer', 'admin'].includes(role)
+    : ['worker', 'release-worker'].includes(kind) && ['engineer', 'rp'].includes(role);
 export const templateOf = (a: Partial<Row>) =>
   templates.find((t) => t.id === a.tpl && t.version === a.version);
 export const stage = (a: Partial<Row>) =>

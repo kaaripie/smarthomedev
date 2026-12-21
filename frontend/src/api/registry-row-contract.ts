@@ -111,6 +111,8 @@ const IDENTITY: Record<string, FieldShape> = {
   serviceLabel: label,
   physicalCount: count,
   logicalCount: count,
+  // Р-138: ярлык «Проверен» в «Статусе комплекта» – всем ролям, без id учётной записи.
+  installCheck: shaped({ at: 'string', byName: 'string' }),
 };
 
 // Атрибуты, которые v8.12 показывает обеим сторонам в «Сохранить отчёт» (saveApartmentReport

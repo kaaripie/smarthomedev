@@ -19,11 +19,11 @@ const code = (state, row, actorId = 'w1', action = 'resume') =>
 
 test('каждая блокировка: код, прежний текст и роли, которые её снимают', () => {
   const cases = [
-    [sessionBlockers.reassignment(), 'REASSIGNMENT_REQUIRED', 'Требует переназначения', ['admin', 'rp']],
-    [sessionBlockers.notAssignee(), 'NOT_ASSIGNEE', 'Действие доступно только назначенному наладчику', ['admin', 'rp']],
+    [sessionBlockers.reassignment(), 'REASSIGNMENT_REQUIRED', 'Требует переназначения', ['rp', 'engineer']],
+    [sessionBlockers.notAssignee(), 'NOT_ASSIGNEE', 'Действие доступно только назначенному наладчику', ['rp', 'engineer']],
     [sessionBlockers.serviceContext(), 'SERVICE_CONTEXT', 'Сервис выполняется в отдельном контексте', ['tech']],
     [sessionBlockers.kitFinished(), 'KIT_FINISHED', 'Обычная сборка уже завершена', []],
-    [sessionBlockers.sealedKit(), 'KIT_FINISHED', 'Сборка завершена: комплект опломбирован', ['admin', 'rp', 'engineer']],
+    [sessionBlockers.sealedKit(), 'KIT_FINISHED', 'Сборка завершена: комплект опломбирован', ['rp', 'engineer']],
     [sessionBlockers.noTemplate(), 'NO_PUBLISHED_TEMPLATE', 'Не назначен опубликованный шаблон', ['engineer']],
     [sessionBlockers.otherApartment('a3', '201'), 'OTHER_ACTIVE_APARTMENT', 'Сначала завершите или приостановите квартиру 201', ['tech']],
     [sessionBlockers.safePoint('Дождитесь завершения поиска'), 'SAFE_POINT', 'Дождитесь завершения поиска', ['tech']],
@@ -53,7 +53,7 @@ test('текст плашки: «Продолжить нельзя: <причи�
   );
   assert.equal(
     resumeBlockerText(sessionBlockers.reassignment()),
-    'Продолжить нельзя: требует переназначения. Снимает: администратор или РП.',
+    'Продолжить нельзя: требует переназначения. Снимает: РП интегратора или инженер.',
   );
   // Аббревиатуры и точка в конце причины не портят фразу.
   assert.equal(

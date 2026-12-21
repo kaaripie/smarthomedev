@@ -23,14 +23,16 @@ test('порядок строк совпадает с прототипом', () 
       'final_count',
       'final_online_0',
       'final_router_off',
+      'final_power_cycle',
       'final_offline_1',
       'final_restore',
       'final_engineer_x1',
     ],
   );
   const names = finalCheckRows(kitFixture()).map((r) => r.name);
-  assert.equal(names[3], 'Ночь · без роутера');
+  assert.equal(names[4], 'Ночь · без роутера');
   assert.equal(names[2], 'Отключение интернета у колонки');
+  assert.equal(names[3], 'Перезапуск питания стенда');
 });
 
 test('без локальных сценариев появляется неподтверждаемая строка — этап не завершается', () => {
@@ -42,6 +44,7 @@ test('без локальных сценариев появляется непо
   r = recordScenarioRun(kit, r, 'final_online_0', ctx, sent).results;
   r = setFinalCheck(kit, r, 'final_online_0', true, ctx).results;
   r = setFinalCheck(kit, r, 'final_router_off', true, ctx).results;
+  r = setFinalCheck(kit, r, 'final_power_cycle', true, ctx).results;
   assert.throws(() => setFinalCheck(kit, r, 'final_local_plan', true, ctx), {
     reason: 'CHECK_NOT_PREPARED',
     message: 'Проверка не подготовлена',
@@ -213,4 +216,38 @@ test('резервный scenarioBound раскрывает группу и ко
   assert.equal(scenarioBound(kitFixture({ groups, bound: { ...bound, S2: '' } }), scenario), false);
   // Группы нет в снимке → не готов.
   assert.equal(scenarioBound(kitFixture({ groups: [], bound }), scenario), false);
+});
+
+test('перезапуск питания стенда: обязательный пункт сразу перед локальными, как «Отключение интернета»', () => {
+  const kit = kitFixture();
+  const rows = finalCheckRows(kit);
+  const power = rows.findIndex((row) => row.key === 'final_power_cycle');
+  assert.equal(rows[power - 1].key, 'final_router_off');
+  assert.equal(rows[power + 1].kind, 'local-scenario');
+  for (const row of [rows[power - 1], rows[power]]) assert.equal(row.kind, 'offline-context');
+  assert.equal(rows[power].confirm, 'Питание перезапущено, устройства включились');
+  assert.equal(rows[power].section, undefined, 'заголовок раздела один – у пункта про интернет');
+  let r = setFinalCount(kit, emptyFinalResults(), '3', ctx).results;
+  r = setFinalCheck(kit, r, 'final_count', true, ctx).results;
+  r = recordScenarioRun(kit, r, 'final_online_0', ctx, sent).results;
+  r = setFinalCheck(kit, r, 'final_online_0', true, ctx).results;
+  r = setFinalCheck(kit, r, 'final_router_off', true, ctx).results;
+  // До отметки локальная проверка недоступна.
+  assert.throws(() => setFinalCheck(kit, r, 'final_offline_1', true, ctx), {
+    reason: 'PREVIOUS_ROWS_OPEN',
+  });
+  const view = finalChecksView(kit, r, true).rows;
+  assert.equal(view.find((row) => row.key === 'final_power_cycle').allowed, true);
+  assert.equal(view.find((row) => row.key === 'final_offline_1').requirementMet, false);
+  r = setFinalCheck(kit, r, 'final_power_cycle', true, ctx).results;
+  assert.equal(
+    finalChecksView(kit, r, true).rows.find((row) => row.key === 'final_offline_1').allowed,
+    true,
+  );
+  r = setFinalCheck(kit, r, 'final_offline_1', true, ctx).results;
+  // Снятие отметки интернета снимает и перезапуск питания, и последующие проверки.
+  r = setFinalCheck(kit, r, 'final_router_off', false, ctx).results;
+  assert.equal(r.checks.final_power_cycle, undefined);
+  assert.equal(r.checks.final_offline_1, undefined);
+  assert.equal(finalReady(kit, passAll(kit)), true);
 });

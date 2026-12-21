@@ -147,12 +147,8 @@ export function createAssemblyStartMethods({
         assigneeId,
       }: StartAssemblyRequest = {} as StartAssemblyRequest,
     ) {
-      const delegated = Boolean(assigneeId && ['admin', 'rp'].includes(role as string));
-      if (
-        assigneeId !== undefined &&
-        !assigneeId &&
-        ['tech', 'rp', 'admin'].includes(role as string)
-      )
+      const delegated = Boolean(assigneeId && role === 'rp');
+      if (assigneeId !== undefined && !assigneeId && ['tech', 'rp'].includes(role as string))
         throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
       if (
         (role !== 'tech' && !delegated) ||

@@ -61,7 +61,8 @@ const registry = () => ({
   roles: { [fixture.role]: fixture.role },
   capabilities: {
     [fixture.role]: {
-      worker: fixture.role !== 'tech',
+      // Р-14: наладчика назначают РП интегратора и инженер, администратор – нет.
+      worker: !['tech', 'admin'].includes(fixture.role),
       template: false,
       commission: fixture.grant,
       apartments: fixture.apartments,
@@ -171,13 +172,17 @@ async function open(page) {
   await page.goto(origin + '/#/objects/' + site + '/apartments');
   await expect(page.getByRole('table').getByText('107', { exact: true })).toBeVisible();
 }
-test('HTTP: квартирные команды требуют и роли инженера, и разрешения реестра', async ({ page }) => {
+// Р-02, Р-137: квартиры заводят администратор (застройщик) и инженер; смешанная с застройщиком
+// запись admin + engineer – fail closed, флаг реестра для неё – нарушение контракта.
+test('HTTP: квартирные команды требуют роли администратора или инженера и разрешения реестра', async ({
+  page,
+}) => {
   let visit = 0;
   for (const roles of [['admin'], ['admin', 'engineer'], ['engineer', 'admin']]) {
     for (const apartments of [true, false]) {
       Object.assign(fixture, { role: 'admin', roles, apartments });
       await page.goto(origin + '/?visit=' + ++visit + '#/objects/' + site + '/apartments');
-      const allowed = apartments && roles.includes('engineer');
+      const allowed = apartments && roles.length === 1;
       if (apartments && !allowed)
         await expect(
           page

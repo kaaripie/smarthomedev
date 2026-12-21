@@ -163,10 +163,14 @@ test('Карточка квартиры без шаблона: предпрос�
   const row = store.read().rows.find((r) => r.id === 'a1');
   assert.equal(row.tpl, 't1');
   assert.equal(row.version, 2);
-  for (const actorId of ['admin', 'rp']) {
+  // Р-106: назначает администратор или инженер; РП интегратора – нет.
+  for (const [actorId, allowed] of [
+    ['admin', true],
+    ['rp', false],
+  ]) {
     await api.switchDemoAccount({ actorId });
     const view = await api.getRegistry({ objectId: 'o1' });
-    assert.equal(view.capabilities[actorId === 'admin' ? 'admin' : 'rp']?.template ?? false, false);
+    assert.equal(view.capabilities[actorId]?.template ?? false, allowed, actorId);
   }
 });
 
@@ -187,9 +191,13 @@ test('Редактор: «Назначить квартирам» – тольк
   assert.equal((await editor(draftId)).capabilities.assignApartments, false);
   assert.equal((await editor('t1')).capabilities.assignApartments, true);
 
-  for (const actorId of ['admin', 'rp']) {
+  // Р-106: администратор назначает и из редактора (только чтение); РП интегратора – нет.
+  for (const [actorId, allowed] of [
+    ['admin', true],
+    ['rp', false],
+  ]) {
     await api.switchDemoAccount({ actorId });
-    assert.equal((await editor('t1')).capabilities.assignApartments, false);
+    assert.equal((await editor('t1')).capabilities.assignApartments, allowed, actorId);
   }
 
   await api.switchDemoAccount({ actorId: 'engineer' });

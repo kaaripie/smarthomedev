@@ -109,11 +109,10 @@ test('all fresh seed rows that are in work, paused or ready have an owner and hi
     }
 });
 
-test('atomic start on a free apartment: self, project lead and administrator', async () => {
+test('atomic start on a free apartment: self and project lead', async () => {
   for (const [role, actorId] of [
     ['tech', 'w1'],
     ['rp', 'rp'],
-    ['admin', 'admin'],
   ]) {
     const state = fixture();
     delete state.rows.find((r) => r.id === 'a2').worker;
@@ -167,7 +166,7 @@ test('смена наладчика К5 не снимает назначение
   assert.deepEqual(row.assignmentHistory, old);
 });
 
-test('delegated start is scoped to the signed-in project lead or administrator', async () => {
+test('delegated start is scoped to the signed-in project lead (Р-137: not the administrator)', async () => {
   for (const actorId of ['engineer', 'rp', 'admin']) {
     const state = fixture();
     delete state.rows.find((r) => r.id === 'a2').worker;
@@ -178,7 +177,7 @@ test('delegated start is scoped to the signed-in project lead or administrator',
     delete command.role;
     delete command.actorId;
     const before = store.value;
-    if (actorId === 'engineer') {
+    if (actorId !== 'rp') {
       await assert.rejects(app.startAssembly(command), { code: 'FORBIDDEN' });
       assert.equal(store.value, before);
     } else {

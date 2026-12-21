@@ -37,7 +37,7 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
   page.on('request', (request) => requests.push(new URL(request.url())));
 
   // Застройщик сервис не начинает: ни «Вернуть в работу», ни «Передать в сервис».
-  await login(page, 'dev');
+  await login(page, 'admin');
   let card = await openApartment(page, '303');
   await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
   await expect(button(card, 'Передать в сервис')).toHaveCount(0);
@@ -73,22 +73,32 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
 
   const saved = await standState(page.request);
   const service = saved.services.at(-1);
-  expect([service.id, service.status, service.by]).toEqual(['SRV-104', 'Работы начаты', 'engineer']);
+  expect([service.id, service.status, service.by]).toEqual([
+    'SRV-104',
+    'Работы начаты',
+    'engineer',
+  ]);
   expect(service).not.toHaveProperty('place');
   const row = saved.rows.find((item) => item.id === 'a12');
-  expect([row.worker, row.workCase.kind, row.workCase.status]).toEqual(['w2', 'service', 'В работе']);
+  expect([row.worker, row.workCase.kind, row.workCase.status]).toEqual([
+    'w2',
+    'service',
+    'В работе',
+  ]);
   expect(row.readySnapshot).toEqual(before.rows.find((item) => item.id === 'a12').readySnapshot);
   expect(saved.rows.find((item) => item.id === 'a3')).toEqual(
     before.rows.find((item) => item.id === 'a3'),
   );
 
   // Застройщик видит статус, но действий по сервису нет.
-  await login(page, 'dev');
+  await login(page, 'admin');
   card = await openApartment(page, '303');
   const devBanner = card.getByRole('status', { name: 'Сервис', exact: true });
   await expect(devBanner).toContainText('В работе');
   await expect(devBanner.getByRole('button')).toHaveCount(0);
-  await expect(card.getByRole('button', { name: /Отозвать|Отклонить|Завершить сервис/ })).toHaveCount(0);
+  await expect(
+    card.getByRole('button', { name: /Отозвать|Отклонить|Завершить сервис/ }),
+  ).toHaveCount(0);
 
   // Данные страниц – только API ЛК этого origin (вне origin – лишь шрифты темы SDDS); демо-хранилища нет.
   const origin = new URL(page.url()).origin;
@@ -120,9 +130,9 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
 test('HTTP: роль только из сессии, CSRF, удалённые команды заявок, чужой объект скрыт', async ({
   page,
 }) => {
-  await login(page, 'dev');
+  await login(page, 'admin');
   const session = await (await page.request.get(`${API}/session`)).json();
-  expect(session).toMatchObject({ actorId: 'dev', role: 'dev' });
+  expect(session).toMatchObject({ actorId: 'admin', role: 'admin' });
   const post = (path, data, csrf = session.csrfToken) =>
     page.request.post(API + path, { data, headers: csrf ? { 'X-CSRF-Token': csrf } : {} });
   const state = await standState(page.request);
@@ -136,8 +146,8 @@ test('HTTP: роль только из сессии, CSRF, удалённые к
 
   // Без CSRF – отказ без записи.
   expect((await post('/commands/return-to-work', command, null)).status()).toBe(403);
-  // «Роль администратора» в теле не даёт застройщику вернуть К9 в работу (Р-131).
-  const forged = await post('/commands/return-to-work', { ...command, role: 'admin', actorId: 'admin' });
+  // «Роль РП интегратора» в теле не даёт администратору (застройщик) вернуть К9 в работу (Р-131, Р-137).
+  const forged = await post('/commands/return-to-work', { ...command, role: 'rp', actorId: 'rp' });
   expect([403, 409, 422]).toContain(forged.status());
   expect((await forged.json()).error.code).toMatch(/FORBIDDEN|CONFLICT|VALIDATION|BLOCKED/);
   expect((await standState(page.request)).revision).toBe(state.revision);

@@ -12,7 +12,7 @@ import type { FinalResults } from '../assembly_finish/final-checks.ts';
 export type UnknownRecord = Record<string, unknown>;
 
 /** Роль сотрудника. */
-export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'dev' | 'manager';
+export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'manager';
 
 /** Статус комплекта схемы хранения 3. */
 export type KitStatus = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K9' | 'K12' | 'K13' | 'K14';
@@ -642,6 +642,8 @@ export interface Row {
   resident?: boolean;
   shipdate?: string;
   basis?: string;
+  /** «Проверка монтажа» (Р-138): кто и когда подтвердил монтаж; в реестре – подпись ярлыка. */
+  installCheck?: { at: string; by?: string; byName?: string } | null;
   workCase?: WorkCase | null;
   bound?: Record<string, string>;
   headBindings?: Record<string, DeviceBinding>;

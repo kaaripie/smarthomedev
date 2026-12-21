@@ -6,7 +6,7 @@ export function archiveProjection(
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
 ) {
-  const external = ['dev', 'manager'].includes(session.role);
+  const external = session.role === 'manager';
   const saved = row.readySnapshot;
   const ready =
     saved?.schema === 1 && saved.rowId === row.id && saved.objectId === row.obj ? saved : null;
@@ -80,6 +80,7 @@ export function archiveRegistryRow(row: Row) {
     'resident',
     'shipdate',
     'basis',
+    'installCheck',
     'workerLabel',
     'responsible',
   ];

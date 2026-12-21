@@ -26,7 +26,7 @@ test('staff may assign before the template, clear only unstarted assignments, an
   let row = (await api.getRegistry()).rows.find((r) => r.id === 'a2');
   assert.equal(row.kitStatus, 'K1');
   assert.equal(row.worker, 'w1');
-  assert.deepEqual((await assign('release-worker', ['a1', 'a2', 'a3'], null, 'admin')).changedIds, [
+  assert.deepEqual((await assign('release-worker', ['a1', 'a2', 'a3'], null, 'rp')).changedIds, [
     'a1',
     'a2',
   ]);
@@ -238,6 +238,10 @@ test('«Решения по квартирам»: бейдж комплекта 
   assert.ok(registry.rows.length > 5);
   for (const row of registry.rows) {
     const stored = state.rows.find((item) => item.id === row.id);
-    assert.deepEqual(kitBadges(kitBadgeRow(stored, state.templates)), kitBadges(row), row.number);
+    assert.deepEqual(
+      kitBadges(kitBadgeRow(stored, state.templates, state)),
+      kitBadges(row),
+      row.number,
+    );
   }
 });

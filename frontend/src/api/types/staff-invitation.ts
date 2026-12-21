@@ -69,7 +69,7 @@ export interface InvitationView {
 interface StaffScope {
   objectId: string;
   actorId: string;
-  role: 'manager' | 'dev';
+  role: 'manager' | 'admin';
   revision: number;
 }
 

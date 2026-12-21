@@ -109,7 +109,7 @@ test('порядок проверок: право → форма → объек�
     'CONFLICT',
     (error) => assert.equal(error.reason, 'REVISION_MISMATCH'),
   );
-  for (const actorId of ['admin', 'rp', 'w1', 'dev', 'manager']) {
+  for (const actorId of ['admin', 'rp', 'w1', 'manager']) {
     await api.switchDemoAccount({ actorId });
     const own = await api.getRegistry({ objectId: 'o1' }).catch(() => registry);
     await refused(api.deleteApartment(command(own, 'a1')), 'FORBIDDEN');

@@ -206,6 +206,7 @@ test('итоговые проверки → упаковка → пломба: �
       'final_count',
       'final_online_0',
       'final_router_off',
+      'final_power_cycle',
       'final_offline_1',
       'final_restore',
       'final_engineer_x1',

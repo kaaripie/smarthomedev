@@ -4,10 +4,12 @@ import './api.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seed, can, stage, reason, applyBatch, inTab } from './domain.ts';
-test('roles: templates only engineer, workers include admin', () => {
+test('roles: templates engineer and admin, workers rp and engineer (Р-137)', () => {
   assert.equal(can('rp', 'template'), false);
   assert.equal(can('engineer', 'template'), true);
-  assert.equal(can('admin', 'worker'), true);
+  assert.equal(can('admin', 'template'), true);
+  assert.equal(can('rp', 'worker'), true);
+  assert.equal(can('admin', 'worker'), false);
   assert.equal(can('tech', 'worker'), false);
 });
 test('stage and delivery lifecycle remain separate', () => {

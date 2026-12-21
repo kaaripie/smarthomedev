@@ -196,7 +196,7 @@ export const templateOperations = Object.freeze([
       { code: 'VALIDATION', reason: 'QUERY_INVALID' },
     ],
     rules: [
-      'Чтение – по ACCESS_MATRIX.templates (admin, rp, engineer) при активном аккаунте и доступе к объекту; tech, dev, manager – FORBIDDEN.',
+      'Чтение – по ACCESS_MATRIX.templates (admin, rp, engineer) при активном аккаунте и доступе к объекту; tech, manager – FORBIDDEN.',
       'Изменяющие действия (allowedActions кроме open) – только при роли engineer; admin не наследует (allow("engineer")).',
       'Семейства – в порядке создания (первое появление в каталоге), только текущий объект; версии – по убыванию номера.',
       'appliedCount – квартиры объекта с фактическим назначением этой версии (a.tpl), а не «последней опубликованной».',
