@@ -1,4 +1,4 @@
-import { installBadgeText, installCheckTexts } from './install_check/install-check.ts';
+import { installCheckTexts } from './install_check/install-check.ts';
 import type { Row, Template, TemplateStateView } from './types/domain.ts';
 import { templateStates } from './template-versions.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
@@ -89,11 +89,11 @@ export function kitBadges(row: Row): Array<{ text: string; view: KitBadgeView; k
   const { type } = registryService(row);
   const badges: Array<{ text: string; view: KitBadgeView; key: string }> = [kit];
   if (type === 'Сервис') badges.push({ key: 'type', text: 'Сервис', view: kitViews.service });
-  // Р-138: ярлык «Проверен» с датой, временем и отметившим – после «Монтаж подтверждён».
+  // Р-138: ярлык «Проверен» – только слово; дата, время и отметивший – в шаге 6 карточки.
   if (row.installCheck?.at)
     badges.push({
       key: 'installCheck',
-      text: installBadgeText(row.installCheck),
+      text: installCheckTexts.badge,
       view: 'positive',
     });
   return badges;
@@ -201,10 +201,8 @@ export function filterRegistryRows(
         row.version && `v${row.version}`,
         state.label,
         row.workerLabel,
-        // Ярлык «Проверен» ищется по слову, без даты: номер «202» не должен совпадать с «2026».
-        ...kitBadges(row).map((badge) =>
-          badge.key === 'installCheck' ? installCheckTexts.badge : badge.text,
-        ),
+        // Ярлык «Проверен» – без даты: номер «202» не совпадает с годом отметки.
+        ...kitBadges(row).map((badge) => badge.text),
         row.deliveryLabel,
         row.service ? 'Сервис' : '',
         serviceTab ? registryService(row).label : '',

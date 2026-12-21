@@ -39,11 +39,11 @@ test('демо: 302 с отметкой, 303 отгружена без отме�
     assert.equal(workspaceMatches(dto, req, registry.session), true, actorId);
     const side = ['admin', 'manager'].includes(actorId);
     assert.equal(dto.installCheck !== null, side, actorId);
-    // Ярлык «Проверен» – у всех ролей с «Статусом комплекта».
+    // Ярлык «Проверен» – у всех ролей с «Статусом комплекта», только слово; дата и автор – в шаге 6.
     const badge = kitBadges(registry.rows.find((r) => r.id === 'a6')).find(
       (b) => b.key === 'installCheck',
     );
-    assert.match(badge.text, /^Проверен · 18\.11\.2026, 11:40 МСК · Менеджер Демо$/, actorId);
+    assert.equal(badge.text, 'Проверен', actorId);
     assert.equal(
       kitBadges(registry.rows.find((r) => r.id === 'a12')).some((b) => b.key === 'installCheck'),
       false,

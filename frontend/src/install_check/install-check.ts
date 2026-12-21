@@ -88,7 +88,7 @@ export function installCheckBlocker(
 const nameOf = (state: CabinetState, id: string) =>
   (state.people || []).find((p: Person) => p.id === id)?.name || '';
 
-/** Подпись ярлыка «Проверен» для «Статуса комплекта»: дата, время и кто отметил. */
+/** Подпись отметки в шаге «Проверка монтажа»: «Проверен · дата, время · кто отметил». */
 export function installCheckLabel(state: CabinetState, row: Row) {
   if (!validMark(row.installCheck)) return undefined;
   return { at: row.installCheck.at, byName: nameOf(state, row.installCheck.by) };
