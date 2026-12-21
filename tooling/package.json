@@ -7,8 +7,8 @@
   },
   "scripts": {
     "lint": "cd .. && tooling/node_modules/.bin/eslint --max-warnings=0 frontend/src frontend/vite.config.js tooling/eslint.config.mjs eslint.config.mjs",
-    "format:check": "cd .. && tooling/node_modules/.bin/prettier --check frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml docs/code-quality.md",
-    "format": "cd .. && tooling/node_modules/.bin/prettier --write frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml docs/code-quality.md"
+    "format:check": "cd .. && tooling/node_modules/.bin/prettier --check frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml README.md docs",
+    "format": "cd .. && tooling/node_modules/.bin/prettier --write frontend/src frontend/vite.config.js frontend/index.html frontend/package.json tooling/package.json tooling/eslint.config.mjs eslint.config.mjs .prettierrc.json .github/workflows/sdds-build.yml .github/workflows/sdds-quality.yml README.md docs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
