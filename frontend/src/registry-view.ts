@@ -1,4 +1,4 @@
-import { installBadgeText } from './install_check/install-check.ts';
+import { installBadgeText, installCheckTexts } from './install_check/install-check.ts';
 import type { Row, Template, TemplateStateView } from './types/domain.ts';
 import { templateStates } from './template-versions.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
@@ -201,7 +201,10 @@ export function filterRegistryRows(
         row.version && `v${row.version}`,
         state.label,
         row.workerLabel,
-        ...kitBadges(row).map((badge) => badge.text),
+        // Ярлык «Проверен» ищется по слову, без даты: номер «202» не должен совпадать с «2026».
+        ...kitBadges(row).map((badge) =>
+          badge.key === 'installCheck' ? installCheckTexts.badge : badge.text,
+        ),
         row.deliveryLabel,
         row.service ? 'Сервис' : '',
         serviceTab ? registryService(row).label : '',
