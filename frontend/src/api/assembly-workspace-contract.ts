@@ -168,6 +168,7 @@ const envelope = shape({
   worker: string,
   externalId: string,
   current: stageKey,
+  openStage: (v) => stageKey(v) || v === 'install',
   stages: shape(
     Object.fromEntries(
       stageKeys.map((k) => [k, shape({ complete: bool, ...access(stageAccess[k]) })]),
@@ -268,5 +269,6 @@ export function workspaceMatches(
   if (session.role === 'manager' && dto.allowedActions.length) return false;
   // Р-138: шаг «Проверка монтажа» есть только у стороны застройщика.
   if ((dto.installCheck !== null) !== ['admin', 'manager'].includes(session.role)) return false;
+  if (dto.openStage === 'install' && dto.installCheck === null) return false;
   return true;
 }

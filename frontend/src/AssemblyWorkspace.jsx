@@ -10,7 +10,7 @@ import { finishFlowAdapter } from './api/device-pairing.ts';
 import { HeadStagePanel, DeviceStagePanel } from './HeadStagePanel.jsx';
 import { CardReadOnly } from './card-readonly.jsx';
 import { InstallCheckStage } from './install_check/InstallCheckStage.jsx';
-import { installCheckTexts } from './install_check/install-check.ts';
+import { INSTALL_STAGE_KEY, installCheckTexts } from './install_check/install-check.ts';
 import './assembly-workspace.css';
 import './compact-tables.css';
 import './installer-captions.css';
@@ -18,7 +18,7 @@ import './installer-captions.css';
 const flow = finishFlowAdapterFrom(finishFlowAdapter);
 // Р-138: шаг стороны застройщика после этапов наладки; у интегратора его нет.
 const INSTALL_STAGE = Object.freeze({
-  key: 'install',
+  key: INSTALL_STAGE_KEY,
   title: installCheckTexts.title,
   description: 'Монтаж на объекте подтверждён по бумажной таблице комплекта.',
 });
@@ -99,9 +99,11 @@ export function AssemblyWorkspace({ workspace: w, apartment: listed, model: base
   const scope = JSON.stringify([w.objectId, w.rowId, actorId, role, w.source, current]);
   const prior = remembered.get(scope);
   const stageList = w.installCheck ? [...assemblyStages, INSTALL_STAGE] : assemblyStages;
-  const [picked, setSelected] = useState(prior?.selected || current);
-  // Шаг «Проверка монтажа» может исчезнуть (сменилась роль) – тогда текущий этап.
-  const selected = stageList.some((s) => s.key === picked) ? picked : current;
+  // Начальный шаг – авто-выбор из DTO (openStage); выбор пользователя помнится до ремоунта.
+  const opened = stageList.some((s) => s.key === w.openStage) ? w.openStage : current;
+  const [picked, setSelected] = useState(prior?.selected || opened);
+  // Шаг «Проверка монтажа» может исчезнуть (сменилась роль) – тогда авто-выбор.
+  const selected = stageList.some((s) => s.key === picked) ? picked : opened;
   const [code, setCode] = useState(prior?.code || '');
   const [channel, setChannel] = useState(prior?.channel || '');
   useEffect(() => {
@@ -109,7 +111,7 @@ export function AssemblyWorkspace({ workspace: w, apartment: listed, model: base
     remembered.set(scope, { selected, code, channel });
     if (remembered.size > 32) remembered.delete(remembered.keys().next().value);
   }, [scope, selected, code, channel]);
-  const install = selected === 'install' && Boolean(w.installCheck);
+  const install = selected === INSTALL_STAGE_KEY && Boolean(w.installCheck);
   const index = stageList.findIndex((s) => s.key === selected),
     stage = stageList[index];
   // Р-131: в сервисе отгруженного комплекта упаковка не повторяется – пломба и фото прежние;
@@ -119,7 +121,7 @@ export function AssemblyWorkspace({ workspace: w, apartment: listed, model: base
     apartment.workCase?.kind === 'service' &&
     apartment.workCase.status === 'В работе';
   const confirmed = stageList.map((s) =>
-    s.key === 'install' ? w.installCheck.checked : stages[s.key].complete,
+    s.key === INSTALL_STAGE_KEY ? w.installCheck.checked : stages[s.key].complete,
   );
   const groups = new Map();
   for (const node of nodes) {

@@ -140,3 +140,22 @@ test('приглашение жителю – только после отмет
     null,
   );
 });
+
+test('авто-выбор шага: отгруженный комплект у admin и manager – «Проверка монтажа», у интегратора – прежний', async () => {
+  const { api } = demo();
+  for (const actorId of ['admin', 'manager', 'rp', 'engineer', 'w2']) {
+    const registry = await as(api, actorId);
+    for (const rowId of ['a6', 'a12']) {
+      const req = { objectId: 'o1', rowId };
+      const dto = await api.getApartmentWorkspace(req);
+      assert.equal(workspaceMatches(dto, req, registry.session), true, `${actorId} ${rowId}`);
+      const side = ['admin', 'manager'].includes(actorId);
+      assert.equal(dto.openStage, side ? 'install' : dto.current, `${actorId} ${rowId}`);
+      if (!side) assert.equal(dto.current, 'packing', `${actorId} ${rowId}`);
+    }
+  }
+  // У жителя (401) – активный этап и у застройщика.
+  await as(api, 'admin');
+  const resident = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a7' });
+  assert.equal(resident.openStage, resident.current);
+});

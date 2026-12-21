@@ -126,3 +126,31 @@ test('квартира 303: отметка до «Взять себе» – по
   await invite.click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+// Р-138, авто-выбор шага: отгруженный комплект («У застройщика») у admin и manager открывается
+// на шаге 6 – с отметкой (302) и без (303), в том числе после перезагрузки; у РП интегратора –
+// прежний этап «Упаковка».
+for (const [actorId, expected] of [
+  ['admin', 'Проверка монтажа'],
+  ['manager', 'Проверка монтажа'],
+  ['rp', 'Упаковка'],
+]) {
+  test(`${actorId}: отгруженные 302 и 303 после перезагрузки открыты на «${expected}»`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await selectDemoActor(page, actorId);
+    for (const rowId of ['a6', 'a12']) {
+      await page.goto(`/#/objects/o1/apartments/${rowId}`);
+      await page.reload();
+      const selected = card(page)
+        .getByRole('tablist', { name: 'Этапы наладки' })
+        .getByRole('tab', { selected: true });
+      await expect(selected).toHaveCount(1);
+      await expect(selected).toContainText(expected);
+      await expect(card(page).getByRole('tabpanel')).toHaveAccessibleName(expected);
+      if (actorId === 'rp') await expect(installTab(page)).toHaveCount(0);
+      await shot(page, `${actorId}-${rowId}-reload`);
+    }
+  });
+}
