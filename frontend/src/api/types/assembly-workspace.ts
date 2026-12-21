@@ -174,6 +174,8 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   worker: string;
   externalId: string;
   current: WorkspaceStageKey;
+  /** Шаг, открытый при открытии карточки: активный этап или 'install' (Р-138). */
+  openStage: WorkspaceStageKey | 'install';
   stages: { [K in WorkspaceStageKey]: WorkspaceStage<K> };
   positions: WorkspacePosition[];
   /** Р-130: показать «Вернуть в работу» (К5 до отгрузки, rp/engineer интегратора). */

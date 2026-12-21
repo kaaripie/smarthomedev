@@ -88,7 +88,7 @@ export function installCheckBlocker(
 const nameOf = (state: CabinetState, id: string) =>
   (state.people || []).find((p: Person) => p.id === id)?.name || '';
 
-/** Подпись ярлыка «Проверен» для «Статуса комплекта»: дата, время и кто отметил. */
+/** Подпись отметки в шаге «Проверка монтажа»: «Проверен · дата, время · кто отметил». */
 export function installCheckLabel(state: CabinetState, row: Row) {
   if (!validMark(row.installCheck)) return undefined;
   return { at: row.installCheck.at, byName: nameOf(state, row.installCheck.by) };
@@ -98,6 +98,17 @@ export const installBadgeText = (mark: { at?: string; byName?: string }) =>
   [installCheckTexts.badge, formatCompactDate(mark.at), mark.byName].filter(Boolean).join(' · ');
 
 /** Шаг карточки: только стороне застройщика (admin, manager); интегратору – null. */
+/** Ключ шага «Проверка монтажа» в карточке (после этапов наладки WORKSPACE_STAGE_KEYS). */
+export const INSTALL_STAGE_KEY = 'install';
+
+/**
+ * Р-138, авто-выбор шага: у администратора и менеджера карточка отгруженного комплекта
+ * («У застройщика», снимок только для чтения) открывается на «Проверке монтажа» – с отметкой
+ * и без. У жителя, в сервисе и у ролей интегратора – активный этап, как раньше.
+ */
+export const installCheckOpensCard = (row: Row, role: unknown, frozen: boolean) =>
+  canMarkInstall(role) && frozen && Boolean(row.shipped) && !row.resident;
+
 export function installCheckView(
   state: CabinetState,
   row: Row,

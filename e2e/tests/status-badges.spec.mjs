@@ -51,7 +51,7 @@ const GROUPS = {
   'Не отгружен': 'default',
   'У застройщика': 'info',
   'У жителя': 'positive',
-  // Р-138: ярлык «Проверен · дата · отметивший» – зелёный.
+  // Р-138: ярлык «Проверен» – зелёный, без даты и автора.
   Проверен: 'positive',
 };
 const BACKGROUND = {
@@ -111,10 +111,9 @@ test('Реестр: все бейджи статусов в строке одн�
     for (const badges of rows) {
       expect(new Set(badges.map((badge) => badge.height))).toEqual(new Set([24]));
       for (const badge of badges) {
-        const key = badge.text.split(' · ')[0];
-        seen.add(key);
-        expect(badge.view, badge.text).toBe(GROUPS[key]);
-        expect(badge.painted, badge.text).toBe(GROUPS[key]);
+        seen.add(badge.text);
+        expect(badge.view, badge.text).toBe(GROUPS[badge.text]);
+        expect(badge.painted, badge.text).toBe(GROUPS[badge.text]);
       }
     }
   };

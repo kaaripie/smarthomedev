@@ -1,4 +1,8 @@
-import { installCheckView } from '../install_check/install-check.ts';
+import {
+  INSTALL_STAGE_KEY,
+  installCheckOpensCard,
+  installCheckView,
+} from '../install_check/install-check.ts';
 import type { CabinetState, Position, Row, Session, Template } from '../types/domain.ts';
 import type {
   ApartmentWorkspace,
@@ -104,7 +108,18 @@ export function assemblyWorkspace(
   )
     readOnlyControls(state, view, dto, view.worker || session.actorId);
   dto.card = workspaceCard(state, row, view, dto);
+  // Авто-выбор шага при открытии карточки: обычно активный этап; у застройщика отгруженный
+  // комплект (снимок, «У застройщика») открывается на «Проверке монтажа» (Р-138).
+  dto.openStage = installCheckOpensCard(row, session.role, frozenCard(state, row))
+    ? INSTALL_STAGE_KEY
+    : dto.current;
   return dto;
+}
+
+/** Карточка – снимок только для чтения: у жителя или упакована/отгружена вне сервиса. */
+function frozenCard(state: CabinetState, row: Row) {
+  const service = Boolean(serviceAssemblyContext(state, row, row.worker));
+  return Boolean(row.resident || (!service && (row.sealed || row.shipped)));
 }
 
 /**
@@ -200,7 +215,7 @@ function buildWorkspace(
   const person = state.people.find((p) => p.id === actorId);
   const archive = archiveProjection(state, row, session);
   const service = Boolean(serviceAssemblyContext(state, row, row.worker));
-  const frozen = row.resident || (!service && (row.sealed || row.shipped));
+  const frozen = frozenCard(state, row);
   const saved = archive.ready;
   const template = configuration(row, state.templates);
   const byStage = stages();
@@ -224,6 +239,7 @@ function buildWorkspace(
         ? String(row.externalId || '')
         : '',
     current: 'preparation',
+    openStage: 'preparation',
     stages: byStage,
     ...access,
     positions: [],

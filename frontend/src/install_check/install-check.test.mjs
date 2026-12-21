@@ -39,11 +39,11 @@ test('демо: 302 с отметкой, 303 отгружена без отме�
     assert.equal(workspaceMatches(dto, req, registry.session), true, actorId);
     const side = ['admin', 'manager'].includes(actorId);
     assert.equal(dto.installCheck !== null, side, actorId);
-    // Ярлык «Проверен» – у всех ролей с «Статусом комплекта».
+    // Ярлык «Проверен» – у всех ролей с «Статусом комплекта», только слово; дата и автор – в шаге 6.
     const badge = kitBadges(registry.rows.find((r) => r.id === 'a6')).find(
       (b) => b.key === 'installCheck',
     );
-    assert.match(badge.text, /^Проверен · 18\.11\.2026, 11:40 МСК · Менеджер Демо$/, actorId);
+    assert.equal(badge.text, 'Проверен', actorId);
     assert.equal(
       kitBadges(registry.rows.find((r) => r.id === 'a12')).some((b) => b.key === 'installCheck'),
       false,
@@ -139,4 +139,23 @@ test('приглашение жителю – только после отмет
     inviteBlocker({ ...row, installCheck: { at: '2026-12-18T12:00:00Z', by: 'm1' } }, ctx),
     null,
   );
+});
+
+test('авто-выбор шага: отгруженный комплект у admin и manager – «Проверка монтажа», у интегратора – прежний', async () => {
+  const { api } = demo();
+  for (const actorId of ['admin', 'manager', 'rp', 'engineer', 'w2']) {
+    const registry = await as(api, actorId);
+    for (const rowId of ['a6', 'a12']) {
+      const req = { objectId: 'o1', rowId };
+      const dto = await api.getApartmentWorkspace(req);
+      assert.equal(workspaceMatches(dto, req, registry.session), true, `${actorId} ${rowId}`);
+      const side = ['admin', 'manager'].includes(actorId);
+      assert.equal(dto.openStage, side ? 'install' : dto.current, `${actorId} ${rowId}`);
+      if (!side) assert.equal(dto.current, 'packing', `${actorId} ${rowId}`);
+    }
+  }
+  // У жителя (401) – активный этап и у застройщика.
+  await as(api, 'admin');
+  const resident = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a7' });
+  assert.equal(resident.openStage, resident.current);
 });
