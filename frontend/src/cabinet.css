@@ -36,7 +36,7 @@
   background: var(--inverse-text-info);
 }
 .cab-demo .role {
-  width: 264px;
+  width: 400px;
   flex: none;
   color: var(--text-primary);
 }
@@ -143,8 +143,18 @@
   .cab-demo-inner {
     justify-content: space-between;
   }
+  /* Переключатель сжимается до доступной ширины строки: на 375px – без горизонтального скролла. */
   .cab-demo .role {
-    width: min(62vw, 264px);
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: 264px;
+  }
+  .cab-demo-inner {
+    gap: 8px;
+  }
+  .cab-demo .demo-menu button {
+    padding-inline: 12px;
   }
   .cab-demo-inner:has(.cab-tech-picker) {
     display: grid;

@@ -264,9 +264,10 @@ for (const width of [1440, 768, 390])
       .click();
     const drawer = await settledDrawer(page);
     await expect(drawer.getByRole('heading', { name: 'Квартира 401', exact: true })).toBeVisible();
-    await expect(
-      drawer.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab'),
-    ).toHaveCount(5);
+    // Р-138: у менеджера к пяти этапам добавляется шаг «Проверка монтажа».
+    const stages = drawer.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab');
+    await expect(stages).toHaveCount(6);
+    await expect(stages.last()).toHaveText(/Проверка монтажа/);
     await expect(drawer.getByRole('button', { name: 'Начать работу', exact: true })).toHaveCount(0);
     await picture(page, 'manager-' + width);
   });
