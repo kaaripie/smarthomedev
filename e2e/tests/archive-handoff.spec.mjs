@@ -39,6 +39,8 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     'aria-selected',
     'true',
   );
+  const position = card.locator('.installer-position');
+  await expect(position).toContainText('Проверка левая клавиша');
   const channels = card.getByRole('group', { name: 'Каналы устройства', exact: true });
   await channels.getByRole('button', { name: 'Канал 2', exact: true }).click();
   await expect(channels.getByRole('button', { name: 'Канал 2', exact: true })).toHaveAttribute(
@@ -49,7 +51,8 @@ test('developer registry → received apartment → frozen channels, PDF, histor
     'aria-pressed',
     'false',
   );
-  await expect(card).toContainText('Подсветка ниши · Гостиная');
+  await expect(position).toContainText('Проверка правая клавиша');
+  await expect(position).not.toContainText('Проверка левая клавиша');
   await stages.getByRole('tab', { name: 'Упаковка', exact: true }).click();
   const file = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Скачать документацию' }).click();

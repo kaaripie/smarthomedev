@@ -75,8 +75,18 @@ for (const [role, id, foreign] of [
         await expect(
           card.getByRole('complementary', { name: 'Комнаты и устройства' }),
         ).toBeVisible();
-        await expect(card.locator('.installer-position')).toContainText('S/N:');
-        await expect(card.locator('.installer-position')).toContainText('MAC:');
+        const position = card.locator('.installer-position');
+        await expect(position).toContainText(id === 'a4' ? 'S1 · Люстра' : 'S1 · Верхний свет');
+        await expect(position).toContainText('1. Подключение физического устройства');
+        await expect(position).toContainText('2. Применение настроек');
+        // S/N показывается в блоке подключения только для назначенного экземпляра.
+        if (id === 'a2') {
+          await expect(position).toContainText('Не назначен');
+          await expect(position).not.toContainText('S/N:');
+        } else {
+          const serial = { a3: 'LAB-201-002', a4: 'LAB-202-004', a7: 'LAB-401-002' }[id];
+          await expect(position).toContainText('S/N: ' + serial);
+        }
       }
       if (foreign) {
         // Карточка целиком: рабочие кнопки чужой роли не скрыты, а недоступны.
