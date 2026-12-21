@@ -33,21 +33,21 @@
 ## Карточка наладки и журнал
 
 - **Чтение:** `POST /apartments/workspace` возвращает общие этапы, `allowedActions` и `blockers` для сессии, объекта и квартиры. Карточка всегда полная (Р-05): `AssemblyWorkspace` строит одни и те же панели этапов для любого `source`; различие – только в источнике данных и в отсутствии действий. Карточку редактируют, если сервер разрешил хотя бы одно действие наладки; иначе кнопки не выводятся, отметки шагов с ФИО и временем по Москве остаются. `source: 'missing'` – та же карточка по текущей строке с уведомлением SDDS «Снимок готовности не сохранён».
-- **Данные карточки:** поле `card: { row, people }` – шаги наладки (поля [`CARD_FIELDS`](../frontend/src/archive/ready-record.ts): привязки, сверка, маркировка, проверки, настройки, итоговые проверки, упаковка, история этапов) и `{id, name}` исполнителей отметок. Для `source: 'snapshot'` (К5, К9, К14) `row` берётся из `readySnapshot.card`, записанного при упаковке в той же транзакции, что и пломба; для `live` – из текущей строки. Сервис К12/К13 (Р-131) – `live`: упаковка не повторяется, этап «Упаковка» показывает прежние отметки, фото и пломбу из `readySnapshot.card.packing` только для чтения. Ссылки на бинарь фото (`ref`) есть только у фото из `photos` по контракту фото (dev и manager – без ссылок). Видимость данных шагов одна для всех ролей (Р-05): dev и manager видят в `card.row` те же Device ID, S/N, статусы шагов, исполнителей и время, что и интегратор; отличие только в отсутствии действий и в ссылках на бинарь фото. Поля `checks`, `packing`, `events`, `history`, `responsible` упрощённого вида снимка удалены. `headControls`, `deviceControls`, `finishControls` считаются от имени наладчика карточки для любой роли и источника, в том числе для dev и manager. При отсутствии шаблона или состава показываются лишь шапка и сообщение об отсутствии состава, без этапов.
+- **Данные карточки:** поле `card: { row, people }` – шаги наладки (поля [`CARD_FIELDS`](../frontend/src/archive/ready-record.ts): привязки, сверка, маркировка, проверки, настройки, итоговые проверки, упаковка, история этапов) и `{id, name}` исполнителей отметок. Для `source: 'snapshot'` (К5, К9, К14) `row` берётся из `readySnapshot.card`, записанного при упаковке в той же транзакции, что и пломба; для `live` – из текущей строки. Сервис К12/К13 (Р-131) – `live`: упаковка не повторяется, этап «Упаковка» показывает прежние отметки, фото и пломбу из `readySnapshot.card.packing` только для чтения. Ссылки на бинарь фото (`ref`) есть только у фото из `photos` по контракту фото (manager – без ссылок). Видимость данных шагов одна для всех ролей (Р-05): dev и manager видят в `card.row` те же Device ID, S/N, статусы шагов, исполнителей и время, что и интегратор; отличие только в отсутствии действий и в ссылках на бинарь фото. Поля `checks`, `packing`, `events`, `history`, `responsible` упрощённого вида снимка удалены. `headControls`, `deviceControls`, `finishControls` считаются от имени наладчика карточки для любой роли и источника, в том числе для dev и manager. При отсутствии шаблона или состава показываются лишь шапка и сообщение об отсутствии состава, без этапов.
 - **Пауза сборки:** `POST /commands/change-work-session` с `action: 'pause'` требует `pauseReason` из справочника `pauseReasons` (`returns/episode.ts`: «Нет оборудования», «Неисправность», «Решение инженера», «Прочее» – как у сервиса, Р-52); иное значение – `VALIDATION` «Выберите причину паузы». Пауза сборки остаётся `K4` без срока: автоматического перехода, поля `longPauseAt` и фильтра `kitKey=longPause` нет (Р-129). Начатый сервис не входит в ограничение одной активной квартиры наладчика.
 - **Блокировка продолжения:** DTO рабочего пространства квартиры несёт `resumeBlocker: { code, message, resolver: { roles, label, action } } | null`. Сервер считает её от имени назначенного наладчика для любой роли во всех живых контекстах: пауза обычной сборки (в том числе возвращённой в работу, Р-130) и пауза сервиса; `null` — продолжать можно или открыт архив/снимок. `message` равен строковой причине отказа `change-work-session`, `resolver.label` — подпись «Снимает: …», `action` — переход карточки (`assignWorker`, `openApartment {rowId, number}`) или `null`. Текстовое поле строки `problem` больше не блокирует ни одно правило и не входит в DTO: причины внимания строятся из провалов этапов (`workflow.failures`, `deviceFailures`, `finalChecks.results.failures`). [Конструкторы блокировок](../frontend/src/api/session-blockers.ts).
 
 | `code` | Когда | Снимает (`resolver`) |
 | ---------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
-| `REASSIGNMENT_REQUIRED` | строка требует переназначения | admin, rp · `assignWorker` |
-| `NOT_ASSIGNEE` | команду шлёт не назначенный наладчик или наладчика нет | admin, rp |
+| `REASSIGNMENT_REQUIRED` | строка требует переназначения | rp, engineer · `assignWorker` |
+| `NOT_ASSIGNEE` | команду шлёт не назначенный наладчик или наладчика нет | rp, engineer |
 | `SERVICE_CONTEXT` | назначение сервиса расходится с наладчиком строки | назначенный наладчик сервиса |
-| `KIT_FINISHED` | комплект опломбирован, отгружен или у жителя | admin, rp, engineer: «Вернуть в работу» у К5 (Р-130) |
+| `KIT_FINISHED` | комплект опломбирован, отгружен или у жителя | rp, engineer: «Вернуть в работу» у К5 (Р-130) |
 | `NO_PUBLISHED_TEMPLATE` | нет опубликованной конфигурации | engineer |
 | `OTHER_ACTIVE_APARTMENT` | у наладчика другая активная квартира – сборка или сервис в работе (Р-19); `message` содержит её номер | наладчик · `openApartment {rowId,number}` |
 | `SAFE_POINT` | идёт поиск, проверка или операция УД — пауза только в безопасной точке | наладчик: дождаться завершения |
 | `WORK_PAUSED` | квартира или сервис на паузе (только `position.replace`) | наладчик: продолжить работу |
-| `SHIPPED_NO_SERVICE` | комплект отгружен, начатого сервиса нет (только `position.replace`) | admin, rp, engineer: «Вернуть в работу» (Р-131) |
+| `SHIPPED_NO_SERVICE` | комплект отгружен, начатого сервиса нет (только `position.replace`) | rp, engineer: «Вернуть в работу» (Р-131) |
 | `HEAD_HAS_DEPENDENTS` | к головному привязаны подчинённые (только `position.replace`, Р-132); `message` «Сначала отвяжите подчинённые устройства» | наладчик: «Заменить устройство» у подчинённых |
 | `RESIDENT` | комплект у жителя (только `position.replace`) | не снимается |
 | `REPLACE_UNAVAILABLE` | этап или состояние позиции не позволяют замену (только `position.replace`) | наладчик: перейти к нужному этапу |
@@ -58,7 +58,7 @@
 - **Основание работ:** DTO рабочего пространства несёт `workBasis: [{ kind: 'change', id, title, reason, author, at }]` — активная работа по изменению; карточка показывает его над этапами, работа по изменению не повторяет основание строкой «Обоснование». Доработки и её основания нет (Р-130): причина «Вернуть в работу» – запись `return-to-work` журнала квартиры. Сервис — один блок со статусом и кнопками; номер, наладчик и кто передал в карточке не повторяются.
 - **Уведомление о возврате:** DTO рабочего пространства несёт `returnNotice: { kind: 'assembly' | 'service', reason, stage } | null` — только назначенному наладчику (роль `tech`, `actorId` = наладчик строки). Источник — последняя запись `return-to-work` журнала квартиры; поле есть, пока квартира в работе, не у жителя и не пройден этап, с которого вернули (у сборки — до пломбы). Карточка показывает компактное SDDS-уведомление «Возврат в работу: <причина>» или «Сервис: <описание работ>» (Р-130, Р-131).
 - **Назначение из карточки (Р-134):** действие квартиры `assignWorker` – в `allowedActions`, если у роли есть `capabilities.worker` и предпросмотр назначения допускает квартиру; иначе в `blockers.assignWorker` – та же причина, что в предпросмотре (`assignmentReason`). Без права – ни того, ни другого. Действие относится к шапке квартиры и не делает карточку наладки редактируемой; само назначение – `previewAssignment` → `assign` реестра.
-- **Передача жителю:** `handoff: { receivedAt, responsible } | null` – факты передачи для шапки квартиры, вне карточки наладки; не null только у переданного жителю комплекта (К14). `receivedAt` – время приёма жителем из квитанции (`null`, если не записано); `responsible` – ФИО ответственного застройщика из квитанции, только для dev и manager, для остальных ролей – пустая строка.
+- **Передача жителю:** `handoff: { receivedAt, responsible } | null` – факты передачи для шапки квартиры, вне карточки наладки; не null только у переданного жителю комплекта (К14). `receivedAt` – время приёма жителем из квитанции (`null`, если не записано); `responsible` – ФИО ответственного застройщика из квитанции, только для admin и manager, для остальных ролей – пустая строка.
 - **Бейджи комплекта:** реестр и шапка карточки строят бейджи одной функцией [`kitBadges`](../frontend/src/registry-view.ts): этап комплекта; у сервиса – этап комплекта + «Сервис». Бейджей доработки нет (Р-130), поле `reworkState` удалено. Цвета — одна таблица `kitViews` (реестр, карточка, отгрузки, «Работы», диалоги): зелёный (positive) — только «Собран» и «У жителя»; серый (default) — «Не готов к сборке», «Не начат», «Не отгружен»; синий (info, токены `--text-info`/`--surface-transparent-info`, в теме SDDS Serv accent зелёный) — «В работе», «У застройщика»; оранжевый (warning) — «Приостановлен», «Сервис» (Р-112). Все бейджи статусов — размер основного бейджа таблиц (SDDS m, 24 px). `author` и `at` всегда заполнены (имя, справочник сотрудников или роль). Назначить работу по изменению (`reason`) без непустого основания нельзя (`VALIDATION`); если основание пустое в данных, начать, отчитаться и завершить нельзя (`BLOCKED`, `WORK_REASON_REQUIRED`).
 - **Полная карточка:** живая карточка интегратора всегда содержит все пять этапов и поля позиций (`headControls`, `deviceControls`, `finishControls`) — от имени назначенного наладчика; без права записи `allowedActions` пусты, карточка только для чтения с причиной. Контекст (сервис, изменение) добавляет свой блок и меняет доступность, но не урезает карточку.
 - **Замена:** команды возврата головного или конечного прибора разрешает сервер только назначенному исполнителю в активной сборке (в том числе возвращённой в работу) или сервисе. Замена возвращает экземпляр и снимает затронутые подтверждения; отдельной команды поломки нет.
@@ -71,36 +71,36 @@
 | Операция UI | HTTP относительно базы | Вход | Результат | Проверка доступа |
 | -------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `getApartmentArchive` | `POST /archive/apartment` | `objectId, rowId` | архивная проекция стороны | Доступ к объекту и строке |
-| `getApartmentWorkspace` | `POST /apartments/workspace` | `objectId, rowId` | stages, current, positions, card, allowedActions, blockers, source, revision | Доступ к объекту и строке; dev, manager: отгруженные |
-| `getWorkArchive` | `POST /archive/work` | `objectId, rowId` | objectId, rowId, actorId, role, records | admin, rp, engineer, dev (dev: сервис отгруженных) |
-| `getWorkspace` | `POST /queries/workspace` | `objectId, page` | account, role, objects, selectedObjectId, capabilities, sections, revision и сведения навигации | admin, rp, engineer, tech, dev, manager |
-| `listObjectTeam` | `POST /queries/object-team` | `objectId, q, filterRole` | objectName, summary, actions, manageableRoles, roleFilterOptions, items | admin, rp, engineer, dev |
-| `getAccountRoles` | `POST /queries/account-roles` | `objectId, personId` | person, objects | admin, rp, engineer, dev |
-| `getObjectInfo` | `POST /queries/object-info` | `objectId` | object, editable, lifecycle (Р-04, Р-128) | admin, rp, engineer, tech, dev, manager |
-| `getProfile` | `POST /queries/profile` | `objectId` | account, actions, clientContact, integration | admin, rp, engineer, tech, dev, manager |
-| `revokeObjectAccess` | `POST /commands/revoke-object-access` | `objectId, personId, expectedRevision` | changedIds, pendingApartmentIds, revision | admin, rp, dev |
+| `getApartmentWorkspace` | `POST /apartments/workspace` | `objectId, rowId` | stages, current, positions, card, allowedActions, blockers, source, revision | Доступ к объекту и строке; manager: отгруженные; `installCheck` (Р-138) – `{checked, at, by, allowed, reason}` у admin и manager, у интегратора `null` |
+| `getWorkArchive` | `POST /archive/work` | `objectId, rowId` | objectId, rowId, actorId, role, records | admin (чтение), rp, engineer |
+| `getWorkspace` | `POST /queries/workspace` | `objectId, page` | account, role, objects, selectedObjectId, capabilities, sections, revision и сведения навигации | admin, rp, engineer, tech, manager |
+| `listObjectTeam` | `POST /queries/object-team` | `objectId, q, filterRole` | objectName, summary, actions, manageableRoles, roleFilterOptions, items | admin, rp, engineer |
+| `getAccountRoles` | `POST /queries/account-roles` | `objectId, personId` | person, objects | admin, rp, engineer |
+| `getObjectInfo` | `POST /queries/object-info` | `objectId` | object, editable, lifecycle (Р-04, Р-128) | admin, rp, engineer, tech, manager |
+| `getProfile` | `POST /queries/profile` | `objectId` | account, actions, clientContact, integration | admin, rp, engineer, tech, manager |
+| `revokeObjectAccess` | `POST /commands/revoke-object-access` | `objectId, personId, expectedRevision` | changedIds, pendingApartmentIds, revision | admin, rp |
 | `updateObjectInfo` | `POST /commands/update-object-info` | `objectId, name, address, customer, expectedRevision` | object, revision | admin |
 | `deleteObject` | `POST /commands/delete-object` | `objectId, expectedRevision` | objectId, deleted, apartments, message, revision | admin |
 | `archiveObject` | `POST /commands/archive-object` | `objectId, expectedRevision` | object (archived: true), message, revision | admin |
 | `restoreObject` | `POST /commands/restore-object` | `objectId, expectedRevision` | object (archived снят), message, revision | admin |
-| `updateOrganizationContact` | `POST /commands/update-organization-contact` | `objectId, phone, email, hours, expectedRevision` | residentContact, revision | dev |
+| `updateOrganizationContact` | `POST /commands/update-organization-contact` | `objectId, phone, email, hours, expectedRevision` | residentContact, revision | admin |
 | `updateClientContact` | `POST /commands/update-client-contact` | `name, phone, email, hours, expectedRevision` | clientContact, revision | manager |
 | `reserveObjectId` | `POST /commands/reserve-object-id` | `expectedRevision` | objectId, integrator, revision | admin |
 | `createObject` | `POST /commands/create-object` | `objectId, type, name, address, customer, expectedRevision` | object, page, revision | admin |
-| `listEmployees` | `POST /queries/employees` | `objectId, q, filterRole, state` | title, subtitle, actions, roleFilterOptions, stateOptions, objectOptions, items | admin, rp, dev |
-| `getEmployeeForm` | `POST /queries/employee-form` | `objectId, personId` | mode, stamp, givenName, surname, email, roleOptions | admin, rp, dev; mode=edit: admin (Р-118) |
-| `getEmployeeAccess` | `POST /queries/employee-access` | `objectId, personId` | isAdmin, signature, roleOptions, objectOptions | admin |
-| `getTeamDraft` | `POST /queries/team-draft` | `objectId` | title, items, roleFilterOptions, participationOptions | admin, rp, dev |
-| `previewTeamChanges` | `POST /queries/team-changes-preview` | `objectId, changes` | rows, activeWork | admin, rp, dev |
-| `createEmployee` | `POST /commands/create-employee` | `objectId, givenName, surname, email, accountRoles, expectedRevision` | employee, signature, revision | admin, rp, dev (Р-118) |
-| `updateEmployee` | `POST /commands/update-employee` | поля `createEmployee` + `personId, stamp` | employee, pendingApartmentIds, revision | admin |
-| `updateEmployeeAccess` | `POST /commands/update-employee-access` | `objectId, personId, signature, accountRoles, accessObjectIds, expectedRevision` | employee, pendingApartmentIds, revision | admin |
-| `deactivateEmployee` | `POST /commands/deactivate-employee` | `objectId, personId, expectedRevision` | employee, pendingApartmentIds, revision | admin |
-| `restoreEmployee` | `POST /commands/restore-employee` | `objectId, personId, accessObjectIds, expectedRevision` | employee, revision | admin |
-| `grantObjectAccess` | `POST /commands/grant-object-access` | `objectId, personIds, accessObjectIds, expectedRevision` | changedIds, revision | admin, rp, dev |
-| `applyTeamChanges` | `POST /commands/apply-team-changes` | `objectId, changes` (без `expectedRevision`) | changedIds, pendingApartmentIds, revision | admin, rp, dev |
+| `listEmployees` | `POST /queries/employees` | `objectId, q, filterRole, state` | title, subtitle, actions, roleFilterOptions, stateOptions, objectOptions, items | admin (admin, manager, rp), rp (интегратор) |
+| `getEmployeeForm` | `POST /queries/employee-form` | `objectId, personId` | mode, stamp, givenName, surname, email, roleOptions | admin, rp; mode=edit – тот, кто заводит роль (Р-118) |
+| `getEmployeeAccess` | `POST /queries/employee-access` | `objectId, personId` | isAdmin, signature, roleOptions, objectOptions | admin (manager, rp), rp (интегратор, кроме себя) |
+| `getTeamDraft` | `POST /queries/team-draft` | `objectId` | title, items, roleFilterOptions, participationOptions | admin (manager, rp), rp (интегратор) |
+| `previewTeamChanges` | `POST /queries/team-changes-preview` | `objectId, changes` | rows, activeWork | admin, rp |
+| `createEmployee` | `POST /commands/create-employee` | `objectId, givenName, surname, email, accountRoles, expectedRevision` | employee, signature, revision | admin – manager, rp; rp – rp, engineer, tech (Р-118) |
+| `updateEmployee` | `POST /commands/update-employee` | поля `createEmployee` + `personId, stamp` | employee, pendingApartmentIds, revision | admin (manager, rp), rp (интегратор) |
+| `updateEmployeeAccess` | `POST /commands/update-employee-access` | `objectId, personId, signature, accountRoles, accessObjectIds, expectedRevision` | employee, pendingApartmentIds, revision | admin (manager, rp), rp (интегратор) |
+| `deactivateEmployee` | `POST /commands/deactivate-employee` | `objectId, personId, expectedRevision` | employee, pendingApartmentIds, revision | admin (manager, rp), rp (интегратор) |
+| `restoreEmployee` | `POST /commands/restore-employee` | `objectId, personId, accessObjectIds, expectedRevision` | employee, revision | admin (manager, rp), rp (интегратор) |
+| `grantObjectAccess` | `POST /commands/grant-object-access` | `objectId, personIds, accessObjectIds, expectedRevision` | changedIds, revision | admin, rp |
+| `applyTeamChanges` | `POST /commands/apply-team-changes` | `objectId, changes` (без `expectedRevision`) | changedIds, pendingApartmentIds, revision | admin, rp |
 | `listShipmentCandidates` | `POST /shipments/candidates` | `objectId` | revision, items, total | rp (Р-77) |
-| `listShipments` | `POST /shipments/history` | `objectId` | revision, items | admin, rp, dev |
+| `listShipments` | `POST /shipments/history` | `objectId` | revision, items | admin (чтение), rp |
 | `checkShipment` | `POST /previews/shipment` | `objectId, apartmentIds` | отбор строк и причины отказа | rp (Р-77) |
 | `createShipment` | `POST /commands/create-shipment` | `objectId, apartmentIds, agreedApartmentIds, date, basis, idempotencyKey` | запись передачи, revision | rp (Р-77) |
 | `getApartmentService` | `POST /service-requests/apartment` | `objectId, apartmentId` | open, history, действия/блокировки, идентичность | Доступ к объекту и строке |
@@ -136,32 +136,33 @@
 | `reserveTemplatePositionCode` | `POST /commands/reserve-template-position-code` | `objectId, templateId, typeKey` | резерв кода | engineer |
 | `openTemplateEditor` | `POST /commands/open-template-editor` | `objectId, templateId, renew` | TemplateEditorView с `lock` | admin, rp, engineer; блокировку берёт только engineer |
 | `saveTemplateDraft` | `POST /commands/save-template-draft` | `objectId, templateId, template` | TemplateEditorView, revision | engineer – держатель блокировки |
-| `releaseTemplateEditor` | `POST /commands/release-template-editor` | `objectId, templateId` | TemplateEditorView | держатель – своя; admin – любая |
+| `releaseTemplateEditor` | `POST /commands/release-template-editor` | `objectId, templateId` | TemplateEditorView | держатель – своя; rp – любая (Р-133) |
 | `getHeadBinding` | `POST /previews/head-binding` | `rowId, code` | состояние привязки и доступные действия | Н: владелец работы |
 | `confirmSpeakerApp` | `POST /commands/confirm-speaker-app` | `rowId, code, expectedRevision` | revision и результат команды | Н: владелец работы |
 | `confirmSpeakerSerial` | `POST /commands/confirm-speaker-serial` | `rowId, code, expectedRevision, sn, model` | revision и результат команды | Н: владелец работы |
 | `reopenSpeakerSerial` | `POST /commands/reopen-speaker-serial` | `rowId, code, expectedRevision` | revision и результат команды | Н: владелец работы |
 | `useServiceHub` | `POST /commands/use-service-hub` | `rowId, code, expectedRevision, deviceId` | новый deviceId и revision | Н: владелец работы |
 | `returnHeadDevice` | `POST /commands/return-head-device` | `rowId, code, expectedRevision` | revision и результат команды | Н: владелец работы |
-| `getInvitationOverview` | `POST /queries/resident-invitations` | `objectId` | ограниченный список квартир и статусов | dev, manager |
-| `getApartmentInvitation` | `POST /queries/apartment-invitation` | `objectId, rowId` | view строки; share только управомоченному | dev, manager |
-| `getResidentAudit` | `POST /queries/resident-audit` | `objectId` | revision, entries (до 200) | dev или manager, член объекта |
+| `getInvitationOverview` | `POST /queries/resident-invitations` | `objectId` | ограниченный список квартир и статусов | admin, manager |
+| `getApartmentInvitation` | `POST /queries/apartment-invitation` | `objectId, rowId` | view строки; share только управомоченному | admin, manager |
+| `getResidentAudit` | `POST /queries/resident-audit` | `objectId` | revision, entries (до 200) | admin или manager, член объекта |
 | `issueApartmentInvitation` | `POST /commands/issue-apartment-invitation` | `objectId, rowId, lifetime, replace, expectedRevision` | результат для своей строки и revision | ответственный manager |
 | `revokeApartmentInvitation` | `POST /commands/revoke-apartment-invitation` | `objectId, rowId, expectedRevision` | результат для своей строки и revision | ответственный manager |
 | `takeResponsibleApartments` | `POST /commands/take-responsible-apartments` | `objectId, rowIds, expectedRevision` | результат выбора и revision | manager |
-| `assignResponsibleManager` | `POST /commands/assign-responsible-manager` | `objectId, rowIds, managerId, expectedRevision` | результат назначения и revision | dev |
+| `assignResponsibleManager` | `POST /commands/assign-responsible-manager` | `objectId, rowIds, managerId, expectedRevision` | результат назначения и revision | admin |
+| `setInstallCheck` (Р-138) | `POST /commands/set-install-check` | `objectId, apartmentId, value, expectedRevision` | revision, apartmentId, installCheck (`{at, by}` или null) | admin, manager |
 | `previewAssignment` | `POST /previews/assignment` | `kind, ids` | revision, оценка строк | по виду назначения |
-| `assign` | `POST /commands/assign` | `kind, ids, targetId, expectedRevision` | revision, changedIds | шаблон: engineer; наладчик: engineer, rp, admin |
+| `assign` | `POST /commands/assign` | `kind, ids, targetId, expectedRevision` | revision, changedIds | шаблон: admin, engineer; наладчик: rp, engineer |
 | `takeAvailableApartment` | `POST /commands/take-apartment` | `rowId, expectedRevision` | revision и результат команды | Н: владелец работы |
 | `startAssembly` | `POST /commands/start-assembly` | `rowId, token, confirmations, expectedRevision` | rowId, actorId, revision | Н: владелец работы |
 | `changeWorkSession` | `POST /commands/change-work-session` | `rowId, action, expectedRevision, pauseReason (при pause)` | revision и результат команды | Н: владелец работы |
 | `confirmHeadIdentity` | `POST /commands/confirm-head-identity` | `rowId, code, expectedRevision, expectedBinding, confirmed` | revision и результат команды | Н: владелец работы |
 | `confirmHeadMarking` | `POST /commands/confirm-head-marking` | `rowId, code, expectedRevision, expectedBinding, printed, deviceLabel, slotLabel` | rowId, code, revision | Н: владелец работы |
 | `recordHeadCheck` | `POST /commands/record-head-check` | `rowId, checkId, contextToken, passed, observed, expectedRevision` | rowId, passed, advanced, revision | Н: владелец работы |
-| `suggestApartmentExternalId` | `POST /previews/apartment-external-id` | `objectId` | externalId, revision | engineer |
-| `previewApartmentImport` | `POST /previews/apartment-import` | `objectId, fileName, rows` | fileName, items, counts, revision | engineer |
-| `createApartment` | `POST /commands/create-apartment` | `objectId, number, floor, section, additional, externalId, templateId?, expectedRevision` | созданная строка (`templateId`, если назначен) и revision | engineer |
-| `commitApartmentImport` | `POST /commands/import-apartments` | `objectId, fileName, rows, expectedRevision` | итоги импорта и revision | engineer |
+| `suggestApartmentExternalId` | `POST /previews/apartment-external-id` | `objectId` | externalId, revision | admin, engineer (Р-02) |
+| `previewApartmentImport` | `POST /previews/apartment-import` | `objectId, fileName, rows` | fileName, items, counts, revision | admin, engineer (Р-02) |
+| `createApartment` | `POST /commands/create-apartment` | `objectId, number, floor, section, additional, externalId, templateId?, expectedRevision` | созданная строка (`templateId`, если назначен) и revision | admin, engineer (Р-02) |
+| `commitApartmentImport` | `POST /commands/import-apartments` | `objectId, fileName, rows, expectedRevision` | итоги импорта и revision | admin, engineer (Р-02) |
 | `updateApartmentParams` | `POST /commands/update-apartment-params` | `objectId, apartmentId, section, floor, extra, expectedRevision` | revision, apartment, message | engineer |
 | `deleteApartment` | `POST /commands/delete-apartment` | `objectId, apartmentId, expectedRevision` | revision, apartmentId, number, message | engineer |
 | `startDevicePairing` | `POST /commands/start-device-pairing` | `rowId, code, expectedRevision` | revision и результат команды | Н: владелец работы |
@@ -175,7 +176,7 @@
 | `recordChannelFailure` | `POST /commands/record-channel-failure` | `rowId, code, expectedRevision, channel, observed` | revision и результат команды | Н: владелец работы |
 | `retryChannel` | `POST /commands/retry-channel` | `rowId, code, expectedRevision, channel` | revision и результат команды | Н: владелец работы |
 | `getReturnToWork` | `POST /previews/return-to-work` | `objectId, rowId` | objectId, rowId, revision, canReturn, mode (`assembly` / `service` / null), defaultWorker, defaultStage, stages (у `service` без `packing`) | сторона интегратора |
-| `returnToWork` (Р-130, Р-131) | `POST /commands/return-to-work` | `objectId, rowId, reason, workerId, stage, expectedRevision` | ровно rowId, revision = expectedRevision + 1, mode, serviceId (у `service` – SRV-N, иначе null) | admin, rp, engineer |
+| `returnToWork` (Р-130, Р-131) | `POST /commands/return-to-work` | `objectId, rowId, reason, workerId, stage, expectedRevision` | ровно rowId, revision = expectedRevision + 1, mode, serviceId (у `service` – SRV-N, иначе null) | rp, engineer |
 | `stagePackingPhoto` | `POST multipart /uploads/packing-photo` | `objectId, rowId, expectedRevision, contextToken, kind, code, file, takenAt, thumb` | uploadId, метаданные | Н: владелец работы |
 | `getPackingPhoto` | `GET /files/packing-photo` | `objectId, rowId, ref, variant` | Blob разрешённого изображения | Доступ к объекту и строке |
 
@@ -189,7 +190,7 @@
 
 | Операция | Отказы (HTTP: условие) |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getApartmentWorkspace` | 404: строка вне объекта или не отгружена для dev/manager; `CONTRACT`: ответ не по форме или чужая область |
+| `getApartmentWorkspace` | 404: строка вне объекта или не отгружена для manager; `CONTRACT`: ответ не по форме или чужая область |
 | `getWorkArchive` | 403: роль вне списка или объект вне сессии; 404: `rowId` вне доступных строк; `CONTRACT`: лишние поля или чужая область |
 | `updateOrganizationContact` | 403, 409, 422: нет телефона и почты |
 | `listEmployees`, `getEmployeeForm`, `getEmployeeAccess`, `getTeamDraft` | 403 |
@@ -210,8 +211,14 @@
 | `archiveObject` (Р-04) | 403: не admin; 409 `BLOCKED` `OBJECT_NOTHING_SHIPPED`: отгруженных нет, объект удаляется; 409 `BLOCKED` `OBJECT_ARCHIVED`: уже в архиве |
 | `restoreObject` (Р-128) | 403: не admin; 409 `BLOCKED` `OBJECT_NOT_ARCHIVED`: объект не в архиве; 409 `CONFLICT`: устаревшая ревизия |
 | `updateObjectInfo`, `createApartment`, `commitApartmentImport` | 409 `BLOCKED` `OBJECT_ARCHIVED`: объект в архиве (Р-04) |
-| `getReturnToWork` | 403: не сторона интегратора или сотрудник неактивен; 404: строки нет в объекте; `CONTRACT`: ответ не по форме; `canReturn` – false вне К5 и К9 (не у жителя, без начатого сервиса) или без роли admin, rp, engineer |
-| `returnToWork` (Р-130, Р-131) | 403 `FORBIDDEN`: не admin, rp, engineer; 409 `CONFLICT`: устаревшая ревизия; 409 `BLOCKED`: комплект не К5 и не К9 (не собран, у жителя, сервис уже начат), у наладчика другая активная квартира (Р-131, «Сначала завершите или приостановите квартиру N»); 422 `VALIDATION`: пустая причина, `workerId` не активный наладчик объекта, `stage` не из `heads, devices, tests, packing` (у К9 — без `packing`); ответ не ровно `{rowId, revision, mode, serviceId}`: `OUTCOME_UNKNOWN` |
+| `getReturnToWork` | 403: не сторона интегратора или сотрудник неактивен; 404: строки нет в объекте; `CONTRACT`: ответ не по форме; `canReturn` – false вне К5 и К9 (не у жителя, без начатого сервиса) или без роли rp, engineer |
+| `returnToWork` (Р-130, Р-131) | 403 `FORBIDDEN`: не rp, engineer; 409 `CONFLICT`: устаревшая ревизия; 409 `BLOCKED`: комплект не К5 и не К9 (не собран, у жителя, сервис уже начат), у наладчика другая активная квартира (Р-131, «Сначала завершите или приостановите квартиру N»); 422 `VALIDATION`: пустая причина, `workerId` не активный наладчик объекта, `stage` не из `heads, devices, tests, packing` (у К9 — без `packing`); ответ не ровно `{rowId, revision, mode, serviceId}`: `OUTCOME_UNKNOWN` |
+
+## Проверка монтажа (Р-138)
+
+- `setInstallCheck`: `value: true` ставит отметку «Монтаж подтверждён», `false` снимает; журнал объекта и квартиры. Ошибки: 403 `FORBIDDEN` – не admin и не manager; 422 `VALIDATION` – `value` не boolean; 404 – квартиры нет в объекте; 409 `CONFLICT` – устаревшая ревизия; 409 `BLOCKED` – не отгружен (`NOT_SHIPPED`), у жителя (`ALREADY_RECEIVED`), начат сервис (`SERVICE_OPEN`), нет пломбы (`KIT_NOT_READY`), снятие при действующем приглашении (`INVITATION_ISSUED`).
+- Строка реестра: `installCheck: {at, byName}` – ярлык «Проверен» в «Статусе комплекта» у всех ролей; нет отметки – поле отсутствует.
+- Приглашение жителя без отметки – блокировка `INSTALL_NOT_CHECKED` («Сначала подтвердите монтаж в шаге «Проверка монтажа»»). `returnToWork` (возврат и сервис) сбрасывает отметку.
 
 ## Версии шаблона и блокировка редактора (UC04, Р-133)
 
@@ -237,8 +244,6 @@
 - **«Добавить квартиру»:** необязательное поле «Шаблон» (варианты – `registry.templates`, по умолчанию «Без шаблона»). `createApartment` с `templateId` создаёт квартиру и назначает версию одной записью; недоступный шаблон – 422 без создания квартиры. Поле передаётся, только если у сессии есть право назначения.
 - **Карточка квартиры без шаблона:** «Назначить шаблон» → выбор опубликованного шаблона → предпросмотр одной квартиры → «Подтвердить назначение».
 - **Редактор шаблона:** `TemplateEditorView.capabilities.assignApartments` – только для просмотра последней опубликованной версии неархивного семейства и при праве назначения. «Назначить квартирам» показывает квартиры объекта без шаблона с предпросмотром, «Выбрать все» и подтверждением; `assign` уходит с `targetId` этой версии.
-
-
 
 ## Группы устройств шаблона
 

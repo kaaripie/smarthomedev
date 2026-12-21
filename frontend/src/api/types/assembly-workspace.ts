@@ -176,7 +176,7 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   current: WorkspaceStageKey;
   stages: { [K in WorkspaceStageKey]: WorkspaceStage<K> };
   positions: WorkspacePosition[];
-  /** Р-130: показать «Вернуть в работу» (К5 до отгрузки, admin/rp/engineer интегратора). */
+  /** Р-130: показать «Вернуть в работу» (К5 до отгрузки, rp/engineer интегратора). */
   returnPanel: boolean;
   pauseOther: { rowId: string; number: string } | null;
   /** Почему приостановленный комплект нельзя продолжить и кто это снимает; null — можно. */
@@ -185,9 +185,20 @@ export interface ApartmentWorkspace extends WorkspaceAccess<WorkspaceRowAction> 
   resumeBlockerAction: 'start' | 'resume' | null;
   /**
    * Факты передачи жителю для шапки квартиры (вне карточки наладки); null – не передан.
-   * responsible – ФИО ответственного застройщика из квитанции, только для dev и manager.
+   * responsible – ФИО ответственного застройщика из квитанции, только для admin и manager.
    */
   handoff: { receivedAt: string | null; responsible: string } | null;
+  /**
+   * Р-138 «Проверка монтажа»: шаг стороны застройщика (admin, manager); у интегратора – null.
+   * by – ФИО отметившего; allowed – можно поставить или снять отметку; reason – почему нет.
+   */
+  installCheck: {
+    checked: boolean;
+    at: string | null;
+    by: string;
+    allowed: boolean;
+    reason: string;
+  } | null;
   /** «Возврат в работу» / «Сервис»: причина для назначенного наладчика; null — уведомления нет. */
   returnNotice: { kind: 'assembly' | 'service'; reason: string; stage: string } | null;
   nodes: WorkspaceNode[];

@@ -15,6 +15,7 @@ import { createDemoStore } from '../../frontend/src/api/demo.ts';
 import { ensureUsersObjectState } from '../../frontend/src/users_object/methods.ts';
 import { configuration } from '../../frontend/src/template-versions.ts';
 import { headIdentityState } from '../../frontend/src/api/work-session.ts';
+import { EXTERNAL_ROLES } from '../../frontend/src/api/types/session.ts';
 
 export const API_BASE = '/api/cabinet/v1';
 const COOKIE = 'lk_stand_session';
@@ -167,8 +168,8 @@ export function createCabinetHttpStand() {
         status: 200,
         body: {
           ...registry,
-          // Внешней стороне (dev/manager) рабочие токены не положены (allowlist строк реестра).
-          rows: ['dev', 'manager'].includes(role)
+          // Внешней проекции (менеджер, Р-95) рабочие токены не положены (allowlist строк реестра).
+          rows: EXTERNAL_ROLES.includes(role)
             ? registry.rows
             : registry.rows.map((row) => withUiTokens(row, state)),
           session: { actorId, role, displayName, csrfToken },

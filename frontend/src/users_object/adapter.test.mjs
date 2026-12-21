@@ -19,9 +19,9 @@ test('adapter: восстановление и выдача доступа пр�
   const { employee } = await api.createEmployee({
     ...A,
     givenName: 'Учебный',
-    surname: 'Наладчик',
+    surname: 'Менеджер',
     email: ['adapter', 'example.invalid'].join('@'),
-    accountRoles: ['tech'],
+    accountRoles: ['manager'],
     expectedRevision: form.revision,
   });
   let rev = (await api.listEmployees(A)).revision;
@@ -42,22 +42,22 @@ test('adapter: восстановление и выдача доступа пр�
     expectedRevision: rev,
   });
   assert.deepEqual(await objectsOf(api, A, employee.id), ['Объект 1', 'Объект 2']);
-  const access = await api.getEmployeeAccess({ ...A, personId: 'w2' });
+  const access = await api.getEmployeeAccess({ ...A, personId: 'manager' });
   await api.updateEmployeeAccess({
     ...A,
-    personId: 'w2',
+    personId: 'manager',
     signature: access.signature,
-    accountRoles: ['tech'],
+    accountRoles: ['manager'],
     accessObjectIds: ['o1', 'o3'],
     expectedRevision: access.revision,
   });
-  assert.deepEqual(await objectsOf(api, A, 'w2'), ['Объект 1', 'Отель 1']);
+  assert.deepEqual(await objectsOf(api, A, 'manager'), ['Объект 1', 'Отель 1']);
 });
 
 test('adapter: устаревший черновик команды отклоняется целиком', async () => {
   const { api, mem } = adapter();
-  await api.switchDemoAccount({ actorId: 'admin' });
-  const A = { role: 'admin', actorId: 'admin', objectId: 'o1' };
+  await api.switchDemoAccount({ actorId: 'rp' });
+  const A = { role: 'rp', actorId: 'rp', objectId: 'o1' };
   const draft = await api.getTeamDraft(A);
   const sig = (id) => draft.items.find((p) => p.id === id).signature;
   const changes = ['w1', 'w2'].map((personId) => ({

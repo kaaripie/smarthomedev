@@ -35,6 +35,7 @@ import {
   sections,
   side,
   texts,
+  visibleRoleIds,
 } from './rules.ts';
 import { messages, validEmail, validPhone } from './texts.ts';
 import { createTeamMethods } from './team-methods.ts';
@@ -96,7 +97,7 @@ export function ensureUsersObjectState(state: CabinetState) {
   return state;
 }
 
-const ROLE_PRIORITY: Role[] = ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'];
+const ROLE_PRIORITY: Role[] = ['admin', 'rp', 'engineer', 'tech', 'manager'];
 export const primaryRoleOf = (account: Person | null | undefined) =>
   ROLE_PRIORITY.find((role) => account?.roles.includes(role)) || null;
 
@@ -298,7 +299,6 @@ export function createUsersObjectMethods({
         );
         const q = text(input.q).toLocaleLowerCase('ru-RU');
         const role = typeof input.filterRole === 'string' ? input.filterRole : '';
-        const admin = ctx.me.roles.includes('admin');
         return {
           objectId: object.id,
           objectName: object.name,
@@ -308,9 +308,7 @@ export function createUsersObjectMethods({
           manageableRoles: manageableRoles(ctx),
           roleFilterOptions: [
             { id: '', label: 'Все роли' },
-            ...Object.entries(ROLE_LABELS)
-              .filter(([id]) => id !== 'admin' || admin)
-              .map(([id, label]) => ({ id, label })),
+            ...visibleRoleIds(ctx).map((id) => ({ id, label: ROLE_LABELS[id] })),
           ],
           items: team
             .filter(
@@ -393,7 +391,7 @@ export function createUsersObjectMethods({
           lifecycle: objectLifecycle(ctx.state, object, {
             admin: Boolean(ctx.me.active && ctx.me.roles.includes('admin')),
           }),
-          ...(ctx.me.roles.includes('dev') && object.type === 'apt'
+          ...(ctx.me.roles.includes('admin') && object.type === 'apt'
             ? {
                 residentContact: organizationContact(ctx.state, object) || {
                   phone: '',
@@ -436,7 +434,7 @@ export function createUsersObjectMethods({
         input,
         (ctx) => {
           const object = objectScope(ctx);
-          if (!ctx.me.active || !ctx.me.roles.includes('dev') || object.type !== 'apt')
+          if (!ctx.me.active || !ctx.me.roles.includes('admin') || object.type !== 'apt')
             throw fail('FORBIDDEN', 'Нет права на операцию');
           return object;
         },

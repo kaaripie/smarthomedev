@@ -76,6 +76,41 @@ test('инженер добавляет и импортирует в объек�
   );
 });
 
+test('Р-02, Р-137: Администратор добавляет и импортирует квартиры; аудит от его роли', async () => {
+  const store = storage();
+  const api = createDemoApplicationApi(store);
+  await api.switchDemoAccount({ actorId: 'admin' });
+  const before = await api.getRegistry({ objectId: 'o1' });
+  assert.equal(before.capabilities.admin.apartments, true);
+  const { externalId, revision } = await api.suggestApartmentExternalId({ objectId: 'o1' });
+  const added = await api.createApartment({
+    objectId: 'o1',
+    number: '701',
+    floor: '7',
+    section: '1',
+    extra: '',
+    externalId,
+    expectedRevision: revision,
+  });
+  assert.equal(added.message, `Квартира 701 добавлена · внешний ID ${externalId}`);
+  const preview = await api.previewApartmentImport({
+    objectId: 'o1',
+    fileName: 'list.xlsx',
+    rows: [row('701'), row('702', { line: 3 })],
+  });
+  assert.deepEqual(preview.counts, { new: 1, exists: 1, error: 0 });
+  const imported = await api.commitApartmentImport({
+    objectId: 'o1',
+    fileName: 'list.xlsx',
+    rows: preview.items.filter((item) => item.selected),
+    expectedRevision: preview.revision,
+  });
+  assert.equal(imported.message, 'Импортировано квартир: 1');
+  const state = store.raw();
+  assert.ok(['701', '702'].every((n) => state.rows.some((r) => r.obj === 'o1' && r.number === n)));
+  assert.ok(state.audit.slice(0, 2).every((entry) => entry.role === 'admin'));
+});
+
 test('второй объект B: квартира видна только в B и переживает перечитывание; A без чужих строк', async () => {
   const store = storage();
   const api = createDemoApplicationApi(store);
@@ -158,7 +193,7 @@ test('нет доступа: другие роли, отель, чужой об�
   // Инженер: отель o3 и несуществующий объект недоступны.
   for (const objectId of ['o3', 'nope'])
     for (const call of calls(objectId)) await assert.rejects(call, { code: 'NOT_FOUND' });
-  for (const actorId of ['admin', 'rp', 'w1', 'dev', 'manager']) {
+  for (const actorId of ['rp', 'w1', 'manager']) {
     await api.switchDemoAccount({ actorId });
     const registry = await api.getRegistry({ objectId: 'o1' });
     const role = registry.session.role;

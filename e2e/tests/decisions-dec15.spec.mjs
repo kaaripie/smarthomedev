@@ -91,12 +91,14 @@ test('Р-118: «Создать в реестре» есть у админист�
     await shot(page, name);
     await button(team, 'Нет нужного сотрудника? Создать в реестре').click();
     const form = page.getByRole('dialog', { name: 'Создание сотрудника', exact: true });
-    for (const role of ['РП интегратора', 'Инженер', 'Наладчик'])
+    // Р-118 (18.12): администратор заводит менеджеров и РП интегратора; РП – команду интегратора.
+    const roles =
+      actorId === 'admin'
+        ? ['Менеджер застройщика', 'РП интегратора']
+        : ['РП интегратора', 'Инженер', 'Наладчик'];
+    await expect(form.getByRole('checkbox')).toHaveCount(roles.length);
+    for (const role of roles)
       await expect(form.getByRole('checkbox', { name: role, exact: true })).toBeVisible();
-    // РП застройщика выдаёт только администратор.
-    await expect(form.getByRole('checkbox', { name: 'РП застройщика', exact: true })).toHaveCount(
-      actorId === 'admin' ? 1 : 0,
-    );
   }
 });
 
@@ -136,9 +138,9 @@ test('Р-135: «Продолжить работу» в карточке выпо
   const dialog = await openApartment(page, 'w2', '402');
   await button(dialog, 'Продолжить работу').click();
   await expect(page.getByRole('status').filter({ hasText: 'Работа продолжена.' })).toBeVisible();
-  await expect(
-    dialog.getByRole('region', { name: 'Подтверждение рабочего действия' }),
-  ).toHaveCount(0);
+  await expect(dialog.getByRole('region', { name: 'Подтверждение рабочего действия' })).toHaveCount(
+    0,
+  );
   await expect(button(dialog, 'Приостановить')).toBeVisible();
 });
 
@@ -147,7 +149,6 @@ test('Р-110: «Работы» не видны наладчику и менед�
     ['admin', true],
     ['rp', true],
     ['engineer', true],
-    ['dev', true],
     ['w1', false],
     ['manager', false],
   ]) {

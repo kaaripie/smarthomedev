@@ -43,7 +43,7 @@ export function residentDirectory(state: CabinetState, objectId: string) {
         contact: contactOf(person),
       })),
     developers: people
-      .filter((person) => person.roles?.includes('dev'))
+      .filter((person) => person.roles?.includes('admin'))
       .map((person) => ({
         id: person.id,
         name: person.name,

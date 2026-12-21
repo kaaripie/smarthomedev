@@ -33,6 +33,8 @@ export interface FinalRowDraft {
   engineer?: boolean;
   checkId?: string;
   checkMode?: string;
+  /** Подпись галочки пункта подготовки стенда. */
+  confirm?: string;
 }
 
 export interface FinalRow extends FinalRowDraft {
@@ -159,12 +161,8 @@ export function finalRows(
       checkId: x.id,
       checkMode: x.mode,
     });
-  rows.push({
-    key: 'final_router_off',
-    ...FINAL_TEXT.routerOff,
-    kind: 'offline-context',
-    section: 'offline',
-  });
+  for (const [i, step] of FINAL_TEXT.standContext.entries())
+    rows.push({ ...step, kind: 'offline-context', ...(i === 0 ? { section: 'offline' } : {}) });
   if (!locals.length && !custom.length)
     rows.push({ key: 'final_local_plan', ...FINAL_TEXT.localPlan, kind: 'missing' });
   for (const { x, i } of locals)

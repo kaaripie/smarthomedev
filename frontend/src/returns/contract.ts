@@ -1,3 +1,4 @@
+import { RETURN_ROLES } from './return-to-work.ts';
 type Rec = Record<string, unknown>;
 const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
 const shape = (v: unknown, keys: string[]): v is Rec =>
@@ -55,5 +56,5 @@ export function returnViewMatches(
     (v.mode === 'service' && v.stages.some((s: Rec) => s.value === 'packing'))
   )
     return false;
-  return !v.canReturn || ['admin', 'rp', 'engineer'].includes(session.role as string);
+  return !v.canReturn || RETURN_ROLES.includes(session.role as string);
 }

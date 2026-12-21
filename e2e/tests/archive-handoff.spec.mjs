@@ -28,7 +28,8 @@ test('developer registry → received apartment → frozen channels, PDF, histor
   await expect(handoff).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} МСК/);
   await expect(card.getByRole('note', { name: 'Передача жителю' })).toHaveCount(0);
   const stages = card.getByRole('tablist', { name: 'Этапы наладки' });
-  await expect(stages.getByRole('tab')).toHaveCount(5);
+  // Р-138: пять этапов наладки и шаг менеджера «Проверка монтажа».
+  await expect(stages.getByRole('tab')).toHaveCount(6);
   await stages.getByRole('tab', { name: 'Устройства', exact: true }).click();
   await card
     .getByRole('complementary', { name: 'Комнаты и устройства' })

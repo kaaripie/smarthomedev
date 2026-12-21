@@ -195,7 +195,7 @@ test('malformed data and missing physical-context tokens fail closed', async () 
 });
 
 test('external registry requires an explicitly handed-over status on every row', async () => {
-  for (const role of ['dev', 'manager']) {
+  for (const role of ['manager']) {
     const body = {
       ...bootstrap(),
       objectId: 'o1',

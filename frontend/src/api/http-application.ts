@@ -5,7 +5,7 @@ import type { ApiCallOptions, CabinetApi, DeviceOperationStatus } from './types/
 import type { ApartmentWorkspaceRequest } from './types/assembly-workspace.ts';
 import { usersObjectRoutes } from '../users_object/routes.ts';
 import { archiveResponseMatches } from '../archive/work-records.ts';
-import { engineerCapable } from '../users_object/rules.ts';
+import { apartmentFundCapable, engineerCapable, isExternalRole } from '../users_object/rules.ts';
 import { returnViewMatches } from '../returns/contract.ts';
 import { shipmentRoutes } from '../shipments_service/shipment-routes.ts';
 import { templateApplicationRoutes } from '../templates/routes.ts';
@@ -58,6 +58,7 @@ export const applicationRoutes = Object.freeze({
   commitApartmentImport: '/commands/import-apartments',
   updateApartmentParams: '/commands/update-apartment-params',
   deleteApartment: '/commands/delete-apartment',
+  setInstallCheck: '/commands/set-install-check',
   startDevicePairing: '/commands/start-device-pairing',
   stopDevicePairing: '/commands/stop-device-pairing',
   rejectPairedDevice: '/commands/reject-paired-device',
@@ -142,15 +143,18 @@ export function validateRegistry(
     throw contractError();
   }
   const rights = body.capabilities[session.role];
-  const engineer = !['dev', 'manager'].includes(session.role) && engineerCapable(session);
+  const external = isExternalRole(session.role);
+  const engineer = !external && engineerCapable(session);
+  // Р-02: квартиры заводят Администратор и инженер.
+  const fund = !external && apartmentFundCapable(session);
   if (
     typeof rights.template !== 'boolean' ||
     typeof rights.worker !== 'boolean' ||
     // UC-02: старый backend может не передавать apartments; иное значение, кроме boolean, — нарушение.
     (rights.apartments !== undefined && typeof rights.apartments !== 'boolean') ||
     // Флаг реестра не подменяет инженерную роль подтверждённой сессии.
-    (rights.apartments === true && !engineer) ||
-    (['dev', 'manager'].includes(session.role) && rights.template === true) ||
+    (rights.apartments === true && !fund) ||
+    (external && rights.template === true) ||
     // «Параметры квартиры»: необязательный boolean. true — только вместе с правом инженера
     // (capabilities.apartments), никогда застройщику и никогда квартире у жителя.
     body.rows.some(
@@ -161,15 +165,14 @@ export function validateRegistry(
     ) ||
     (rights.commission !== undefined && typeof rights.commission !== 'boolean') ||
     body.rows.some((row) => !['string', 'number'].includes(typeof row.number)) ||
-    (['dev', 'manager'].includes(session.role) && body.rows.some((row) => row.shipped !== true)) ||
+    (external && body.rows.some((row) => row.shipped !== true)) ||
     body.workers.some((worker) => !text(worker.name)) ||
     (session.role === 'tech' && !body.workers.some((worker) => worker.id === session.actorId))
   ) {
     throw contractError();
   }
   // UC-07/UC-08: рабочая телеметрия только по квартирам ответа, ключ поиска — объект ответа;
-  // внешней стороне (dev/manager) телеметрия сборки не положена. Иначе — fail closed.
-  const external = ['dev', 'manager'].includes(session.role);
+  // внешней стороне (manager) телеметрия сборки не положена. Иначе — fail closed.
   // Контракт строки по стороне/состоянию: лишний ключ или вложенные данные сверх allowlist
   // (bound, deviceBindings, pairingHistory, deviceChecks, токены операций) — fail closed.
   if (body.rows.some((row) => !registryRowAllowed(row, { external }))) throw contractError();

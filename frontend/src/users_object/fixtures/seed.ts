@@ -5,6 +5,8 @@ import type { Person, Role } from '../../types/domain.ts';
 // Подключается только в демо-сборке (через состояние эмулятора), в HTTP-сборку не попадает.
 
 export const DEMO_INTEGRATOR = 'ООО «Демо-интегратор»';
+// Р-137: Администратор – сотрудник застройщика, заказчика объектов.
+export const DEMO_DEVELOPER = 'ООО «СЗ Демо-девелопмент»';
 
 export function usersObjectObjects() {
   return [
@@ -13,7 +15,7 @@ export function usersObjectObjects() {
       name: 'Объект 1',
       type: 'apt',
       address: 'Демо-город, ул. Примерная, 1',
-      customer: 'ООО «Демо-заказчик 1»',
+      customer: DEMO_DEVELOPER,
       integrator: DEMO_INTEGRATOR,
     },
     {
@@ -21,7 +23,7 @@ export function usersObjectObjects() {
       name: 'Объект 2',
       type: 'apt',
       address: 'Демо-город, ул. Примерная, 2',
-      customer: 'ООО «Демо-заказчик 2»',
+      customer: DEMO_DEVELOPER,
       integrator: DEMO_INTEGRATOR,
     },
     {
@@ -29,7 +31,7 @@ export function usersObjectObjects() {
       name: 'Отель 1',
       type: 'hotel',
       address: 'Демо-город, ул. Примерная, 3',
-      customer: 'ООО «Демо-отель»',
+      customer: DEMO_DEVELOPER,
       integrator: DEMO_INTEGRATOR,
     },
   ];
@@ -54,12 +56,17 @@ const person = (
 
 export function usersObjectPeople() {
   return [
-    person('admin', 'Администратор Демо', 'admin@demo.invalid', ['admin'], ['o1', 'o2', 'o3']),
+    person(
+      'admin',
+      'Ольга Миронова',
+      'o.mironova@developer.invalid',
+      ['admin'],
+      ['o1', 'o2', 'o3'],
+    ),
     person('rp', 'РП Демо', 'rp@demo.invalid', ['rp'], ['o1', 'o2']),
     person('engineer', 'Инженер Демо', 'engineer@demo.invalid', ['engineer'], ['o1', 'o2']),
     person('w1', 'Наладчик 1', 'tech1@demo.invalid', ['tech'], ['o1']),
     person('w2', 'Наладчик 2', 'tech2@demo.invalid', ['tech'], ['o1']),
-    person('dev', 'Застройщик Демо', 'dev@demo.invalid', ['dev'], ['o1']),
     person('manager', 'Менеджер Демо', 'manager@demo.invalid', ['manager'], ['o1'], {
       clientContact: {
         name: '',
@@ -73,15 +80,14 @@ export function usersObjectPeople() {
   ];
 }
 
-// Порядок аккаунтов прототипа (для сверки): admin, rp, engineer, tech, tech2, dev, manager,
-// manager2, rp2 → идентификаторы эмулятора.
+// Порядок аккаунтов прототипа (для сверки): admin, rp, engineer, tech, tech2, manager,
+// manager2, rp2 → идентификаторы эмулятора. Роль dev («РП застройщика») слита с admin (Р-137).
 export const PROTOTYPE_IDS = Object.freeze({
   admin: 'admin',
   rp: 'rp',
   engineer: 'engineer',
   tech: 'w1',
   tech2: 'w2',
-  dev: 'dev',
   manager: 'manager',
   manager2: 'manager2',
   rp2: 'rp2',

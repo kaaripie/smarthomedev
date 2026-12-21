@@ -183,10 +183,10 @@ export function FinalChecksPanel({ apartment, model, actorId, role, flow }) {
                     <Checkbox
                       label={
                         row.kind === 'offline-context'
-                          ? 'Интернет отключён'
+                          ? row.confirm
                           : row.engineer
-                            ? 'Проверка выполнена'
-                            : 'Сценарий сработал'
+                            ? FINAL_TEXT.confirmEngineer
+                            : FINAL_TEXT.confirmScenario
                       }
                       checked={yes}
                       disabled={!canConfirm}

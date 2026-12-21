@@ -8,7 +8,15 @@ import {
   installerStructure,
 } from './structure/structure-model.ts';
 
-export function StagePicker({ index, openKey, confirmed, notes, busy, onSelect }) {
+export function StagePicker({
+  index,
+  openKey,
+  confirmed,
+  notes,
+  busy,
+  onSelect,
+  stages: list = assemblyStages,
+}) {
   const [vertical, setVertical] = useState(() => window.matchMedia('(max-width:620px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width:620px)');
@@ -16,7 +24,7 @@ export function StagePicker({ index, openKey, confirmed, notes, busy, onSelect }
     q.addEventListener('change', update);
     return () => q.removeEventListener('change', update);
   }, []);
-  const items = assemblyStages.map((stage, i) => ({
+  const items = list.map((stage, i) => ({
     title: (
       <Button
         size="s"
@@ -31,7 +39,7 @@ export function StagePicker({ index, openKey, confirmed, notes, busy, onSelect }
         disabled={busy}
         tabIndex={i === index ? 0 : -1}
         onKeyDown={(e) => {
-          const end = assemblyStages.length - 1;
+          const end = list.length - 1;
           const next = {
             ArrowDown: (i + 1) % (end + 1),
             ArrowRight: (i + 1) % (end + 1),
@@ -43,7 +51,7 @@ export function StagePicker({ index, openKey, confirmed, notes, busy, onSelect }
           if (next !== undefined) {
             e.preventDefault();
             onSelect(next);
-            document.getElementById('stage-' + assemblyStages[next].key)?.focus();
+            document.getElementById('stage-' + list[next].key)?.focus();
           }
         }}
       >

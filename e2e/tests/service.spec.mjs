@@ -4,6 +4,7 @@
 // Наладчика 1, 501 – сервис на паузе (К13) у Наладчика 1.
 import { unpackStoredKitState } from '../../frontend/src/api/kit-lifecycle.ts';
 import { test, expect } from '@playwright/test';
+import { confirmInstall } from '../helpers/install-check.mjs';
 import { pickSelect } from '../helpers/select.mjs';
 import { freshCabinetState, initialRegistryState } from '../../frontend/src/demo/initial-state.ts';
 import { serviceInviteBlocker } from '../../frontend/src/shipments_service/service-rules.ts';
@@ -118,6 +119,9 @@ async function passFinalChecks(dialog, physical) {
       await expect(row).toContainText('Подтвердите результат на стенде');
       await check('Сценарий сработал');
     } else if (key === 'final_router_off') await check('Интернет отключён');
+    // 18.12: перезапуск питания стенда после отключения интернета.
+    else if (key === 'final_power_cycle')
+      await check('Питание перезапущено, устройства включились');
     else if (key.startsWith('final_offline_')) await check('Сценарий сработал');
     else if (key === 'final_restore') {
       await row.getByRole('button', { name: 'Подтвердить', exact: true }).click();
@@ -142,7 +146,7 @@ test('Р-131: инженер возвращает К9 в сервис без «�
   let card = await openApartment(page, 'Наладчик 2 · Наладчик');
   await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
   await closeApartment(card);
-  card = await openApartment(page, 'РП застройщика');
+  card = await openApartment(page, 'Администратор');
   await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
   await expect(button(card, 'Передать в сервис')).toHaveCount(0);
   await closeApartment(card);
@@ -204,7 +208,7 @@ test('Р-131: инженер возвращает К9 в сервис без «�
   await closeApartment(card);
 
   // Застройщик видит статус, но не действия.
-  card = await openApartment(page, 'РП застройщика');
+  card = await openApartment(page, 'Администратор');
   await expect(
     card.getByRole('button', { name: /Отозвать|Отклонить|заявк|Передать в сервис/ }),
   ).toHaveCount(0);
@@ -279,6 +283,9 @@ test('Р-72: сервис 303 приостанавливает приглаше�
   const all = page.getByRole('tab', { name: /^Все \(/ });
   if (await all.count()) await all.click();
   await button(page, `Взять себе квартиру ${NUMBER}`).click();
+  // Р-139 (18.12): приглашение – только после «Монтаж подтверждён».
+  await confirmInstall(page, NUMBER);
+  if (await all.count()) await all.click();
   await button(page, `Пригласить в квартиру ${NUMBER}`).click();
   await button(page, 'Сформировать').click();
   const invite = page.getByRole('dialog').filter({ has: page.getByLabel('Навигационная ссылка') });

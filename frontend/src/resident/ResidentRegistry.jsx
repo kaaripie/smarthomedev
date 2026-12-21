@@ -17,7 +17,7 @@ import { INVITATION_FILTERS, invitationMatches, residentSearchText } from './reg
 // и разрешённые действия. Команды идут с ревизией. objectId подставляется из сессии кабинета,
 // role и actorId клиент не передаёт.
 
-export const RESIDENT_STAFF_ROLES = Object.freeze(['manager', 'dev']);
+export const RESIDENT_STAFF_ROLES = Object.freeze(['manager', 'admin']);
 const REFRESH_MS = 30000;
 const OPERATIONS = [
   'getInvitationOverview',
@@ -109,8 +109,8 @@ function TakeDialog({ rows, contactsMissing, busy, onCommit, onClose }) {
       {mine > 0 && <p className="invite-muted">Уже за вами: {mine}.</p>}
       {other > 0 && (
         <p className="invite-notice warn">
-          Пропущено — у {other} квартир уже есть другой ответственный. Сменить его может РП
-          застройщика.
+          Пропущено — у {other} квартир уже есть другой ответственный. Сменить его может
+          администратор.
         </p>
       )}
       {contactsMissing && (
@@ -352,7 +352,7 @@ export function useResidentRegistry({ api, workspace }) {
   function batchButtons(selected, onDone) {
     const rows = selected.map((id) => byRow.get(id)).filter(Boolean);
     if (!rows.length) return null;
-    return role === 'dev' ? (
+    return role === 'admin' ? (
       <Button
         size="s"
         view="secondary"

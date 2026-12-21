@@ -15,6 +15,7 @@ import type { serviceRequestFields } from '../../shipments_service/service-route
 import type { shipmentRequestFields } from '../../shipments_service/shipment-routes.ts';
 import type { apartmentParamsRequestFields } from '../../registry/apartment-params.ts';
 import type { deleteApartmentRequestFields } from '../../registry/apartment-delete.ts';
+import type { installCheckRequestFields } from '../../install_check/install-check.ts';
 import type {
   PackingPhotoQuery,
   StagePackingPhotoInput,
@@ -61,6 +62,7 @@ export type DeclaredRequests = FieldMap<typeof usersObjectRequestFields> &
   FieldMap<typeof shipmentRequestFields> & {
     updateApartmentParams: FieldsRequest<typeof apartmentParamsRequestFields>;
     deleteApartment: FieldsRequest<typeof deleteApartmentRequestFields>;
+    setInstallCheck: FieldsRequest<typeof installCheckRequestFields>;
     getApartmentWorkspace: ApartmentWorkspaceRequest;
     getApartmentArchive: { objectId?: string; rowId?: string };
     getReturnToWork: { objectId?: string; rowId?: string };

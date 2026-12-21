@@ -1,3 +1,4 @@
+import { installCheckView } from '../install_check/install-check.ts';
 import type { CabinetState, Position, Row, Session, Template } from '../types/domain.ts';
 import type {
   ApartmentWorkspace,
@@ -182,7 +183,7 @@ function cardBlocker(
   const none = { blocker: null, action: null };
   const out = (blocker: SessionBlocker | null, action: 'resume') =>
     blocker ? { blocker, action } : none;
-  if (row.resident || ['dev', 'manager'].includes(session.role)) return none;
+  if (row.resident || session.role === 'manager') return none;
   if (frozen) return none;
   return out(
     service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session),
@@ -219,15 +220,14 @@ function buildWorkspace(
       : state.people.find((p) => p.id === row.worker)?.name || '',
     externalId:
       person?.roles.some((r) => ['engineer', 'admin'].includes(r)) &&
-      !person.roles.some((r) => ['dev', 'manager'].includes(r))
+      !person.roles.includes('manager')
         ? String(row.externalId || '')
         : '',
     current: 'preparation',
     stages: byStage,
     ...access,
     positions: [],
-    // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); администратор, РП
-    // интегратора, инженер.
+    // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); РП интегратора, инженер.
     returnPanel:
       Boolean(returnMode(state, row)) &&
       Boolean(
@@ -243,6 +243,8 @@ function buildWorkspace(
     handoff: row.resident
       ? { receivedAt: archive.receivedAt || null, responsible: archive.responsible || '' }
       : null,
+    // Р-138: шаг «Проверка монтажа» – только стороне застройщика; интегратору – null.
+    installCheck: installCheckView(state, row, role),
     // Уведомление о возврате – только назначенному наладчику (ответ по Р-130/Р-131).
     returnNotice: role === 'tech' && actorId === row.worker ? returnNotice(row) : null,
     photos: [],

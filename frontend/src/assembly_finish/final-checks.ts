@@ -9,6 +9,7 @@
 
 import type { EngineerCheck, ScenarioAction, ScenarioCondition } from '../types/domain.ts';
 import { conflict, invalid } from './errors.ts';
+import { FINAL_TEXT } from '../scenarios/texts.ts';
 
 /** Сценарий строки в той мере, в какой его читает модель итоговых проверок. */
 export interface FinalScenarioRef {
@@ -40,6 +41,8 @@ export interface FinalCheckRow {
   scenario?: FinalScenarioRef;
   offline?: boolean;
   engineer?: boolean;
+  /** Подпись галочки пункта подготовки стенда. */
+  confirm?: string;
   identity?: ProofIdentity | null;
 }
 
@@ -196,14 +199,8 @@ export function finalCheckRows(kit: FinalKit): FinalCheckRow[] {
       engineer: true,
     });
   }
-  rows.push({
-    key: 'final_router_off',
-    name: 'Отключение интернета у колонки',
-    description:
-      'Выключите тестовый роутер. Убедитесь, что у колонки нет Wi-Fi и интернета; питание колонки и устройств сохранено. Подтвердите офлайн-режим перед первым локальным сценарием.',
-    kind: 'offline-context',
-    section: 'offline',
-  });
+  for (const [i, step] of FINAL_TEXT.standContext.entries())
+    rows.push({ ...step, kind: 'offline-context', ...(i === 0 ? { section: 'offline' } : {}) });
   if (!locals.length && !offlineCustom.length) {
     rows.push({
       key: 'final_local_plan',
@@ -301,9 +298,13 @@ export function scenarioBound(kit: FinalKit, scenario: FinalScenarioRef | undefi
 
 const physicalPositions = (kit: FinalKit) => kit.positions || [];
 
+/** Все пункты подготовки стенда (интернет отключён, питание перезапущено) отмечены. */
+const standReady = (results: FinalResults) =>
+  FINAL_TEXT.standContext.every((step) => Boolean(results.checks[step.key]));
+
 /** Предусловие подтверждения строки (flowFinalRequirement). */
 export function finalRequirement(kit: FinalKit, results: FinalResults, row: FinalCheckRow) {
-  if (row.offline && !results.checks.final_router_off) return false;
+  if (row.offline && !standReady(results)) return false;
   if (row.kind === 'missing') return false;
   if (row.kind === 'count') {
     const n = String(results.finalCount ?? '').trim();
@@ -322,7 +323,7 @@ export function finalRequirement(kit: FinalKit, results: FinalResults, row: Fina
   }
   if (row.kind === 'local-scenario') {
     return Boolean(
-      results.checks.final_router_off &&
+      standReady(results) &&
         scenarioBound(kit, row.scenario) &&
         // Без сценария scenarioBound выше уже ложно.
         (row.scenario!.conditions || []).length,

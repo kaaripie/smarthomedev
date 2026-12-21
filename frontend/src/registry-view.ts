@@ -1,3 +1,4 @@
+import { installBadgeText } from './install_check/install-check.ts';
 import type { Row, Template, TemplateStateView } from './types/domain.ts';
 import { templateStates } from './template-versions.ts';
 import { apartmentMeta } from './registry/apartment-params.ts';
@@ -86,8 +87,16 @@ export function kitBadges(row: Row): Array<{ text: string; view: KitBadgeView; k
     view: kitViews[row.kitKey as keyof typeof kitViews] || kitViews.ready,
   };
   const { type } = registryService(row);
-  if (type === 'Сервис') return [kit, { key: 'type', text: 'Сервис', view: kitViews.service }];
-  return [kit];
+  const badges: Array<{ text: string; view: KitBadgeView; key: string }> = [kit];
+  if (type === 'Сервис') badges.push({ key: 'type', text: 'Сервис', view: kitViews.service });
+  // Р-138: ярлык «Проверен» с датой, временем и отметившим – после «Монтаж подтверждён».
+  if (row.installCheck?.at)
+    badges.push({
+      key: 'installCheck',
+      text: installBadgeText(row.installCheck),
+      view: 'positive',
+    });
+  return badges;
 }
 
 /** Подпись отсутствующего исполнителя (наладчика) в реестре и карточке. */
@@ -201,7 +210,7 @@ export function filterRegistryRows(
         searchExtra(row),
       ].join(' '),
     );
-    // Внешний реестр (dev/manager): готовое серверное значение фильтра (kitFilter).
+    // Внешний реестр (manager): готовое серверное значение фильтра (kitFilter).
     const statusMatches =
       status === 'all' ||
       (row.kitFilter !== undefined

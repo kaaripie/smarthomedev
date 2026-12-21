@@ -167,7 +167,7 @@ export function publicSettingsDebts(state: CabinetState) {
 }
 
 // Граница DTO реестра (UC-07/UC-08): рабочая телеметрия только по видимым квартирам выбранного
-// объекта; внешней стороне (dev/manager — отгруженные квартиры) телеметрия сборки не нужна.
+// объекта; внешней стороне (manager — отгруженные квартиры) телеметрия сборки не нужна.
 // Служебный словарь долгов в строках (формат bd18d9e) клиенту не отдаётся никогда.
 const ROW_WORK_TELEMETRY: Array<keyof Row> = ['deviceOperation', 'deviceSettingsUnknown'];
 export function filterDeviceTelemetry(

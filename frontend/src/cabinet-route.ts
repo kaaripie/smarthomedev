@@ -110,6 +110,7 @@ export function registryForWorkspace(api: CabinetApi, workspace: WorkspaceScope)
     'demoAddServiceHub',
     'updateApartmentParams',
     'deleteApartment',
+    'setInstallCheck',
     'getApartmentService',
     'completeServiceWork',
     'getReturnToWork',

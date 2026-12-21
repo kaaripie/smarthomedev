@@ -1,3 +1,4 @@
+import { resetInstallCheck } from '../install_check/install-check.ts';
 import type { ApiErrorClass, CabinetState, Person, Row } from '../types/domain.ts';
 import { side } from '../users_object/rules.ts';
 import { objectTechnicians } from '../api/object-technicians.ts';
@@ -30,7 +31,8 @@ export const DEFAULT_RETURN_STAGE: ReturnStage = 'packing';
 export const SERVICE_STAGES = Object.freeze(RETURN_STAGES.filter((s) => s.value !== 'packing'));
 export const DEFAULT_SERVICE_STAGE: ReturnStage = 'tests';
 export type ReturnMode = 'assembly' | 'service';
-export const RETURN_ROLES = Object.freeze(['admin', 'rp', 'engineer']);
+// Р-137: возвращают в работу РП и инженер интегратора; Администратор (застройщик) – нет.
+export const RETURN_ROLES = Object.freeze(['rp', 'engineer']);
 
 const stageLabel = (stage: string) => RETURN_STAGES.find((s) => s.value === stage)?.label || '';
 const canManage = (p: Person) =>
@@ -76,7 +78,7 @@ export const returnable = (row: Row) =>
 
 /** К9: отгружен, не у жителя, сервис не открыт, комплект готов (createServiceBlocker). */
 const serviceReturnBlocker = (state: CabinetState, row: Row) =>
-  createServiceBlocker(row, 'admin', {
+  createServiceBlocker(row, 'rp', {
     templates: state.templates || [],
     services: state.services || [],
   });
@@ -264,6 +266,8 @@ export function createReturnToWork({
         { keepPacking: service },
       );
       Object.assign(row, { worker, started: true, paused: false, sealed: false });
+      // Р-138: возврат в работу (К5, сервис К9) сбрасывает «Монтаж подтверждён».
+      resetInstallCheck(row, { by: person.id, at, revision });
       delete row.needsReassignment;
       const opened = service
         ? openStartedService(state, row, {

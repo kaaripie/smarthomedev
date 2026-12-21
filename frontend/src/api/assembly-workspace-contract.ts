@@ -51,7 +51,7 @@ const blockerCodes = [
   'REPLACE_UNAVAILABLE',
   'HEAD_HAS_DEPENDENTS',
 ];
-const roleNames = ['engineer', 'rp', 'admin', 'tech', 'dev', 'manager'];
+const roleNames = ['engineer', 'rp', 'admin', 'tech', 'manager'];
 const resolverAction: Test = (v) =>
   v === null ||
   shape({ kind: (k) => k === 'assignWorker' })(v) ||
@@ -203,6 +203,15 @@ const envelope = shape({
       receivedAt: (d) => d === null || string(d),
       responsible: string,
     })(v),
+  installCheck: (v) =>
+    v === null ||
+    shape({
+      checked: bool,
+      at: (d) => d === null || string(d),
+      by: string,
+      allowed: bool,
+      reason: string,
+    })(v),
   returnNotice: (v) =>
     v === null ||
     shape({
@@ -241,11 +250,9 @@ export function workspaceMatches(
     return false;
   if (dto.source !== 'missing' && dto.hasComposition !== Boolean(dto.positions.length))
     return false;
-  if ((dto.source !== 'snapshot' || ['dev', 'manager'].includes(session.role)) && dto.photos.length)
-    return false;
-  const readonly = dto.source !== 'live' || ['dev', 'manager'].includes(session.role);
-  if (['dev', 'manager'].includes(session.role) && (dto.externalId || dto.returnPanel))
-    return false;
+  if ((dto.source !== 'snapshot' || session.role === 'manager') && dto.photos.length) return false;
+  const readonly = dto.source !== 'live' || session.role === 'manager';
+  if (session.role === 'manager' && (dto.externalId || dto.returnPanel)) return false;
   // Р-05: карточка только для чтения – та же полная карточка: признаки этапов (controls)
   // приходят, но ни одного разрешённого действия.
   if (readonly && dto.pauseOther !== null) return false;
@@ -258,6 +265,8 @@ export function workspaceMatches(
       dto.allowedActions.some((a) => !recordActions.includes(a)))
   )
     return false;
-  if (['dev', 'manager'].includes(session.role) && dto.allowedActions.length) return false;
+  if (session.role === 'manager' && dto.allowedActions.length) return false;
+  // Р-138: шаг «Проверка монтажа» есть только у стороны застройщика.
+  if ((dto.installCheck !== null) !== ['admin', 'manager'].includes(session.role)) return false;
   return true;
 }

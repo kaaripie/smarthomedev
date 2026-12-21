@@ -350,7 +350,7 @@ test('поиск реестра: статус приглашения и отве
   const w = world();
   const view = await issued(w);
   const token = tokenOf(view);
-  for (const actorId of ['manager', 'manager2', 'dev']) {
+  for (const actorId of ['manager', 'manager2', 'admin']) {
     const overview = await w.lk.getInvitationOverview({ actorId });
     assert.ok(!JSON.stringify(overview).includes(token), `обзор ${actorId} без токена`);
     const byRow = new Map(overview.rows.map((item) => [item.rowId, item]));
@@ -394,7 +394,7 @@ test('права: inviteBlocker прототипа — порядок и фор�
   assert.equal(before.canTake, true);
   // developerHandoffState зависит от смотрящего: свободная квартира у менеджера — «Передача заблокирована».
   assert.equal(before.handoff, 'blocked');
-  const dev = await w.lk.getApartmentInvitation({ role: 'dev', actorId: 'dev', rowId: 'a6' });
+  const dev = await w.lk.getApartmentInvitation({ role: 'admin', actorId: 'admin', rowId: 'a6' });
   assert.equal(dev.blocker.message, 'Сначала назначьте ответственного менеджера');
   assert.equal(dev.handoff, 'blocked');
   await issued(w);
@@ -428,10 +428,10 @@ test('права: inviteBlocker прототипа — порядок и фор�
   // Не отгружен: взять нельзя → «Сначала возьмите квартиру себе».
   const notShipped = await w.lk.getApartmentInvitation({ ...MANAGER, rowId: 'a1' });
   assert.equal(notShipped.canTake, false);
-  // РП застройщика назначает ответственного; сервис блокирует выдачу.
+  // Администратор назначает ответственного; сервис блокирует выдачу.
   await w.lk.assignResponsibleManager({
-    role: 'dev',
-    actorId: 'dev',
+    role: 'admin',
+    actorId: 'admin',
     rowIds: ['a9'],
     managerId: 'manager2',
     expectedRevision: await revision(w.lk),
@@ -466,10 +466,10 @@ test('единая проверка владельца: смена ответс�
   const w = world();
   const first = await issued(w);
   assert.ok(first.share);
-  // РП застройщика переназначает квартиру: прежний менеджер сразу теряет ссылку и отзыв,
+  // Администратор переназначает квартиру: прежний менеджер сразу теряет ссылку и отзыв,
   // ссылка жителя продолжает действовать, житель видит контакты нового ответственного.
   const result = await w.lk.assignResponsibleManager({
-    actorId: 'dev',
+    actorId: 'admin',
     rowIds: ['a6'],
     managerId: 'manager2',
     expectedRevision: await revision(w.lk),
@@ -495,13 +495,13 @@ test('единая проверка владельца: смена ответс�
   assert.equal(page.manager, null);
   // Повторное назначение того же менеджера ничего не меняет.
   const same = await w.lk.assignResponsibleManager({
-    actorId: 'dev',
+    actorId: 'admin',
     rowIds: ['a6'],
     managerId: 'manager2',
     expectedRevision: await revision(w.lk),
   });
   assert.deepEqual(same.changedIds, []);
-  // Менеджер не назначает, РП застройщика не берёт себе.
+  // Менеджер не назначает, Администратор не берёт себе.
   await assert.rejects(
     w.lk.assignResponsibleManager({
       ...MANAGER2,
@@ -513,7 +513,7 @@ test('единая проверка владельца: смена ответс�
   );
   await assert.rejects(
     w.lk.takeResponsibleApartments({
-      actorId: 'dev',
+      actorId: 'admin',
       rowIds: ['a7'],
       expectedRevision: await revision(w.lk),
     }),
@@ -532,9 +532,9 @@ test('единая проверка владельца: смена ответс�
     w.lk.getApartmentInvitation({ ...MANAGER2, rowId: 'a6' }),
     (e) => e.code === 'NOT_FOUND' || e.code === 'FORBIDDEN',
   );
-  const seen = await w.lk.getApartmentInvitation({ actorId: 'dev', rowId: 'a6' });
+  const seen = await w.lk.getApartmentInvitation({ actorId: 'admin', rowId: 'a6' });
   assert.equal(seen.responsible.name, 'Менеджер Демо 2');
-  const overview = await w.lk.getInvitationOverview({ actorId: 'dev' });
+  const overview = await w.lk.getInvitationOverview({ actorId: 'admin' });
   assert.deepEqual(
     overview.managers.map((m) => m.id),
     ['manager'],
@@ -620,11 +620,11 @@ test('контакты застройщика: сохраняет только �
     w.lk.updateOrganizationContact({ actorId, ...contact, expectedRevision: await revision(w.lk) });
   await assert.rejects(write('manager'), { code: 'FORBIDDEN' });
   await assert.rejects(write('rp'), { code: 'FORBIDDEN' });
-  await write('dev');
+  await write('admin');
   const before = await publicApi.getResidentPage(token);
   assert.notEqual(before.manager.phone, contact.phone);
   await w.lk.assignResponsibleManager({
-    actorId: 'dev',
+    actorId: 'admin',
     rowIds: ['a6'],
     managerId: null,
     expectedRevision: await revision(w.lk),
@@ -723,7 +723,7 @@ test('изоляция: публичные модули не подключаю�
     }
     const code = source.replace(/\/\/.*$/gm, '');
     assert.ok(!/actorId|session(?!Storage)|expectedRevision/i.test(code), `${file}: актор/сессия`);
-    assert.ok(!/role:\s*'(?:manager|dev|engineer|rp|admin|tech)'/.test(code), `${file}: роль`);
+    assert.ok(!/role:\s*'(?:manager|engineer|rp|admin|tech)'/.test(code), `${file}: роль`);
   }
   const all = [
     ...readdirSync(new URL('./', import.meta.url)).filter((f) => /\.(mjs|ts|jsx)$/.test(f)),
@@ -745,8 +745,8 @@ test('архив у жителя: «Взять себе» и назначени�
   );
   await assert.rejects(
     w.lk.assignResponsibleManager({
-      role: 'dev',
-      actorId: 'dev',
+      role: 'admin',
+      actorId: 'admin',
       rowIds: ['a7'],
       managerId: 'manager2',
       expectedRevision: before,
@@ -777,8 +777,8 @@ test('DTO сотрудника: явный scope ответа и строки; �
     [card.objectId, card.actorId, card.role],
     [overview.objectId, MANAGER.actorId, 'manager'],
   );
-  const dev = await w.lk.getInvitationOverview({ role: 'dev', actorId: 'dev' });
-  assert.equal(dev.role, 'dev');
+  const dev = await w.lk.getInvitationOverview({ role: 'admin', actorId: 'admin' });
+  assert.equal(dev.role, 'admin');
   assert.equal(dev.rows.find((row) => row.rowId === 'a7').canAssign, false);
   assert.equal(dev.rows.find((row) => row.rowId === 'a6').canAssign, true);
 });

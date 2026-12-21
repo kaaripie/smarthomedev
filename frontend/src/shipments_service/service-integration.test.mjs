@@ -71,7 +71,8 @@ test('сид нового демо: завершённый SRV-101 и начат
     for (const key of ['place', 'decision', 'workTypes', 'withdrawnAt'])
       assert.equal(Object.hasOwn(item, key), false, item.id + ' ' + key);
   const { api, as } = await setup();
-  await as('dev');
+  // Внешняя проекция – у менеджера (Р-95, Р-137).
+  await as('manager');
   const dev = await view(api, 'a9');
   assert.equal(dev.open.id, 'SRV-103');
   assert.equal(dev.open.author.name, 'РП Демо');
@@ -87,6 +88,13 @@ test('сид нового демо: завершённый SRV-101 и начат
   await assert.rejects(api.getApartmentService({ objectId: 'o3', apartmentId: 'a9' }), {
     code: 'NOT_FOUND',
   });
+  // Р-137: Администратор читает полную проекцию, но действий интегратора у него нет.
+  await as('admin');
+  const admin = await view(api, 'a9');
+  assert.equal(admin.open.id, 'SRV-103');
+  assert.deepEqual(admin.open.allowedActions, []);
+  assert.equal(admin.actions.returnToService.allowed, false);
+  await view(api, 'a3');
   // Заявочных команд нет: застройщик сервис не инициирует.
   for (const command of [
     'createServiceRequest',
@@ -106,7 +114,7 @@ test('«Вернуть в работу» К9 → сервис сразу в ра
   const packing = JSON.stringify(seeded.packing);
   const ready = JSON.stringify(seeded.readySnapshot);
   // Застройщик и наладчик не начинают сервис.
-  for (const who of ['dev', 'manager', 'w2']) {
+  for (const who of ['admin', 'manager', 'w2']) {
     await as(who);
     await assert.rejects(serviceBack(api, 'a6', 'w2'), { code: 'FORBIDDEN' }, who);
   }
@@ -149,7 +157,7 @@ test('«Вернуть в работу» К9 → сервис сразу в ра
   // Повторно вернуть нельзя: сервис уже открыт.
   await assert.rejects(serviceBack(api, 'a6', 'w2'), { code: 'BLOCKED' });
   // Застройщик видит статус без действий.
-  await as('dev');
+  await as('admin');
   const dev = await view(api, 'a6');
   assert.deepEqual([dev.open.statusLabel, dev.open.allowedActions], ['В работе', []]);
   // Закрытие: проверки мастера наладки не подключены – fail closed, без записи.
@@ -306,13 +314,13 @@ test('приглашение жителя на время сервиса при�
     const overview = await api.getInvitationOverview(o1);
     return Object.fromEntries(overview.rows.map((row) => [row.rowId, row.handoff]));
   };
-  await as('dev');
+  await as('admin');
   const initial = await handoff();
   assert.equal(initial.a9, 'service');
   assert.notEqual(initial.a6, 'service');
   await as('rp');
   await serviceBack(api, 'a6', 'w2');
-  await as('dev');
+  await as('admin');
   assert.equal((await handoff()).a6, 'service');
   assert.equal(
     serviceInviteBlocker({ id: 'a6' }, storage.state()).message,

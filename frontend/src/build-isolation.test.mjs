@@ -32,7 +32,7 @@ const markers = [
   'smarthome-sdds-registry-v1',
   'Наладчик 1',
   'DEMO-SERVICE-HOME',
-  ['admin', 'demo.invalid'].join('@'),
+  ['o.mironova', 'developer.invalid'].join('@'),
   'Подсветка ниши',
   'Протечка под ванной',
   'Вода у стиральной',

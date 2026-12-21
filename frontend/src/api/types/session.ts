@@ -4,10 +4,12 @@ import type { Role } from '../../types/domain.ts';
 
 export type { Role } from '../../types/domain.ts';
 
-/** Все роли кабинета: интегратор (admin, rp, engineer, tech) и застройщик (dev, manager). */
-export const ROLES = ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'] as const;
-/** Роли стороны застройщика (внешний реестр). */
-export const DEVELOPER_SIDE_ROLES = ['dev', 'manager'] as const;
+/** Все роли кабинета: застройщик (admin, manager) и интегратор (rp, engineer, tech). */
+export const ROLES = ['admin', 'rp', 'engineer', 'tech', 'manager'] as const;
+/** Роли организации застройщика. Администратор – её сотрудник. */
+export const DEVELOPER_SIDE_ROLES = ['admin', 'manager'] as const;
+/** Роли внешней проекции (только отгруженные квартиры, без внутренней кухни интегратора). */
+export const EXTERNAL_ROLES = ['manager'] as const;
 
 /** Ответ GET /session. roles, если передан, содержит role. */
 export interface SessionResponse {

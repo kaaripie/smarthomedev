@@ -61,10 +61,6 @@ test('getWorkspace: меню разделов для всех ролей и дв
     await navOf(api, 'engineer', 'o1'),
     'Квартиры | Шаблоны | Работы | Пользователи | Об объекте',
   );
-  assert.equal(
-    await navOf(api, 'dev', 'o1'),
-    'Квартиры | Отгрузки | Работы | Пользователи | Об объекте',
-  );
   assert.equal(await navOf(api, 'w1', 'o1'), 'Квартиры | Об объекте');
   assert.equal(await navOf(api, 'manager', 'o1'), 'Квартиры | Об объекте');
   assert.equal(await navOf(api, 'admin', 'o3'), 'Помещения | Пользователи | Об объекте');
@@ -75,12 +71,12 @@ test('getWorkspace: аккаунт, роли, объекты и роль для 
   const admin = await api.getWorkspace({ actorId: 'admin', objectId: 'o1' });
   assert.deepEqual(admin.account, {
     id: 'admin',
-    displayName: 'Администратор Демо',
-    email: 'admin@demo.invalid',
-    initials: 'АД',
+    displayName: 'Ольга Миронова',
+    email: 'o.mironova@developer.invalid',
+    initials: 'ОМ',
     roles: ['admin'],
     roleLabels: ['Администратор'],
-    side: 'integrator',
+    side: 'developer',
     active: true,
   });
   assert.deepEqual(
@@ -93,12 +89,10 @@ test('getWorkspace: аккаунт, роли, объекты и роль для 
   assert.equal(admin.capabilities.create_object, 'write');
   assert.equal(typeof admin.revision, 'number');
 
-  const dev = await api.getWorkspace({ actorId: 'dev', objectId: 'o1' });
-  assert.equal(dev.role, 'dev');
-  assert.deepEqual(dev.account.roles, ['dev']);
-  assert.equal(dev.account.side, 'developer');
-  assert.equal(dev.registryRole, null);
-  assert.equal(dev.capabilities.shipments, 'read');
+  // Р-137: Администратор – сотрудник застройщика; отгрузки читает, реестр инженера не получает.
+  assert.equal(admin.registryRole, 'admin');
+  assert.equal(admin.capabilities.shipments, 'read');
+  assert.equal(admin.capabilities.invitations, 'write');
   const manager = await api.getWorkspace({ actorId: 'manager', objectId: 'o1' });
   assert.equal(manager.role, 'manager');
   assert.equal(manager.capabilities.invitations, 'write');
@@ -156,7 +150,7 @@ test('пустые people/objects – реально пусто, синтети�
   assert.deepEqual(empty.objects, []);
   assert.deepEqual(empty.people, []);
   const seeded = ensureUsersObjectState({ revision: 0, rows: [] });
-  assert.equal(seeded.people.length, 9);
+  assert.equal(seeded.people.length, 8);
   assert.equal(seeded.objects.length, 3);
   assert.throws(() => ensureUsersObjectState({ objects: {}, people: [] }), TypeError);
   const { api } = harness((s) => {
@@ -213,7 +207,8 @@ const actionsOf = (team) => Object.fromEntries(team.items.map((p) => [p.id, p.ac
 test('listObjectTeam: Администратор, РП, двойная роль, Инженер, застройщик', async () => {
   const { api } = harness();
   const admin = await api.listObjectTeam({ actorId: 'admin', objectId: 'o1' });
-  assert.equal(admin.summary, 'Объект 1 · Пользователей в объекте: 9');
+  // Р-137: Администратор видит свою сторону и РП интегратора.
+  assert.equal(admin.summary, 'Объект 1 · Пользователей в объекте: 5');
   // Свою строку убрать из объекта нельзя.
   assert.ok(
     admin.items.every(
@@ -254,15 +249,15 @@ test('listObjectTeam: Администратор, РП, двойная роль,
   assert.ok(eng.items.every((p) => p.actions.join() === 'viewAccountRoles'));
   assert.deepEqual(eng.manageableRoles, []);
 
-  const dev = await api.listObjectTeam({ actorId: 'dev', objectId: 'o1' });
-  assert.equal(dev.summary, 'Объект 1 · Пользователей в объекте: 3');
-  assert.deepEqual(actionsOf(dev), {
-    dev: 'viewAccountRoles',
+  assert.deepEqual(actionsOf(admin), {
+    admin: 'viewAccountRoles',
+    rp: 'viewAccountRoles,revokeObjectAccess',
     manager: 'viewAccountRoles,revokeObjectAccess',
     manager2: 'viewAccountRoles,revokeObjectAccess',
+    rp2: 'viewAccountRoles,revokeObjectAccess',
   });
   const found = await api.listObjectTeam({
-    actorId: 'dev',
+    actorId: 'admin',
     objectId: 'o1',
     q: ' МЕНЕДЖЕР демо 2 ',
   });
@@ -270,8 +265,8 @@ test('listObjectTeam: Администратор, РП, двойная роль,
     found.items.map((p) => p.id),
     ['manager2'],
   );
-  assert.equal(found.summary, dev.summary, 'счётчики – по всей команде');
-  const byRole = await api.listObjectTeam({ actorId: 'admin', objectId: 'o1', filterRole: 'tech' });
+  assert.equal(found.summary, admin.summary, 'счётчики – по всей команде');
+  const byRole = await api.listObjectTeam({ actorId: 'rp', objectId: 'o1', filterRole: 'tech' });
   assert.deepEqual(
     byRole.items.map((p) => p.id),
     ['w1', 'w2', 'rp2'],
@@ -292,8 +287,12 @@ test('getAccountRoles: только чтение и объекты в облас
   });
   assert.deepEqual(byEngineer.person.roleLabels, ['РП интегратора']);
   assert.deepEqual(byEngineer.objects, ['Объект 1', 'Объект 2']);
-  const byDev = await api.getAccountRoles({ actorId: 'dev', objectId: 'o1', personId: 'manager' });
-  assert.deepEqual(byDev.objects, ['Объект 1']);
+  const byAdmin = await api.getAccountRoles({
+    actorId: 'admin',
+    objectId: 'o1',
+    personId: 'manager',
+  });
+  assert.deepEqual(byAdmin.objects, ['Объект 1']);
 });
 
 test('getAccountRoles: запреты', async () => {
@@ -303,7 +302,11 @@ test('getAccountRoles: запреты', async () => {
     'FORBIDDEN',
   );
   await rejects(
-    api.getAccountRoles({ actorId: 'rp', objectId: 'o1', personId: 'dev' }),
+    api.getAccountRoles({ actorId: 'rp', objectId: 'o1', personId: 'manager' }),
+    'FORBIDDEN',
+  );
+  await rejects(
+    api.getAccountRoles({ actorId: 'admin', objectId: 'o1', personId: 'w1' }),
     'FORBIDDEN',
   );
   await rejects(
@@ -314,8 +317,6 @@ test('getAccountRoles: запреты', async () => {
     api.getAccountRoles({ actorId: 'manager', objectId: 'o1', personId: 'manager' }),
     'FORBIDDEN',
   );
-  const self = await api.getAccountRoles({ actorId: 'dev', objectId: 'o1', personId: 'dev' });
-  assert.equal(self.person.email, 'dev@demo.invalid');
   const all = await api.getAccountRoles({ actorId: 'admin', objectId: 'o1', personId: 'admin' });
   assert.deepEqual(all.objects, ['Объект 1', 'Объект 2', 'Отель 1']);
 });
@@ -386,13 +387,13 @@ test('revokeObjectAccess: права, ревизия, отзыв и ожидан
     'FORBIDDEN',
     'Нет права на операцию',
   );
-  const dev = await api.revokeObjectAccess({
-    actorId: 'dev',
+  const byAdmin = await api.revokeObjectAccess({
+    actorId: 'admin',
     objectId: 'o1',
     personId: 'manager',
     expectedRevision: result.revision,
   });
-  assert.deepEqual(dev.pendingApartmentIds, []);
+  assert.deepEqual(byAdmin.pendingApartmentIds, []);
 });
 
 test('getObjectInfo/updateObjectInfo: только Администратор изменяет, проверки прототипа', async () => {
@@ -405,10 +406,10 @@ test('getObjectInfo/updateObjectInfo: только Администратор и
     name: 'Объект 1',
     type: 'apt',
     address: 'Демо-город, ул. Примерная, 1',
-    customer: 'ООО «Демо-заказчик 1»',
+    customer: 'ООО «СЗ Демо-девелопмент»',
     integrator: 'ООО «Демо-интегратор»',
   });
-  for (const actorId of ['rp', 'w1', 'dev', 'manager'])
+  for (const actorId of ['rp', 'w1', 'manager'])
     assert.equal((await api.getObjectInfo({ actorId, objectId: 'o1' })).editable, false);
   const { revision } = await api.getObjectInfo({ actorId: 'admin', objectId: 'o1' });
   const base = { actorId: 'admin', objectId: 'o1', expectedRevision: revision };
@@ -504,7 +505,7 @@ test('getProfile/updateClientContact: контакт только у менед�
   });
   const base = { actorId: 'manager', expectedRevision: profile.revision };
   await rejects(
-    api.updateClientContact({ ...base, actorId: 'dev', phone: '+7 900 000-00-02' }),
+    api.updateClientContact({ ...base, actorId: 'admin', phone: '+7 900 000-00-02' }),
     'FORBIDDEN',
   );
   await rejects(

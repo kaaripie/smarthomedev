@@ -247,7 +247,6 @@ export const REPORT_ROLES: readonly string[] = Object.freeze([
   'rp',
   'admin',
   'tech',
-  'dev',
   'manager',
 ]);
 

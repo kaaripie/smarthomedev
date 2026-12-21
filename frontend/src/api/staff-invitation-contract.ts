@@ -5,10 +5,10 @@
 // в ответе, а не проверка прав: права проверяет сервер ЛК.
 //
 // Семантика ролей (как inviteBlocker/inviteOwner/usableInvitation прототипа):
-// - отвечать можно только manager и dev; любой другой роли — нарушение контракта;
+// - отвечать можно только manager и admin; любой другой роли — нарушение контракта;
 // - ссылка (share) — только в карточке, только менеджеру-ответственному при наличии
 //   приглашения; в списке ссылок нет никогда;
-// - canTake — только менеджеру и только у квартиры без ответственного; canAssign — только dev;
+// - canTake — только менеджеру и только у квартиры без ответственного; canAssign — только admin;
 //   после получения дома жителем (UC-20) оба false;
 // - canIssue === !blocker и возможен только у ответственного менеджера;
 // - canRevoke — только ответственному менеджеру, при неотозванном приглашении и до жителя;
@@ -21,7 +21,7 @@ export const STAFF_INVITATION_QUERIES = Object.freeze([
   'getApartmentInvitation',
 ]);
 
-const STAFF_ROLES = ['manager', 'dev'];
+const STAFF_ROLES = ['manager', 'admin'];
 
 /** Сессия клиента (role, actorId) — та, что пришла с ответом getSession. */
 type StaffSession = { role?: unknown; actorId?: unknown };
@@ -198,10 +198,10 @@ function viewOk(
     return false;
   // Права по роли.
   // canTake/canAssign: только по своей роли, не у квартиры жителя (замороженный архив);
-  // в списке (только отгруженные или у жителя) canAssign у dev обязателен до жителя.
+  // в списке (только отгруженные или у жителя) canAssign у admin обязателен до жителя.
   if (view.canTake && (!manager || view.responsible !== null || accepted)) return false;
-  if (view.canAssign && (session.role !== 'dev' || accepted)) return false;
-  if (!withShare && session.role === 'dev' && !accepted && !view.canAssign) return false;
+  if (view.canAssign && (session.role !== 'admin' || accepted)) return false;
+  if (!withShare && session.role === 'admin' && !accepted && !view.canAssign) return false;
   if (view.canIssue !== (view.blocker === null)) return false;
   if (view.canIssue && (!owner || accepted)) return false;
   if (

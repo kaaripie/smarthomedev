@@ -5,7 +5,7 @@ for (const width of [375, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     await page.locator('.role').getByRole('combobox').click();
-    await page.getByRole('tree').getByText('РП застройщика', { exact: true }).click();
+    await page.getByRole('tree').getByText('Администратор', { exact: true }).click();
     await page.getByRole('link', { name: 'Работы', exact: true }).click();
     const archive = page.getByRole('region', { name: 'Архив работ' });
     await expect(

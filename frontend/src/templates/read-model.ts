@@ -45,7 +45,7 @@ type Blocker = { reason: string; message: string };
 
 /** Значения ACCESS_MATRIX прототипа для ключей области. 1 – чтение, 2 – изменение. */
 export const TEMPLATE_ACCESS_MATRIX = Object.freeze({
-  admin: { templates: 1, template_draft: 1, template_published: 1 },
+  admin: { templates: 1, template_draft: 1, template_published: 1, template_assign: 2 },
   rp: { templates: 1, template_draft: 1, template_published: 1 },
   engineer: {
     templates: 1,

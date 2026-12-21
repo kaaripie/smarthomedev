@@ -11,14 +11,13 @@ const setup = (storage) => createApplicationApi({ mode: 'demo', storage: storage
 const home = { objectId: 'o1' };
 const login = (api, actorId) => api.switchDemoAccount({ actorId });
 
-test('all six roles get their own session, section navigation and registry projection', async () => {
+test('all five roles get their own session, section navigation and registry projection', async () => {
   const api = await setup();
   const byActor = {
     admin: ['apartments', 'templates', 'shipments', 'works', 'users', 'info'],
     rp: ['apartments', 'templates', 'shipments', 'works', 'users', 'info'],
     engineer: ['apartments', 'templates', 'works', 'users', 'info'],
     w1: ['apartments', 'info'],
-    dev: ['apartments', 'shipments', 'works', 'users', 'info'],
     manager: ['apartments', 'info'],
   };
   for (const [actorId, sections] of Object.entries(byActor)) {
@@ -32,8 +31,9 @@ test('all six roles get their own session, section navigation and registry proje
     );
     assert.equal(registry.session.role, workspace.role);
     assert.equal(registry.session.actorId, actorId);
-    assert.equal(registry.rows.length, ['dev', 'manager'].includes(actorId) ? 4 : 12);
-    if (['dev', 'manager'].includes(actorId)) assert.ok(registry.rows.every((row) => row.shipped));
+    // Р-137: внешняя проекция (только отгруженные) – у менеджера; Администратор видит всё.
+    assert.equal(registry.rows.length, actorId === 'manager' ? 4 : 12);
+    if (actorId === 'manager') assert.ok(registry.rows.every((row) => row.shipped));
     assert.deepEqual(Object.keys(registry.capabilities), [workspace.role]);
   }
 });
@@ -149,7 +149,7 @@ test('shared state: shipment enters the registry once; an object with no rows st
   await api.createShipment(request);
   await api.createShipment(request);
   assert.equal((await api.listShipments(home)).items.length, initialHistory.length + 1);
-  await login(api, 'dev');
+  await login(api, 'admin');
   assert.ok(
     (await api.getRegistry(home)).rows.some(
       (row) => row.id === candidate.apartmentId && row.shipped,

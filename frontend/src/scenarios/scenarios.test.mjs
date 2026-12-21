@@ -268,7 +268,7 @@ test('editor: moving an event preserves slot joins; grouping and persisted meani
   assert.ok(invalid.errors.length);
   assert.equal(invalid.scenarios, undefined);
   assert.equal(
-    proofMatchesRow(finalRows(m, t)[2], finalRows(m, { ...t, scenarios: commit.scenarios })[2]),
+    proofMatchesRow(finalRows(m, t)[3], finalRows(m, { ...t, scenarios: commit.scenarios })[3]),
     false,
   );
   assert.deepEqual(ed.deleteLine(moved, 'conditions', 2).deviceLinks, ['OR']);
@@ -367,6 +367,7 @@ test('UC09: exact online/offline/manual order; local fallback is not a passed ch
       'final_online_1',
       'final_engineer_online',
       'final_router_off',
+      'final_power_cycle',
       'final_offline_0',
       'final_engineer_offline',
       'final_restore',
@@ -375,12 +376,13 @@ test('UC09: exact online/offline/manual order; local fallback is not a passed ch
   );
   assert.equal(rows[1].description, 'Trace');
   assert.equal(rows[2].offline, false);
-  assert.equal(rows[5].offline, true);
+  assert.equal(rows[6].offline, true);
   assert.deepEqual(
     finalRows(m, { ...t, scenarios: [], engineerChecks: [] }).map((r) => [r.key, r.kind]),
     [
       ['final_count', 'count'],
       ['final_router_off', 'offline-context'],
+      ['final_power_cycle', 'offline-context'],
       ['final_local_plan', 'missing'],
       ['final_restore', 'restore'],
     ],

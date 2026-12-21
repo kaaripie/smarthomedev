@@ -1,6 +1,10 @@
 // Матрица доступа «роль × область» – дословный перенос ACCESS_MATRIX прототипа v8.12
-// (proto.js, раздел 1, L13) с переопределением L14: rp.allpeople и dev.allpeople = «изменение».
+// (proto.js, раздел 1, L13) с переопределением L14: rp.allpeople = «изменение».
 // Р-77: admin.shipments = «чтение» — отгрузку оформляет только РП интегратора.
+// Р-137: роль dev («РП застройщика») слита с admin; admin – сотрудник застройщика: права dev,
+// чтение хода работ интегратора, без рабочих действий интегратора (назначение наладчика,
+// возврат в работу, сервис). Квартиры заводит и шаблоны назначает вместе с инженером (Р-02, Р-106). account_roles у rp –
+// «изменение»: РП ведёт карточки сотрудников интегратора.
 // Матрица – грубый фильтр. Окончательные решения по сотрудникам принимают правила rules.ts
 // (canSee/canAdd/canManage/canUseRegistry/canReadAccount), как в прототипе.
 
@@ -11,7 +15,6 @@ export const ROLE_IDS: readonly Role[] = Object.freeze([
   'rp',
   'engineer',
   'tech',
-  'dev',
   'manager',
 ]);
 
@@ -20,7 +23,6 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = Object.freeze({
   rp: 'РП интегратора',
   engineer: 'Инженер',
   tech: 'Наладчик',
-  dev: 'РП застройщика',
   manager: 'Менеджер застройщика',
 });
 
@@ -69,11 +71,10 @@ const N = ACCESS.NONE,
 
 // Порядок значений – как ACCESS_KEYS.
 const rows: Record<Role, AccessLevel[]> = {
-  admin: [W, R, N, W, R, R, R, R, R, N, N, R, W, W, W, R, N, R, W, W, W, W, R],
-  rp: [R, R, N, W, R, W, R, R, R, N, N, R, W, W, W, R, N, R, W, R, W, N, R],
+  admin: [W, W, N, N, R, R, R, R, R, N, W, R, N, N, W, R, W, R, W, W, W, W, R],
+  rp: [R, R, N, W, R, W, R, R, R, N, N, R, W, W, W, R, N, R, W, W, W, N, R],
   engineer: [R, R, W, W, R, N, R, W, R, W, W, R, N, N, N, R, N, R, R, R, N, N, R],
   tech: [R, R, N, N, W, N, N, N, N, N, N, R, N, N, N, W, N, R, N, N, N, N, R],
-  dev: [R, R, N, N, R, R, N, N, N, N, N, R, N, W, W, R, W, R, W, R, W, N, R],
   manager: [R, R, N, N, R, N, N, N, N, N, N, R, N, N, N, R, W, R, N, N, N, N, R],
 };
 
