@@ -150,7 +150,10 @@ function NumberSetting({ row, disabled, onCommit }) {
   );
 }
 
-/** Вкладка «Индивидуальные настройки» (settingRowsHTML). */
+/**
+ * Вкладка «Индивидуальные настройки» (settingRowsHTML): слева галочка с названием настройки,
+ * справа – поле значения. Доступное имя галочки по-прежнему называет действие.
+ */
 function SettingsPanel({ cat, session, ep, readOnly }) {
   const rows = settingRows(cat, ep.physical, ep.index);
   return (
@@ -160,13 +163,13 @@ function SettingsPanel({ cat, session, ep, readOnly }) {
         {rows.map((row) => (
           <div key={row.key} className={'te-setting-row' + (row.on ? ' on' : '')}>
             <Checkbox
-              label={SETTINGS_TEXT.applyLabel}
+              label={row.label}
               aria-label={SETTINGS_TEXT.applyLabel + ': ' + row.label}
               checked={row.on}
               disabled={readOnly}
               onChange={() => session.updateSetting(ep.key, row.key, { apply: !row.on })}
             />
-            <div className="te-field">
+            <div className="te-field te-setting-control">
               {row.type === 'select' ? (
                 <Pick
                   id={'te-setting-' + row.key}
