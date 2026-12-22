@@ -25,7 +25,7 @@ export const invitationReasons: Readonly<Record<string, string>> = Object.freeze
   INSTALL_NOT_CHECKED,
 });
 
-export const INVITE_ROLES = ['manager', 'admin'];
+export const INVITE_ROLES = ['manager', 'dev'];
 
 export function addLifetime(lifetime: unknown, from: number | string | Date) {
   const date = new Date(from);

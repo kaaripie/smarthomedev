@@ -6,7 +6,7 @@ export function archiveProjection(
   row: Row,
   session: Pick<Session, 'actorId' | 'role'>,
 ) {
-  const external = session.role === 'manager';
+  const external = ['dev', 'manager'].includes(session.role);
   const saved = row.readySnapshot;
   const ready =
     saved?.schema === 1 && saved.rowId === row.id && saved.objectId === row.obj ? saved : null;

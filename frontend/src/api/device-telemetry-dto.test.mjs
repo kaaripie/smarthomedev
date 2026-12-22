@@ -104,10 +104,9 @@ test('registry DTO: settings debts and searches only for visible rows of the sel
   assertNoLeak(o2.pairingSearches);
 });
 
-test('registry DTO: external side (manager) gets no assembly telemetry', async () => {
+test('registry DTO: external side (developer/manager) gets no assembly telemetry', async () => {
   const { api } = await setup();
-  // Р-137: внешняя проекция – только у менеджера; Администратор читает полную.
-  for (const actorId of ['manager']) {
+  for (const actorId of ['dev', 'manager']) {
     await api.switchDemoAccount({ actorId });
     const dto = await api.getRegistry({ objectId: 'o1' });
     assert.ok(dto.rows.length > 0 && dto.rows.every((row) => row.shipped));
@@ -148,15 +147,15 @@ test('HTTP registry: telemetry outside the boundary fails closed', async () => {
       }),
   );
   // Внешняя сторона: любой долг/поиск/операция — контрактная ошибка.
-  await api.switchDemoAccount({ actorId: 'manager' });
+  await api.switchDemoAccount({ actorId: 'dev' });
   const dev = await api.getRegistry({ objectId: 'o1' });
   const row = dev.rows[0];
   const devReject = (mutate) => {
     const body = httpBody(dev);
     mutate(body);
-    assert.throws(() => validateRegistry(body, { role: 'manager' }), { code: 'CONTRACT' });
+    assert.throws(() => validateRegistry(body, { role: 'dev' }), { code: 'CONTRACT' });
   };
-  assert.doesNotThrow(() => validateRegistry(httpBody(dev), { role: 'manager' }));
+  assert.doesNotThrow(() => validateRegistry(httpBody(dev), { role: 'dev' }));
   devReject((b) => (b.rows[0].deviceOperation = { id: 'op', status: 'unknown' }));
   devReject((b) => (b.settingsDebts = { [row.id]: {} }));
   devReject(

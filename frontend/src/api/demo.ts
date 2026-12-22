@@ -36,7 +36,7 @@ import { ensureUsersObjectState } from '../users_object/methods.ts';
 import { publicPairingSearches } from './device-pairing.ts';
 import { publicSettingsDebts } from './device-checks.ts';
 import { openRequestFor, serviceStatusLabel } from '../shipments_service/service-rules.ts';
-import { templateAssignCapable, workerAssignCapable } from '../users_object/rules.ts';
+import { engineerCapable, workerAssignCapable } from '../users_object/rules.ts';
 import { kitKey } from './kit-badge-row.ts';
 
 const KEY = 'smarthome-sdds-registry-v1';
@@ -107,7 +107,7 @@ export function createDemoApi(storage: KeyValueStorage) {
   // отказ). Без accountRoles (прямой вызов) — прежнее правило can(role, kind).
   function authorize(role: Role, kind: string, accountRoles: Role[] | undefined) {
     const allowed = ['template', 'clear-template'].includes(kind)
-      ? templateAssignCapable({ role, roles: accountRoles })
+      ? engineerCapable({ role, roles: accountRoles })
       : ['worker', 'release-worker'].includes(kind) &&
         workerAssignCapable({ role, roles: accountRoles });
     if (!roles[role] || !allowed || (!accountRoles && !can(role, kind)))

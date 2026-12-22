@@ -110,12 +110,12 @@ test('RP+tech hub: demo account/home/hub buttons, then the real useServiceHub co
   assert.equal(row.headBindings.H2.by, 'rp2');
 });
 
-test('plain RP, admin/manager and client-forged role/actorId are FORBIDDEN without writes', async () => {
+test('plain RP/admin, dev/manager and client-forged role/actorId are FORBIDDEN without writes', async () => {
   const storage = fixture(),
     api = await createApplicationApi({ mode: 'demo', storage });
   await startedByRp2(storage, api);
   const before = storage.getItem(key);
-  for (const actor of ['rp', 'admin', 'manager']) {
+  for (const actor of ['rp', 'admin', 'dev', 'manager']) {
     await api.switchDemoAccount({ actorId: actor });
     for (const extra of [{}, { role: 'tech' }, { actorId: 'rp2' }, { roles: ['tech'] }]) {
       for (const name of [

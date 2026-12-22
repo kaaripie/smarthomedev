@@ -102,8 +102,8 @@ function requireLock(state: CabinetState, ctx: Scope, at: string) {
   claimLock(state, ctx.t.id, ctx.person, at);
 }
 
-/** Р-133, Р-137: чужую блокировку вручную снимает РП интегратора. */
-const canReleaseLock = (person: Person) => (person.roles || []).includes('rp');
+/** Р-133: администратор снимает чужую блокировку вручную. */
+const isAdmin = (person: Person) => (person.roles || []).includes('admin');
 
 function view(state: CabinetState, ctx: Scope, cat: Catalog, at: string) {
   const { t, person } = ctx;
@@ -134,8 +134,8 @@ function view(state: CabinetState, ctx: Scope, cat: Catalog, at: string) {
         latestPublishedVersion(state, t.family, t.obj)?.id === t.id &&
         !archivedFamily(state, t) &&
         accessLevel(person, t.obj, 'template_assign') >= 2,
-      // Р-133: «Снять блокировку» – РП интегратора при чужой действующей блокировке.
-      releaseLock: Boolean(lock && !own && canReleaseLock(person)),
+      // Р-133: «Снять блокировку» – администратору при чужой действующей блокировке.
+      releaseLock: Boolean(lock && !own && isAdmin(person)),
     },
     // Р-133: действующая блокировка черновика («Редактирует <ФИО>»); null – свободен.
     lock: lock ? { holderId: lock.by, holderName: lock.byName, since: lock.since, own } : null,
@@ -304,7 +304,7 @@ export function createTemplateEditorDemoHandlers({
     },
 
     /**
-     * Р-133: снять блокировку. Держатель – при выходе из редактора; РП интегратора – вручную
+     * Р-133: снять блокировку. Держатель – при выходе из редактора; администратор – вручную
      * чужую. Остальным – FORBIDDEN; снимать нечего – ответ без изменений.
      */
     releaseTemplateEditor({ actorId, params = {} }: TemplateEditorHandlerRequest) {
@@ -312,7 +312,7 @@ export function createTemplateEditorDemoHandlers({
       const ctx = scope(state, actorId, params);
       const at = now();
       const lock = liveLock(state, ctx.t.id, at);
-      if (lock && lock.by !== ctx.person.id && !canReleaseLock(ctx.person))
+      if (lock && lock.by !== ctx.person.id && !isAdmin(ctx.person))
         fail('FORBIDDEN', 'LOCK_RELEASE_DENIED');
       if (dropLock(state, ctx.t.id)) {
         if (lock && lock.by !== ctx.person.id) {

@@ -1,6 +1,6 @@
 // Эмулятор серверных операций UC-02 поверх общего состояния реестра (read/save из api/demo.ts).
-// Право (Р-02) — Администратор или роль engineer среди ролей аккаунта (apartmentFundCapable, без
-// учёта порядка). roles приходят только от доверенного слоя.
+// Право — роль engineer среди ролей аккаунта (v8.12 allow('engineer'): me().roles.includes('engineer'),
+// без учёта порядка; admin без engineer не проходит). roles приходят только от доверенного слоя.
 import type { ApiErrorClass, CabinetState, Role, Row, StoreDeps } from '../types/domain.ts';
 import type { ApartmentInput, ImportRowInput } from './apartment-rules.ts';
 import {
@@ -12,7 +12,7 @@ import {
   normalizeApartmentInput,
   texts,
 } from './apartment-rules.ts';
-import { apartmentFundCapable } from '../users_object/rules.ts';
+import { engineerCapable } from './apartment-params.ts';
 import { assignableTemplates, withAssignedTemplate } from '../templates/assignment.ts';
 
 const IMPORT_LIMIT = 20000;
@@ -56,7 +56,7 @@ export function createApartmentMethods({
     objectId,
     objectLabel,
   }: ApartmentRequest = {}): ApartmentObject => {
-    if (!apartmentFundCapable({ role, roles })) throw new ApiError('FORBIDDEN', texts.forbidden);
+    if (!engineerCapable({ role, roles })) throw new ApiError('FORBIDDEN', texts.forbidden);
     if (
       typeof objectId !== 'string' ||
       !objectId ||
@@ -92,12 +92,9 @@ export function createApartmentMethods({
       throw new ApiError('VALIDATION', 'Исчерпан счётчик ревизий');
     state.revision++;
   }
-  // Роль записи журнала – та, по которой выполнена операция фонда квартир.
-  const auditRole = ({ role, roles }: ApartmentRequest): Role =>
-    (Array.isArray(roles) ? !roles.includes('engineer') : role === 'admin') ? 'admin' : 'engineer';
-  function audit(state: CabinetState, text: string, request: ApartmentRequest) {
+  function audit(state: CabinetState, text: string) {
     state.registryAudit = [
-      { at: now().toISOString(), role: auditRole(request), text },
+      { at: now().toISOString(), role: 'engineer', text },
       ...(state.registryAudit || []),
     ];
   }
@@ -174,7 +171,6 @@ export function createApartmentMethods({
         state,
         `Добавлена квартира ${plain.number} (${object.label}), внешний ID ${id}` +
           (target ? `, шаблон ${label}` : ''),
-        request,
       );
       save(state);
       return {
@@ -223,7 +219,7 @@ export function createApartmentMethods({
         });
       }
       bump(state);
-      audit(state, `Импортировано квартир из ${file}: ${created.length}`, request);
+      audit(state, `Импортировано квартир из ${file}: ${created.length}`);
       save(state);
       return {
         revision: state.revision,

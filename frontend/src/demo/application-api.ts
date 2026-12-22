@@ -23,15 +23,7 @@ import {
   ensureUsersObjectState,
   primaryRoleOf,
 } from '../users_object/methods.ts';
-import {
-  apartmentFundCapable,
-  availableObjects,
-  context,
-  isExternalRole,
-  templateAssignCapable,
-  side,
-  workerAssignCapable,
-} from '../users_object/rules.ts';
+import { availableObjects, context, side, workerAssignCapable } from '../users_object/rules.ts';
 import { createShipmentService } from '../shipments_service/shipment-api.ts';
 import { createServiceRequestService } from '../shipments_service/service-api.ts';
 import { createTemplateMethods } from '../templates/application-methods.ts';
@@ -42,6 +34,7 @@ import { createApartmentMethods } from '../registry/apartment-server.ts';
 import {
   canEditApartmentParams,
   createApartmentParamsMethods,
+  engineerCapable,
 } from '../registry/apartment-params.ts';
 import { createApartmentDeleteMethods } from '../registry/apartment-delete.ts';
 import { createInstallCheckMethods, installCheckLabel } from '../install_check/install-check.ts';
@@ -134,7 +127,7 @@ const workCommands = new Set([
 const canWork = (person: Person) =>
   person.active &&
   person.roles.includes('tech') &&
-  !person.roles.some((r) => r === 'admin' || r === 'manager');
+  !person.roles.some((r) => r === 'dev' || r === 'manager');
 
 /** Параметры демо-адаптера: хранилище вкладки и подмены для тестов. */
 export interface DemoApplicationOptions
@@ -283,13 +276,14 @@ export function createDemoApplicationApi(
     async getApartmentArchive(input: DemoInput = {}) {
       const { state, session, objectId } = resolve(input);
       const row = state.rows.find((r) => r.obj === objectId && r.id === input.rowId);
-      if (!row || (isExternalRole(session.role) && !row.shipped)) throw missing();
+      if (!row || (['dev', 'manager'].includes(session.role) && !row.shipped)) throw missing();
       return archiveProjection(state, row, session);
     },
     async getApartmentWorkspace(input: DemoInput = {}) {
       const { state, session, objectId, person } = resolve(input);
       const row = state.rows.find((item) => item.obj === objectId && item.id === input.rowId);
-      if (!row || (person.roles.some(isExternalRole) && !row.shipped)) throw missing();
+      if (!row || (person.roles.some((r) => r === 'dev' || r === 'manager') && !row.shipped))
+        throw missing();
       return assemblyWorkspace(state, row, session);
     },
     listDemoAccounts: users.listDemoAccounts,
@@ -307,7 +301,7 @@ export function createDemoApplicationApi(
       const obj = state.objects.find((item) => item.id === objectId)!;
       if (obj.type !== 'apt') throw missing();
       const dto = await legacy.getRegistry();
-      const developer = person.roles.some(isExternalRole);
+      const developer = person.roles.some((role) => role === 'dev' || role === 'manager');
       const rows = dto.rows
         .filter((row) => row.obj === objectId && (!developer || row.shipped))
         .map((row) =>
@@ -374,11 +368,12 @@ export function createDemoApplicationApi(
             ...dto.capabilities[session.role],
             commission: canWork(person) && staff.some((p) => p.id === person.id),
             // v8.12 mayAssignApartmentTemplate / mayAssignWorker.
-            template: templateAssignCapable({ roles: person.roles }),
+            template: engineerCapable({ roles: person.roles }),
             worker: workerAssignCapable({ roles: person.roles }),
-            // UC-02 (Р-02): квартиры заводят Администратор и инженер – по всем ролям аккаунта в
-            // доступном объекте, а не по основной роли сессии. В архивном объекте (Р-04) – нельзя.
-            apartments: apartmentFundCapable({ roles: person.roles }) && obj.archived !== true,
+            // UC-02 и «Параметры квартиры»: право инженера по всем ролям аккаунта в доступном
+            // объекте, а не по основной роли сессии (v8.12 allow('engineer')).
+            // В архивном объекте (Р-04) заводить квартиры нельзя.
+            apartments: engineerCapable({ roles: person.roles }) && obj.archived !== true,
           },
         },
         session: {
@@ -442,7 +437,7 @@ export function createDemoApplicationApi(
   // UC-06: наладчик и квартира — из сессии; квартира должна принадлежать выбранному объекту.
   // Право — единый доверенный грант наладчика на объекте (как workCommands), а не основная роль
   // навигации: совмещённый РП+наладчик работает на назначенной себе квартире; обычные РП/admin,
-  // admin/manager и пользователь без членства в объекте получают FORBIDDEN. Чужую назначенную
+  // dev/manager и пользователь без членства в объекте получают FORBIDDEN. Чужую назначенную
   // квартиру блокирует доменная проверка исполнителя (workSessionReason).
   for (const [name, method] of Object.entries(
     table<typeof headBinding, RequestTable>(headBinding),
@@ -484,13 +479,8 @@ export function createDemoApplicationApi(
     if (Object.hasOwn(api, name)) continue;
     routes[name] = async (input: DemoInput = {}) => {
       const { state, session, request, objectId, person } = resolve(input);
-      // Операции интегратора: сторона застройщика (в т. ч. смешанная запись) — отказ. Исключение –
-      // назначение и снятие шаблона квартирам Администратором (Р-106).
-      const templateAssignment =
-        ['previewAssignment', 'assign'].includes(name) &&
-        ['template', 'clear-template'].includes(input.kind as string) &&
-        templateAssignCapable({ roles: person.roles });
-      if (side(person) === 'developer' && !templateAssignment) throw denied();
+      // Операции интегратора: сторона застройщика (в т. ч. смешанная запись) — отказ.
+      if (side(person) === 'developer') throw denied();
       const ids = [
         ...(input.rowId ? [input.rowId] : []),
         ...(Array.isArray(input.ids) ? input.ids : []),
@@ -515,7 +505,7 @@ export function createDemoApplicationApi(
         if (
           name === 'startAssembly' &&
           Object.hasOwn(input, 'assigneeId') &&
-          person.roles.includes('rp')
+          person.roles.some((r) => ['rp', 'admin'].includes(r))
         ) {
           if (!input.assigneeId) throw new ApiError(OWNER_REQUIRED, ownerRequiredText);
           if (
@@ -525,7 +515,7 @@ export function createDemoApplicationApi(
           )
             throw new ApiError(OWNER_REQUIRED, 'Нужен действующий наладчик этого объекта');
           // Первая подготовка от имени РП не создаёт события стенда от имени другого аккаунта.
-          return method({ ...request, role: 'rp' });
+          return method({ ...request, role: person.roles.includes('admin') ? 'admin' : 'rp' });
         }
         if (!canWork(person) || !person.objects.includes(objectId)) throw denied();
         const result = await method({ ...request, role: 'tech', roles: [...person.roles] });

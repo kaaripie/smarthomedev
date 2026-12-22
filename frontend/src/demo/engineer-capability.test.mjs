@@ -1,7 +1,6 @@
 // v8.12 allow('engineer') = access() && me().roles.includes('engineer'): право инженера даёт любая
 // из ролей учётной записи (порядок и основная роль не важны), admin его не наследует, объектная
-// область не расширяется, смешанная со стороной застройщика запись — fail closed. Р-137:
-// Администратор – сторона застройщика; квартиры и назначение шаблона у него свои, не инженерные. Роли и право
+// область не расширяется, смешанная со стороной застройщика запись — fail closed. Роли и право
 // берутся только из учётной записи сессии, не из тела запроса.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,15 +41,17 @@ async function login(roles, { objects = ['o1', 'o2'], active = true } = {}) {
 
 const ENGINEER_ROLE_SETS = [
   ['engineer'],
+  ['admin', 'engineer'],
+  ['engineer', 'admin'],
   ['rp', 'engineer'],
   ['engineer', 'rp'],
   ['engineer', 'tech'],
   ['rp', 'engineer', 'tech'],
 ];
-const DENIED_ROLE_SETS = [['rp'], ['rp', 'tech'], ['tech']];
+const DENIED_ROLE_SETS = [['admin'], ['rp'], ['rp', 'tech'], ['tech']];
 const MIXED_SIDE_SETS = [
-  ['admin', 'engineer'],
-  ['engineer', 'admin'],
+  ['dev', 'engineer'],
+  ['engineer', 'dev'],
   ['manager', 'engineer'],
   ['admin', 'engineer', 'manager'],
 ];
@@ -63,15 +64,13 @@ test('правило: engineerCapable/workerAssignCapable/effectiveRoles по в
     assert.equal(engineerCapable({ roles: [...roles].reverse() }), true, 'порядок не важен');
     assert.equal(workerAssignCapable({ roles }), true, roles.join('+'));
   }
-  for (const roles of [...DENIED_ROLE_SETS, ['admin']])
-    assert.equal(engineerCapable({ roles }), false);
+  for (const roles of DENIED_ROLE_SETS) assert.equal(engineerCapable({ roles }), false);
   for (const roles of MIXED_SIDE_SETS) {
     assert.equal(engineerCapable({ roles }), false, roles.join('+'));
     assert.equal(workerAssignCapable({ roles }), false, roles.join('+'));
-    assert.ok(effectiveRoles(roles).every((role) => ['admin', 'manager'].includes(role)));
+    assert.ok(effectiveRoles(roles).every((role) => ['dev', 'manager'].includes(role)));
   }
-  assert.equal(workerAssignCapable({ roles: ['rp'] }), true);
-  assert.equal(workerAssignCapable({ roles: ['admin'] }), false, 'Р-137: наладчиков назначает РП');
+  assert.equal(workerAssignCapable({ roles: ['admin'] }), true);
   assert.equal(workerAssignCapable({ roles: ['tech'] }), false);
   // Роли из учётной записи главнее роли операции; без roles — прежнее правило по role.
   assert.equal(engineerCapable({ role: 'engineer', roles: ['admin'] }), false);
@@ -81,13 +80,9 @@ test('правило: engineerCapable/workerAssignCapable/effectiveRoles по в
 
 test('allowEngineer: активный аккаунт и доступный объект обязательны', () => {
   const state = ensureUsersObjectState(initialRegistryState());
-  // Р-137: Администратор видит все объекты, но прав инженера не получает; с инженером – смешанная сторона.
-  for (const roles of [['admin'], ['admin', 'engineer']])
-    assert.equal(
-      allowEngineer({ state, me: { id: 'x', roles, objects: [], active: true }, objectId: 'o2' }),
-      false,
-      roles.join('+'),
-    );
+  const me = { id: 'x', roles: ['admin', 'engineer'], objects: [], active: true };
+  // admin видит все объекты (objects()), поэтому access() есть и без списка объектов.
+  assert.equal(allowEngineer({ state, me, objectId: 'o2' }), true);
   const engineer = { id: 'y', roles: ['rp', 'engineer'], objects: ['o1'], active: true };
   assert.equal(allowEngineer({ state, me: engineer, objectId: 'o1' }), true);
   assert.equal(allowEngineer({ state, me: engineer, objectId: 'o2' }), false);
@@ -111,22 +106,6 @@ test('реестр: права инженера для любых сочетан
     assert.equal('versionDecision' in permissions, false);
     assert.equal(typeof api.previewTemplateVersionDecision, 'undefined');
   }
-});
-
-test('реестр Администратора: квартиры и шаблон – да, наладчик – нет (Р-02, Р-106, Р-137)', async () => {
-  const { api, role } = await login(['admin']);
-  assert.equal(role, 'admin');
-  const permissions = (await api.getRegistry({ objectId: 'o1' })).capabilities.admin;
-  assert.deepEqual(
-    [permissions.template, permissions.worker, permissions.apartments],
-    [true, false, true],
-  );
-  const preview = await api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'] });
-  assert.equal(preview.kind, 'template');
-  await assert.rejects(
-    api.previewAssignment({ objectId: 'o1', kind: 'worker', ids: ['a1'] }),
-    code('FORBIDDEN'),
-  );
 });
 
 test('реестр: без роли инженера и для смешанной стороны — только чтение и отказ', async () => {
@@ -177,19 +156,6 @@ test('шаблоны и редактор: allow(engineer) по ролям акк
   }
   for (const roles of MIXED_SIDE_SETS) {
     const { api } = await login(roles);
-    // Смешанная сторона сводится к ролям застройщика: Администратор только читает шаблоны.
-    if (roles.includes('admin')) {
-      const list = await api.listTemplateFamilies({ objectId: 'o1' });
-      assert.equal(list.capabilities.create, false, roles.join('+'));
-      const editor = await api.getTemplateEditor({ objectId: 'o1', templateId: 't1' });
-      assert.equal(editor.mode, 'view', roles.join('+'));
-      await assert.rejects(
-        api.createTemplate({ objectId: 'o1', name: 'Новый', expectedRevision: 0 }),
-        code('FORBIDDEN'),
-        roles.join('+'),
-      );
-      continue;
-    }
     await assert.rejects(
       api.listTemplateFamilies({ objectId: 'o1' }),
       code('FORBIDDEN'),
@@ -209,16 +175,16 @@ test('шаблоны и редактор: allow(engineer) по ролям акк
 });
 
 test('тело запроса не расширяет права и объектную область', async () => {
-  const rp = await login(['rp']);
-  for (const spoof of [{ roles: ['engineer'] }, { roles: ['rp', 'engineer'] }]) {
+  const admin = await login(['admin']);
+  for (const spoof of [{ roles: ['engineer'] }, { roles: ['admin', 'engineer'] }]) {
     await assert.rejects(
-      rp.api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'], ...spoof }),
+      admin.api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'], ...spoof }),
       code('FORBIDDEN'),
     );
   }
-  // Подмена роли операции не принимается (роль сессии — rp).
+  // Подмена роли операции не принимается (роль сессии — admin).
   await assert.rejects(
-    rp.api.previewAssignment({
+    admin.api.previewAssignment({
       objectId: 'o1',
       kind: 'template',
       ids: ['a1'],
@@ -226,13 +192,6 @@ test('тело запроса не расширяет права и объект
     }),
     code('FORBIDDEN'),
   );
-  // Администратор не назначает наладчика и подменой ролей это право не получает.
-  const admin = await login(['admin']);
-  for (const spoof of [{}, { roles: ['rp'] }, { role: 'rp' }])
-    await assert.rejects(
-      admin.api.previewAssignment({ objectId: 'o1', kind: 'worker', ids: ['a1'], ...spoof }),
-      code('FORBIDDEN'),
-    );
   // rp+engineer без доступа к o1: ни реестра, ни шаблонов, ни назначения.
   const scoped = await login(['rp', 'engineer'], { objects: ['o2'] });
   await assert.rejects(scoped.api.getRegistry({ objectId: 'o1' }), code('NOT_FOUND'));
@@ -241,7 +200,7 @@ test('тело запроса не расширяет права и объект
     scoped.api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'] }),
     code('NOT_FOUND'),
   );
-  const inactive = await login(['rp', 'engineer'], { active: false });
+  const inactive = await login(['admin', 'engineer'], { active: false });
   await assert.rejects(
     inactive.api.previewAssignment({ objectId: 'o1', kind: 'template', ids: ['a1'] }),
     code('FORBIDDEN'),
@@ -268,15 +227,12 @@ test('HTTP-контракт: template — boolean, сторона застрой
           status: 200,
         }),
     }).getRegistry({ objectId: 'o1' });
-  const ok = await call(registry('admin', { template: true, worker: false }));
-  assert.equal(ok.capabilities.admin.template, true, 'Администратор: право от сервера (Р-106)');
+  const ok = await call(registry('admin', { template: true, worker: true }));
+  assert.equal(ok.capabilities.admin.template, true, 'admin+engineer: право от сервера');
   await assert.rejects(
-    call(registry('admin', { template: 'yes', worker: false })),
+    call(registry('admin', { template: 'yes', worker: true })),
     code('CONTRACT'),
   );
-  assert.ok(await call(registry('manager', { template: false, worker: false })));
-  await assert.rejects(
-    call(registry('manager', { template: true, worker: false })),
-    code('CONTRACT'),
-  );
+  assert.ok(await call(registry('dev', { template: false, worker: false })));
+  await assert.rejects(call(registry('dev', { template: true, worker: false })), code('CONTRACT'));
 });

@@ -18,15 +18,11 @@ const search = (page) => page.getByRole('textbox', { name: 'Поиск квар�
 const registry = (page) => page.getByRole('region', { name: 'Реестр квартир', exact: true });
 const toast = (page, role = 'status') => page.getByRole(role, { name: 'Уведомление' }).last();
 
-// Р-02 (18.12): квартиры заводят инженер и администратор.
-test('only the engineer and the admin can add or import apartments', async ({ page }) => {
+test('only the engineer can add or import apartments', async ({ page }) => {
   await page.goto('/');
   await expect(button(page, 'Добавить квартиру')).toBeVisible();
   await expect(button(page, 'Импортировать список квартир')).toBeVisible();
-  await chooseRole(page, 'Администратор');
-  await expect(button(page, 'Добавить квартиру')).toBeVisible();
-  await expect(button(page, 'Импортировать список квартир')).toBeVisible();
-  for (const label of ['РП интегратора', 'Наладчик', 'Менеджер застройщика']) {
+  for (const label of ['Администратор', 'РП интегратора', 'Наладчик', 'РП застройщика']) {
     await chooseRole(page, label);
     await expect(page.getByRole('heading', { name: 'Квартиры', exact: true })).toBeVisible();
     await expect(button(page, 'Добавить квартиру')).toHaveCount(0);

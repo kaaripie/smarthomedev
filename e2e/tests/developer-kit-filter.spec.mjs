@@ -17,8 +17,7 @@ test('developer and manager kit status filter matches the reference options and 
   const tab = (label) => tabs.getByRole('tab', { name: new RegExp(`^${label} \\(`) });
   const numbers = async () =>
     (await table.locator('tbody tr').allInnerTexts()).map((text) => text.match(/\d{3}/)?.[0]);
-  // Р-95 (18.12): администратору – реестр интегратора; внешний реестр – только у менеджера.
-  for (const actor of ['Менеджер застройщика']) {
+  for (const actor of ['РП застройщика', 'Менеджер застройщика']) {
     await pick(page, page.locator('.role'), actor);
     // Вкладки застройщика (D29): по умолчанию «В работе»; матрицу фильтра смотрим на «Все».
     await tab('Все').click();

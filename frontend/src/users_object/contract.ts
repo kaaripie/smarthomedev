@@ -5,7 +5,7 @@
 // 409 CONFLICT (ревизия, дубль, занятый идентификатор), 422 VALIDATION.
 import { usersObjectRequestFields, usersObjectRoutes } from './routes.ts';
 
-const all = ['admin', 'rp', 'engineer', 'tech', 'manager'];
+const all = ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'];
 const level = "'none' | 'read' | 'write'";
 
 const spec = {
@@ -15,7 +15,7 @@ const spec = {
     roles: all,
     response: {
       account: '{ id, displayName, email, initials, roles, roleLabels, side, active }',
-      role: 'основная роль: admin > rp > engineer > tech > manager',
+      role: 'основная роль: admin > rp > engineer > tech > dev > manager',
       registryRole: "'admin'|'rp'|'engineer'|'tech'|null – роль для операций реестра",
       objects: "Array<{ id, name, type: 'apt'|'hotel', archived?: true }>",
       objectId: 'запрошенный objectId (как есть)',
@@ -34,7 +34,7 @@ const spec = {
     rules: [
       'objects: неактивный – []; Администратор – все; остальные – назначенные.',
       'Права: максимум по ролям аккаунта; объектные ключи – только при доступе к объекту.',
-      'Квартирный объект: Квартиры; Шаблоны (templates ≥ чтение); Отгрузки (rp/admin); Пользователи (object_users ≥ чтение); Об объекте.',
+      'Квартирный объект: Квартиры; Шаблоны (templates ≥ чтение); Отгрузки (rp/dev/admin); Пользователи (object_users ≥ чтение); Об объекте.',
       'Гостиничный объект: Помещения; Пользователи (если есть право); Об объекте.',
       'Запрет показывается экраном: «Аккаунт деактивирован / Выберите другой демо-вход.», «Нет доступных объектов / Обратитесь к Администратору.».',
     ],
@@ -42,7 +42,7 @@ const spec = {
   listObjectTeam: {
     tag: 'team',
     summary: 'Команда объекта в области видимости аккаунта',
-    roles: ['admin', 'rp', 'engineer'],
+    roles: ['admin', 'rp', 'engineer', 'dev'],
     response: {
       objectName: 'string',
       summary: '«<объект> · Пользователей в объекте: N»',
@@ -63,7 +63,7 @@ const spec = {
   getAccountRoles: {
     tag: 'team',
     summary: 'Роли аккаунта (только чтение) и его объекты в области видимости',
-    roles: ['admin', 'rp', 'engineer'],
+    roles: ['admin', 'rp', 'engineer', 'dev'],
     response: { person: '{ id, name, email, roleLabels }', objects: 'string[] – названия' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
     rules: [
@@ -99,7 +99,7 @@ const spec = {
   revokeObjectAccess: {
     tag: 'team',
     summary: 'Убрать сотрудника из объекта (роли и другие объекты сохраняются)',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: { changedIds: 'string[]', pendingApartmentIds: 'string[]', revision: 'integer' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT'],
     rules: [
@@ -131,7 +131,7 @@ const spec = {
   updateOrganizationContact: {
     tag: 'objects',
     summary: 'Сохранить контакты организации для жителей',
-    roles: ['admin'],
+    roles: ['dev'],
     response: { residentContact: '{ phone, email, hours }', revision: 'integer' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
     rules: ['Организация определяется по доступному объекту. Необходим телефон или почта.'],
@@ -209,8 +209,8 @@ const spec = {
   },
   listEmployees: {
     tag: 'employees',
-    summary: '«Все сотрудники»: пул сотрудников (Администратор – застройщик и РП интегратора)',
-    roles: ['admin', 'rp'],
+    summary: '«Все сотрудники»: пул сотрудников стороны (Администратор – вся организация)',
+    roles: ['admin', 'rp', 'dev'],
     response: {
       title: 'string',
       subtitle: '«Всего сотрудников: N» – размер пула по стороне',
@@ -223,15 +223,15 @@ const spec = {
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
     rules: [
-      'canUseRegistry: активный Администратор либо РП интегратора с доступом к objectId; иначе FORBIDDEN «Реестр доступен администратору и РП интегратора.».',
-      'Пул (canSeePool, Р-137): Администратор – администраторы, менеджеры и РП интегратора; РП – сторона интегратора.',
+      'canUseRegistry: активный Администратор либо РП / РП застройщика с доступом к objectId; иначе FORBIDDEN «Реестр доступен администратору и РП в пределах своей стороны.».',
+      'Пул (canSeePool): Администратор – все; РП – сторона интегратора без Администраторов; РП застройщика – менеджеры.',
       'state по умолчанию active; объекты сотрудника – только видимые актору (Администратор – все).',
     ],
   },
   getEmployeeForm: {
     tag: 'employees',
     summary: 'Данные формы создания / редактирования сотрудника',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: {
       mode: "'create'|'edit'",
       stamp: 'string|null – отпечаток карточки для updateEmployee',
@@ -241,15 +241,12 @@ const spec = {
       roleOptions: 'Array<{ id, label, checked, enabled }>',
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
-    rules: [
-      'Редактирование (canEditEmployee, Р-137): Администратор – менеджеров и РП интегратора, РП – сотрудников интегратора; не себя и не Администратора.',
-      'Роли формы: Администратор – manager, rp; РП – rp, engineer, tech.',
-    ],
+    rules: ['Редактирование – только Администратор и не для Администратора.'],
   },
   createEmployee: {
     tag: 'employees',
     summary: 'Создать сотрудника в реестре (без объектных доступов)',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: {
       employee: 'строка listEmployees',
       signature: 'teamSignature для черновика команды',
@@ -265,7 +262,7 @@ const spec = {
   updateEmployee: {
     tag: 'employees',
     summary: 'Изменить ФИО, e-mail и роли сотрудника',
-    roles: ['admin', 'rp'],
+    roles: ['admin'],
     response: {
       employee: 'строка listEmployees',
       pendingApartmentIds: 'string[]',
@@ -280,7 +277,7 @@ const spec = {
   getEmployeeAccess: {
     tag: 'employees',
     summary: '«Роли и доступы: ФИО» – роли аккаунта и объекты',
-    roles: ['admin', 'rp'],
+    roles: ['admin'],
     response: {
       isAdmin: 'boolean – для Администратора только уведомление',
       signature: 'string',
@@ -288,16 +285,12 @@ const spec = {
       objectOptions: 'Array<{ id, name, checked }>',
     },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN'],
-    rules: [
-      'Роли, которые актор не назначает, показываются выключенными с пометкой, кто их назначает.',
-      'objectOptions: Администратор – все объекты, РП – доступные ему; объекты вне области актора при сохранении не меняются.',
-      'Карточку Администратора Администратор видит только уведомлением (isAdmin).',
-    ],
+    rules: ['Роли, которые назначает РП застройщика, показываются выключенными с пометкой.'],
   },
   updateEmployeeAccess: {
     tag: 'employees',
     summary: 'Сохранить роли и объектные доступы (saveUser)',
-    roles: ['admin', 'rp'],
+    roles: ['admin'],
     response: {
       employee: 'строка listEmployees',
       pendingApartmentIds: 'string[]',
@@ -312,7 +305,7 @@ const spec = {
   deactivateEmployee: {
     tag: 'employees',
     summary: 'Деактивировать во всех объектах',
-    roles: ['admin', 'rp'],
+    roles: ['admin'],
     response: {
       employee: 'строка listEmployees',
       pendingApartmentIds: 'string[]',
@@ -324,7 +317,7 @@ const spec = {
   restoreEmployee: {
     tag: 'employees',
     summary: 'Восстановить аккаунт с выбранными объектами',
-    roles: ['admin', 'rp'],
+    roles: ['admin'],
     response: { employee: 'строка listEmployees', revision: 'integer' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
     rules: [
@@ -335,7 +328,7 @@ const spec = {
   grantObjectAccess: {
     tag: 'employees',
     summary: 'Добавить выбранных сотрудников в объекты (имеющиеся доступы сохраняются)',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: { changedIds: 'string[]', revision: 'integer' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
     rules: [
@@ -345,7 +338,7 @@ const spec = {
   getTeamDraft: {
     tag: 'team',
     summary: 'Черновик «Состав команды»: активный пул с исходным участием и отпечатками',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: {
       title: '«Состав команды · <объект>»',
       items: 'Array<{ id, name, email, roles, roleLabels, initial, editable, signature }>',
@@ -358,7 +351,7 @@ const spec = {
   previewTeamChanges: {
     tag: 'team',
     summary: '«Подтвердить состав команды»: точный список изменений и активные работы',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: {
       rows: "Array<{ personId, name, change: 'Добавить в объект'|'Убрать из объекта' }>",
       activeWork: 'Array<{ apartmentId, number, worker }>',
@@ -372,7 +365,7 @@ const spec = {
   applyTeamChanges: {
     tag: 'team',
     summary: 'Применить состав команды – всё или ничего',
-    roles: ['admin', 'rp'],
+    roles: ['admin', 'rp', 'dev'],
     response: { changedIds: 'string[]', pendingApartmentIds: 'string[]', revision: 'integer' },
     errors: ['AUTH_REQUIRED', 'FORBIDDEN', 'CONFLICT', 'VALIDATION'],
     rules: [

@@ -7,8 +7,7 @@ test('HTTP: стенд отдаёт INSTALLER_REQUIRED как 422 с reason, р�
 }) => {
   const request = page.request;
   expect((await request.post('/stand/reset')).ok()).toBe(true);
-  // Р-14 (18.12): наладчика назначает РП интегратора, не администратор.
-  await page.goto('/stand/login?actor=rp');
+  await page.goto('/stand/login?actor=admin');
   const session = await (await request.get(api + '/session')).json();
   const registry = await (await request.get(api + '/registry?objectId=o1')).json();
   const result = await request.post(api + '/commands/assign', {

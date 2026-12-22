@@ -85,15 +85,16 @@ const create = (api, extra = {}) =>
     ...extra,
   });
 
-test('права (Р-77): оформляет только rp, admin читает историю, прочие без доступа', async () => {
+test('права (Р-77): оформляет только rp, admin и dev читают историю, прочие без доступа', async () => {
   assert.deepEqual(
-    ['admin', 'rp', 'engineer', 'tech', 'manager', 'resident', 'x'].map((r) => [
+    ['admin', 'rp', 'dev', 'engineer', 'tech', 'manager', 'resident', 'x'].map((r) => [
       canViewShipments(r),
       canCreateShipment(r),
     ]),
     [
       [true, false],
       [true, true],
+      [true, false],
       [false, false],
       [false, false],
       [false, false],
@@ -102,7 +103,7 @@ test('права (Р-77): оформляет только rp, admin читает
     ],
   );
   const { api, writes } = fixture();
-  const history = await api.listShipments({ role: 'admin', actorId: 'u1', objectId: 'o1' });
+  const history = await api.listShipments({ role: 'dev', actorId: 'u1', objectId: 'o1' });
   const adminHistory = await api.listShipments({ role: 'admin', actorId: 'u1', objectId: 'o1' });
   assert.equal(adminHistory.items.length, 2);
   assert.deepEqual(
@@ -110,10 +111,9 @@ test('права (Р-77): оформляет только rp, admin читает
     ['ship-seed-01', 'ship-seed-02'],
   );
   for (const call of [
-    () => api.listShipmentCandidates({ role: 'manager', actorId: 'u1', objectId: 'o1' }),
-    () =>
-      api.checkShipment({ role: 'manager', actorId: 'u1', objectId: 'o1', apartmentIds: ['a48'] }),
-    () => create(api, { role: 'manager' }),
+    () => api.listShipmentCandidates({ role: 'dev', actorId: 'u1', objectId: 'o1' }),
+    () => api.checkShipment({ role: 'dev', actorId: 'u1', objectId: 'o1', apartmentIds: ['a48'] }),
+    () => create(api, { role: 'dev' }),
     () => create(api, { role: 'tech' }),
     () => create(api, { role: 'admin' }),
     () => api.listShipmentCandidates({ role: 'admin', actorId: 'u1', objectId: 'o1' }),
@@ -273,7 +273,7 @@ test('подтверждение фиксирует отгрузку, кварт
   );
   assert.equal(state().rows.find((row) => row.id === 'a54').shipped, undefined);
   assert.equal(state().audit[0].text, 'Отгрузка ship1: 048, секция 1, 049, секция 1, кладовая');
-  const history = await api.listShipments({ role: 'admin', actorId: 'u1', objectId: 'o1' });
+  const history = await api.listShipments({ role: 'dev', actorId: 'u1', objectId: 'o1' });
   assert.equal(history.items[0].id, 'ship1');
   const candidates = await api.listShipmentCandidates({
     role: 'rp',
@@ -372,7 +372,7 @@ test('сервис: роль и автор только из сессии, об�
     ApiError,
     now: () => '2026-12-08T17:00:00.000Z',
   });
-  const dev = { actorId: 'manager1', role: 'manager', objectIds: ['o1'] };
+  const dev = { actorId: 'dev1', role: 'dev', objectIds: ['o1'] };
   const rp = { actorId: 'rp1', role: 'rp', objectIds: ['o1'] };
   const input = { objectId: 'o1', apartmentIds: ['a48'], date: '2026-12-08', basis: 'Акт' };
   await assert.rejects(service.createShipment(dev, { ...input, role: 'rp', actorId: 'rp1' }), {

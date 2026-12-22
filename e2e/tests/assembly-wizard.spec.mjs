@@ -229,7 +229,7 @@ async function passFinalChecks(dialog, physical) {
       await expect(row).toContainText('Подтвердите результат на стенде');
       await check('Сценарий сработал');
     } else if (key === 'final_router_off') await check('Интернет отключён');
-    // 18.12: перезапуск питания стенда после отключения интернета.
+    // Р-140: перезапуск питания стенда после отключения интернета.
     else if (key === 'final_power_cycle')
       await check('Питание перезапущено, устройства включились');
     else if (key.startsWith('final_offline_')) await check('Сценарий сработал');

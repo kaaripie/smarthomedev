@@ -41,7 +41,7 @@ const session = (role, actorId, extra = {}) => ({
   ...extra,
 });
 const rp = session('rp', 'rp1');
-const dev = session('manager', 'manager1');
+const dev = session('dev', 'dev1');
 const tech = session('tech', 'tech');
 
 async function rejects(promise, code, message, reason) {
@@ -67,10 +67,9 @@ test('правила: «Вернуть в работу» К9 – только и
   const state = serviceHarnessState();
   const ctx = { templates: state.templates, services: state.services, rows: state.rows };
   const row = (id) => state.rows.find((item) => item.id === id);
-  // Р-137: Администратор – сторона застройщика, сервис не запускает.
-  for (const role of ['tech', 'admin', 'manager'])
+  for (const role of ['tech', 'dev', 'manager'])
     assert.equal(createServiceBlocker(row('a030'), role, ctx), 'FORBIDDEN', role);
-  for (const role of ['rp', 'engineer'])
+  for (const role of ['admin', 'rp', 'engineer'])
     assert.equal(createServiceBlocker(row('a030'), role, ctx), '', role);
   assert.equal(createServiceBlocker(row('a049'), 'rp', ctx), 'NOT_SHIPPED');
   assert.equal(createServiceBlocker(row('a017'), 'rp', ctx), 'RESIDENT_ACCEPTED');
@@ -85,7 +84,7 @@ test('правила: «Вернуть в работу» К9 – только и
   );
   // Устаревшее текстовое поле problem больше не блокирует.
   assert.equal(createServiceBlocker({ ...row('a030'), problem: 'x' }, 'rp', ctx), '');
-  assert.equal(createServiceBlocker(row('a032'), 'engineer', ctx), '');
+  assert.equal(createServiceBlocker(row('a032'), 'admin', ctx), '');
 });
 
 test('openStartedService: SRV-N сразу «Работы начаты», этап и исполнитель, зеркало строки', () => {

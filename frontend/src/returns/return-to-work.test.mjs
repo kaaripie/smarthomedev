@@ -143,22 +143,12 @@ test('смена наладчика пишется в историю назна�
   assert.equal(last.actorId, 'engineer');
 });
 
-test('права: РП и инженер интегратора; наладчик и застройщик (Администратор) – FORBIDDEN', async () => {
-  for (const actorId of ['rp', 'engineer']) {
+test('права: администратор, РП и инженер интегратора; наладчик и застройщик – FORBIDDEN', async () => {
+  for (const actorId of ['admin', 'rp', 'engineer']) {
     const { api, row } = demo();
     await api.switchDemoAccount({ actorId });
     await ret(api);
     assert.equal(row().kitStatus, 'K3', actorId);
-  }
-  // Р-137: сторона застройщика (Администратор) – вне внутренних работ интегратора.
-  {
-    const { api, row } = demo();
-    await api.switchDemoAccount({ actorId: 'admin' });
-    await assert.rejects(api.getReturnToWork({ objectId: 'o1', rowId: 'a10' }), {
-      code: 'FORBIDDEN',
-    });
-    await assert.rejects(ret(api), { code: 'FORBIDDEN' });
-    assert.equal(row().kitStatus, 'K5');
   }
   for (const actorId of ['w1', 'w2']) {
     const { api, row } = demo();

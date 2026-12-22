@@ -70,7 +70,7 @@ const isBlob = (value: unknown): value is Blob =>
  * Право работать наладчиком на объекте квартиры — по справочнику сотрудников сервера, а не по
  * основной роли навигации (совмещённый РП+наладчик rp2, тесты combined-technician.test.mjs и
  * e2e/tests/combined-technician.spec.mjs):
- * активен, явная роль tech, роль сессии принадлежит сотруднику, без ролей застройщика (admin/manager), член объекта.
+ * активен, явная роль tech, роль сессии принадлежит сотруднику, без ролей dev/manager, член объекта.
  * Старое состояние без справочника — список наладчиков (как knownWorker в work-session).
  */
 export function canWork(
@@ -79,7 +79,7 @@ export function canWork(
   actorId: string | undefined,
   role: Role | undefined,
 ) {
-  if (!actorId || role === 'admin' || role === 'manager') return false;
+  if (!actorId || role === 'dev' || role === 'manager') return false;
   if (Array.isArray(state.people)) {
     const person = state.people.find((p) => p.id === actorId);
     return Boolean(
@@ -87,7 +87,7 @@ export function canWork(
         Array.isArray(person.roles) &&
         person.roles.includes('tech') &&
         person.roles.includes(role as Role) &&
-        !person.roles.some((r) => r === 'admin' || r === 'manager') &&
+        !person.roles.some((r) => r === 'dev' || r === 'manager') &&
         (!row || (Array.isArray(person.objects) && person.objects.includes(row.obj))),
     );
   }

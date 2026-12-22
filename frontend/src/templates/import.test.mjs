@@ -312,6 +312,7 @@ test('чтение квартир версии использует област
   }
   for (const [role, actorId] of [
     ['tech', 'u-tech'],
+    ['dev', 'u-dev'],
     ['manager', 'u-man'],
   ]) {
     await assert.rejects(

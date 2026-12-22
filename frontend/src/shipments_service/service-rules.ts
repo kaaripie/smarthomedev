@@ -19,9 +19,7 @@ const closedStatuses = ['Закрыто', 'Завершена'];
 export const isOpenServiceRequest = (request: Pick<ServiceRequest, 'status'> | null | undefined) =>
   Boolean(request) && !closedStatuses.includes(request!.status);
 
-// Внешняя сторона для сервиса: менеджер застройщика (только отгруженные квартиры).
-// Администратор – сотрудник застройщика, но читает ход работ интегратора (Р-137).
-export const developerRoles: readonly Role[] = Object.freeze(['manager']);
+export const developerRoles: readonly Role[] = Object.freeze(['dev', 'manager']);
 export const sideOf = (role: Role) => (developerRoles.includes(role) ? 'developer' : 'integrator');
 
 export const serviceTexts = Object.freeze({
@@ -58,10 +56,9 @@ export const completionBlockerTexts = Object.freeze({
   EXTRA_DEVICES: 'Уберите лишние устройства',
 });
 
-// Р-137: запуск сервиса – РП и инженер интегратора; Администратор (застройщик) – нет.
-export const canCreateServiceRole = (role: Role) => ['rp', 'engineer'].includes(role);
+export const canCreateServiceRole = (role: Role) => ['admin', 'rp', 'engineer'].includes(role);
 export const canReadServiceRole = (role: Role) =>
-  ['admin', 'rp', 'engineer', 'tech', 'manager'].includes(role);
+  ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'].includes(role);
 
 // Открытая заявка квартиры. Сохранённый до переноса флаг row.service или контекст
 // row.workCase(kind 'service') без записи заявки – «наследие»: считается открытым сервисом
@@ -121,7 +118,8 @@ export function serviceWorkerAssignmentReason(row: Row, services: ServiceRequest
   }
   return '';
 }
-export const canAssignServiceWorkerRole = (role: Role) => ['engineer', 'rp'].includes(role);
+export const canAssignServiceWorkerRole = (role: Role) =>
+  ['engineer', 'rp', 'admin'].includes(role);
 
 // Порт для resident: (row, state) → открыт ли сервис (заявка или наследие).
 export const serviceOpenInState = (row: Row, state: CabinetState) =>

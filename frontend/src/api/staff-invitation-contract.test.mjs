@@ -114,9 +114,9 @@ const ok = (name, { result, payload }, s) => assert.equal(matches(name, result, 
 const bad = (name, result, payload, s, why) =>
   assert.equal(matches(name, result, payload, s), false, why);
 
-test('валидные ответы producer для менеджера, второго менеджера и Администратора', async () => {
+test('валидные ответы producer для менеджера, второго менеджера и РП застройщика', async () => {
   const { read } = await seeded();
-  for (const actorId of ['manager', 'manager2', 'admin']) {
+  for (const actorId of ['manager', 'manager2', 'dev']) {
     const s = session(actorId);
     const overview = await read(actorId, 'getInvitationOverview');
     ok('getInvitationOverview', overview, s);
@@ -130,11 +130,11 @@ test('валидные ответы producer для менеджера, втор
 });
 
 test('пустой объект: rows [] — валиден; прочие имена шов не затрагивает', () => {
-  const s = session('admin');
+  const s = session('dev');
   const result = {
     objectId: OBJECT,
-    actorId: 'admin',
-    role: 'admin',
+    actorId: 'dev',
+    role: 'dev',
     revision: 0,
     lifetimes: { week: 'Неделя', month: 'Месяц', halfyear: 'Полгода', year: 'Год' },
     managers: [],
@@ -153,7 +153,7 @@ test('область ответа: чужие объект, актор, роль
   for (const [key, value] of [
     ['objectId', 'o2'],
     ['actorId', 'manager2'],
-    ['role', 'admin'],
+    ['role', 'dev'],
   ]) {
     bad('getInvitationOverview', { ...overview.result, [key]: value }, overview.payload, s, key);
     bad('getApartmentInvitation', { ...card.result, [key]: value }, card.payload, s, key);
@@ -257,7 +257,7 @@ test('семантика ролей: ссылка, взять, назначит�
   const { read } = await seeded();
   const owner = await read('manager', 'getApartmentInvitation', { rowId: 'a6' });
   const share = owner.result.share;
-  for (const actorId of ['admin', 'manager2']) {
+  for (const actorId of ['dev', 'manager2']) {
     const s = session(actorId);
     const card = await read(actorId, 'getApartmentInvitation', { rowId: 'a6' });
     bad('getApartmentInvitation', { ...card.result, share }, card.payload, s, `share ${actorId}`);
@@ -265,9 +265,9 @@ test('семантика ролей: ссылка, взять, назначит�
     bad('getApartmentInvitation', { ...card.result, canRevoke: true }, card.payload, s, 'revoke');
     bad('getApartmentInvitation', { ...card.result, usable: true }, card.payload, s, 'usable');
   }
-  const dev = await read('admin', 'getApartmentInvitation', { rowId: 'a6' });
-  const ds = session('admin');
-  bad('getApartmentInvitation', { ...dev.result, canTake: true }, dev.payload, ds, 'admin canTake');
+  const dev = await read('dev', 'getApartmentInvitation', { rowId: 'a6' });
+  const ds = session('dev');
+  bad('getApartmentInvitation', { ...dev.result, canTake: true }, dev.payload, ds, 'dev canTake');
   const mgr = session('manager');
   bad('getApartmentInvitation', { ...owner.result, canAssign: true }, owner.payload, mgr, 'assign');
   bad(
@@ -291,14 +291,14 @@ test('семантика ролей: ссылка, взять, назначит�
     mgr,
     'share undefined key / invitation без статуса',
   );
-  // У Администратора в списке «Назначить» доступно у каждой квартиры до жителя.
-  const list = await read('admin', 'getInvitationOverview');
+  // У РП застройщика в списке «Назначить» доступно у каждой квартиры до жителя.
+  const list = await read('dev', 'getInvitationOverview');
   const free = clone(list.result);
   free.rows.find((row) => row.status.key !== 'accepted').canAssign = false;
-  bad('getInvitationOverview', free, list.payload, ds, 'admin canAssign до жителя');
+  bad('getInvitationOverview', free, list.payload, ds, 'dev canAssign до жителя');
   const mine = clone(list.result);
   mine.myContactsMissing = true;
-  bad('getInvitationOverview', mine, list.payload, ds, 'myContactsMissing у admin');
+  bad('getInvitationOverview', mine, list.payload, ds, 'myContactsMissing у dev');
 });
 
 test('состояние: статус, передача, блокер — только значения v8.12', async () => {
@@ -337,7 +337,7 @@ test('после UC-20: «Принято жителем», архив, без к
     const out = await read(actorId, name, extra);
     return out;
   };
-  for (const actorId of ['manager', 'manager2', 'admin']) {
+  for (const actorId of ['manager', 'manager2', 'dev']) {
     const s = session(actorId);
     const list = await accepted(actorId, 'getInvitationOverview');
     ok('getInvitationOverview', list, s);
@@ -402,11 +402,7 @@ test('HTTP: ответ вне контракта → CONTRACT, валидный 
     ['getInvitationOverview', { revision: 7, rows: [] }, { objectId: OBJECT }],
     ['getInvitationOverview', overview.result, { objectId: 'o2' }],
     ['getApartmentInvitation', card.result, { objectId: OBJECT, rowId: 'a9' }],
-    [
-      'getApartmentInvitation',
-      { ...card.result, role: 'admin' },
-      { objectId: OBJECT, rowId: 'a6' },
-    ],
+    ['getApartmentInvitation', { ...card.result, role: 'dev' }, { objectId: OBJECT, rowId: 'a6' }],
   ])
     await assert.rejects(http(body)[name](payload), (e) => e.code === 'CONTRACT', name);
 });

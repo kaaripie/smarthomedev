@@ -26,7 +26,7 @@ test('staff may assign before the template, clear only unstarted assignments, an
   let row = (await api.getRegistry()).rows.find((r) => r.id === 'a2');
   assert.equal(row.kitStatus, 'K1');
   assert.equal(row.worker, 'w1');
-  assert.deepEqual((await assign('release-worker', ['a1', 'a2', 'a3'], null, 'rp')).changedIds, [
+  assert.deepEqual((await assign('release-worker', ['a1', 'a2', 'a3'], null, 'admin')).changedIds, [
     'a1',
     'a2',
   ]);

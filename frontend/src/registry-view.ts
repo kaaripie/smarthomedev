@@ -211,7 +211,7 @@ export function filterRegistryRows(
         searchExtra(row),
       ].join(' '),
     );
-    // Внешний реестр (manager): готовое серверное значение фильтра (kitFilter).
+    // Внешний реестр (dev/manager): готовое серверное значение фильтра (kitFilter).
     const statusMatches =
       status === 'all' ||
       (row.kitFilter !== undefined

@@ -142,7 +142,9 @@ test('preparation gates start, checkboxes write nothing, «Начать рабо
   await expect(
     preparation.getByRole('button', { name: 'Подтвердить начало сборки', exact: true }),
   ).toHaveCount(0);
-  const started = page.getByRole('status', { name: 'Уведомление' }).filter({ hasText: 'Сборка начата.' });
+  const started = page
+    .getByRole('status', { name: 'Уведомление' })
+    .filter({ hasText: 'Сборка начата.' });
   await expect(started).toBeVisible();
   await expect(started).not.toContainText('шаблон');
   await expect(dialog.locator('.installer-status')).toContainText('В работе');

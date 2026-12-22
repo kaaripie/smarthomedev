@@ -50,7 +50,7 @@ const resolver = (
   action: SessionResolverAction | null = null,
 ): SessionResolver => ({ roles, label, action });
 
-const ASSIGN = resolver('РП интегратора или инженер', ['rp', 'engineer'], { kind: 'assignWorker' });
+const ASSIGN = resolver('администратор или РП', ['admin', 'rp'], { kind: 'assignWorker' });
 const PROCESS = resolver('не снимается вручную');
 
 /** Р-132: причина под кнопкой «Заменить устройство» головного с подчинёнными. */
@@ -76,9 +76,9 @@ export const sessionBlockers = {
   notAssignee: (message = 'Действие доступно только назначенному наладчику'): SessionBlocker => ({
     code: 'NOT_ASSIGNEE',
     message,
-    resolver: resolver('назначенный наладчик или смена наладчика РП интегратора или инженером', [
+    resolver: resolver('назначенный наладчик или смена наладчика администратором или РП', [
+      'admin',
       'rp',
-      'engineer',
     ]),
   }),
   unknownAction: (): SessionBlocker => ({
@@ -149,13 +149,21 @@ export const sessionBlockers = {
   sealedKit: (): SessionBlocker => ({
     code: 'KIT_FINISHED',
     message: 'Сборка завершена: комплект опломбирован',
-    resolver: resolver('РП интегратора или инженер: «Вернуть в работу»', ['rp', 'engineer']),
+    resolver: resolver('администратор, РП или инженер: «Вернуть в работу»', [
+      'admin',
+      'rp',
+      'engineer',
+    ]),
   }),
   /** Отгруженный комплект без начатого сервиса. */
   shippedNoService: (): SessionBlocker => ({
     code: 'SHIPPED_NO_SERVICE',
     message: 'Квартира отгружена: замена доступна только в начатом сервисе',
-    resolver: resolver('РП интегратора или инженер: «Вернуть в работу»', ['rp', 'engineer']),
+    resolver: resolver('администратор, РП, инженер: «Вернуть в работу»', [
+      'rp',
+      'admin',
+      'engineer',
+    ]),
   }),
   resident: (): SessionBlocker => ({
     code: 'RESIDENT',

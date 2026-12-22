@@ -30,14 +30,14 @@ const mark = async (api, apartmentId, value) => {
   return api.setInstallCheck({ objectId: 'o1', apartmentId, value, expectedRevision: revision });
 };
 
-test('демо: 302 с отметкой, 303 отгружена без отметки; шаг – только у admin и manager', async () => {
+test('демо: 302 с отметкой, 303 отгружена без отметки; шаг – только у dev и manager', async () => {
   const { api } = demo();
-  for (const actorId of ['admin', 'manager', 'rp', 'engineer', 'w2']) {
+  for (const actorId of ['dev', 'manager', 'admin', 'rp', 'engineer', 'w2']) {
     const registry = await as(api, actorId);
     const req = { objectId: 'o1', rowId: 'a6' };
     const dto = await api.getApartmentWorkspace(req);
     assert.equal(workspaceMatches(dto, req, registry.session), true, actorId);
-    const side = ['admin', 'manager'].includes(actorId);
+    const side = ['dev', 'manager'].includes(actorId);
     assert.equal(dto.installCheck !== null, side, actorId);
     // Ярлык «Проверен» – у всех ролей с «Статусом комплекта», только слово; дата и автор – в шаге 6.
     const badge = kitBadges(registry.rows.find((r) => r.id === 'a6')).find(
@@ -60,9 +60,9 @@ test('демо: 302 с отметкой, 303 отгружена без отме�
   });
 });
 
-test('менеджер и администратор ставят и снимают отметку; интегратор – FORBIDDEN; журнал', async () => {
+test('менеджер и РП застройщика ставят и снимают отметку; интегратор – FORBIDDEN; журнал', async () => {
   const { api, row, stored } = demo();
-  for (const actorId of ['rp', 'engineer', 'w2']) {
+  for (const actorId of ['admin', 'rp', 'engineer', 'w2']) {
     await as(api, actorId);
     await assert.rejects(mark(api, 'a12', true), { code: 'FORBIDDEN' });
   }
@@ -71,7 +71,7 @@ test('менеджер и администратор ставят и снима�
   assert.equal(row('a12').installCheck.by, 'manager');
   assert.ok(Number.isFinite(Date.parse(row('a12').installCheck.at)));
   assert.equal(stored().audit[0].text, 'Монтаж подтверждён: квартира 303');
-  await as(api, 'admin');
+  await as(api, 'dev');
   await mark(api, 'a12', false);
   assert.equal(row('a12').installCheck, undefined);
   assert.equal(stored().audit[0].text, 'Снята отметка «Монтаж подтверждён»: квартира 303');
@@ -79,13 +79,10 @@ test('менеджер и администратор ставят и снима�
     row('a12')
       .finishJournal.filter((e) => e.key === 'install-check')
       .map((e) => e.by),
-    ['manager', 'admin'],
+    ['manager', 'dev'],
   );
-  // Неотгруженная квартира: отметка недоступна.
-  await assert.rejects(mark(api, 'a10', true), {
-    code: 'BLOCKED',
-    message: installCheckReasons.NOT_SHIPPED,
-  });
+  // Неотгруженная квартира стороне застройщика не видна (Р-95).
+  await assert.rejects(mark(api, 'a10', true), { code: 'NOT_FOUND' });
   const { revision } = await api.getRegistry({ objectId: 'o1' });
   await assert.rejects(
     api.setInstallCheck({
@@ -141,21 +138,21 @@ test('приглашение жителю – только после отмет
   );
 });
 
-test('авто-выбор шага: отгруженный комплект у admin и manager – «Проверка монтажа», у интегратора – прежний', async () => {
+test('авто-выбор шага: отгруженный комплект у dev и manager – «Проверка монтажа», у интегратора – прежний', async () => {
   const { api } = demo();
-  for (const actorId of ['admin', 'manager', 'rp', 'engineer', 'w2']) {
+  for (const actorId of ['dev', 'manager', 'admin', 'rp', 'engineer', 'w2']) {
     const registry = await as(api, actorId);
     for (const rowId of ['a6', 'a12']) {
       const req = { objectId: 'o1', rowId };
       const dto = await api.getApartmentWorkspace(req);
       assert.equal(workspaceMatches(dto, req, registry.session), true, `${actorId} ${rowId}`);
-      const side = ['admin', 'manager'].includes(actorId);
+      const side = ['dev', 'manager'].includes(actorId);
       assert.equal(dto.openStage, side ? 'install' : dto.current, `${actorId} ${rowId}`);
       if (!side) assert.equal(dto.current, 'packing', `${actorId} ${rowId}`);
     }
   }
   // У жителя (401) – активный этап и у застройщика.
-  await as(api, 'admin');
+  await as(api, 'dev');
   const resident = await api.getApartmentWorkspace({ objectId: 'o1', rowId: 'a7' });
   assert.equal(resident.openStage, resident.current);
 });

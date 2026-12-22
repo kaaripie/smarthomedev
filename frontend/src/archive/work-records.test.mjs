@@ -18,7 +18,7 @@ const make = () => initialRegistryState();
 const session = (role) => ({ role, actorId: role, objectIds: ['o1'] });
 test('архив работ: границы роли, объекта и квартиры одинаковы для списка и экспорта', async () => {
   const s = make();
-  for (const role of ['admin', 'rp', 'engineer']) {
+  for (const role of ['admin', 'rp', 'engineer', 'dev']) {
     const actor = session(role),
       d = workArchiveView(s, actor, 'o1', 'a6', Error);
     assert.equal(archiveResponseMatches(d, { objectId: 'o1', rowId: 'a6' }, actor), true);
@@ -42,8 +42,7 @@ test('архив работ: границы роли, объекта и квар
   }
   for (const role of ['tech', 'manager'])
     assert.throws(() => workArchiveView(s, session(role), 'o1', undefined, Error));
-  // Р-110, Р-137: Администратор читает все записи, в том числе по неотгруженной квартире.
-  assert.doesNotThrow(() => workArchiveView(s, session('admin'), 'o1', 'a3', Error));
+  assert.throws(() => workArchiveView(s, session('dev'), 'o1', 'a3', Error));
   assert.throws(() => workArchiveView(s, session('rp'), 'o2', undefined, Error));
   const all = workArchiveView(s, session('rp'), 'o1', undefined, Error);
   for (const bad of [
@@ -107,7 +106,7 @@ test('демо-команды атомарно дополняют архив, з
   assert.deepEqual([record()[0].outcome, record()[0].status], ['Открыта', 'В работе']);
   for (const column of ['place', 'decision', 'types', 'versions'])
     assert.equal(Object.hasOwn(record()[0], column), false, column);
-  await api.switchDemoAccount({ actorId: 'admin' });
+  await api.switchDemoAccount({ actorId: 'dev' });
   assert.ok((await api.getWorkArchive(input)).records.every((r) => r.mode === 'Сервис'));
   await api.switchDemoAccount({ actorId: 'w1' });
   await assert.rejects(api.getWorkArchive(input), { code: 'FORBIDDEN' });

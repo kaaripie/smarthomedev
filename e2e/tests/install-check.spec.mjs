@@ -78,7 +78,7 @@ test('приглашение без отметки «Монтаж подтвер
   await expect(invite).toBeEnabled();
 });
 
-for (const actorId of ['manager', 'admin'])
+for (const actorId of ['manager', 'dev'])
   test(`${actorId}: после отметки «Монтаж подтверждён» шаг 6 остаётся открытым`, async ({
     page,
   }) => {
@@ -127,13 +127,14 @@ test('квартира 303: отметка до «Взять себе» – по
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-// Р-138, авто-выбор шага: отгруженный комплект («У застройщика») у admin и manager открывается
-// на шаге 6 – с отметкой (302) и без (303), в том числе после перезагрузки; у РП интегратора –
-// прежний этап «Упаковка».
+// Р-138, авто-выбор шага: отгруженный комплект («У застройщика») у dev и manager открывается
+// на шаге 6 – с отметкой (302) и без (303), в том числе после перезагрузки; у ролей
+// интегратора (РП, администратор) – активный этап «Упаковка».
 for (const [actorId, expected] of [
-  ['admin', 'Проверка монтажа'],
+  ['dev', 'Проверка монтажа'],
   ['manager', 'Проверка монтажа'],
   ['rp', 'Упаковка'],
+  ['admin', 'Упаковка'],
 ]) {
   test(`${actorId}: отгруженные 302 и 303 после перезагрузки открыты на «${expected}»`, async ({
     page,
@@ -149,7 +150,7 @@ for (const [actorId, expected] of [
       await expect(selected).toHaveCount(1);
       await expect(selected).toContainText(expected);
       await expect(card(page).getByRole('tabpanel')).toHaveAccessibleName(expected);
-      if (actorId === 'rp') await expect(installTab(page)).toHaveCount(0);
+      if (['rp', 'admin'].includes(actorId)) await expect(installTab(page)).toHaveCount(0);
       await shot(page, `${actorId}-${rowId}-reload`);
     }
   });

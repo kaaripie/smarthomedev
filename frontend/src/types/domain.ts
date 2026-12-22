@@ -12,7 +12,7 @@ import type { FinalResults } from '../assembly_finish/final-checks.ts';
 export type UnknownRecord = Record<string, unknown>;
 
 /** Роль сотрудника. */
-export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'manager';
+export type Role = 'engineer' | 'rp' | 'admin' | 'tech' | 'dev' | 'manager';
 
 /** Статус комплекта схемы хранения 3. */
 export type KitStatus = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K9' | 'K12' | 'K13' | 'K14';

@@ -37,18 +37,15 @@ for (const [number, fixture] of [
         panel.getByRole('heading', { name: 'Квартира ' + number, exact: true }),
       ).toBeVisible();
       const body = panel.locator('.panel-heading ~ *');
-      // Без шаблона (101) – «Шаблон не назначен» и, с 18.12, назначение шаблона администратором;
-      // назначенный шаблон без состава – пустой снимок.
+      // Без шаблона (101) – «Шаблон не назначен»; назначенный шаблон без состава – пустой снимок.
       await expect(body).toHaveText([
         fixture
           ? 'В снимке шаблона нет состава устройств. Начало сборки недоступно'
-          : /^Шаблон не назначен.*Назначить шаблон$/,
+          : 'Шаблон не назначен',
       ]);
       await expect(body).toBeVisible();
       await expect(panel.getByRole('tab')).toHaveCount(0);
-      await expect(body.locator('button, input')).toHaveCount(fixture ? 0 : 1);
-      if (!fixture)
-        await expect(body.getByRole('button', { name: 'Назначить шаблон' })).toBeVisible();
+      await expect(body.locator('button, input')).toHaveCount(0);
       expect(await saved(page)).toBe(before);
     },
   );
@@ -58,6 +55,7 @@ for (const [role, id, foreign] of [
   ['Администратор', 'a3', true],
   ['РП интегратора', 'a4', true],
   ['Наладчик', 'a4', true],
+  ['РП застройщика', 'a7', true],
   ['Менеджер застройщика', 'a7', true],
   ['Наладчик', 'a3', false],
 ]) {
@@ -69,7 +67,7 @@ for (const [role, id, foreign] of [
     const card = page.getByRole('region', { name: 'Карточка наладки', exact: true });
     const tabs = card.getByRole('tablist', { name: 'Этапы наладки' });
     // Р-138: стороне застройщика – ещё шаг «Проверка монтажа».
-    const install = ['Администратор', 'Менеджер застройщика'].includes(role) ? 1 : 0;
+    const install = ['РП застройщика', 'Менеджер застройщика'].includes(role) ? 1 : 0;
     await expect(tabs.getByRole('tab')).toHaveCount(stages.length + install);
     const before = await saved(page);
     for (const name of stages) {

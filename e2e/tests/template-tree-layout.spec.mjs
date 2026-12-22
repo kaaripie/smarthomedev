@@ -53,7 +53,10 @@ for (const width of [375, 768, 1024, 1440]) {
           await settings.press(key);
           await expect(page.getByRole('dialog')).toBeVisible();
           await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-          await page.getByRole('dialog').getByRole('button', { name: 'Закрыть', exact: true }).click();
+          await page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Закрыть', exact: true })
+            .click();
         }
       }
       await toggle.click({ position: { x: 2, y: 2 } });
@@ -65,7 +68,10 @@ for (const width of [375, 768, 1024, 1440]) {
         await settings.press('Enter');
         await expect(page.getByRole('dialog')).toBeVisible();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-        await page.getByRole('dialog').getByRole('button', { name: 'Закрыть', exact: true }).click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Закрыть', exact: true })
+          .click();
         await expect(line).not.toBeVisible();
       }
       await toggle.focus();

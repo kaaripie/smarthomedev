@@ -240,7 +240,7 @@ async function passFinalChecks(dialog, physical) {
       await expect(row).toContainText('Подтвердите результат на стенде');
       await check('Сценарий сработал');
     } else if (key === 'final_router_off') await check('Интернет отключён');
-    // 18.12: перезапуск питания стенда после отключения интернета.
+    // Р-140: перезапуск питания стенда после отключения интернета.
     else if (key === 'final_power_cycle')
       await check('Питание перезапущено, устройства включились');
     else if (key.startsWith('final_offline_')) await check('Сценарий сработал');
@@ -659,7 +659,7 @@ async function scenario(page, context, info, replace) {
   });
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(NUMBER);
   await button(page, `Взять себе квартиру ${NUMBER}`).click();
-  // Р-139 (18.12): приглашение – только после «Монтаж подтверждён».
+  // Р-138: приглашение – только после «Монтаж подтверждён».
   await confirmInstall(page, NUMBER);
   await page.getByRole('textbox', { name: 'Поиск квартир', exact: true }).fill(NUMBER);
   await button(page, `Пригласить в квартиру ${NUMBER}`).click();
@@ -675,7 +675,7 @@ async function scenario(page, context, info, replace) {
 
   // UC-18 (Р-131): РП интегратора возвращает отгруженный К9 в работу – это сервис, без
   // «Упаковки» и без заявок/согласования.
-  let card = await openApartment(page, 'Администратор');
+  let card = await openApartment(page, 'РП застройщика');
   await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
   await closeCard(card);
   card = await openApartment(page, 'РП интегратора');

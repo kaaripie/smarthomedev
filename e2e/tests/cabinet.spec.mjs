@@ -25,10 +25,9 @@ test('main shell: role and object switches reach object edit and authorized team
   await button(page, 'Сохранить').click();
   await expect(page.getByRole('heading', { name: 'Объект 2 · участок А' })).toBeVisible();
   await section(page, 'Пользователи').click();
-  // Р-118 (18.12): администратор управляет РП интегратора, инженеров ведёт РП.
-  const row = page.getByRole('row').filter({ hasText: 'rp@demo.invalid' });
+  const row = page.getByRole('row').filter({ hasText: 'engineer@demo.invalid' });
   await row.getByRole('button', { name: 'Роли аккаунта' }).click();
-  await expect(page.getByRole('dialog')).toContainText('РП Демо');
+  await expect(page.getByRole('dialog')).toContainText('Инженер Демо');
   await button(page, 'Закрыть').click();
   await page.screenshot({ path: info.outputPath('cabinet-team.png') });
   await row.getByRole('button', { name: 'Убрать из объекта' }).click();
@@ -37,7 +36,7 @@ test('main shell: role and object switches reach object edit and authorized team
     page.getByRole('status').filter({ hasText: 'Состав команды обновлён' }),
   ).toBeVisible();
   await expect(row).toHaveCount(0);
-  await actor(page, 'РП интегратора');
+  await actor(page, 'Инженер');
   await expect(page.locator('.cab-objects').getByRole('combobox')).toHaveValue('Объект 1');
   await page.goto('/#/objects/o2/users');
   await expect(page.getByRole('heading', { name: 'Раздел недоступен' })).toBeVisible();
@@ -103,17 +102,15 @@ test('main registry: mixed selection reviews, exact handover, history and develo
       .filter({ hasText: 'Демоакт №4' }),
   ).toContainText('29.02.2028');
   await expect(subtitle).toHaveText(after);
-  await actor(page, 'Администратор');
+  await actor(page, 'РП застройщика');
   await expect(page.getByRole('table', { name: 'История отгрузок' })).toContainText('Демоакт №4');
   await expect(subtitle).toHaveText(after);
   await expect(button(page, 'Оформить отгрузку')).toHaveCount(0);
   await section(page, 'Квартиры').click();
-  // Р-95 (18.12): у администратора реестр интегратора – переданная 301 и неотгруженная 101 во «Все».
-  await page.getByRole('tab', { name: /^Все/ }).click();
   const table = page.getByRole('region', { name: 'Реестр квартир' }).getByRole('table');
   await expect(table).toContainText('301');
-  await expect(table).toContainText('101');
-  // v8.12 apartmentTable: devPick — администратор выбирает квартиры для назначения ответственного.
+  await expect(table).not.toContainText('101');
+  // v8.12 apartmentTable: devPick — РП застройщика выбирает квартиры для назначения ответственного.
   await expect(
     table.getByRole('checkbox', { name: 'Выбрать квартиру 301', exact: true }),
   ).toHaveCount(1);

@@ -14,14 +14,13 @@ import {
 } from '@salutejs/sdds-serv';
 import '@salutejs/sdds-themes/css/sdds_serv__light.css';
 import { useRegistry } from './useRegistry.ts';
-import { EXTERNAL_ROLES } from './api/types/session.ts';
 import { ApartmentPanel } from './ApartmentPanel.jsx';
 import { RegistryTabs } from './RegistryTabs.jsx';
 import { ApartmentReportButton } from './registry/ApartmentReportButton.jsx';
 import { reportAccess } from './registry/report.ts';
 import { AddApartmentDialog } from './registry/AddApartmentDialog.jsx';
 import { ApartmentImportDialog } from './registry/ApartmentImportDialog.jsx';
-import { apartmentFundCapable, apartmentMeta } from './registry/apartment-params.ts';
+import { apartmentMeta, engineerCapable } from './registry/apartment-params.ts';
 import { NotificationsProvider } from '@salutejs/sdds-serv';
 import { CabinetNotifyScope, useCabinetNotify } from './notify.jsx';
 import { notifyFailure } from './notice-channel.ts';
@@ -93,7 +92,7 @@ function RegistrySection({ api, workspace, onTransfer, onSwitchActor, onRefresh,
     }),
     [scoped, workspace],
   );
-  // Приглашения жителя и ответственный менеджер (manager, admin); для остальных ролей — null.
+  // Приглашения жителя и ответственный менеджер (manager, dev); для остальных ролей — null.
   const resident = useResidentRegistry({ api, workspace });
   // UC-20 и действия соседнего окна меняют обе проекции; каждая перечитывается своим
   // источником (диалог/опрос/storage — обзор, команда/storage — реестр). Отстающую
@@ -149,7 +148,7 @@ function RegistryScreen({
   useEffect(() => {
     if (!detail && opener.current?.isConnected) opener.current.focus();
   }, [detail]);
-  const developer = EXTERNAL_ROLES.includes(role);
+  const developer = ['dev', 'manager'].includes(role);
   // Вкладки застройщика — apartmentTabs() прототипа (side developer), состояние передачи — из
   // проекции приглашений сервера; без неё (нет resident) — прежние вкладки.
   const developerTabs = developer && Boolean(resident);
@@ -408,9 +407,9 @@ function RegistryScreen({
   const apartment = rows.find((a) => a.id === detail);
   const reporting = reportAccess(model.registry, role);
   // Диалог UC-02 привязан к объекту и входу: при их смене он не показывается и не отправляет команд.
-  // Одного флага реестра недостаточно: Администратор или инженер должен быть среди ролей сессии.
+  // Одного флага реестра недостаточно: инженер должен быть среди ролей сессии интегратора.
   const apartmentsAllowed =
-    !developer && permissions?.apartments === true && apartmentFundCapable(model.registry.session);
+    !developer && permissions?.apartments === true && engineerCapable(model.registry.session);
   const dialogContext = JSON.stringify([
     model.registry.objectId,
     model.registry.session?.actorId,

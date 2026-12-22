@@ -14,7 +14,6 @@ class ApiError extends Error {
 }
 const engineer = { role: 'engineer', actorId: 'u-eng', objectId: 'o1' };
 const admin = { role: 'admin', actorId: 'u-adm', objectId: 'o1' };
-const rp = { role: 'rp', actorId: 'u-rp', objectId: 'o1' };
 
 function api(state = templatesState()) {
   const box = { state, saves: 0, now: '2026-02-01T10:00:00.000Z' };
@@ -174,18 +173,15 @@ test('Р-133: блокировка истекает по таймауту, пу�
   assert.deepEqual([stale.mode, stale.lock.holderId], ['view', 'u-eng2']);
 });
 
-test('Р-133: РП интегратора снимает чужую блокировку; пульс держателя её не возвращает', async () => {
+test('Р-133: администратор снимает чужую блокировку; пульс держателя её не возвращает', async () => {
   const { box, app, templateId } = await freshDraft();
   await app.openTemplateEditor({ ...engineer, templateId });
   const adm = await app.getTemplateEditor({ ...admin, templateId });
   assert.deepEqual(
     [adm.mode, adm.lock.holderName, adm.capabilities.releaseLock],
-    ['view', 'Инженер Демо', false],
+    ['view', 'Инженер Демо', true],
   );
-  await assert.rejects(app.releaseTemplateEditor({ ...admin, templateId }), { code: 'FORBIDDEN' });
-  const lead = await app.getTemplateEditor({ ...rp, templateId });
-  assert.deepEqual([lead.mode, lead.capabilities.releaseLock], ['view', true]);
-  const released = await app.releaseTemplateEditor({ ...rp, templateId });
+  const released = await app.releaseTemplateEditor({ ...admin, templateId });
   assert.equal(released.lock, null);
   assert.equal(box.state.templateLocks?.[templateId], undefined);
   assert.match(JSON.stringify(box.state.audit), /Снята блокировка черновика/);
