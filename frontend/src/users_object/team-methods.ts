@@ -17,10 +17,8 @@ import type {
 } from './methods.ts';
 import { ROLE_LABELS } from './access-matrix.ts';
 import {
-  ADMIN_STAFF_ROLES,
   availableObjects,
   canAdd,
-  canEditEmployee,
   canReadAccount,
   canSeePool,
   canUseRegistry,
@@ -30,13 +28,11 @@ import {
   roleLabels,
   teamCanEdit,
   texts,
-  visibleRoleIds,
 } from './rules.ts';
 import { teamMessages, teamUi } from './team-texts.ts';
-import { DEVELOPER_SIDE_ROLES } from '../api/types/session.ts';
 
 const INTEGRATOR_ROLES: Role[] = ['rp', 'engineer', 'tech'];
-const DEVELOPER_ROLES: readonly Role[] = DEVELOPER_SIDE_ROLES;
+const DEVELOPER_ROLES: Role[] = ['dev', 'manager'];
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const list = (value: unknown) =>
   Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string'))] : [];
@@ -79,7 +75,7 @@ export function createTeamMethods({
   const isAdmin = (ctx: UsersCtx) => ctx.me.roles.includes('admin');
   const denied = () => fail('FORBIDDEN', 'Нет права на операцию');
 
-  // canUseRegistry: активный Администратор либо РП интегратора с доступом к объекту.
+  // canUseRegistry: активный Администратор либо РП/РП застройщика с доступом к объекту.
   function registryScope(ctx: UsersCtx) {
     if (!ctx.me.active) throw fail('FORBIDDEN', texts.inactiveTitle);
     if (!canUseRegistry(ctx)) throw fail('FORBIDDEN', texts.registryForbiddenHint);
@@ -93,28 +89,18 @@ export function createTeamMethods({
     (!q || `${p.name} ${p.email}`.toLocaleLowerCase('ru-RU').includes(q));
   const roleFilterOptions = (ctx: UsersCtx) => [
     { id: '', label: 'Все роли' },
-    ...visibleRoleIds(ctx).map((id) => ({ id, label: ROLE_LABELS[id] })),
+    ...Object.entries(ROLE_LABELS)
+      .filter(([id]) => id !== 'admin' || isAdmin(ctx))
+      .map(([id, label]) => ({ id, label })),
   ];
   const selectable = (ctx: UsersCtx, p: Person) =>
     p.active && canAdd(ctx, p) && !p.roles.includes('admin');
-  // Р-137: карточку ведёт Администратор (менеджеры, РП интегратора) или РП интегратора
-  // (сотрудники интегратора).
-  const managed = (ctx: UsersCtx, p: Person) => canEditEmployee(ctx, p);
-  // Объекты, которые актор выдаёт и отзывает: Администратор – все, РП – доступные ему.
-  const grantableObjects = (ctx: UsersCtx) =>
-    isAdmin(ctx) ? ctx.state.objects : availableObjects(ctx);
-  // Подсказка у роли, которую актор не назначает: кто её назначает.
-  const roleOwnerHint = (role: Role) =>
-    role === 'admin'
-      ? teamUi.roleByPlatform
-      : ADMIN_STAFF_ROLES.includes(role)
-        ? teamUi.roleByAdmin
-        : teamUi.roleByIntegrator;
+  const managedByAdmin = (ctx: UsersCtx, p: Person) => isAdmin(ctx) && !p.roles.includes('admin');
 
   function employeeRow(ctx: UsersCtx, p: Person) {
     const visible = availableObjects(ctx).map((o) => o.id);
     const ids = p.objects.filter((id) => isAdmin(ctx) || visible.includes(id));
-    const actions = managed(ctx, p)
+    const actions = managedByAdmin(ctx, p)
       ? ['editEmployee', 'editEmployeeAccess', p.active ? 'deactivateEmployee' : 'restoreEmployee']
       : canReadAccount(ctx, p)
         ? ['viewAccountRoles']
@@ -257,7 +243,7 @@ export function createTeamMethods({
       return query(input, (ctx) => {
         registryScope(ctx);
         const target = input.personId ? person(ctx, input.personId) : null;
-        if (input.personId && (!target || !managed(ctx, target))) throw denied();
+        if (input.personId && (!target || !managedByAdmin(ctx, target))) throw denied();
         const fields = employeeNameFields(target);
         return {
           mode: target ? 'edit' : 'create',
@@ -315,7 +301,7 @@ export function createTeamMethods({
         (ctx) => {
           registryScope(ctx);
           const target = person(ctx, input.personId);
-          if (!target || !managed(ctx, target)) throw denied();
+          if (!target || !managedByAdmin(ctx, target)) throw denied();
           if (employeeStamp(target) !== input.stamp)
             throw fail('CONFLICT', teamMessages.employeeChanged);
           return target;
@@ -344,14 +330,8 @@ export function createTeamMethods({
       return query(input, (ctx) => {
         registryScope(ctx);
         const target = person(ctx, input.personId);
-        const admin = Boolean(target?.roles.includes('admin'));
-        // Карточку Администратора Администратор только просматривает (уведомление).
-        if (
-          !target ||
-          !canWrite(ctx, 'account_roles') ||
-          !(managed(ctx, target) || (admin && isAdmin(ctx)))
-        )
-          throw denied();
+        if (!target || !isAdmin(ctx) || !canWrite(ctx, 'account_roles')) throw denied();
+        const admin = target.roles.includes('admin');
         return {
           personId: target.id,
           title: `${teamUi.accessTitlePrefix}${target.name}`,
@@ -362,11 +342,11 @@ export function createTeamMethods({
             ? []
             : roleOptions(ctx, target.roles).map((o) => ({
                 ...o,
-                hint: o.enabled ? '' : roleOwnerHint(o.id as Role),
+                hint: o.enabled ? '' : teamUi.roleByDeveloper,
               })),
           objectOptions: admin
             ? []
-            : grantableObjects(ctx).map((o) => ({
+            : ctx.state.objects.map((o) => ({
                 id: o.id,
                 name: o.name,
                 checked: target.objects.includes(o.id),
@@ -381,7 +361,7 @@ export function createTeamMethods({
         (ctx) => {
           registryScope(ctx);
           const target = person(ctx, input.personId);
-          if (!target || !managed(ctx, target) || !canWrite(ctx, 'account_roles')) throw denied();
+          if (!target || !isAdmin(ctx) || target.roles.includes('admin')) throw denied();
           const signature =
             teamSignature(target, '') + employeeStamp(target) + target.objects.join(',');
           if (signature !== input.signature) throw fail('CONFLICT', teamMessages.employeeChanged);
@@ -389,18 +369,15 @@ export function createTeamMethods({
         },
         (ctx, target, state) => {
           const roles = list(input.accountRoles) as Role[];
-          const scope = grantableObjects(ctx).map((o) => o.id);
-          const chosen = list(input.accessObjectIds);
+          const objectIds = list(input.accessObjectIds);
           if (
             !roles.length ||
             mixedSides(roles) ||
             roles.some((r) => !target.roles.includes(r) && !manageableRoles(ctx).includes(r))
           )
             throw fail('VALIDATION', teamMessages.checkRoles);
-          if (chosen.some((id) => !scope.includes(id)))
+          if (objectIds.some((id) => !state.objects.some((o) => o.id === id)))
             throw fail('VALIDATION', teamMessages.objectsUnavailable);
-          // Объекты вне области актора не меняются.
-          const objectIds = [...target.objects.filter((id) => !scope.includes(id)), ...chosen];
           const removed = target.objects.filter((id) => !objectIds.includes(id));
           if (target.roles.includes('tech') && !roles.includes('tech'))
             removed.push(...target.objects);
@@ -424,7 +401,7 @@ export function createTeamMethods({
         (ctx) => {
           registryScope(ctx);
           const target = person(ctx, input.personId);
-          if (!target || !managed(ctx, target) || !target.active) throw denied();
+          if (!target || !managedByAdmin(ctx, target) || !target.active) throw denied();
           return target;
         },
         (ctx, target, state) => {
@@ -443,13 +420,12 @@ export function createTeamMethods({
         (ctx) => {
           registryScope(ctx);
           const target = person(ctx, input.personId);
-          if (!target || !managed(ctx, target) || target.active) throw denied();
+          if (!target || !managedByAdmin(ctx, target) || target.active) throw denied();
           return target;
         },
         (ctx, target, state) => {
           const objectIds = list(input.accessObjectIds);
-          const scope = grantableObjects(ctx).map((o) => o.id);
-          if (objectIds.some((id) => !scope.includes(id)))
+          if (objectIds.some((id) => !state.objects.some((o) => o.id === id)))
             throw fail('VALIDATION', teamMessages.objectsUnavailable);
           target.active = true;
           target.objects = objectIds;

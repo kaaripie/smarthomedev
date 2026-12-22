@@ -1,5 +1,5 @@
 // «Проверка монтажа» (G03.7 ТЗ, Р-138): шаг стороны застройщика в карточке квартиры.
-// Монтажник отмечает результат в бумажной таблице комплекта; в ЛК администратор или менеджер
+// Монтажник отмечает результат в бумажной таблице комплекта; в ЛК РП застройщика или менеджер
 // ставит галочку «Монтаж подтверждён». Без отметки приглашение жителю не выпускается.
 // Общие правила клиента и эмулятора сервера; команда повторяет все проверки в момент записи.
 import type { CabinetState, Person, Row, StoreDeps } from '../types/domain.ts';
@@ -19,7 +19,7 @@ export const installCheckTexts = Object.freeze({
   badge: 'Проверен',
   stageDone: 'Подтверждено',
   stageOpen: 'Не подтверждено',
-  forbidden: 'Отметку ставят администратор или менеджер',
+  forbidden: 'Отметку ставят РП застройщика или менеджер',
   invalid: 'Некорректная команда',
   stale: 'Данные изменились. Обновите карточку.',
   audit: { set: 'Монтаж подтверждён', unset: 'Снята отметка «Монтаж подтверждён»' },
@@ -97,14 +97,14 @@ export function installCheckLabel(state: CabinetState, row: Row) {
 export const installBadgeText = (mark: { at?: string; byName?: string }) =>
   [installCheckTexts.badge, formatCompactDate(mark.at), mark.byName].filter(Boolean).join(' · ');
 
-/** Шаг карточки: только стороне застройщика (admin, manager); интегратору – null. */
+/** Шаг карточки: только стороне застройщика (dev, manager); интегратору – null. */
 /** Ключ шага «Проверка монтажа» в карточке (после этапов наладки WORKSPACE_STAGE_KEYS). */
 export const INSTALL_STAGE_KEY = 'install';
 
 /**
- * Р-138, авто-выбор шага: у администратора и менеджера карточка отгруженного комплекта
+ * Р-138, авто-выбор шага: у РП застройщика и менеджера карточка отгруженного комплекта
  * («У застройщика», снимок только для чтения) открывается на «Проверке монтажа» – с отметкой
- * и без. У жителя, в сервисе и у ролей интегратора – активный этап, как раньше.
+ * и без. У жителя, в сервисе и у ролей интегратора – активный этап.
  */
 export const installCheckOpensCard = (row: Row, role: unknown, frozen: boolean) =>
   canMarkInstall(role) && frozen && Boolean(row.shipped) && !row.resident;
@@ -182,9 +182,8 @@ export function createInstallCheckMethods({
       const row = state.rows.find(
         (item) => item.id === request.apartmentId && item.obj === request.objectId,
       );
-      // Неотгруженная квартира для стороны застройщика неотличима от отсутствующей.
-      if (!row || (request.role === 'manager' && !row.shipped))
-        throw refuse('NOT_FOUND', 'Запись недоступна');
+      // Неотгруженная квартира для стороны застройщика (Р-95) неотличима от отсутствующей.
+      if (!row || !row.shipped) throw refuse('NOT_FOUND', 'Запись недоступна');
       if (request.expectedRevision !== state.revision)
         throw refuse('CONFLICT', installCheckTexts.stale, { reason: 'REVISION_MISMATCH' });
       const at = now();

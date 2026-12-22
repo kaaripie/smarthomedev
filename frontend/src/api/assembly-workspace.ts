@@ -198,7 +198,7 @@ function cardBlocker(
   const none = { blocker: null, action: null };
   const out = (blocker: SessionBlocker | null, action: 'resume') =>
     blocker ? { blocker, action } : none;
-  if (row.resident || session.role === 'manager') return none;
+  if (row.resident || ['dev', 'manager'].includes(session.role)) return none;
   if (frozen) return none;
   return out(
     service ? serviceResumeBlocker(state, row, session) : resumeBlocker(state, row, session),
@@ -235,7 +235,7 @@ function buildWorkspace(
       : state.people.find((p) => p.id === row.worker)?.name || '',
     externalId:
       person?.roles.some((r) => ['engineer', 'admin'].includes(r)) &&
-      !person.roles.includes('manager')
+      !person.roles.some((r) => ['dev', 'manager'].includes(r))
         ? String(row.externalId || '')
         : '',
     current: 'preparation',
@@ -243,7 +243,8 @@ function buildWorkspace(
     stages: byStage,
     ...access,
     positions: [],
-    // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); РП интегратора, инженер.
+    // «Вернуть в работу»: К5 до отгрузки (Р-130) и К9 – сервис (Р-131); администратор, РП
+    // интегратора, инженер.
     returnPanel:
       Boolean(returnMode(state, row)) &&
       Boolean(

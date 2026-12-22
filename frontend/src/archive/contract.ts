@@ -95,7 +95,7 @@ export interface ArchiveReady {
   productionHistory: ArchiveEvent[];
 }
 
-const roles = ['admin', 'rp', 'engineer', 'tech', 'manager'];
+const roles = ['admin', 'rp', 'engineer', 'tech', 'dev', 'manager'];
 const positionFields = {
   code: string,
   name: string,
@@ -178,7 +178,7 @@ export function archiveMatches(
     result.role !== session.role
   )
     return false;
-  const external = session.role === 'manager';
+  const external = ['dev', 'manager'].includes(session.role as string);
   if ((!external || !result.received) && result.responsible !== null) return false;
   if (!result.received && result.receivedAt !== null) return false;
   if (external && result.ready?.productionHistory.length) return false;

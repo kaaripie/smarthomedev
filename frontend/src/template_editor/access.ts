@@ -10,8 +10,7 @@ import { effectiveRoles, engineerCapable } from '../users_object/rules.ts';
 import { formatCompactDate } from '../cabinet-dates.ts';
 
 export const TEMPLATE_ACCESS = Object.freeze({
-  // Р-106 (18.12): администратор назначает шаблон и из редактора в режиме «Только чтение».
-  admin: { templates: 1, template_draft: 1, template_published: 1, template_assign: 2 },
+  admin: { templates: 1, template_draft: 1, template_published: 1 },
   rp: { templates: 1, template_draft: 1, template_published: 1 },
   engineer: {
     templates: 1,

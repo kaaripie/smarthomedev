@@ -88,7 +88,7 @@ test('п.2–3: опубликованная версия только для ч
   expect(drafts.map((t) => t.id)).toEqual(['t3']);
 });
 
-test('п.4: черновик у другого инженера – уведомление, только чтение; РП интегратора снимает блокировку (Р-137)', async ({
+test('п.4: черновик у другого инженера – уведомление, только чтение; администратор снимает блокировку', async ({
   page,
 }) => {
   await openNewDraft(page);
@@ -122,19 +122,11 @@ test('п.4: черновик у другого инженера – уведом
   await expect(button(notice, 'Снять блокировку')).toHaveCount(0);
   await shot(page, 'lock-04-engineer-read-only');
 
-  // Администратору шаблон только на чтение, снять блокировку он не может.
   await selectDemoActor(page, 'admin');
-  await page.goto('/#/objects/o1/templates/t3');
-  await expect(page.getByRole('status', { name: 'Редактирует Инженер Второй' })).toBeVisible();
-  await expect(
-    button(page.getByRole('status', { name: 'Редактирует Инженер Второй' }), 'Снять блокировку'),
-  ).toHaveCount(0);
-
-  await selectDemoActor(page, 'rp');
   await page.goto('/#/objects/o1/templates/t3');
   const adminNotice = page.getByRole('status', { name: 'Редактирует Инженер Второй' });
   await expect(button(adminNotice, 'Снять блокировку')).toBeVisible();
-  await shot(page, 'lock-05-rp-release');
+  await shot(page, 'lock-05-admin-release');
   await button(adminNotice, 'Снять блокировку').click();
   await expect(adminNotice).toHaveCount(0);
   expect((await state(page)).templateLocks?.t3).toBeUndefined();

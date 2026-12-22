@@ -31,8 +31,7 @@ export const DEFAULT_RETURN_STAGE: ReturnStage = 'packing';
 export const SERVICE_STAGES = Object.freeze(RETURN_STAGES.filter((s) => s.value !== 'packing'));
 export const DEFAULT_SERVICE_STAGE: ReturnStage = 'tests';
 export type ReturnMode = 'assembly' | 'service';
-// Р-137: возвращают в работу РП и инженер интегратора; Администратор (застройщик) – нет.
-export const RETURN_ROLES = Object.freeze(['rp', 'engineer']);
+export const RETURN_ROLES = Object.freeze(['admin', 'rp', 'engineer']);
 
 const stageLabel = (stage: string) => RETURN_STAGES.find((s) => s.value === stage)?.label || '';
 const canManage = (p: Person) =>
@@ -78,7 +77,7 @@ export const returnable = (row: Row) =>
 
 /** К9: отгружен, не у жителя, сервис не открыт, комплект готов (createServiceBlocker). */
 const serviceReturnBlocker = (state: CabinetState, row: Row) =>
-  createServiceBlocker(row, 'rp', {
+  createServiceBlocker(row, 'admin', {
     templates: state.templates || [],
     services: state.services || [],
   });

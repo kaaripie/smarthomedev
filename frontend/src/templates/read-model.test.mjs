@@ -113,9 +113,9 @@ test('admin и rp: доступны просмотр версии и её ква
   }
 });
 
-test('доступ: tech/manager – FORBIDDEN, чужой объект – NOT_FOUND, отель – без шаблонов', () => {
+test('доступ: tech/dev/manager – FORBIDDEN, чужой объект – NOT_FOUND, отель – без шаблонов', () => {
   const state = templatesState();
-  for (const actor of ['u-tech', 'u-man']) {
+  for (const actor of ['u-tech', 'u-dev', 'u-man']) {
     rejects(() => list(state, actor), 'FORBIDDEN', 'TEMPLATES_READ_DENIED');
   }
   rejects(() => list(state, 'u-eng', '', 'o3'), 'NOT_FOUND', 'OBJECT_NOT_FOUND');

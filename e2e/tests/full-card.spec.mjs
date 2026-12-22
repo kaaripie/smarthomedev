@@ -110,6 +110,7 @@ for (const [actor, row, worker] of [
   ['w1', 'a5', 'Наладчик 1'],
   ['admin', 'a5', 'Наладчик 1'],
   ['admin', 'a6', 'Наладчик 2'],
+  ['dev', 'a6', 'Наладчик 2'],
   ['rp', 'a7', 'Наладчик 2'],
 ]) {
   test(`${row} у ${actor}: исполнитель и время по Москве на каждом этапе`, async ({ page }) => {
@@ -150,7 +151,7 @@ test('Снимок без готового состояния (missing): та ж
   const card = await openCard(page, 'admin', 'a6');
   await expect(card.getByText('Снимок готовности не сохранён', { exact: false })).toBeVisible();
   await expect(card.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab')).toHaveCount(
-    stages.length + 1, // Р-138: + «Проверка монтажа» у администратора
+    stages.length,
   );
   const content = await openStage(card, 'Упаковка');
   expect(await actions(content)).toEqual([]);
@@ -189,9 +190,8 @@ test('Сервис К12 (Р-131): та же карточка, «Упаковка
   );
   for (const actor of ['w2', 'admin']) {
     const card = await openCard(page, actor, 'a6');
-    // Р-138: администратору – ещё шаг «Проверка монтажа».
     await expect(card.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab')).toHaveCount(
-      stages.length + (actor === 'admin' ? 1 : 0),
+      stages.length,
     );
     await card
       .getByRole('tablist', { name: 'Этапы наладки' })
@@ -216,9 +216,8 @@ for (const actor of ['w1', 'admin', 'engineer']) {
     page,
   }) => {
     const card = await openCard(page, actor, 'a9');
-    // Р-138: администратору – ещё шаг «Проверка монтажа».
     await expect(card.getByRole('tablist', { name: 'Этапы наладки' }).getByRole('tab')).toHaveCount(
-      stages.length + (actor === 'admin' ? 1 : 0),
+      stages.length,
     );
     await card
       .getByRole('tablist', { name: 'Этапы наладки' })

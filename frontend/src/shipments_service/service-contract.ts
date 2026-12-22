@@ -3,8 +3,6 @@
 // архива, не принимает ответ чужой области, лишние/вложенные операционные поля и действия,
 // не положенные роли сессии. Любое расхождение — false (fail closed → CONTRACT).
 import {
-  canAssignServiceWorkerRole,
-  canCreateServiceRole,
   completionBlockerTexts,
   createBlockerTexts,
   developerRoles,
@@ -145,7 +143,7 @@ function actionAllowedFor(action: string, item: ServiceRequestDTO, session: Cont
   const ownWorker = !external && item.worker?.id === session.actorId;
   switch (action) {
     case 'assignWorker':
-      return canAssignServiceWorkerRole(role);
+      return ['engineer', 'rp', 'admin'].includes(role);
     case 'complete':
       return item.status === serviceStatuses.started && ownWorker;
     case 'pause':
@@ -273,7 +271,7 @@ export function serviceViewMatches(
     return false;
   if (request.allowed) {
     // Р-131: начать сервис («Вернуть в работу» К9) может только интегратор.
-    if (request.blocker !== null || !canCreateServiceRole(role)) return false;
+    if (request.blocker !== null || !['admin', 'rp', 'engineer'].includes(role)) return false;
     if (body.open !== null || body.legacyServiceOpen || !body.shipped) return false;
   } else if (
     !exactKeys(request.blocker, ['reason', 'message']) ||

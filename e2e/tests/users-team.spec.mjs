@@ -66,20 +66,16 @@ test('из главной: администратор создаёт сотру�
   await button(team, 'Нет нужного сотрудника? Создать в реестре').click();
   const form = dialog(page, 'Создание сотрудника');
   await form.getByRole('textbox', { name: 'Имя и отчество', exact: true }).fill('Учебный');
-  await form.getByRole('textbox', { name: 'Фамилия', exact: true }).fill('Менеджер');
+  await form.getByRole('textbox', { name: 'Фамилия', exact: true }).fill('Наладчик');
   await form
     .getByRole('textbox', { name: 'E-mail', exact: true })
     .fill(['team-e2e', 'example.invalid'].join('@'));
-  // Р-137: администратор заводит только менеджеров застройщика и РП интегратора.
-  await expect(form.getByRole('checkbox', { name: 'Наладчик', exact: true })).toHaveCount(0);
-  await expect(form.getByRole('checkbox', { name: 'Инженер', exact: true })).toHaveCount(0);
-  await expect(form.getByRole('checkbox', { name: 'РП интегратора', exact: true })).toBeVisible();
-  await check(form, 'Менеджер застройщика');
+  await check(form, 'Наладчик');
   await button(form, 'Создать сотрудника').click();
-  await check(team, 'Включить Учебный Менеджер');
+  await check(team, 'Включить Учебный Наладчик');
   await button(team, 'Применить изменения').click();
   const confirm = dialog(page, 'Подтвердить состав команды');
-  await expect(confirm.getByRole('row').filter({ hasText: 'Учебный Менеджер' })).toContainText(
+  await expect(confirm.getByRole('row').filter({ hasText: 'Учебный Наладчик' })).toContainText(
     'Добавить в объект',
   );
   await confirm.screenshot({ path: info.outputPath('team-confirmation.png') });
@@ -125,8 +121,7 @@ test('из главной: администратор создаёт сотру�
     }),
   ).toBe(1);
   const profile = page.getByRole('combobox', { name: 'Меню профиля' });
-  // Администратор демо – Ольга Миронова (РП застройщика, Р-137).
-  await expect(profile).toHaveText('ОМ');
+  await expect(profile).toHaveText('АД');
   expect(
     await profile.evaluate((node) => {
       const surface = node.firstElementChild;
@@ -154,11 +149,11 @@ test('из главной: администратор создаёт сотру�
   await actor(page, 'Администратор');
   await section(page, 'Пользователи').click();
   await expect(
-    page.getByRole('table').getByRole('row').filter({ hasText: 'Учебный Менеджер' }),
-  ).toContainText('Менеджер застройщика');
+    page.getByRole('table').getByRole('row').filter({ hasText: 'Учебный Наладчик' }),
+  ).toContainText('Наладчик');
   await button(page, 'Все сотрудники').click();
   await expect(page.getByRole('heading', { name: 'Все сотрудники', exact: true })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Учебный Менеджер' })).toContainText(
+  await expect(page.getByRole('row').filter({ hasText: 'Учебный Наладчик' })).toContainText(
     'Объект 1',
   );
   await actor(page, 'Инженер');

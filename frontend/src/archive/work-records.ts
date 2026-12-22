@@ -2,7 +2,7 @@ import type { ApiErrorClass, CabinetState, Role, Row, Session } from '../types/d
 import { ROLE_LABELS } from '../users_object/access-matrix.ts';
 import { serviceStatusLabel } from '../shipments_service/service-status.ts';
 
-export const workArchiveRoles: string[] = ['admin', 'rp', 'engineer'];
+export const workArchiveRoles: string[] = ['admin', 'rp', 'engineer', 'dev'];
 export const workColumns = {
   id: 'Запись',
   objectName: 'Объект',
@@ -122,7 +122,7 @@ export function collectWorkRecords(state: CabinetState, previous: WorkRecord[] =
       .join('\n');
     const object = state.objects?.find((o) => o.id === row.obj);
     const side =
-      e.origin || (role ? (['admin', 'manager'].includes(role) ? 'Застройщик' : 'Интегратор') : '');
+      e.origin || (role ? (['dev', 'manager'].includes(role) ? 'Застройщик' : 'Интегратор') : '');
     const org =
       e.organization ||
       author?.organization ||
@@ -183,12 +183,20 @@ export function workArchiveView(
 ) {
   if (!workArchiveRoles.includes(session.role) || !session.objectIds.includes(objectId))
     throw new ApiError('FORBIDDEN', 'Нет доступа к архиву работ');
-  const permitted = state.rows.filter((r) => r.obj === objectId);
+  const permitted = state.rows.filter(
+    (r) => r.obj === objectId && (session.role !== 'dev' || r.shipped || r.resident),
+  );
   const ids = new Set(permitted.map((r) => r.id));
   if (rowId !== undefined && !ids.has(rowId))
     throw new ApiError('NOT_FOUND', 'Квартира недоступна');
   const records = collectWorkRecords(state, state.workArchive as WorkRecord[] | undefined)
-    .filter((r) => r.objectId === objectId && ids.has(r.rowId) && (!rowId || r.rowId === rowId))
+    .filter(
+      (r) =>
+        r.objectId === objectId &&
+        ids.has(r.rowId) &&
+        (!rowId || r.rowId === rowId) &&
+        (session.role !== 'dev' || r.mode === WORK_MODE),
+    )
     .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   return { objectId, rowId: rowId ?? null, actorId: session.actorId, role: session.role, records };
 }

@@ -33,8 +33,7 @@ async function assignFromCard(page, head, label, number, worker) {
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
-// Р-14 (18.12): наладчика назначают РП интегратора и инженер; администратор – нет.
-for (const actor of ['engineer', 'rp']) {
+for (const actor of ['admin', 'rp']) {
   test(`${actor}: К1 и К2 – назначение наладчика из карточки`, async ({ page }) => {
     let head = await openCard(page, actor, 'a1');
     await expect(head).toContainText('Наладчик: Не назначен');
@@ -56,7 +55,7 @@ test('rp: К4 на паузе – смена наладчика из карто�
 });
 
 test('Отмена предпросмотра ничего не меняет', async ({ page }) => {
-  const head = await openCard(page, 'engineer', 'a1');
+  const head = await openCard(page, 'admin', 'a1');
   await button(head, 'Назначить наладчика').click();
   const dialog = page.getByRole('dialog', { name: 'Назначение наладчика' });
   await button(dialog, 'Отмена').click();
@@ -69,8 +68,8 @@ for (const [row, label, reason] of [
   ['a6', 'Сменить наладчика', 'Назначение через сервисное обращение'],
   ['a7', 'Сменить наладчика', 'Комплект у жителя'],
 ]) {
-  test(`engineer: ${row} – кнопка неактивна, причина из API видна`, async ({ page }) => {
-    const head = await openCard(page, 'engineer', row);
+  test(`admin: ${row} – кнопка неактивна, причина из API видна`, async ({ page }) => {
+    const head = await openCard(page, 'admin', row);
     const action = button(head, label);
     await expect(action).toBeDisabled();
     await expect(head.getByRole('note', { name: label + ': недоступно' })).toHaveText(reason);
@@ -78,8 +77,8 @@ for (const [row, label, reason] of [
   });
 }
 
-test('engineer: К5 – смена наладчика по Р-17 доступна, предпросмотр API', async ({ page }) => {
-  const head = await openCard(page, 'engineer', 'a5');
+test('admin: К5 – смена наладчика по Р-17 доступна, предпросмотр API', async ({ page }) => {
+  const head = await openCard(page, 'admin', 'a5');
   await expect(button(head, 'Сменить наладчика')).toBeEnabled();
   await button(head, 'Сменить наладчика').click();
   const dialog = page.getByRole('dialog', { name: 'Назначение наладчика' });
@@ -87,7 +86,7 @@ test('engineer: К5 – смена наладчика по Р-17 доступн�
   await button(dialog, 'Отмена').click();
 });
 
-for (const actor of ['w1', 'manager', 'admin']) {
+for (const actor of ['w1', 'manager', 'dev']) {
   test(`${actor}: кнопки назначения в шапке нет`, async ({ page }) => {
     const head = await openCard(page, actor, actor === 'w1' ? 'a3' : 'a6');
     await expect(headButton(head)).toHaveCount(0);
@@ -102,7 +101,7 @@ test('engineer: кнопка в шапке – как в реестре (Р-14, 
 test('Сервис К13: наладчика меняет блок «Сервис» – в шапке кнопки нет, дубля нет', async ({
   page,
 }) => {
-  const head = await openCard(page, 'engineer', 'a9');
+  const head = await openCard(page, 'admin', 'a9');
   await expect(headButton(head)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Сменить наладчика', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Открыть назначение' })).toHaveCount(0);

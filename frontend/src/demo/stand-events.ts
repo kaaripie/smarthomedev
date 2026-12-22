@@ -63,7 +63,7 @@ export function standEvents({ read, resolve, heads, devices, notify, delay = 240
     const row = state.rows.find((r) => r.id === input.rowId && r.obj === objectId);
     return person.active &&
       person.roles.includes('tech') &&
-      !person.roles.some((r) => r === 'admin' || r === 'manager') &&
+      !person.roles.some((r) => r === 'dev' || r === 'manager') &&
       person.objects.includes(objectId) &&
       row?.worker === person.id &&
       !row.paused &&

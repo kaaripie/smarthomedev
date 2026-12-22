@@ -2,7 +2,7 @@
 // Общие правила клиента и эмулятора сервера. Номер и внешний ID только для чтения: команда их не
 // принимает, поэтому дубли номера этой командой возникнуть не могут.
 import type { Row, ServiceRequest, StoreDeps } from '../types/domain.ts';
-import { apartmentFundCapable, engineerCapable } from '../users_object/rules.ts';
+import { engineerCapable } from '../users_object/rules.ts';
 import type { RoleClaim } from '../users_object/rules.ts';
 
 /** Поля параметров квартиры в форме и теле команды (строки формы или числа). */
@@ -34,9 +34,8 @@ export const paramsTexts = Object.freeze({
 });
 
 const SERVICE_STARTED = 'Работы начаты';
-// Единое правило allow('engineer') — users_object/rules.ts (engineerCapable); фонд квартир
-// (Р-02: Администратор и инженер) — apartmentFundCapable.
-export { apartmentFundCapable, engineerCapable };
+// Единое правило allow('engineer') — users_object/rules.ts (engineerCapable).
+export { engineerCapable };
 
 // proto serviceActive(a): в журнале сервиса есть обращение квартиры со статусом «Работы начаты».
 // Флаг row.service без статуса (модель сида) работ не означает — fail-closed.

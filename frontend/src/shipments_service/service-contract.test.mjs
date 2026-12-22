@@ -38,6 +38,7 @@ const sessions = [
   session('engineer', 'eng1'),
   session('tech', 'tech'),
   session('tech', 'tech2'),
+  session('dev', 'dev1'),
   session('manager', 'manager1'),
 ];
 const clone = (value) => structuredClone(value);
@@ -157,30 +158,27 @@ test('контракт: действия только по роли и личн�
   );
   assert.ok(assigned);
   assert.equal(serviceViewMatches(assigned.view, assigned.payload, session('tech', 'tech')), false);
-  assert.equal(
-    serviceViewMatches(assigned.view, assigned.payload, session('admin', 'tech2')),
-    false,
-  );
-  // «Вернуть в работу» К9 (Р-131): разрешение для tech/admin/manager не принимается.
+  assert.equal(serviceViewMatches(assigned.view, assigned.payload, session('dev', 'tech2')), false);
+  // «Вернуть в работу» К9 (Р-131): разрешение для tech/dev/manager не принимается.
   const returnable = pick(
     ({ who, view }) => who.role === 'rp' && view.actions.returnToService.allowed,
   );
   assert.ok(returnable);
-  for (const role of ['tech', 'admin', 'manager']) {
+  for (const role of ['tech', 'dev', 'manager']) {
     assert.equal(
       serviceViewMatches(returnable.view, returnable.payload, session(role, 'x')),
       false,
       role,
     );
   }
-  for (const role of ['engineer'])
+  for (const role of ['admin', 'engineer'])
     assert.equal(
       serviceViewMatches(returnable.view, returnable.payload, session(role, 'rp1')),
       false,
       'ответ другой роли',
     );
-  // Администратор (застройщик) видит сервис без действий и без кнопки «Вернуть в работу».
-  const developer = all.filter(({ who }) => who.role === 'admin');
+  // Застройщик видит сервис без действий и без кнопки «Вернуть в работу».
+  const developer = all.filter(({ who }) => who.role === 'dev');
   assert.ok(developer.length);
   for (const { view } of developer) {
     assert.equal(view.actions.returnToService.allowed, false);
@@ -191,7 +189,7 @@ test('контракт: действия только по роли и личн�
   const unshipped = pick(({ view }) => view.shipped === false);
   assert.ok(unshipped);
   assert.equal(
-    serviceViewMatches(unshipped.view, unshipped.payload, session('manager', 'manager1')),
+    serviceViewMatches(unshipped.view, unshipped.payload, session('dev', 'dev1')),
     false,
   );
 });

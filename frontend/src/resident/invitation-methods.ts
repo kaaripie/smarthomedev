@@ -15,7 +15,6 @@ import type {
 import type { ResidentDirectory } from './directory.ts';
 import {
   INVITATION_LIFETIMES,
-  INVITE_ROLES,
   RECEIPT_TTL_MS,
   addLifetime,
   currentInvitation,
@@ -188,13 +187,13 @@ export function createResidentInvitationMethods({
     }
     return [...new Set(rowIds as string[])];
   };
-  // Сотрудник застройщика (менеджер или Администратор) с доступом к объекту.
+  // Сотрудник застройщика (менеджер или РП застройщика) с доступом к объекту.
   const staffOnly = (state: CabinetState, session: InvitationSession) => {
     const directory = directoryOf(state, session.objectId);
     const me = [...directory.managers, ...directory.developers].find(
       (person) => person.id === session.actorId && person.member,
     );
-    if (!INVITE_ROLES.includes(session.role) || !me) {
+    if (!['manager', 'dev'].includes(session.role) || !me) {
       throw new ApiError('FORBIDDEN', 'Нет права выдавать приглашения в этом объекте');
     }
     return directory;
@@ -240,7 +239,7 @@ export function createResidentInvitationMethods({
       // У квартиры жителя (замороженный архив) ответственного не берут и не меняют.
       canTake:
         session.role === 'manager' && !row.responsible && Boolean(row.shipped) && !row.resident,
-      canAssign: session.role === 'admin' && Boolean(row.shipped) && !row.resident,
+      canAssign: session.role === 'dev' && Boolean(row.shipped) && !row.resident,
       canIssue: !blocker,
       canRevoke: Boolean(owner && invitation && !row.resident && !invitation.revokedAt),
       usable: usableInvitation(rr(state, row), invitation, ctx, at),
@@ -445,12 +444,12 @@ export function createResidentInvitationMethods({
       };
     },
 
-    // commitAssignResponsible прототипа: Администратор назначает или снимает менеджера.
+    // commitAssignResponsible прототипа: РП застройщика назначает или снимает менеджера.
     async assignResponsibleManager(session: InvitationSession) {
       const state = read();
       const directory = staffOnly(state, session);
-      if (session.role !== 'admin') {
-        throw new ApiError('FORBIDDEN', 'Назначает ответственного администратор');
+      if (session.role !== 'dev') {
+        throw new ApiError('FORBIDDEN', 'Назначает ответственного РП застройщика');
       }
       const ids = rowIdList(session.rowIds);
       const { managerId } = session;

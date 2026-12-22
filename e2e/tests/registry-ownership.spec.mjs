@@ -8,7 +8,12 @@ for (const width of [1440, 390])
     const table = page.getByRole('region', { name: 'Реестр квартир' }).getByRole('table');
     const search = page.getByRole('textbox', { name: 'Поиск квартир' });
     const tab = (name) => page.getByRole('tab', { name: new RegExp('^' + name + ' \\(') });
-    for (const [index, name] of ['Администратор', 'Инженер', 'Менеджер застройщика'].entries()) {
+    for (const [index, name] of [
+      'Администратор',
+      'Инженер',
+      'РП застройщика',
+      'Менеджер застройщика',
+    ].entries()) {
       await page.locator('.role').getByRole('combobox').click();
       await page.getByRole('tree').getByText(name, { exact: true }).click();
       await tab('Все').click();
@@ -50,7 +55,7 @@ for (const width of [1440, 390])
         await tab('У жителя').click();
         await visiblePick.click();
         await expect(page.getByRole('button', { name: 'Взять себе', exact: true })).toHaveCount(0);
-        if (index === 2 && width === 390)
+        if (index === 3 && width === 390)
           await page.screenshot({ path: 'test-results/registry-manager-mobile.png' });
       }
       await search.fill('несуществующий номер');

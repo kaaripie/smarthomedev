@@ -555,7 +555,7 @@ test('пауза штатной командой закрывает замену
 
 test('проекция serviceContexts: только своя рабочая строка, внешней стороне пусто, HTTP fail closed', async () => {
   const h = await fork();
-  for (const actor of ['w2', 'rp', 'admin', 'manager']) {
+  for (const actor of ['w2', 'rp', 'dev']) {
     await h.enter(actor);
     const own = (await h.registry()).serviceContexts;
     // У w2 – свой сервис сида (501), строки теста нет.

@@ -5,7 +5,7 @@ import { createDemoApplicationApi } from '../demo/application-api.ts';
 import { workspaceMatches } from './assembly-workspace-contract.ts';
 import { assemblyWorkspace } from './assembly-workspace.ts';
 
-const actors = ['admin', 'rp', 'engineer', 'w1', 'w2', 'rp2', 'manager'];
+const actors = ['admin', 'rp', 'engineer', 'w1', 'w2', 'rp2', 'dev', 'manager'];
 // Р-131: заявок (К10/К11) нет; K13 – 501: сервис SRV-103 начат и приостановлен.
 const categories = ['K1', 'K2', 'K3', 'K4', 'K5', 'K9', 'K13', 'K14'];
 const stageNames = ['preparation', 'heads', 'devices', 'tests', 'packing'];
@@ -20,7 +20,7 @@ test('Карточка: матрица ролей и состояний сохр
   for (const actorId of actors) {
     await api.switchDemoAccount({ actorId });
     const registry = await api.getRegistry();
-    const external = registry.session.role === 'manager';
+    const external = ['dev', 'manager'].includes(registry.session.role);
     for (const code of categories) {
       const row = state.rows.find((r) => r.kitStatus === code);
       assert.ok(row, code);

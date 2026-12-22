@@ -114,8 +114,7 @@ test('plain RP/admin have assignment but no worker session; pure tech keeps quic
   for (const actor of ['rp', 'admin']) {
     const { dto } = await enter(api, actor);
     assert.deepEqual(dto.technician, { work: false, quickClaim: false });
-    // Р-137: назначает наладчика РП интегратора; Администратор (застройщик) – нет.
-    assert.equal(dto.capabilities[dto.session.role].worker, actor === 'rp');
+    assert.equal(dto.capabilities[dto.session.role].worker, true);
     for (const input of [{}, { role: 'tech' }, { commission: true, roles: ['tech'] }])
       await assert.rejects(api.startAssembly({ ...scope, ...input, rowId: 'a2' }), {
         code: 'FORBIDDEN',
@@ -183,7 +182,7 @@ test('HTTP DTO: staffing alone, primary RP/admin, client roles, or a stale grant
   assert.equal(technicianAccess(workspace, { ...dto, workers: [] }).work, false);
   assert.equal(
     technicianAccess(
-      { ...workspace, account: { ...workspace.account, roles: ['rp', 'tech', 'admin'] } },
+      { ...workspace, account: { ...workspace.account, roles: ['rp', 'tech', 'dev'] } },
       dto,
     ).work,
     false,

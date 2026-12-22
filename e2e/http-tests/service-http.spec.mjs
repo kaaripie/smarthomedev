@@ -37,7 +37,7 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
   page.on('request', (request) => requests.push(new URL(request.url())));
 
   // Застройщик сервис не начинает: ни «Вернуть в работу», ни «Передать в сервис».
-  await login(page, 'admin');
+  await login(page, 'dev');
   let card = await openApartment(page, '303');
   await expect(button(card, 'Вернуть в работу')).toHaveCount(0);
   await expect(button(card, 'Передать в сервис')).toHaveCount(0);
@@ -91,7 +91,7 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
   );
 
   // Застройщик видит статус, но действий по сервису нет.
-  await login(page, 'admin');
+  await login(page, 'dev');
   card = await openApartment(page, '303');
   const devBanner = card.getByRole('status', { name: 'Сервис', exact: true });
   await expect(devBanner).toContainText('В работе');
@@ -130,9 +130,9 @@ test('HTTP: «Вернуть в работу» К9 = сервис; заняты�
 test('HTTP: роль только из сессии, CSRF, удалённые команды заявок, чужой объект скрыт', async ({
   page,
 }) => {
-  await login(page, 'admin');
+  await login(page, 'dev');
   const session = await (await page.request.get(`${API}/session`)).json();
-  expect(session).toMatchObject({ actorId: 'admin', role: 'admin' });
+  expect(session).toMatchObject({ actorId: 'dev', role: 'dev' });
   const post = (path, data, csrf = session.csrfToken) =>
     page.request.post(API + path, { data, headers: csrf ? { 'X-CSRF-Token': csrf } : {} });
   const state = await standState(page.request);
@@ -146,8 +146,12 @@ test('HTTP: роль только из сессии, CSRF, удалённые к
 
   // Без CSRF – отказ без записи.
   expect((await post('/commands/return-to-work', command, null)).status()).toBe(403);
-  // «Роль РП интегратора» в теле не даёт администратору (застройщик) вернуть К9 в работу (Р-131, Р-137).
-  const forged = await post('/commands/return-to-work', { ...command, role: 'rp', actorId: 'rp' });
+  // «Роль администратора» в теле не даёт застройщику вернуть К9 в работу (Р-131).
+  const forged = await post('/commands/return-to-work', {
+    ...command,
+    role: 'admin',
+    actorId: 'admin',
+  });
   expect([403, 409, 422]).toContain(forged.status());
   expect((await forged.json()).error.code).toMatch(/FORBIDDEN|CONFLICT|VALIDATION|BLOCKED/);
   expect((await standState(page.request)).revision).toBe(state.revision);

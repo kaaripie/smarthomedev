@@ -285,8 +285,7 @@ test('чужая роль и подмена роли: кнопки нет, ко�
     extra: '',
     expectedRevision: registry.revision,
   };
-  // Параметры квартир правит только инженер; Администратор создаёт и импортирует (Р-02).
-  for (const actorId of ['admin', 'rp', 'w1', 'manager']) {
+  for (const actorId of ['admin', 'rp', 'w1', 'dev', 'manager']) {
     await api.switchDemoAccount({ actorId });
     const view = await api.getRegistry({ objectId: 'o1' });
     assert.ok(
@@ -394,6 +393,8 @@ async function multiRole(roles, objects = ['o1']) {
 for (const roles of [
   ['rp', 'engineer'],
   ['engineer', 'rp'],
+  ['admin', 'engineer'],
+  ['engineer', 'admin'],
 ]) {
   test(`дополнительная роль инженера (${roles.join(', ')}): оба действия разрешены сервером`, async () => {
     const { store, api } = await multiRole(roles);
@@ -460,16 +461,6 @@ test('порядок ролей не влияет на ответ; без рол
     'NOT_FOUND',
   );
   await refused(scoped.api.suggestApartmentExternalId({ objectId: 'o1' }), 'NOT_FOUND');
-  // Р-137: Администратор – сторона застройщика; вместе с инженером – смешанная запись, fail closed.
-  for (const roles of [
-    ['admin', 'engineer'],
-    ['engineer', 'admin'],
-  ]) {
-    const mixed = await multiRole(roles);
-    const registry = await mixed.api.getRegistry({ objectId: 'o1' });
-    assert.equal(registry.capabilities[registry.session.role].apartments, false, roles.join('+'));
-    assert.ok(registry.rows.every((r) => r.paramsEditable !== true));
-  }
   // Без роли инженера: подсунутые в теле roles затираются ролями учётной записи.
   const plain = await multiRole(['rp']);
   const view = await plain.api.getRegistry({ objectId: 'o1' });
@@ -492,17 +483,15 @@ test('порядок ролей не влияет на ответ; без рол
 
 test('сторона застройщика не получает право ни при каком наборе ролей', async () => {
   for (const roles of [
-    ['admin', 'engineer'],
+    ['dev', 'engineer'],
     ['engineer', 'manager'],
   ]) {
     const { api, store } = await multiRole(roles);
     const snapshot = store.writes();
     const view = await api.getRegistry({ objectId: 'o1' });
     assert.equal(view.capabilities[view.session.role].apartments, false, roles.join());
-    // Внешний DTO менеджера: поля правки нет (allowlist registry-row-contract); у Администратора
-    // полная проекция, но правка параметров закрыта.
-    if (roles.includes('manager')) assert.ok(view.rows.every((row) => !('paramsEditable' in row)));
-    else assert.ok(view.rows.every((row) => row.paramsEditable !== true));
+    // Внешний DTO застройщика: поля правки нет (allowlist registry-row-contract).
+    assert.ok(view.rows.every((row) => !('paramsEditable' in row)));
     await refused(
       api.updateApartmentParams({
         objectId: 'o1',
@@ -536,7 +525,7 @@ test('HTTP-guard: инженер сессии, сторона и архив ог
       fetchImpl: async () => new Response(JSON.stringify(body), { status: 200 }),
     });
   const shipped = { id: 'a1', obj: 'o1', number: '1', shipped: true };
-  for (const role of ['manager']) {
+  for (const role of ['dev', 'manager']) {
     await refused(http(dto(role, [shipped])).getRegistry({ objectId: 'o1' }), 'CONTRACT');
     await refused(
       http(dto(role, [{ ...shipped, paramsEditable: true }], false)).getRegistry({
@@ -558,38 +547,16 @@ test('HTTP-guard: инженер сессии, сторона и архив ог
     'CONTRACT',
   );
   const row = { ...shipped, paramsEditable: true };
-  // Р-02, Р-137: Администратор создаёт квартиры (apartments), но параметры правит только инженер.
-  for (const roles of [null, 'engineer'])
+  for (const roles of [undefined, ['admin'], ['admin', 'engineer', 'dev'], null, 'engineer']) {
     for (const [apartments, item] of [
       [true, shipped],
-      [true, row],
-    ])
-      await refused(http(dto('admin', [item], apartments, roles)).getRegistry(), 'CONTRACT');
-  for (const roles of [undefined, ['admin']]) {
-    assert.equal(
-      (await http(dto('admin', [shipped], true, roles)).getRegistry()).capabilities.admin
-        .apartments,
-      true,
-    );
-    for (const [apartments, item] of [
       [false, row],
       [true, row],
-    ])
+    ]) {
       await refused(http(dto('admin', [item], apartments, roles)).getRegistry(), 'CONTRACT');
+    }
   }
-  // Администратор вместе с ролями интегратора – смешанная запись: положительные флаги – нарушение.
-  for (const roles of [
-    ['admin', 'engineer'],
-    ['engineer', 'admin'],
-    ['admin', 'engineer', 'manager'],
-  ])
-    for (const [apartments, item] of [
-      [true, shipped],
-      [false, row],
-      [true, row],
-    ])
-      await refused(http(dto('admin', [item], apartments, roles)).getRegistry(), 'CONTRACT');
-  for (const role of ['rp']) {
+  for (const role of ['rp', 'admin']) {
     for (const roles of [
       [role, 'engineer'],
       ['engineer', role],

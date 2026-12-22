@@ -48,7 +48,8 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
     [error, setError] = useState(''),
     [expanded, setExpanded] = useState('');
   const details = useId(),
-    role = identity.role;
+    role = identity.role,
+    external = role === 'dev';
   useEffect(() => {
     const sync = () => {
       setParams(query());
@@ -79,12 +80,13 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
     if (v && v !== 'all') p.set(k, v);
     else p.delete(k);
     if (k === 'apartment') p.delete('row');
+    if (external) p.set('type', 'service');
     const suffix = p.toString();
     history.pushState(null, '', cabinetHash(objectId, 'works') + (suffix ? '?' + suffix : ''));
     setParams(p);
     setExpanded('');
   }
-  const type = val('type');
+  const type = external ? 'service' : val('type');
   const f = {
     mode: labels[type] || '',
     author: val('author'),
@@ -106,8 +108,9 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
         compact
         label={label}
         value={(k === 'type' ? type : val(k)) || 'all'}
+        disabled={external && k === 'type'}
         options={[
-          { value: 'all', label: label + ': все' },
+          ...(external && k === 'type' ? [] : [{ value: 'all', label: label + ': все' }]),
           ...choices.map((v) => ({ value: v, label: k === 'type' ? labels[v] : v })),
         ]}
         onChange={(v) => change(k, v)}
@@ -236,7 +239,7 @@ export function WorkArchivePage({ api, identity, objectId, onRefresh }) {
           value={val('apartment')}
           onChange={(e) => change('apartment', e.target.value)}
         />
-        {select('type', 'Тип', Object.keys(labels))}
+        {select('type', 'Тип', external ? ['service'] : Object.keys(labels))}
         {select('status', 'Статус', choices('status'))}
         {select('author', 'Инициатор', choices('author'))}
         <WorkDateRange from={val('from')} to={val('to')} onChange={change} />
@@ -296,5 +299,6 @@ export function WorkArchiveLink({ model, role, row }) {
   }, [model.api, model.registry.revision, row.id, allowed, role]);
   if (!allowed || !count) return null;
   const p = new URLSearchParams({ apartment: row.number, row: row.id });
+  if (role === 'dev') p.set('type', 'service');
   return <a href={cabinetHash(model.object.id, 'works') + '?' + p}>Работы: {count}</a>;
 }

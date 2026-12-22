@@ -78,7 +78,7 @@ async function passFinalChecks(page, dialog) {
   await expect(online).toContainText('Подтвердите результат на стенде');
   await tick(online, 'Сценарий сработал');
   await tick(item(dialog, 'final_router_off'), 'Интернет отключён');
-  // 18.12: перезапуск питания стенда после отключения интернета.
+  // Р-140: перезапуск питания стенда после отключения интернета.
   await tick(item(dialog, 'final_power_cycle'), 'Питание перезапущено, устройства включились');
   await tick(item(dialog, 'final_offline_1'), 'Сценарий сработал');
   const restore = item(dialog, 'final_restore');

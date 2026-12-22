@@ -68,15 +68,8 @@ test('«Добавить квартиру»: шаблон необязателе
   const created = await row(page, '602');
   expect([created.tpl, created.version]).toEqual(['t2', 1]);
 
-  // Р-106, Р-137: администратор тоже заводит квартиры и сразу назначает шаблон.
+  // Без права назначения поля нет.
   await selectDemoActor(page, 'admin');
-  await button(page, 'Добавить квартиру').click();
-  dialog = page.getByRole('dialog', { name: 'Добавить квартиру' });
-  await expect(dialog.getByRole('combobox', { name: 'Шаблон', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  // У РП интегратора нет права заводить квартиры и назначать шаблон.
-  await selectDemoActor(page, 'rp');
   await expect(button(page, 'Добавить квартиру')).toHaveCount(0);
 });
 
@@ -106,12 +99,7 @@ test('Карточка с шаблоном и роли без права не п
   await page.goto('/#/objects/o1/apartments/a2');
   await expect(page.getByRole('heading', { name: /Квартира 102/ }).first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Шаблон квартиры' })).toHaveCount(0);
-  // Р-106: администратор назначает шаблон из карточки, РП интегратора – нет.
   await selectDemoActor(page, 'admin');
-  await page.goto('/#/objects/o1/apartments/a1');
-  const section = page.getByRole('region', { name: 'Шаблон квартиры', exact: true });
-  await expect(button(section, 'Назначить шаблон')).toBeVisible();
-  await selectDemoActor(page, 'rp');
   await page.goto('/#/objects/o1/apartments/a1');
   await expect(page.getByText('Шаблон не назначен', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Шаблон квартиры' })).toHaveCount(0);
@@ -156,21 +144,13 @@ test('Редактор: «Назначить квартирам» – тольк
   await shot(page, '05-editor-assign-empty');
 });
 
-test('Редактор: «Назначить квартирам» есть у администратора, нет у РП интегратора и в черновике', async ({
-  page,
-}) => {
+test('Редактор: «Назначить квартирам» нет у администратора и в черновике', async ({ page }) => {
   await page.goto('/#/objects/o1/templates/t1');
   await expect(button(page, 'Назначить квартирам')).toBeVisible();
   await button(page, 'Новая версия шаблона').click();
   await expect(page).toHaveURL(/#\/objects\/o1\/templates\/t3$/);
   await expect(button(page, 'Назначить квартирам')).toHaveCount(0);
-  // Р-106: администратор в редакторе – только чтение, но назначает квартирам.
   await selectDemoActor(page, 'admin');
-  await page.goto('/#/objects/o1/templates/t1');
-  await expect(page.getByText(/Опубликованная версия/).first()).toBeVisible();
-  await expect(button(page, 'Назначить квартирам')).toBeVisible();
-  await expect(button(page, 'Новая версия шаблона')).toHaveCount(0);
-  await selectDemoActor(page, 'rp');
   await page.goto('/#/objects/o1/templates/t1');
   await expect(page.getByText(/Опубликованная версия/).first()).toBeVisible();
   await expect(button(page, 'Назначить квартирам')).toHaveCount(0);
