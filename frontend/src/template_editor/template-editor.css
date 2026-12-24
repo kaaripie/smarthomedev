@@ -68,6 +68,13 @@
   display: flex;
   flex-direction: column;
 }
+/* Блоки карточки устройства: название и комната, тип и модель, индивидуальные настройки. */
+.te-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
 .te-physical {
   display: flex;
   flex-direction: column;
@@ -132,7 +139,7 @@
   max-width: 560px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
 }
-/* Включая вкладки сведений и логических каналов выбранного устройства. */
+/* Включая вкладки сведений выбранного устройства. */
 .te-main [role='tablist'] {
   min-width: 0;
   max-width: 100%;
@@ -159,7 +166,7 @@
 
 /* ---------- Индивидуальные настройки ---------- */
 .te-setting-intro {
-  margin: 12px 0 0;
+  margin: 0;
 }
 .te-settings-pool {
   display: grid;
@@ -369,11 +376,10 @@
 .te-change-report {
   background: #f8fafc;
 }
-/* Устройство в группе: пометка и действия группы под полями «Основное». */
+/* Устройство в группе: пометка и действия группы под полями названия и комнаты. */
 .te-group-note {
   display: grid;
   gap: 8px;
-  margin-top: 12px;
   padding: 12px;
   border-inline-start: 2px solid var(--outline-accent);
   background: var(--surface-transparent-accent);

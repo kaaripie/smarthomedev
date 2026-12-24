@@ -23,17 +23,19 @@ import {
   TextField,
 } from '@salutejs/sdds-serv';
 import { CabinetDisclosure } from '../CabinetData.jsx';
+import { CabinetSegments } from '../CabinetSegments.jsx';
 import { useTemplateEditor } from './useTemplateEditor.ts';
 import { TemplateTree as Tree } from './TemplateTree.jsx';
 import { StructureRow } from '../structure/ApartmentStructure.jsx';
 import {
+  channelLabel,
   channelShort,
+  chosenHead,
   deviceDescriptor,
   editorModelChoices,
   endpoint,
   headField,
   physicalChannels,
-  roomName,
 } from './compatibility.ts';
 import { isHead, model, typeName } from './catalog.ts';
 import { DRAFT_TEXT } from './draft-model.ts';
@@ -151,8 +153,8 @@ function NumberSetting({ row, disabled, onCommit }) {
 }
 
 /**
- * Вкладка «Индивидуальные настройки» (settingRowsHTML): слева галочка с названием настройки,
- * справа – поле значения. Доступное имя галочки по-прежнему называет действие.
+ * Индивидуальные настройки выбранного логического устройства (settingRowsHTML): слева галочка
+ * с названием настройки, справа – поле значения. Доступное имя галочки называет действие.
  */
 function SettingsPanel({ cat, session, ep, readOnly }) {
   const rows = settingRows(cat, ep.physical, ep.index);
@@ -272,7 +274,21 @@ function GroupCard({ cat, session, draft, group, readOnly }) {
   );
 }
 
-function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab }) {
+/** Подзаголовок карточки: тип/подтип логического устройства · подключен к <код> <название головного>. */
+function deviceSubtitle(cat, draft, ep) {
+  const p = ep.physical;
+  const kind = physicalChannels(cat, p) > 1 ? channelShort(cat, p, ep.index) : typeName(cat, p);
+  const head = chosenHead(cat, draft, p);
+  return (
+    kind +
+    ' · ' +
+    (head
+      ? 'подключен к ' + head.code + ' ' + (model(cat, head.model)?.name || '')
+      : 'головное устройство не назначено')
+  ).trim();
+}
+
+function DeviceCard({ cat, session, draft, selected, readOnly }) {
   if (selected.startsWith(GROUP_SELECTION)) {
     const group = groupById(draft, selected.slice(GROUP_SELECTION.length));
     if (group)
@@ -296,7 +312,7 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
   const multi = physicalChannels(cat, p) > 1;
   const hf = headField(cat, draft, p);
   const hasInd = !head && (model(cat, p.model)?.params || []).length > 0;
-  const tab = hasInd ? devtab : 'main';
+  // Сохранение – только «Сохранить черновик» в шапке; в карточке остаётся удаление.
   const saveline = readOnly ? null : (
     <div className="te-saveline">
       <DangerButton
@@ -304,7 +320,6 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
         text="Удалить устройство"
         onClick={() => session.requestDelete(p.code)}
       />
-      <Button size="s" view="accent" text="Применить к черновику" onClick={() => session.apply()} />
     </div>
   );
   if (head)
@@ -333,37 +348,19 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
         {saveline}
       </div>
     );
+  const group = groupOfKey(draft, ep.key);
   return (
     <div className="te-card" data-testid="device-card">
       <div className="te-card-head">
         <div>
-          <H4>{ep.name}</H4>
-          <BodyS className="te-muted">{deviceDescriptor(cat, ep)}</BodyS>
+          <H4 role="heading" aria-level={3}>
+            {p.code + ' · ' + ep.name}
+          </H4>
+          <BodyS className="te-muted">{deviceSubtitle(cat, draft, ep)}</BodyS>
         </div>
         <Badge text="Целевая конфигурация" view="accent" size="s" />
       </div>
-      {hasInd ? (
-        <SubTabs
-          items={[
-            ['main', SETTINGS_TEXT.tabMain],
-            ['individual', SETTINGS_TEXT.tabIndividual],
-          ]}
-          value={tab}
-          onChange={setDevtab}
-        />
-      ) : null}
-      {tab === 'individual' ? (
-        <SettingsPanel cat={cat} session={session} ep={ep} readOnly={readOnly} />
-      ) : (
-        mainFields()
-      )}
-      {saveline}
-    </div>
-  );
-  function mainFields() {
-    const group = groupOfKey(draft, ep.key);
-    return (
-      <>
+      <section className="te-block" aria-label="Название и комната">
         <div className="te-grid2">
           <NameField
             key={ep.key}
@@ -404,68 +401,52 @@ function DeviceCard({ cat, session, draft, selected, readOnly, devtab, setDevtab
             </div>
           </div>
         ) : null}
-        <section className="te-physical">
-          <H5>Физическое устройство {p.code}</H5>
-          <div className="te-grid2">
-            <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
-            <ReadonlyText label="Код" value={p.code} />
+      </section>
+      <section className="te-block" aria-label="Тип и модель">
+        <div className="te-grid2">
+          <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
+          <Pick
+            id="te-model"
+            label="Модель"
+            value={p.model}
+            items={editorModelChoices(cat, draft, p)}
+            disabled={readOnly}
+            onChange={(id) => session.changeModel(p.code, id)}
+          />
+          {/* Выбор головного – только когда головных в шаблоне несколько; иначе оно в подзаголовке. */}
+          {hf.kind === 'select' ? (
             <Pick
-              id="te-model"
-              label="Модель"
-              value={p.model}
-              items={editorModelChoices(cat, draft, p)}
+              id="te-parent"
+              label="Головное устройство"
+              value={hf.value}
+              items={hf.options}
               disabled={readOnly}
-              onChange={(id) => session.changeModel(p.code, id)}
+              onChange={(code) => session.changeParent(p.code, code)}
             />
-            {hf.kind === 'select' ? (
-              <Pick
-                id="te-parent"
-                label="Головное устройство"
-                value={hf.value}
-                items={hf.options}
-                disabled={readOnly}
-                onChange={(code) => session.changeParent(p.code, code)}
-              />
-            ) : (
-              <ReadonlyText label="Головное устройство" value={hf.text} />
-            )}
-          </div>
-          {multi ? (
-            <div className="te-channels">
-              <BodyXS className="te-muted">Логические устройства · общий прибор</BodyXS>
-              <Tabs
-                view="divider"
-                size="s"
-                aria-label="Логические каналы"
-                index={p.channels.findIndex((c) => c.id === ep.key)}
-              >
-                {p.channels.map((c, index) => (
-                  <TabItem
-                    key={c.id}
-                    view="divider"
-                    size="s"
-                    itemIndex={index}
-                    selected={c.id === ep.key}
-                    aria-selected={c.id === ep.key}
-                    onIndexChange={(next) => {
-                      if (p.channels[next]) session.select(p.channels[next].id);
-                    }}
-                    onClick={() => session.select(c.id)}
-                  >
-                    {c.name +
-                      ' · ' +
-                      channelShort(cat, p, c.index) +
-                      ' · ' +
-                      roomName(draft, c.room)}
-                  </TabItem>
-                ))}
-              </Tabs>
-            </div>
           ) : null}
+        </div>
+        {multi ? (
+          <div className="te-channels">
+            <CabinetSegments
+              label="Логические устройства"
+              items={p.channels.map((c) => ({
+                value: c.id,
+                label: channelLabel(cat, p, c.index),
+              }))}
+              value={ep.key}
+              onChange={(key) => session.select(key)}
+            />
+          </div>
+        ) : null}
+      </section>
+      {hasInd ? (
+        <section className="te-block" aria-label={SETTINGS_TEXT.tabIndividual}>
+          <SettingsPanel cat={cat} session={session} ep={ep} readOnly={readOnly} />
         </section>
-      </>
-    );
-  }
+      ) : null}
+      {saveline}
+    </div>
+  );
 }
 
 /**
@@ -497,10 +478,7 @@ export function TemplateEditorPage({
     scenarioErrors: scenario.scenarioErrors,
   });
   const [tab, setTab] = useState('devices');
-  const [devtab, setDevtab] = useState('main');
   const [dialog, setDialog] = useState(null);
-  // Выбор другого узла — вкладка «Основное» (devtab='main' прототипа).
-  useEffect(() => setDevtab('main'), [state.selected]);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -738,8 +716,6 @@ export function TemplateEditorPage({
               draft={draft}
               selected={state.selected}
               readOnly={readOnly}
-              devtab={devtab}
-              setDevtab={setDevtab}
             />
           ) : tab === 'plan' ? (
             <PlanEditor

@@ -1,20 +1,51 @@
 import { test, expect } from '@playwright/test';
 
-// Вкладка «Индивидуальные настройки»: галочка и название слева, поле значения справа,
-// без повторяющейся подписи «Применять при наладке».
+// Карточка исполнительного устройства в редакторе: одна страница из трёх блоков, индивидуальные
+// настройки – без отдельной вкладки: галочка и название слева, поле значения справа.
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const tree = (page) => page.getByRole('complementary', { name: 'Структура квартиры' });
 
-async function openSettings(page) {
+async function openSwitch(page) {
   await tree(page)
     .getByRole('button', { name: /Верхний свет/ })
     .first()
     .click();
-  await page.getByRole('tab', { name: 'Индивидуальные настройки', exact: true }).click();
-  const panel = page.getByTestId('settings-panel');
-  await expect(panel).toBeVisible();
-  return panel;
+  const card = page.getByTestId('device-card');
+  await expect(card).toBeVisible();
+  return card;
 }
+
+test('карточка устройства: заголовок, подзаголовок, три блока без лишних полей и кнопок', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/#/objects/o1/templates/t1');
+  await button(page, 'Новая версия шаблона').click();
+  await expect(page).toHaveURL(/#\/objects\/o1\/templates\/t3$/);
+  const card = await openSwitch(page);
+  await expect(card.getByRole('heading', { name: 'S1 · Верхний свет', exact: true })).toBeVisible();
+  await expect(card).toContainText('подключен к H1 ');
+  await expect(card.getByRole('tab', { name: 'Индивидуальные настройки' })).toHaveCount(0);
+  await expect(card.getByRole('tab', { name: 'Основное' })).toHaveCount(0);
+  await expect(card).not.toContainText('Физическое устройство');
+  await expect(card.getByRole('textbox', { name: 'Код', exact: true })).toHaveCount(0);
+  await expect(button(card, 'Применить к черновику')).toHaveCount(0);
+  await expect(button(card, 'Удалить устройство')).toBeVisible();
+  // В демо-шаблоне одно головное устройство – поля выбора головного нет.
+  await expect(card.getByRole('combobox', { name: 'Головное устройство' })).toHaveCount(0);
+  for (const name of ['Название и комната', 'Тип и модель', 'Индивидуальные настройки'])
+    await expect(card.getByRole('region', { name, exact: true })).toBeVisible();
+  // Переключатель клавиш – сегменты, как в карточке наладки.
+  const keys = card.getByRole('group', { name: 'Логические устройства', exact: true });
+  const left = keys.getByRole('button', { name: /левая/i });
+  const right = keys.getByRole('button', { name: /правая/i });
+  await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await right.click();
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByRole('heading', { name: 'S1 · Подсветка ниши', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('индивидуальные настройки: название у галочки, поле справа, отметка включает поле', async ({
   page,
@@ -24,7 +55,9 @@ test('индивидуальные настройки: название у га�
   await page.goto('/#/objects/o1/templates/t1');
   await button(page, 'Новая версия шаблона').click();
   await expect(page).toHaveURL(/#\/objects\/o1\/templates\/t3$/);
-  const panel = await openSettings(page);
+  await openSwitch(page);
+  const panel = page.getByTestId('settings-panel');
+  await expect(panel).toBeVisible();
   await expect(panel).not.toContainText('Применять при наладке');
   const rows = panel.locator('.te-setting-row');
   const count = await rows.count();
@@ -67,7 +100,8 @@ test('индивидуальные настройки: в опубликован
 }) => {
   await page.goto('/#/objects/o1/templates/t1');
   await expect(page.getByText('Только чтение')).toBeVisible();
-  const panel = await openSettings(page);
+  await openSwitch(page);
+  const panel = page.getByTestId('settings-panel');
   await expect(panel).not.toContainText('Применять при наладке');
   const before = await page.evaluate(() => JSON.stringify(localStorage));
   for (const box of await panel.getByRole('checkbox').all()) await expect(box).toBeDisabled();
