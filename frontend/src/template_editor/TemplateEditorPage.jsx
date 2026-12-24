@@ -5,6 +5,7 @@
  * правит один инженер (блокировка редактора), остальные видят «Редактирует <ФИО>». «Сценарии», «Проверки» — слоты других областей: renderTab(tab, ctx),
  * где ctx = { draft, readOnly, onChange(nextDraft), nextId(prefix), toast(text) }.
  * Действия области templates (удаление черновика, публикация, отчёт) — через onAction.
+ * Автор и время последнего изменения показываются в списке шаблонов, в редакторе не дублируются.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { NegativeNotice } from '../notify.jsx';
@@ -573,10 +574,6 @@ export function TemplateEditorPage({
           </BodyXS>
         </nav>
       ) : null}
-      <BodyXS className="te-muted te-attribution">
-        Последнее сохранённое изменение:{' '}
-        <span title={view.attribution?.person?.email || undefined}>{view.attribution?.label}</span>
-      </BodyXS>
       <header className="te-head">
         <div>
           <H3 role="heading" aria-level={1}>

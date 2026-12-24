@@ -7,9 +7,6 @@
 .te-muted {
   color: var(--cab-readable-secondary);
 }
-.te-attribution {
-  margin-bottom: -4px;
-}
 .te-head {
   display: flex;
   justify-content: space-between;
@@ -156,12 +153,6 @@
 }
 .te-saveline {
   justify-content: space-between;
-}
-.te-attribution {
-  border: 1px solid var(--outline-solid-secondary, #e5e7eb);
-  border-radius: 8px;
-  padding: 8px 12px;
-  background: #fff;
 }
 
 /* ---------- Индивидуальные настройки ---------- */
