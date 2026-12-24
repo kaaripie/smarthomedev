@@ -156,28 +156,25 @@
 }
 
 /* ---------- Индивидуальные настройки ---------- */
+.te-settings-title {
+  margin: 0 0 2px;
+  font-weight: 600;
+}
 .te-setting-intro {
   margin: 0;
 }
 .te-settings-pool {
   display: grid;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 4px;
+  margin-top: 8px;
 }
-/* Слева – галочка с названием настройки, справа – поле значения без собственной подписи. */
+/* Слева – галочка с названием настройки, справа – поле значения. Без рамки: состояние показывает галочка. */
 .te-setting-row {
   display: grid;
   grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding: 10px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  background: #fff;
-}
-.te-setting-row.on {
-  border-color: var(--outline-accent);
-  background: var(--surface-transparent-accent);
+  padding: 4px 0;
 }
 .te-setting-row > :first-child {
   overflow-wrap: anywhere;

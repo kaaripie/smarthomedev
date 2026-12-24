@@ -154,13 +154,17 @@ function NumberSetting({ row, disabled, onCommit }) {
 }
 
 /**
- * Индивидуальные настройки выбранного логического устройства (settingRowsHTML): слева галочка
- * с названием настройки, справа – поле значения. Доступное имя галочки называет действие.
+ * Индивидуальные настройки выбранного логического устройства (settingRowsHTML): небольшой
+ * заголовок, описание, строки без рамок: слева галочка с названием, справа – поле значения.
+ * Доступное имя галочки называет действие.
  */
 function SettingsPanel({ cat, session, ep, readOnly }) {
   const rows = settingRows(cat, ep.physical, ep.index);
   return (
     <div data-testid="settings-panel">
+      <BodyS className="te-settings-title" role="heading" aria-level={4}>
+        {SETTINGS_TEXT.tabIndividual}
+      </BodyS>
       <BodyS className="te-muted te-setting-intro">{SETTINGS_TEXT.intro}</BodyS>
       <div className="te-settings-pool">
         {rows.map((row) => (
@@ -361,6 +365,20 @@ function DeviceCard({ cat, session, draft, selected, readOnly }) {
         </div>
         <Badge text="Целевая конфигурация" view="accent" size="s" />
       </div>
+      {/* Переключатель логических устройств – сразу под заголовком: он меняет всё содержимое карточки. */}
+      {multi ? (
+        <div className="te-channels">
+          <CabinetSegments
+            label="Логические устройства"
+            items={p.channels.map((c) => ({
+              value: c.id,
+              label: channelLabel(cat, p, c.index),
+            }))}
+            value={ep.key}
+            onChange={(key) => session.select(key)}
+          />
+        </div>
+      ) : null}
       <section className="te-block" aria-label="Название и комната">
         <div className="te-grid2">
           <NameField
@@ -426,19 +444,6 @@ function DeviceCard({ cat, session, draft, selected, readOnly }) {
             />
           ) : null}
         </div>
-        {multi ? (
-          <div className="te-channels">
-            <CabinetSegments
-              label="Логические устройства"
-              items={p.channels.map((c) => ({
-                value: c.id,
-                label: channelLabel(cat, p, c.index),
-              }))}
-              value={ep.key}
-              onChange={(key) => session.select(key)}
-            />
-          </div>
-        ) : null}
       </section>
       {hasInd ? (
         <section className="te-block" aria-label={SETTINGS_TEXT.tabIndividual}>
