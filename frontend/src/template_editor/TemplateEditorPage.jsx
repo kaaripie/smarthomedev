@@ -25,6 +25,7 @@ import {
 } from '@salutejs/sdds-serv';
 import { CabinetDisclosure } from '../CabinetData.jsx';
 import { CabinetSegments } from '../CabinetSegments.jsx';
+import { EditorSplit } from './EditorSplit.jsx';
 import { useTemplateEditor } from './useTemplateEditor.ts';
 import { TemplateTree as Tree } from './TemplateTree.jsx';
 import { StructureRow } from '../structure/ApartmentStructure.jsx';
@@ -201,18 +202,6 @@ function SettingsPanel({ cat, session, ep, readOnly }) {
   );
 }
 
-function SubTabs({ items, value, onChange }) {
-  return (
-    <Tabs view="divider" aria-label="Сведения об устройстве">
-      {items.map(([key, label]) => (
-        <TabItem key={key} view="divider" selected={value === key} onClick={() => onChange?.(key)}>
-          {label}
-        </TabItem>
-      ))}
-    </Tabs>
-  );
-}
-
 /** Настройки группы (справа при выборе заголовка группы): название, комната, расформирование. */
 function GroupCard({ cat, session, draft, group, readOnly }) {
   return (
@@ -337,7 +326,6 @@ function DeviceCard({ cat, session, draft, selected, readOnly }) {
           </div>
           <Badge text="Целевая конфигурация" view="accent" size="s" />
         </div>
-        <SubTabs items={[['main', 'Основное']]} value="main" />
         <div className="te-grid2">
           <ReadonlyText label="Тип позиции" value={typeName(cat, p)} />
           <ReadonlyText label="Код позиции" value={p.code} />
@@ -688,7 +676,7 @@ export function TemplateEditorPage({
           {draft.version > 1 ? (renderTab?.('versionReport', { draft, readOnly }) ?? null) : null}
         </CabinetDisclosure>
       ) : null}
-      <div className="te-split">
+      <EditorSplit>
         <Tree
           cat={cat}
           draft={draft}
@@ -737,7 +725,7 @@ export function TemplateEditorPage({
             }) ?? null)
           )}
         </div>
-      </div>
+      </EditorSplit>
       {dialog?.kind === 'addDevice' ? (
         <AddDeviceDialog
           cat={cat}
